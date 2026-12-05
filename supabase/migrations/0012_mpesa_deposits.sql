@@ -63,6 +63,9 @@ alter table public.appointments
   add constraint appointments_payment_status_check
   check (payment_status in ('unpaid','deposit_paid','paid','refunded'));
 
+-- The booking-hold field is introduced before the payment RPC references it.
+alter table public.appointments add column if not exists payment_hold_expires_at timestamptz;
+
 -- The database calculates the deposit from the persisted appointment price.
 -- The client never submits an amount or salon identifier.
 create function public.create_mpesa_payment_for_salon(
