@@ -178,7 +178,7 @@ begin
 end;
 $fn$;
 
-create or replace function public.dashboard_metrics_for_salon(p_salon uuid,p_now timestamptz default now())
+create or replace function public.dashboard_metrics_for_salon(p_actor uuid,p_salon uuid,p_now timestamptz default now())
 returns jsonb language plpgsql stable security definer set search_path=public as $fn$
 declare
   tz constant text:='Africa/Nairobi';
@@ -187,6 +187,7 @@ declare
   next_month_start timestamptz:=(date_trunc('month',p_now at time zone tz)+interval '1 month') at time zone tz;
   prev_start timestamptz:=(date_trunc('month',p_now at time zone tz)-interval '1 month') at time zone tz;
 begin
+ if not public.has_salon_membership(p_actor,p_salon,array['owner','admin','manager']) then raise exception 'forbidden'; end if;
  return jsonb_build_object(
   'today',(select count(*) from public.appointments where salon_id=p_salon and starts_at>=today_start and starts_at<today_start+interval '1 day' and status in ('pending','confirmed','completed')),
   'pending',(select count(*) from public.appointments where salon_id=p_salon and status='pending' and starts_at>=p_now),
@@ -221,8 +222,8 @@ begin
  );
 end;
 $fn$;
-revoke all on function public.dashboard_metrics_for_salon(uuid,timestamptz) from public,anon,authenticated;
-grant execute on function public.dashboard_metrics_for_salon(uuid,timestamptz) to service_role;
+revoke all on function public.dashboard_metrics_for_salon(uuid,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.dashboard_metrics_for_salon(uuid,uuid,timestamptz) to service_role;
 
 revoke all on function public.setting_int_for_salon(uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.setting_int_for_salon(uuid,text,integer) to service_role;
