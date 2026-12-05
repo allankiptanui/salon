@@ -15,9 +15,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!b.success) return fail(400, 'invalid', 'Check the name, duration (multiples of 15 min) and price.');
   const { error } = await admin().from('salon_services').update({
     name: b.data.name, description: b.data.description || null, duration_min: b.data.durationMin, price: b.data.price, active: b.data.active
-  }).eq('id', id).is('deleted_at', null);
+  }).eq('id', id).eq('salon_id', g.s.salonId).is('deleted_at', null);
   if (error) return fail(500, 'server_error', 'Could not save.');
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.update', entity: 'service', entity_id: id });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'service.update', entity: 'service', entity_id: id });
   return ok({ id });
 }
 
@@ -27,7 +27,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if ('res' in g) return g.res;
   const { id } = await ctx.params;
   if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
-  const { error } = await admin().from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id);
+  const { error } = await admin().from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id).eq('salon_id', g.s.salonId);
   if (error) return fail(500, 'server_error', 'Could not delete.');
   await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.delete', entity: 'service', entity_id: id });
   return ok({ id });
