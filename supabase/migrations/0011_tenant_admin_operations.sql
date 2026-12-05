@@ -1,6 +1,8 @@
 -- 0011: tenant-scoped member administration and broadcasts.
 begin;
 
+alter table public.salon_customers add column if not exists active boolean not null default true;
+
 create or replace function public.set_salon_member_role(
   p_actor uuid,p_salon uuid,p_user uuid,p_role text
 ) returns void
@@ -57,7 +59,13 @@ begin
   if p_actor=p_user then raise exception 'cannot_change_self'; end if;
   select role into v_role from public.salon_memberships
   where salon_id=p_salon and user_id=p_user for update;
-  if not found then raise exception 'not_found'; end if;
+  if not found then
+    update public.salon_customers set active=p_active where salon_id=p_salon and customer_id=p_user;
+    if not found then raise exception 'not_found'; end if;
+    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id)
+    values(p_actor,p_salon,case when p_active then 'customer.restore' else 'customer.suspend' end,'customer',p_user::text);
+    return;
+  end if;
   if not p_active and v_role in ('owner','admin') and
     (select count(*) from public.salon_memberships where salon_id=p_salon and role in ('owner','admin') and active and user_id<>p_user)<1
     then raise exception 'last_admin'; end if;
