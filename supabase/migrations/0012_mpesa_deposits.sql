@@ -29,7 +29,9 @@ create table public.salon_payments (
   constraint salon_payments_checkout_uq unique (checkout_request_id),
   constraint salon_payments_receipt_uq unique (mpesa_receipt_number),
   constraint salon_payments_branch_fk
-    foreign key (salon_id,branch_id) references public.salon_branches(salon_id,id)
+    foreign key (salon_id,branch_id) references public.salon_branches(salon_id,id),
+  constraint salon_payments_customer_fk
+    foreign key (salon_id,customer_id) references public.salon_customers(salon_id,customer_id)
 );
 
 create index salon_payments_appointment_created
