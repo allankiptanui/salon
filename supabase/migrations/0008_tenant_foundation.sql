@@ -75,7 +75,6 @@ end;
 $fn$;
 
 alter table public.salon_services add column salon_id uuid;
-alter table public.salon_services add column branch_id uuid;
 alter table public.staff_profiles add column salon_id uuid;
 alter table public.staff_profiles add column branch_id uuid;
 alter table public.staff_services add column salon_id uuid;
@@ -105,8 +104,10 @@ update public.notifications set salon_id = (select id from public.salons where s
 
 alter table public.salon_services alter column salon_id set not null;
 alter table public.staff_profiles alter column salon_id set not null;
+alter table public.staff_profiles alter column branch_id set not null;
 alter table public.staff_services alter column salon_id set not null;
 alter table public.staff_hours alter column salon_id set not null;
+alter table public.staff_hours alter column branch_id set not null;
 alter table public.appointments alter column salon_id set not null;
 alter table public.appointments alter column branch_id set not null;
 alter table public.gallery_images alter column salon_id set not null;
