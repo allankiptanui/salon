@@ -14,7 +14,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!uuid.safeParse(id).success) return fail(400, 'invalid', 'Bad id.');
   const b = galleryPatch.safeParse(await req.json().catch(() => null));
   if (!b.success) return fail(400, 'invalid', 'Descriptions can be up to 160 characters.');
-  const { error } = await admin().from('gallery_images').update({ alt: b.data.alt, caption: b.data.caption || null }).eq('id', id);
+  const { error } = await admin().from('gallery_images').update({ alt: b.data.alt, caption: b.data.caption || null }).eq('id', id).eq('salon_id', g.s.salonId);
   if (error) return fail(500, 'server_error', 'Could not save.');
   return ok({ id });
 }
@@ -41,12 +41,12 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
     const { error } = await db.from('salon_services').update({ image_path: null }).eq('id', id);
     if (error) return fail(500, 'server_error', 'Could not remove.');
   } else {
-    const { data } = await db.from('staff_profiles').select('photo_path').eq('user_id', id).maybeSingle();
+    const { data } = await db.from('staff_profiles').select('photo_path').eq('user_id', id).eq('salon_id', g.s.salonId).maybeSingle();
     path = data?.photo_path ?? null;
-    const { error } = await db.from('staff_profiles').update({ photo_path: null }).eq('user_id', id);
+    const { error } = await db.from('staff_profiles').update({ photo_path: null }).eq('user_id', id).eq('salon_id', g.s.salonId);
     if (error) return fail(500, 'server_error', 'Could not remove.');
   }
   if (isSafePath(path)) await db.storage.from(BUCKET).remove([path]);
-  await db.from('audit_logs').insert({ actor_id: g.s.userId, action: `media.${target}.delete`, entity: target, entity_id: id });
+  await db.from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: `media.${target}.delete`, entity: target, entity_id: id });
   return ok({ id });
 }
