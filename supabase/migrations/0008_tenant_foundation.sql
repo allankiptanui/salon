@@ -122,6 +122,7 @@ alter table public.staff_services add constraint staff_services_service_tenant_f
 alter table public.staff_hours add constraint staff_hours_staff_tenant_fk foreign key(salon_id,staff_id) references public.staff_profiles(salon_id,user_id);
 alter table public.appointments add constraint appointments_staff_tenant_fk foreign key(salon_id,staff_id) references public.staff_profiles(salon_id,user_id);
 alter table public.appointments add constraint appointments_service_tenant_fk foreign key(salon_id,service_id) references public.salon_services(salon_id,id);
+alter table public.appointments add constraint appointments_customer_tenant_fk foreign key(salon_id,customer_id) references public.salon_customers(salon_id,customer_id);
 alter table public.staff_services add constraint staff_services_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.staff_hours add constraint staff_hours_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.staff_hours add constraint staff_hours_branch_fk foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id);
