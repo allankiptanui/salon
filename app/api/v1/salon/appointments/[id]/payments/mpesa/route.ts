@@ -79,6 +79,9 @@ export async function POST(
   if (payment.status === 'succeeded') {
     return ok({ paymentId: payment.payment_id, status: 'succeeded', amount: payment.amount });
   }
+  if (payment.status === 'initiating' && payment.is_new !== true) {
+    return fail(409, 'payment_in_progress', 'A previous request is still being reconciled. Contact the salon before retrying.');
+  }
   if (payment.status !== 'initiating') {
     return fail(409, 'payment_retry_required', 'The previous attempt failed. Submit a new Idempotency-Key to retry.');
   }
