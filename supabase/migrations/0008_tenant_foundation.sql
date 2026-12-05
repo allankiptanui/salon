@@ -109,6 +109,43 @@ create index appointments_branch_start on public.appointments(branch_id,starts_a
 create index notifications_tenant_user on public.notifications(salon_id,user_id,created_at desc);
 create index audit_logs_tenant_created on public.audit_logs(salon_id,created_at desc);
 
+-- Compatibility defaults keep legacy API writes operating against the
+-- initial salon while the remaining API routes are migrated to explicit tenant context.
+create or replace function public.apply_default_salon_context()
+returns trigger language plpgsql set search_path=public as $
+declare v_salon uuid; v_branch uuid;
+begin
+  select id into v_salon from public.salons where slug='lilland-salon';
+  select id into v_branch from public.salon_branches where salon_id=v_salon and is_primary;
+  if tg_table_name='salon_services' then new.salon_id:=coalesce(new.salon_id,v_salon);
+  elsif tg_table_name='staff_profiles' then
+    new.salon_id:=coalesce(new.salon_id,v_salon);
+    new.branch_id:=coalesce(new.branch_id,v_branch);
+  elsif tg_table_name='staff_services' then new.salon_id:=coalesce(new.salon_id,v_salon);
+  elsif tg_table_name='staff_hours' then
+    new.salon_id:=coalesce(new.salon_id,v_salon);
+    new.branch_id:=coalesce(new.branch_id,v_branch);
+  elsif tg_table_name='appointments' then
+    new.salon_id:=coalesce(new.salon_id,v_salon);
+    new.branch_id:=coalesce(new.branch_id,v_branch);
+  elsif tg_table_name='gallery_images' then new.salon_id:=coalesce(new.salon_id,v_salon);
+  end if;
+  return new;
+end $;
+
+create trigger salon_services_default_context before insert on public.salon_services
+for each row execute function public.apply_default_salon_context();
+create trigger staff_profiles_default_context before insert on public.staff_profiles
+for each row execute function public.apply_default_salon_context();
+create trigger staff_services_default_context before insert on public.staff_services
+for each row execute function public.apply_default_salon_context();
+create trigger staff_hours_default_context before insert on public.staff_hours
+for each row execute function public.apply_default_salon_context();
+create trigger appointments_default_context before insert on public.appointments
+for each row execute function public.apply_default_salon_context();
+create trigger gallery_images_default_context before insert on public.gallery_images
+for each row execute function public.apply_default_salon_context();
+
 -- A user can be a member of multiple salons; legacy profile.role remains the
 -- platform/legacy role until all authorization checks are migrated to memberships.
 insert into public.salon_memberships(salon_id,user_id,role)
@@ -216,6 +253,129 @@ begin
 end $$;
 revoke all on function public.book_appointment(uuid,uuid,uuid,timestamptz,text,text) from public,anon,authenticated;
 grant execute on function public.book_appointment(uuid,uuid,uuid,timestamptz,text,text) to service_role;
+
+-- Settings are keyed by salon after migration 0008. Resolve the actor's
+-- active membership instead of writing to a global key namespace.
+create or replace function public.save_settings(p_actor uuid,p_values jsonb)
+returns void language plpgsql security definer set search_path=public as $
+declare v_salon uuid; k text; v text;
+begin
+  select m.salon_id into v_salon from public.salon_memberships m
+  join public.profiles p on p.id=m.user_id
+  where m.user_id=p_actor and m.active and m.role in ('owner','admin')
+    and p.suspended_at is null and p.deleted_at is null
+  order by m.created_at limit 1;
+  if v_salon is null then raise exception 'forbidden'; end if;
+  for k,v in select key,value from jsonb_each_text(p_values) loop
+    if k not in ('salon_name','salon_phone','salon_address','opening_hours','lead_minutes','cancel_hours')
+      then raise exception 'invalid_setting'; end if;
+    if k='lead_minutes' and not (v ~ '^\\d+
+-- calendar month. Exclude future months and use one unambiguous date window.
+create or replace function public.dashboard_metrics(p_now timestamptz default now())
+returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare
+  tz constant text:='Africa/Nairobi';
+  today_start timestamptz:=date_trunc('day',p_now at time zone tz) at time zone tz;
+  month_start timestamptz:=date_trunc('month',p_now at time zone tz) at time zone tz;
+  next_month_start timestamptz:=(date_trunc('month',p_now at time zone tz)+interval '1 month') at time zone tz;
+  prev_start timestamptz:=(date_trunc('month',p_now at time zone tz)-interval '1 month') at time zone tz;
+begin
+ return jsonb_build_object(
+  'today',(select count(*) from appointments where starts_at>=today_start and starts_at<today_start+interval '1 day' and status in ('pending','confirmed','completed')),
+  'pending',(select count(*) from appointments where status='pending' and starts_at>=p_now),
+  'month',jsonb_build_object(
+    'bookings',(select count(*) from appointments where starts_at>=month_start and starts_at<next_month_start and created_at<next_month_start and status<>'cancelled'),
+    'completed',(select count(*) from appointments where starts_at>=month_start and starts_at<=p_now and status='completed'),
+    'revenue',(select coalesce(sum(price),0) from appointments where starts_at>=month_start and starts_at<=p_now and status='completed'),
+    'no_shows',(select count(*) from appointments where starts_at>=month_start and starts_at<=p_now and status='no_show'),
+    'cancelled',(select count(*) from appointments where created_at>=month_start and created_at<next_month_start and status='cancelled')),
+  'prev_month',jsonb_build_object(
+    'completed',(select count(*) from appointments where starts_at>=prev_start and starts_at<month_start and status='completed'),
+    'revenue',(select coalesce(sum(price),0) from appointments where starts_at>=prev_start and starts_at<month_start and status='completed')),
+  'customers',jsonb_build_object(
+    'total',(select count(*) from profiles where role='customer' and deleted_at is null),
+    'new_month',(select count(*) from profiles where role='customer' and deleted_at is null and created_at>=month_start and created_at<next_month_start),
+    'active_90d',(select count(distinct customer_id) from appointments where status in ('pending','confirmed','completed') and starts_at>=p_now-interval '90 days'),
+    'with_completed',(select count(distinct customer_id) from appointments where status='completed'),
+    'repeat',(select count(*) from (select customer_id from appointments where status='completed' group by customer_id having count(*)>=2) x)),
+  'daily',(select coalesce(jsonb_agg(jsonb_build_object('day',dd::text,'bookings',coalesce(b.n,0),'revenue',coalesce(b.rev,0)) order by dd),'[]'::jsonb)
+    from (select ((p_now at time zone tz)::date-i) dd from generate_series(0,13) i) days
+    left join lateral (select count(*) filter(where a.status<>'cancelled') n,
+      coalesce(sum(a.price) filter(where a.status='completed'),0) rev
+      from appointments a where (a.starts_at at time zone tz)::date=days.dd) b on true),
+  'staff',(select coalesce(jsonb_agg(jsonb_build_object('id',sp.user_id,'name',pr.full_name,'active',sp.active,
+      'completed',coalesce(m.completed,0),'revenue',coalesce(m.revenue,0),'no_shows',coalesce(m.no_shows,0)) order by coalesce(m.revenue,0) desc),'[]'::jsonb)
+    from staff_profiles sp join profiles pr on pr.id=sp.user_id
+    left join lateral (select count(*) filter(where status='completed') completed,
+      coalesce(sum(price) filter(where status='completed'),0) revenue,
+      count(*) filter(where status='no_show') no_shows from appointments a
+      where a.staff_id=sp.user_id and a.starts_at>=month_start and a.starts_at<=p_now) m on true)
+ );
+end $$;
+revoke all on function public.dashboard_metrics(timestamptz) from public,anon,authenticated;
+grant execute on function public.dashboard_metrics(timestamptz) to service_role;
+
+commit;
+ and v::int between 0 and 1440) then raise exception 'invalid_setting'; end if;
+    if k='cancel_hours' and not (v ~ '^\\d+
+-- calendar month. Exclude future months and use one unambiguous date window.
+create or replace function public.dashboard_metrics(p_now timestamptz default now())
+returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare
+  tz constant text:='Africa/Nairobi';
+  today_start timestamptz:=date_trunc('day',p_now at time zone tz) at time zone tz;
+  month_start timestamptz:=date_trunc('month',p_now at time zone tz) at time zone tz;
+  next_month_start timestamptz:=(date_trunc('month',p_now at time zone tz)+interval '1 month') at time zone tz;
+  prev_start timestamptz:=(date_trunc('month',p_now at time zone tz)-interval '1 month') at time zone tz;
+begin
+ return jsonb_build_object(
+  'today',(select count(*) from appointments where starts_at>=today_start and starts_at<today_start+interval '1 day' and status in ('pending','confirmed','completed')),
+  'pending',(select count(*) from appointments where status='pending' and starts_at>=p_now),
+  'month',jsonb_build_object(
+    'bookings',(select count(*) from appointments where starts_at>=month_start and starts_at<next_month_start and created_at<next_month_start and status<>'cancelled'),
+    'completed',(select count(*) from appointments where starts_at>=month_start and starts_at<=p_now and status='completed'),
+    'revenue',(select coalesce(sum(price),0) from appointments where starts_at>=month_start and starts_at<=p_now and status='completed'),
+    'no_shows',(select count(*) from appointments where starts_at>=month_start and starts_at<=p_now and status='no_show'),
+    'cancelled',(select count(*) from appointments where created_at>=month_start and created_at<next_month_start and status='cancelled')),
+  'prev_month',jsonb_build_object(
+    'completed',(select count(*) from appointments where starts_at>=prev_start and starts_at<month_start and status='completed'),
+    'revenue',(select coalesce(sum(price),0) from appointments where starts_at>=prev_start and starts_at<month_start and status='completed')),
+  'customers',jsonb_build_object(
+    'total',(select count(*) from profiles where role='customer' and deleted_at is null),
+    'new_month',(select count(*) from profiles where role='customer' and deleted_at is null and created_at>=month_start and created_at<next_month_start),
+    'active_90d',(select count(distinct customer_id) from appointments where status in ('pending','confirmed','completed') and starts_at>=p_now-interval '90 days'),
+    'with_completed',(select count(distinct customer_id) from appointments where status='completed'),
+    'repeat',(select count(*) from (select customer_id from appointments where status='completed' group by customer_id having count(*)>=2) x)),
+  'daily',(select coalesce(jsonb_agg(jsonb_build_object('day',dd::text,'bookings',coalesce(b.n,0),'revenue',coalesce(b.rev,0)) order by dd),'[]'::jsonb)
+    from (select ((p_now at time zone tz)::date-i) dd from generate_series(0,13) i) days
+    left join lateral (select count(*) filter(where a.status<>'cancelled') n,
+      coalesce(sum(a.price) filter(where a.status='completed'),0) rev
+      from appointments a where (a.starts_at at time zone tz)::date=days.dd) b on true),
+  'staff',(select coalesce(jsonb_agg(jsonb_build_object('id',sp.user_id,'name',pr.full_name,'active',sp.active,
+      'completed',coalesce(m.completed,0),'revenue',coalesce(m.revenue,0),'no_shows',coalesce(m.no_shows,0)) order by coalesce(m.revenue,0) desc),'[]'::jsonb)
+    from staff_profiles sp join profiles pr on pr.id=sp.user_id
+    left join lateral (select count(*) filter(where status='completed') completed,
+      coalesce(sum(price) filter(where status='completed'),0) revenue,
+      count(*) filter(where status='no_show') no_shows from appointments a
+      where a.staff_id=sp.user_id and a.starts_at>=month_start and a.starts_at<=p_now) m on true)
+ );
+end $$;
+revoke all on function public.dashboard_metrics(timestamptz) from public,anon,authenticated;
+grant execute on function public.dashboard_metrics(timestamptz) to service_role;
+
+commit;
+ and v::int between 0 and 72) then raise exception 'invalid_setting'; end if;
+    if k in ('salon_name','salon_phone','salon_address') and length(v)>120 then raise exception 'invalid_setting'; end if;
+    if k='opening_hours' and length(v)>200 then raise exception 'invalid_setting'; end if;
+    insert into public.salon_settings(salon_id,key,value,updated_by)
+    values(v_salon,k,v,p_actor)
+    on conflict(salon_id,key) do update set value=excluded.value,updated_at=now(),updated_by=p_actor;
+  end loop;
+  insert into public.audit_logs(actor_id,salon_id,action,entity,meta)
+  values(p_actor,v_salon,'settings.update','settings',p_values);
+end $;
+revoke all on function public.save_settings(uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.save_settings(uuid,jsonb) to service_role;
 
 -- Dashboard bookings means appointments scheduled in the current Nairobi
 -- calendar month. Exclude future months and use one unambiguous date window.
