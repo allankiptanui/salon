@@ -62,8 +62,17 @@ export async function POST(req: Request) {
     return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
   }
   if (data !== true) {
-    // Return a retryable response if the payment reference has not been stored yet.
-    return Response.json({ error: 'payment_reference_not_found' }, { status: 503 });
+    // Daraja may deliver the callback before the STK response IDs are committed.
+    // Persist it and replay it from record_mpesa_stk_request once those IDs exist.
+    const { error: inboxError } = await admin().rpc('store_mpesa_callback_for_later', {
+      p_checkout_request_id: callback.CheckoutRequestID,
+      p_merchant_request_id: callback.MerchantRequestID,
+      p_payload: body
+    });
+    if (inboxError) {
+      console.error('mpesa_callback_inbox_failed', inboxError.message);
+      return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
+    }
   }
 
   return Response.json({ ResultCode: 0, ResultDesc: 'Accepted' });
