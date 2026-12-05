@@ -82,6 +82,8 @@ update public.appointments a set salon_id = (select id from public.salons where 
 update public.audit_logs set salon_id = (select id from public.salons where slug='lilland-salon');
 update public.notifications set salon_id = (select id from public.salons where slug='lilland-salon');
 update public.gallery_images set salon_id = (select id from public.salons where slug='lilland-salon');
+update public.audit_logs set salon_id = (select id from public.salons where slug='lilland-salon') where salon_id is null;
+update public.notifications set salon_id = (select id from public.salons where slug='lilland-salon') where salon_id is null;
 
 alter table public.salon_services alter column salon_id set not null;
 alter table public.staff_profiles alter column salon_id set not null;
@@ -90,6 +92,8 @@ alter table public.staff_hours alter column salon_id set not null;
 alter table public.appointments alter column salon_id set not null;
 alter table public.appointments alter column branch_id set not null;
 alter table public.gallery_images alter column salon_id set not null;
+alter table public.audit_logs alter column salon_id set not null;
+alter table public.notifications alter column salon_id set not null;
 
 alter table public.salon_services add constraint salon_services_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.salon_services add constraint salon_services_salon_id_id_uq unique(salon_id,id);
@@ -107,6 +111,8 @@ alter table public.staff_hours add constraint staff_hours_branch_fk foreign key(
 alter table public.appointments add constraint appointments_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.appointments add constraint appointments_branch_fk foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id);
 alter table public.gallery_images add constraint gallery_images_salon_fk foreign key(salon_id) references public.salons(id);
+alter table public.audit_logs add constraint audit_logs_salon_fk foreign key(salon_id) references public.salons(id);
+alter table public.notifications add constraint notifications_salon_fk foreign key(salon_id) references public.salons(id);
 
 create index salon_services_tenant_active on public.salon_services(salon_id,active) where deleted_at is null;
 create index staff_profiles_tenant_active on public.staff_profiles(salon_id,active);
@@ -136,6 +142,8 @@ begin
     new.salon_id:=coalesce(new.salon_id,v_salon);
     new.branch_id:=coalesce(new.branch_id,v_branch);
   elsif tg_table_name='gallery_images' then new.salon_id:=coalesce(new.salon_id,v_salon);
+  elsif tg_table_name='audit_logs' then new.salon_id:=coalesce(new.salon_id,v_salon);
+  elsif tg_table_name='notifications' then new.salon_id:=coalesce(new.salon_id,v_salon);
   end if;
   return new;
 end;
@@ -147,6 +155,8 @@ create trigger staff_services_default_context before insert on public.staff_serv
 create trigger staff_hours_default_context before insert on public.staff_hours for each row execute function public.apply_default_salon_context();
 create trigger appointments_default_context before insert on public.appointments for each row execute function public.apply_default_salon_context();
 create trigger gallery_images_default_context before insert on public.gallery_images for each row execute function public.apply_default_salon_context();
+create trigger audit_logs_default_context before insert on public.audit_logs for each row execute function public.apply_default_salon_context();
+create trigger notifications_default_context before insert on public.notifications for each row execute function public.apply_default_salon_context();
 
 -- A user can be a member of multiple salons; legacy profile.role remains the
 -- platform/legacy role until all authorization checks are migrated to memberships.
