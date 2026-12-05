@@ -71,7 +71,7 @@ create or replace function public.create_mpesa_payment_for_salon(
   p_phone text,
   p_deposit_percent integer,
   p_idempotency_key text
-) returns table(payment_id uuid,amount integer,status text)
+) returns table(payment_id uuid,amount integer,status text,is_new boolean)
 language plpgsql security definer set search_path=public as $fn$
 declare
   a public.appointments%rowtype;
@@ -93,7 +93,7 @@ begin
   where salon_id=p_salon and customer_id=p_actor and appointment_id=p_appointment
     and idempotency_key=p_idempotency_key;
   if found then
-    return query select existing.id,existing.amount,existing.status;
+    return query select existing.id,existing.amount,existing.status,false;
     return;
   end if;
 
@@ -110,6 +110,7 @@ begin
     p_salon,a.branch_id,a.id,p_actor,v_amount,p_phone,p_idempotency_key
   ) returning inserted.id,inserted.amount,inserted.status
     into payment_id,amount,status;
+  is_new := true;
   return next;
 end;
 $fn$;
