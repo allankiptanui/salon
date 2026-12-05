@@ -24,7 +24,7 @@ begin
   if p_role='customer' then
     delete from public.salon_memberships where salon_id=p_salon and user_id=p_user;
     insert into public.salon_customers(salon_id,customer_id) values(p_salon,p_user)
-    on conflict(salon_id,customer_id) do nothing;
+    on conflict(salon_id,customer_id) do update set active=true;
     update public.staff_profiles set active=false where salon_id=p_salon and user_id=p_user;
   else
     delete from public.salon_customers where salon_id=p_salon and customer_id=p_user;
