@@ -151,9 +151,9 @@ begin
   end if;
   if a.payment_status<>'deposit_paid' then raise exception 'deposit_required'; end if;
 
-  select coalesce(sum(amount),0)::integer into v_paid
-  from public.salon_payments
-  where salon_id=p_salon and appointment_id=p_appointment and status='succeeded';
+  select coalesce(sum(sp.amount),0)::integer into v_paid
+  from public.salon_payments sp
+  where sp.salon_id=p_salon and sp.appointment_id=p_appointment and sp.status='succeeded';
   v_due:=greatest(0,a.price-v_paid);
   if v_due<1 then raise exception 'already_paid'; end if;
 
@@ -200,9 +200,9 @@ begin
     refund_reference=trim(p_refund_reference),refunded_by=p_actor,refunded_at=now(),
     updated_at=now() where id=p.id;
 
-  select coalesce(sum(amount),0)::integer into v_paid
-  from public.salon_payments
-  where salon_id=p_salon and appointment_id=p.appointment_id and status='succeeded';
+  select coalesce(sum(sp.amount),0)::integer into v_paid
+  from public.salon_payments sp
+  where sp.salon_id=p_salon and sp.appointment_id=p.appointment_id and sp.status='succeeded';
   select exists(select 1 from public.salon_payments
     where salon_id=p_salon and appointment_id=p.appointment_id and status='refunded')
     into v_refunded;
