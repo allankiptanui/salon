@@ -1,26 +1,103 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
-import { type Role, isRole, homeFor } from '@/lib/permissions';
+import { type Role, homeFor } from '@/lib/permissions';
 
-export type Session = { userId: string; email: string | null; fullName: string | null; role: Role };
+export type Session = {
+  userId: string;
+  email: string | null;
+  fullName: string | null;
+  role: Role;
+  salonId: string;
+  branchId: string;
+};
 
-// Verified identity (signature-checked claims) + role from the database. Null if logged out/suspended.
+const membershipRole = (role: string): Role | null => {
+  if (role === 'owner' || role === 'admin') return 'admin';
+  if (role === 'manager' || role === 'staff') return role;
+  return null;
+};
+
+// Auth identity comes from verified Supabase claims. Operational authorization
+// comes from an active salon membership, never from a browser-supplied role.
 export async function getSession(): Promise<Session | null> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
   if (!userId) return null;
-  const { data: p } = await admin().from('profiles')
-    .select('role,email,full_name,suspended_at,deleted_at').eq('id', userId).maybeSingle();
-  if (!p || p.suspended_at || p.deleted_at || !isRole(p.role)) return null;
-  return { userId, email: p.email, fullName: p.full_name, role: p.role };
+
+  const db = admin();
+  const { data: profile } = await db.from('profiles')
+    .select('email,full_name,role,suspended_at,deleted_at')
+    .eq('id', userId).maybeSingle();
+  if (!profile || profile.suspended_at || profile.deleted_at) return null;
+
+  const cookieStore = await cookies();
+  const requestedSalonId = cookieStore.get('lilland_salon_id')?.value;
+  let salonId: string | null = null;
+  let role: Role | null = null;
+
+  const membershipsQuery = db.from('salon_memberships')
+    .select('salon_id,role,salons!inner(active)')
+    .eq('user_id', userId).eq('active', true);
+  const { data: memberships, error: membershipError } = requestedSalonId
+    ? await membershipsQuery.eq('salon_id', requestedSalonId)
+    : await membershipsQuery.order('created_at', { ascending: true }).limit(1);
+  if (membershipError) {
+    console.error('[session] membership lookup failed:', membershipError.message);
+    return null;
+  }
+  const membership = memberships?.[0] as { salon_id: string; role: string; salons?: { active?: boolean } } | undefined;
+  if (membership && membership.salons?.active !== false) {
+    salonId = membership.salon_id;
+    role = membershipRole(membership.role);
+  }
+
+  // Customers are associated with salons separately from staff/management roles.
+  if (!salonId && profile.role === 'customer') {
+    let customersQuery = db.from('salon_customers').select('salon_id,salons!inner(active)')
+      .eq('customer_id', userId);
+    if (requestedSalonId) customersQuery = customersQuery.eq('salon_id', requestedSalonId);
+    const { data: customers, error } = await customersQuery.order('created_at', { ascending: true }).limit(1);
+    if (error) {
+      console.error('[session] customer salon lookup failed:', error.message);
+      return null;
+    }
+    const customerSalon = customers?.[0] as { salon_id: string; salons?: { active?: boolean } } | undefined;
+    if (customerSalon && customerSalon.salons?.active !== false) {
+      salonId = customerSalon.salon_id;
+      role = 'customer';
+    }
+  }
+  if (!salonId || !role) return null;
+
+  let branchId: string | null = null;
+  if (role === 'staff') {
+    const { data: staff } = await db.from('staff_profiles')
+      .select('branch_id').eq('salon_id', salonId).eq('user_id', userId).maybeSingle();
+    branchId = staff?.branch_id ?? null;
+  }
+  if (!branchId) {
+    const { data: branch } = await db.from('salon_branches')
+      .select('id').eq('salon_id', salonId).eq('active', true).eq('is_primary', true).maybeSingle();
+    branchId = branch?.id ?? null;
+  }
+  if (!branchId) return null;
+
+  return {
+    userId,
+    email: profile.email,
+    fullName: profile.full_name,
+    role,
+    salonId,
+    branchId
+  };
 }
 
-// For pages: redirect to login, or to the user's own home if the role doesn't match.
 export async function requireRole(allowed: Role[]): Promise<Session> {
-  const s = await getSession();
-  if (!s) redirect('/login');
-  if (!allowed.includes(s.role)) redirect(homeFor(s.role));
-  return s;
+  const session = await getSession();
+  if (!session) redirect('/login');
+  if (!allowed.includes(session.role)) redirect(homeFor(session.role));
+  return session;
 }
