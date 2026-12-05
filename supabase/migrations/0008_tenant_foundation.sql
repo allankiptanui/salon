@@ -70,7 +70,8 @@ alter table public.notifications add column salon_id uuid;
 alter table public.gallery_images add column salon_id uuid;
 
 update public.salon_services set salon_id = (select id from public.salons where slug='lilland-salon');
-update public.staff_profiles set salon_id = (select id from public.salons where slug='lilland-salon');
+update public.staff_profiles set salon_id = (select id from public.salons where slug='lilland-salon'),
+  branch_id = (select id from public.salon_branches where salon_id=(select id from public.salons where slug='lilland-salon') and is_primary);
 update public.staff_services ss set salon_id = sp.salon_id
 from public.staff_profiles sp where sp.user_id = ss.staff_id;
 update public.staff_hours sh set salon_id = sp.salon_id,
@@ -94,6 +95,12 @@ alter table public.salon_services add constraint salon_services_salon_fk foreign
 alter table public.salon_services add constraint salon_services_salon_id_id_uq unique(salon_id,id);
 alter table public.staff_profiles add constraint staff_profiles_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.staff_profiles add constraint staff_profiles_salon_user_uq unique(salon_id,user_id);
+alter table public.staff_profiles add constraint staff_profiles_branch_fk foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id);
+alter table public.staff_services add constraint staff_services_staff_tenant_fk foreign key(salon_id,staff_id) references public.staff_profiles(salon_id,user_id);
+alter table public.staff_services add constraint staff_services_service_tenant_fk foreign key(salon_id,service_id) references public.salon_services(salon_id,id);
+alter table public.staff_hours add constraint staff_hours_staff_tenant_fk foreign key(salon_id,staff_id) references public.staff_profiles(salon_id,user_id);
+alter table public.appointments add constraint appointments_staff_tenant_fk foreign key(salon_id,staff_id) references public.staff_profiles(salon_id,user_id);
+alter table public.appointments add constraint appointments_service_tenant_fk foreign key(salon_id,service_id) references public.salon_services(salon_id,id);
 alter table public.staff_services add constraint staff_services_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.staff_hours add constraint staff_hours_salon_fk foreign key(salon_id) references public.salons(id);
 alter table public.staff_hours add constraint staff_hours_branch_fk foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id);
