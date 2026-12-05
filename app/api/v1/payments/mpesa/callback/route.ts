@@ -12,7 +12,7 @@ type StkCallback = {
 
 function validCallbackToken(received: string | null): boolean {
   const expected = process.env.MPESA_CALLBACK_TOKEN;
-  if (!expected || !received) return false;
+  if (!expected || expected.length < 32 || !received) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(received);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -23,6 +23,10 @@ function metadataValue(items: CallbackItem[], name: string): string | number | n
 }
 
 export async function POST(req: Request) {
+  const contentLength = Number(req.headers.get('content-length') || '0');
+  if (contentLength > 32_768) {
+    return Response.json({ error: 'payload_too_large' }, { status: 413 });
+  }
   const url = new URL(req.url);
   if (!validCallbackToken(url.searchParams.get('token'))) {
     return Response.json({ error: 'not_found' }, { status: 404 });
