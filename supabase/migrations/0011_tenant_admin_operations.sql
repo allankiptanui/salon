@@ -103,7 +103,7 @@ begin
   insert into public.notifications(user_id,salon_id,title,body)
   select x.user_id,p_salon,trim(p_title),nullif(trim(coalesce(p_body,'')),'')
   from (
-    select customer_id user_id from public.salon_customers where salon_id=p_salon and p_audience in ('customers','all')
+    select customer_id user_id from public.salon_customers where salon_id=p_salon and active and p_audience in ('customers','all')
     union
     select user_id from public.salon_memberships
       where salon_id=p_salon and active
