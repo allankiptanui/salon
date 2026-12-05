@@ -17,6 +17,10 @@ begin
   if v_old in ('owner','admin') and p_role not in ('admin') and
     (select count(*) from public.salon_memberships where salon_id=p_salon and role in ('owner','admin') and active and user_id<>p_user)<1
     then raise exception 'last_admin'; end if;
+  if v_old='staff' and p_role<>'staff' and exists(
+    select 1 from public.appointments where salon_id=p_salon and staff_id=p_user
+      and status in ('pending','confirmed') and starts_at>now()
+  ) then raise exception 'has_future_appointments'; end if;
   if p_role='customer' then
     delete from public.salon_memberships where salon_id=p_salon and user_id=p_user;
     insert into public.salon_customers(salon_id,customer_id) values(p_salon,p_user)
@@ -62,10 +66,18 @@ begin
   if not found then
     update public.salon_customers set active=p_active where salon_id=p_salon and customer_id=p_user;
     if not found then raise exception 'not_found'; end if;
+    if not p_active then
+      update public.appointments set status='cancelled',updated_at=now()
+      where salon_id=p_salon and customer_id=p_user and status in ('pending','confirmed') and starts_at>now();
+    end if;
     insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id)
     values(p_actor,p_salon,case when p_active then 'customer.restore' else 'customer.suspend' end,'customer',p_user::text);
     return;
   end if;
+  if not p_active and v_role='staff' and exists(
+    select 1 from public.appointments where salon_id=p_salon and staff_id=p_user
+      and status in ('pending','confirmed') and starts_at>now()
+  ) then raise exception 'has_future_appointments'; end if;
   if not p_active and v_role in ('owner','admin') and
     (select count(*) from public.salon_memberships where salon_id=p_salon and role in ('owner','admin') and active and user_id<>p_user)<1
     then raise exception 'last_admin'; end if;
