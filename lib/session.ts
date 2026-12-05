@@ -57,7 +57,7 @@ export async function getSession(): Promise<Session | null> {
   // Customers are associated with salons separately from staff/management roles.
   if (!salonId && profile.role === 'customer') {
     let customersQuery = db.from('salon_customers').select('salon_id,salons!inner(active)')
-      .eq('customer_id', userId);
+      .eq('customer_id', userId).eq('active', true);
     if (requestedSalonId) customersQuery = customersQuery.eq('salon_id', requestedSalonId);
     const { data: customers, error } = await customersQuery.order('created_at', { ascending: true }).limit(1);
     if (error) {
