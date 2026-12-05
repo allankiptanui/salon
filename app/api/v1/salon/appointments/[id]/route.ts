@@ -10,7 +10,7 @@ import { rateLimit } from '@/lib/rate-limit';
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
-  if (!rateLimit(`${s.userId}:status`, 30, 60_000)) return fail(429, 'rate_limited', 'Too many requests.');
+  if (!(await rateLimit(`${s.userId}:status`, 30, 60_000))) return fail(429, 'rate_limited', 'Too many requests.');
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) return fail(400, 'invalid', 'Bad id.');
   const body = statusBody.safeParse(await req.json().catch(() => null));
