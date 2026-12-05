@@ -147,7 +147,6 @@ export function CustomerDeposit({
       <button type="submit" className="btn mt-3 w-full" disabled={busy || status === 'pending' || status === 'initiating'}>
         {busy ? 'Sending prompt…' : status === 'pending' || status === 'initiating' ? 'Waiting for M-Pesa confirmation…' : 'Pay 30% deposit with M-Pesa'}
       </button>
-      {status === 'succeeded' && <p role="status" className="mt-2 text-sm text-ok">Deposit received{receipt ? ` · Receipt ${receipt}` : ''}.</p>}
       {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
     </form>
   );
