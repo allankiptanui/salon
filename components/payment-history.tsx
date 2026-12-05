@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { kes } from '@/lib/salon/format';
 
 type Payment = {
@@ -43,7 +43,7 @@ export function PaymentHistory({ appointmentId, canRefund = false }: { appointme
     if (next && payments.length === 0) await load();
   }
 
-  async function recordRefund(event: React.FormEvent<HTMLFormElement>) {
+  async function recordRefund(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!refundPaymentId) return;
     setLoading(true);
