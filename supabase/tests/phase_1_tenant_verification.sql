@@ -1,3 +1,5 @@
+begin;
+
 -- Phase 1 staging verification. Run AFTER migrations 0001–0011.
 -- Read-only assertions except the rate-limit smoke test, which is rolled back.
 do $verify$
@@ -65,3 +67,5 @@ $verify$;
 
 -- Keep the smoke-test counter out of the database after verification.
 delete from public.api_rate_limits where key_hash=md5('phase1-verification-' || txid_current()::text);
+
+commit;
