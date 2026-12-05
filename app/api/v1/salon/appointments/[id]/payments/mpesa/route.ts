@@ -48,6 +48,13 @@ export async function POST(
   }
 
   const db = admin();
+  const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
+    p_actor: session.userId, p_salon: session.salonId
+  });
+  if (expiryError) {
+    console.error('mpesa_hold_expiry_failed', expiryError.message);
+    return fail(500, 'payment_failed', 'Could not validate the booking hold. Please try again.');
+  }
   const { data, error } = await db.rpc('create_mpesa_payment_for_salon', {
     p_actor: session.userId,
     p_salon: session.salonId,
