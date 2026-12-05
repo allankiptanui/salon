@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     (data ?? []).map((a: any) => [a.id, local(a.starts_at), a.salon_services?.name, a.staff_profiles?.profiles?.full_name,
       a.customer?.full_name, a.customer?.phone ? `+${a.customer.phone}` : '', a.status, a.price, a.payment_status, local(a.created_at)])
   );
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'report.export', entity: 'appointments', meta: { ...q.data, rows: data?.length ?? 0 } });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'report.export', entity: 'appointments', meta: { ...q.data, rows: data?.length ?? 0 } });
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
