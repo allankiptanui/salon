@@ -24,7 +24,7 @@ export default async function RoleHome() {
     const nowIso = new Date().toISOString();
     const { data: next } = await db.from('appointments')
       .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))')
-      .eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
+      .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
     const a: any = next?.[0];
     return (
@@ -47,7 +47,7 @@ export default async function RoleHome() {
   }
 
   if (s.role === 'manager' || s.role === 'admin') {
-    const { data: raw, error } = await db.rpc('dashboard_metrics');
+    const { data: raw, error } = await db.rpc('dashboard_metrics_for_salon', { p_salon: s.salonId });
     if (error || !raw) return <p role="alert" className="card text-sm text-danger">Could not load the dashboard. Run migration 0005_manager.sql in Supabase.</p>;
     const m = raw as Metrics;
     const d = derive(m);
@@ -99,8 +99,8 @@ export default async function RoleHome() {
     const [d0, d1] = dayRange(today);
     const nowIso = new Date().toISOString();
     const [{ count: todayCount }, { count: toConfirm }, { data: monthDone }, { data: nextRows }] = await Promise.all([
-      db.from('appointments').select('id', { count: 'exact', head: true }).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', d0).lt('starts_at', d1),
-      db.from('appointments').select('id', { count: 'exact', head: true }).eq('staff_id', s.userId).eq('status', 'pending').gte('starts_at', nowIso),
+      db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', d0).lt('starts_at', d1),
+      db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'pending').gte('starts_at', nowIso),
       db.from('appointments').select('price').eq('staff_id', s.userId).eq('status', 'completed').gte('starts_at', monthStart(today)).limit(1000),
       db.from('appointments').select('id,starts_at,status,salon_services(name),profiles!customer_id(full_name)')
         .eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at').limit(1)
@@ -129,8 +129,8 @@ export default async function RoleHome() {
     );
   }
 
-  let q = db.from('appointments').select('id,starts_at,status,price,salon_services(name)').order('starts_at', { ascending: false }).limit(20);
-  if (!can(s.role, 'appointment:read_all')) q = q.eq('staff_id', s.userId);
+  let q = db.from('appointments').select('id,starts_at,status,price,salon_services(name)').eq('salon_id', s.salonId).order('starts_at', { ascending: false }).limit(20);
+  if (!can(s.role, 'appointment:read_all')) q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   const { data } = await q;
   return (
     <>
