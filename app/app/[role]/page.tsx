@@ -47,7 +47,7 @@ export default async function RoleHome() {
   }
 
   if (s.role === 'manager' || s.role === 'admin') {
-    const { data: raw, error } = await db.rpc('dashboard_metrics_for_salon', { p_salon: s.salonId });
+    const { data: raw, error } = await db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId });
     if (error || !raw) return <p role="alert" className="card text-sm text-danger">Could not load the dashboard. Run migration 0005_manager.sql in Supabase.</p>;
     const m = raw as Metrics;
     const d = derive(m);
