@@ -101,9 +101,9 @@ export default async function RoleHome() {
     const [{ count: todayCount }, { count: toConfirm }, { data: monthDone }, { data: nextRows }] = await Promise.all([
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', d0).lt('starts_at', d1),
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'pending').gte('starts_at', nowIso),
-      db.from('appointments').select('price').eq('staff_id', s.userId).eq('status', 'completed').gte('starts_at', monthStart(today)).limit(1000),
+      db.from('appointments').select('price').eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'completed').gte('starts_at', monthStart(today)).limit(1000),
       db.from('appointments').select('id,starts_at,status,salon_services(name),profiles!customer_id(full_name)')
-        .eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at').limit(1)
+        .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at').limit(1)
     ]);
     const done = monthDone ?? [];
     const earned = done.reduce((t: number, r: any) => t + r.price, 0);
