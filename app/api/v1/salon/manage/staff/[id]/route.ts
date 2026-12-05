@@ -11,8 +11,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!z.string().uuid().safeParse(id).success) return fail(400, 'invalid', 'Bad id.');
   const b = staffBody.safeParse(await req.json().catch(() => null));
   if (!b.success) return fail(400, 'invalid_hours', 'Working hours are invalid (end must be after start).');
-  const { error } = await admin().rpc('manage_staff', {
-    p_actor: g.s.userId, p_staff: id, p_active: b.data.active, p_services: b.data.serviceIds, p_hours: b.data.hours
+  const { error } = await admin().rpc('manage_staff_for_salon', {
+    p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: id, p_active: b.data.active, p_services: b.data.serviceIds, p_hours: b.data.hours
   });
   if (error) return dbFail(error);
   return ok({ id });
