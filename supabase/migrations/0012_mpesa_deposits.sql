@@ -80,7 +80,9 @@ declare
 begin
   if p_deposit_percent not between 1 and 100 then raise exception 'invalid_deposit_percent'; end if;
   if length(coalesce(p_idempotency_key,'')) not between 8 and 100 then raise exception 'invalid_idempotency_key'; end if;
-  if p_phone is null or p_phone !~ '^254[17][0-9]{8} from public.appointments
+  if p_phone is null or char_length(p_phone) <> 12 or p_phone !~ '^254[17][0-9]{8}' then raise exception 'invalid_phone'; end if;
+
+  select * into a from public.appointments
   where id=p_appointment and salon_id=p_salon and customer_id=p_actor
   for update;
   if not found then raise exception 'not_found'; end if;
