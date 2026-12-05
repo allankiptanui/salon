@@ -44,7 +44,7 @@ language plpgsql security definer set search_path=public as $fn$
 declare v_svc public.salon_services%rowtype; v_id uuid;
 begin
   if not exists(select 1 from public.salon_customers
-    where salon_id=p_salon and customer_id=p_customer) then raise exception 'forbidden'; end if;
+    where salon_id=p_salon and customer_id=p_customer and active) then raise exception 'forbidden'; end if;
   if p_key is not null then
     select id into v_id from public.appointments
     where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
