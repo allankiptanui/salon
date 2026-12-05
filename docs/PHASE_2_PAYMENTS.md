@@ -32,7 +32,7 @@ The second script checks payment tables, RLS, browser-role grants and service-ro
 ## Customer payment flow
 
 1. Customer selects a service, stylist, date and time.
-2. The booking is created as pending and appears in My appointments.
+2. The booking is created as pending, holds the selected slot for ten minutes, and appears in My appointments.
 3. The customer enters a Kenyan mobile number and requests the 30% deposit.
 4. The server calculates the amount from the persisted appointment price. The browser cannot submit an amount, customer ID or salon ID.
 5. Daraja sends an STK prompt to the phone.
@@ -41,7 +41,7 @@ The second script checks payment tables, RLS, browser-role grants and service-ro
 8. A valid successful callback marks the ledger payment succeeded, updates the appointment to \`deposit_paid\` and confirms a pending appointment.
 9. The customer sees the payment state update in My appointments. The remaining balance is payable at the salon.
 
-The customer payment screen polls the tenant-scoped payment-history endpoint while a payment is pending. The callback remains the authoritative source for a successful receipt.
+The customer payment screen polls the tenant-scoped payment-history endpoint while a payment is pending. An unpaid hold expires on the next availability, booking or payment request after ten minutes, provided there is no active STK attempt. The callback remains the authoritative source for a successful receipt.
 
 ## API
 
@@ -126,12 +126,14 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 13. Record a refund only after a real external refund has been completed; confirm the audit entry and appointment payment status are recalculated.
 14. Confirm existing appointments and their historical payment statuses remain unchanged after migration.
 15. Run \`npm run typecheck\`, \`npm run lint\`, \`npm run test\` and \`npm run build\`.
-16. Complete a real operator walkthrough in the deployed sandbox environment before enabling payments in production.
+16. Confirm an unpaid booking hold is released after ten minutes on the next availability request, and that an active STK attempt is not released prematurely.
+17. Complete a real operator walkthrough in the deployed sandbox environment before enabling payments in production.
 
 ## Not included / release blockers
 
 - Automated Safaricom reversal initiation. Refund recording is deliberately separate from the external refund operation.
-- Automated transaction-status polling/reconciliation with Safaricom for callbacks that never arrive. Those cases require an operator exception process before production launch.
+- Automated transaction-status polling/reconciliation with Safaricom for callbacks that never arrive. An STK attempt whose callback never arrives remains protected from hold expiry and requires an operator exception process before production launch.
+- Hold cleanup is request-driven rather than scheduled; stale holds are released on the next availability, booking or payment request, not by a background worker.
 - Production Daraja credentials, Safaricom approval/certification and settlement verification.
 - Email, SMS and WhatsApp delivery (Phase 3).
 - The migrations have not been applied or verified against the user's Supabase staging database by this repository change. A successful Vercel build alone does not prove database readiness.
