@@ -41,7 +41,7 @@ export async function POST(
     return fail(400, 'invalid_phone', 'Use a valid Safaricom number, for example 07XXXXXXXX or 2547XXXXXXXX.');
   }
 
-  const percent = Number.parseInt(process.env.MPESA_DEPOSIT_PERCENT || '30', 10);
+  const percent = Number(process.env.MPESA_DEPOSIT_PERCENT || '30');
   if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
     console.error('MPESA_DEPOSIT_PERCENT must be an integer from 1 to 100.');
     return fail(503, 'payments_unavailable', 'Payments are not configured correctly.');
