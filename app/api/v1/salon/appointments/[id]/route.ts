@@ -16,7 +16,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const body = statusBody.safeParse(await req.json().catch(() => null));
   if (!body.success) return fail(400, 'invalid', 'Invalid status.');
 
-  const { error } = await admin().rpc('set_appointment_status', { p_actor: s.userId, p_id: id, p_status: body.data.status });
+  const { error } = await admin().rpc('set_appointment_status_for_salon', { p_actor: s.userId, p_salon: s.salonId, p_id: id, p_status: body.data.status });
   if (error) return dbFail(error);
   return ok({ id, status: body.data.status });
 }
