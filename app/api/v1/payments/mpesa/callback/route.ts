@@ -73,6 +73,16 @@ export async function POST(req: Request) {
       console.error('mpesa_callback_inbox_failed', inboxError.message);
       return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
     }
+    // Retry immediately as well: this closes the race where STK IDs are saved
+    // after the first processing attempt but before the inbox insert completes.
+    const { error: replayError } = await admin().rpc('replay_pending_mpesa_callback', {
+      p_checkout_request_id: callback.CheckoutRequestID,
+      p_merchant_request_id: callback.MerchantRequestID
+    });
+    if (replayError) {
+      console.error('mpesa_callback_replay_failed', replayError.message);
+      return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
+    }
   }
 
   return Response.json({ ResultCode: 0, ResultDesc: 'Accepted' });
