@@ -31,16 +31,16 @@ export async function POST(req: Request) {
   const entityId = target === 'gallery' ? null : String(id);
   let previous: string | null = null;
   if (target === 'service') {
-    const { data } = await db.from('salon_services').select('image_path').eq('id', entityId).is('deleted_at', null).maybeSingle();
+    const { data } = await db.from('salon_services').select('image_path').eq('id', entityId).eq('salon_id', g.s.salonId).is('deleted_at', null).maybeSingle();
     if (!data) return fail(404, 'not_found', 'Service not found.');
     previous = data.image_path;
   } else if (target === 'staff') {
-    const { data } = await db.from('staff_profiles').select('photo_path').eq('user_id', entityId).maybeSingle();
+    const { data } = await db.from('staff_profiles').select('photo_path').eq('user_id', entityId).eq('salon_id', g.s.salonId).maybeSingle();
     if (!data) return fail(404, 'not_found', 'Stylist not found.');
     previous = data.photo_path;
   }
 
-  const path = newPath(target, entityId, kind.ext, crypto.randomUUID());
+  const path = `${g.s.salonId}/${newPath(target, entityId, kind.ext, crypto.randomUUID())}`;
   const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: kind.mime, cacheControl: '31536000', upsert: false });
   if (up.error) {
     console.error('upload_error', up.error.message);
@@ -50,18 +50,18 @@ export async function POST(req: Request) {
   let dbError: { message?: string } | null = null;
   if (target === 'gallery') {
     const alt = String(form?.get('alt') ?? '').trim().slice(0, 160);
-    const { data: last } = await db.from('gallery_images').select('sort_order').order('sort_order', { ascending: false }).limit(1).maybeSingle();
-    ({ error: dbError } = await db.from('gallery_images').insert({ path, alt, sort_order: (last?.sort_order ?? 0) + 1, created_by: g.s.userId }));
+    const { data: last } = await db.from('gallery_images').select('sort_order').eq('salon_id', g.s.salonId).order('sort_order', { ascending: false }).limit(1).maybeSingle();
+    ({ error: dbError } = await db.from('gallery_images').insert({ salon_id: g.s.salonId, path, alt, sort_order: (last?.sort_order ?? 0) + 1, created_by: g.s.userId }));
   } else if (target === 'service') {
-    ({ error: dbError } = await db.from('salon_services').update({ image_path: path }).eq('id', entityId));
+    ({ error: dbError } = await db.from('salon_services').update({ image_path: path }).eq('id', entityId).eq('salon_id', g.s.salonId));
   } else {
-    ({ error: dbError } = await db.from('staff_profiles').update({ photo_path: path }).eq('user_id', entityId));
+    ({ error: dbError } = await db.from('staff_profiles').update({ photo_path: path }).eq('user_id', entityId).eq('salon_id', g.s.salonId));
   }
   if (dbError) {
     await db.storage.from(BUCKET).remove([path]);   // don't leave an orphan file behind
     return fail(500, 'server_error', 'Could not save the image.');
   }
   if (previous) await db.storage.from(BUCKET).remove([previous]);   // best effort: replaced photo is deleted
-  await db.from('audit_logs').insert({ actor_id: g.s.userId, action: `media.${target}.upload`, entity: target, entity_id: entityId, meta: { path } });
+  await db.from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: `media.${target}.upload`, entity: target, entity_id: entityId, meta: { path } });
   return ok({ path }, 201);
 }
