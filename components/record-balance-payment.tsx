@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { kes } from '@/lib/salon/format';
 
@@ -12,7 +12,7 @@ export function RecordBalancePayment({ appointmentId }: { appointmentId: string 
   const [message, setMessage] = useState('');
   const key = useRef('');
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMessage('');
