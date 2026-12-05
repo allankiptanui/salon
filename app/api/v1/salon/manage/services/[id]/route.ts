@@ -29,6 +29,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
   const { error } = await admin().from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id).eq('salon_id', g.s.salonId);
   if (error) return fail(500, 'server_error', 'Could not delete.');
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.delete', entity: 'service', entity_id: id });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'service.delete', entity: 'service', entity_id: id });
   return ok({ id });
 }
