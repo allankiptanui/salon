@@ -62,11 +62,11 @@ begin
   v_result_desc:=v_callback->>'ResultDesc';
   v_items:=coalesce(v_callback #> '{CallbackMetadata,Item}','[]'::jsonb);
 
-  select value into v_amount from jsonb_array_elements(v_items) x
+  select nullif(x->>'Value','')::numeric into v_amount from jsonb_array_elements(v_items) x
     where x->>'Name'='Amount' limit 1;
-  select value::text into v_receipt from jsonb_array_elements(v_items) x
+  select x->>'Value' into v_receipt from jsonb_array_elements(v_items) x
     where x->>'Name'='MpesaReceiptNumber' limit 1;
-  select value::text into v_phone from jsonb_array_elements(v_items) x
+  select x->>'Value' into v_phone from jsonb_array_elements(v_items) x
     where x->>'Name'='PhoneNumber' limit 1;
 
   v_ok:=public.process_mpesa_callback(
@@ -149,7 +149,7 @@ begin
     return query select v_existing.id,v_existing.amount,v_existing.status;
     return;
   end if;
-  if a.payment_status not in ('deposit_paid','unpaid') then raise exception 'appointment_not_payable'; end if;
+  if a.payment_status<>'deposit_paid' then raise exception 'deposit_required'; end if;
 
   select coalesce(sum(amount),0)::integer into v_paid
   from public.salon_payments
@@ -157,14 +157,14 @@ begin
   v_due:=greatest(0,a.price-v_paid);
   if v_due<1 then raise exception 'already_paid'; end if;
 
-  insert into public.salon_payments(
+  insert into public.salon_payments as inserted(
     salon_id,branch_id,appointment_id,customer_id,provider,currency,amount,
     phone_number,status,idempotency_key,mpesa_receipt_number,completed_at
   ) values (
     p_salon,a.branch_id,a.id,a.customer_id,p_method,'KES',v_due,
     null,'succeeded',p_idempotency_key,
     case when p_method='mpesa' then trim(p_reference) else null end,now()
-  ) returning id,amount,salon_payments.status
+  ) returning inserted.id,inserted.amount,inserted.status
     into payment_id,amount,status;
 
   update public.appointments set payment_status='paid',updated_at=now()
