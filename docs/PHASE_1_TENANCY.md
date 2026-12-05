@@ -1,57 +1,99 @@
-# Phase 1 — Foundation hardening and tenant schema
+# Phase 1 — Tenant authorization and production foundation
 
-## Status
+## Scope and current status
 
-This branch contains an additive database migration and a server-only boundary hardening change. It is a **schema foundation**, not a completed multi-tenant launch.
+Phase 1 is being implemented on `phase-1-foundation-hardening`; `main` remains unchanged. The branch is **not production-ready until the SQL migrations are applied and verified in staging and the CI checks pass**.
 
-## Included
+The implementation now includes:
+- Tenant/branch schema and legacy-data backfill.
+- Membership-derived server sessions (salon role, salon ID and branch ID).
+- Salon-scoped booking, status, staff, settings, dashboard and broadcast RPCs.
+- Explicit tenant filters on the customer/staff/manager/admin pages and API reads/writes.
+- Salon-scoped customer and staff administration; account-wide Supabase bans are no longer used by the salon-local admin screen.
+- Tenant-aware RLS read policies as defense in depth.
+- Shared PostgreSQL-backed rate limiting for Vercel instances.
+- SQL staging verification script.
 
-- Adds `salons`, `salon_branches`, `salon_memberships`, and `salon_customers`.
-- Creates the initial Lilland Salon tenant and its primary `MAIN` branch.
-- Backfills current services, staff, staff-service links, staff hours, appointments, settings, gallery media, notifications, audit logs, staff memberships and customer associations into that tenant.
-- Adds `salon_id` and relevant `branch_id` ownership columns, indexes, and composite foreign keys to prevent cross-salon staff/service references.
-- Makes salon settings tenant-keyed.
-- Adds a server-side membership predicate function.
-- Adds compatibility triggers so legacy server writes are assigned to the initial salon while API migration is in progress.
-- Reworks booking idempotency to handle same-key concurrent retries without leaking a unique-key error.
-- Corrects the dashboard booking metric to count appointments scheduled in the current Nairobi calendar month.
-- Marks the Supabase service-role client module as server-only.
+## Database migration order
 
-## Important rollout restriction
+Apply these migrations in order after 0001–0007:
 
-Do not onboard another salon or create operational data for another tenant yet. Existing API routes still contain legacy global role checks and unscoped service-role queries. The compatibility triggers intentionally route legacy writes to the initial Lilland tenant. They are a transition mechanism, not a multi-tenant routing strategy.
+1. `0008_tenant_foundation.sql` — creates salons, branches, memberships and customer associations; creates the Lilland/Main Branch tenant; backfills current rows; adds tenant/branch columns, indexes, composite foreign keys, compatibility triggers, membership predicate and new-signup association.
+2. `0009_distributed_rate_limits.sql` — creates an atomic PostgreSQL fixed-window limiter and cleanup function. If pg_cron is enabled, it schedules daily cleanup.
+3. `0010_tenant_scoped_rpcs.sql` — adds tenant-aware RLS policies and salon-scoped booking, slot, status, staff, settings and dashboard RPCs.
+4. `0011_tenant_admin_operations.sql` — adds salon-local role changes, membership/customer suspension and broadcasts.
 
-Before enabling a second tenant, all relevant API handlers, RPCs, reports, exports, media operations, settings, notifications, and dashboard metrics must:
-1. Resolve the target salon from a trusted server-side context.
-2. Verify the authenticated user's active salon membership and required membership role.
-3. Apply `salon_id` filters to every service-role read, update and delete.
-4. Verify branch membership/assignment where a branch is relevant.
-5. Avoid accepting a tenant ID as authorization merely because it was supplied by the browser.
-6. Add tenant-isolation and cross-tenant IDOR tests.
+Do not apply these migrations piecemeal or out of order. Take a verified backup first and apply to a staging Supabase project before production.
 
-The legacy `profiles.role` field remains in place for compatibility. Membership roles must become the authorization source before SaaS onboarding. Do not assume the current app is already tenant-isolated because the new tables have RLS enabled: the service-role client bypasses RLS.
+## Application changes
 
-## Apply migration
+### Identity and authorization
 
-1. Take a verified Supabase backup or snapshot.
-2. Confirm the production migration state and that migrations 0001–0007 have been applied.
-3. Review `supabase/migrations/0008_tenant_foundation.sql` in a non-production environment first.
-4. Apply the migration once through the project's normal Supabase migration process / SQL Editor.
-5. Verify that the Lilland salon and MAIN branch exist, all existing tenant-owned records have a non-null `salon_id`, and all existing appointments have a valid `branch_id`.
-6. Run the complete application and database test suite before production rollout.
+- `lib/session.ts` verifies Supabase claims, rejects globally suspended/deleted profiles, and derives the effective role from the active salon membership or active customer association.
+- Salon selection is resolved from the `lilland_salon_id` cookie only after validating membership/customer association. Without that cookie, the first active association is used.
+- Membership role `owner` maps to the existing application role `admin`; legacy `profiles.role` is retained for compatibility, not used as the operational authority when a membership exists.
+- `lib/supabase/admin.ts` is server-only. Service-role calls bypass RLS, so every route/page query still has to apply explicit tenant scope.
 
-The migration is wrapped in a transaction. Do not manually apply only selected statements.
+### Tenant-scoped paths
 
-## Phase 1 remaining work
+The branch migrates the core booking, slots, services, staff management, media, notifications, reports, exports, settings, audit, dashboard, customer and user-management paths to use the active salon ID. Staff appointment views additionally scope by the staff member's assigned branch. Managers can see the active salon's appointments; branch-specific reporting currently uses the active branch.
 
-- Migrate every service-role API/RPC path to explicit tenant membership and branch scoping.
-- Resolve the one-staff-profile-per-user legacy key design before allowing the same staff identity to work across multiple salons.
-- Make profile role changes and salon membership changes atomic and audited.
-- Replace process-local rate limiting with a distributed store before relying on limits across Vercel instances.
-- Add SQL integration tests for migration/backfill, same-key booking concurrency, tenant constraints and RLS/service-role boundaries.
-- Add CI and browser-level tests, then run typecheck, lint, unit tests and production build.
-- Review the dashboard metric definition with the product owner if "monthly bookings" should mean created during the month rather than scheduled during the month.
+### Distributed rate limiting
 
-## Acceptance gate
+`lib/rate-limit.ts` calls `public.consume_rate_limit`, which uses a database upsert and is shared across Vercel instances. It fails closed if the RPC is unavailable. Apply migration 0009 before deploying this code; otherwise protected API requests will be rate-limited by the unavailable-store path.
 
-Phase 1 is complete only when migration execution is verified, every service-role route is tenant-scoped, authorization is membership-based, cross-tenant tests pass, distributed rate limiting is in place, and CI is green. Until then, operate as the existing single salon only.
+The limiter uses fixed windows (not a sliding window). It is appropriate for the current request volume, but it adds a database round trip to guarded requests. Monitor its latency and database load before increasing traffic.
+
+## Important limitations before SaaS onboarding
+
+- The existing `staff_profiles.user_id` primary key still models one staff profile per auth user. A person cannot yet be a stylist in multiple salons. This needs a future membership/assignment refactor before that use case is enabled.
+- The public marketing site currently resolves the fixed `lilland-salon` slug. Custom domains, subdomain routing and tenant-specific public site resolution are not implemented.
+- The compatibility triggers in migration 0008 assign legacy inserts without an explicit `salon_id` to the initial Lilland tenant. All newly added code should pass the tenant explicitly. Do not create a second tenant until all legacy RPCs and any remaining server actions have been retired or tenant-scoped.
+- Branch selection is not exposed as a customer/staff UI workflow yet; the current session defaults to the primary branch (or the staff member's assigned branch).
+- PostgreSQL-backed rate limiting needs monitoring and scheduled cleanup. Confirm pg_cron scheduling on the target Supabase project or run `cleanup_api_rate_limits()` from a scheduled job.
+- The SQL verification script does not replace concurrency/load tests or a full manual RLS review.
+
+## Staging verification
+
+After applying 0008–0011 in a disposable/staging Supabase project, run:
+
+`supabase/tests/phase_1_tenant_verification.sql`
+
+It asserts the default tenant and branch exist, checks tenant ownership/backfill completeness, checks key RPCs and RLS flags, and performs a small atomic rate-limit smoke test.
+
+Then verify manually:
+1. Sign in as a customer and confirm the active salon association is present.
+2. Create a customer booking and verify it contains the correct salon and branch IDs.
+3. Retry a booking with the same idempotency key and confirm the same appointment ID is returned.
+4. Attempt to read/update another salon's service, appointment, media item and settings key using a valid UUID; expect no row / forbidden.
+5. Confirm staff can see only their assigned salon/branch appointments.
+6. Confirm a manager cannot change another salon's membership or broadcast to another salon.
+7. Confirm customer/staff suspension is salon-local and future staff bookings prevent staff deactivation.
+8. Confirm repeated requests from two separate app instances share one rate-limit counter.
+9. Run the test suite and production build.
+
+## Local validation commands
+
+From the repository root, after resolving any Windows file-lock issue with `node_modules`:
+
+```powershell
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Do not delete or regenerate `package-lock.json` to work around an `EPERM` error. Close Node/Next processes and retry dependency installation.
+
+## Phase 1 acceptance gate
+
+Phase 1 may be marked complete only when:
+- Migrations 0008–0011 have been successfully applied and verified in staging.
+- All API routes and server-rendered portal queries are tenant-scoped.
+- Membership authorization and salon-local administration are verified with positive and negative tests.
+- Shared rate limiting is operational and monitored.
+- Unit tests, SQL verification, typecheck, lint and production build pass.
+- The draft pull request has been reviewed and merged deliberately.
+
+Until then, continue operating only the existing Lilland salon. Do not onboard another salon or deploy to production based solely on the schema changes.
