@@ -1,0 +1,113 @@
+'use client';
+
+import { useState } from 'react';
+import { kes } from '@/lib/salon/format';
+
+type Payment = {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  mpesa_receipt_number: string | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
+export function PaymentHistory({ appointmentId, canRefund = false }: { appointmentId: string; canRefund?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [reason, setReason] = useState('');
+  const [refundReference, setRefundReference] = useState('');
+  const [refundPaymentId, setRefundPaymentId] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function load() {
+    setLoading(true);
+    try {
+      const response = await fetch(`/api/v1/salon/appointments/${appointmentId}/payments/mpesa`, { cache: 'no-store' });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error?.message ?? 'Could not load payment history.');
+      setPayments(Array.isArray(body.data) ? body.data : []);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not load payment history.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    setMessage('');
+    if (next && payments.length === 0) await load();
+  }
+
+  async function recordRefund(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!refundPaymentId) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch(`/api/v1/salon/payments/${refundPaymentId}/refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason, refundReference })
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error?.message ?? 'Could not record refund.');
+      setMessage('Refund recorded in the payment ledger.');
+      setReason('');
+      setRefundReference('');
+      setRefundPaymentId('');
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not record refund.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <button type="button" className="btn-ghost text-sm" onClick={toggle} aria-expanded={open}>
+        {open ? 'Hide payment history' : 'View payment history'}
+      </button>
+      {open && (
+        <div className="mt-2 rounded-xl border border-line p-3">
+          {loading && <p className="text-sm text-muted">Loading…</p>}
+          {!loading && payments.length === 0 && <p className="text-sm text-muted">No payment attempts recorded.</p>}
+          <ul className="space-y-2">
+            {payments.map((payment) => (
+              <li key={payment.id} className="rounded-lg bg-champagne/40 p-3 text-sm">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-medium">{kes(payment.amount)} · {payment.currency}</span>
+                  <span className="capitalize">{payment.status}</span>
+                </div>
+                {payment.mpesa_receipt_number && <p className="mt-1 text-xs text-muted">Receipt: {payment.mpesa_receipt_number}</p>}
+                <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
+                {canRefund && payment.status === 'succeeded' && (
+                  <button type="button" className="mt-2 text-xs font-medium text-danger underline" onClick={() => setRefundPaymentId(payment.id)}>
+                    Record completed refund
+                  </button>
+                )}
+                {refundPaymentId === payment.id && (
+                  <form onSubmit={recordRefund} className="mt-3 space-y-2 border-t border-line pt-3">
+                    <p className="text-xs text-muted">First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.</p>
+                    <input className="field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Refund reason" minLength={5} maxLength={500} required />
+                    <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required />
+                    <div className="flex gap-2">
+                      <button className="btn" type="submit" disabled={loading}>Record refund</button>
+                      <button className="btn-ghost" type="button" onClick={() => setRefundPaymentId('')}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
