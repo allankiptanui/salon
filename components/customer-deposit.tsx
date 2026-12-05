@@ -105,14 +105,13 @@ export function CustomerDeposit({
         ? 'A payment is already being processed. Check your phone and wait for confirmation.'
         : 'M-Pesa prompt sent. Check your phone and enter your PIN to approve the deposit.');
     } catch {
-      setMessage('Network error. Check your connection before trying again.');
-      key.current = '';
+      setMessage('Network error. Retry using the same request so an already-sent STK prompt is not duplicated.');
     } finally {
       setBusy(false);
     }
   }
 
-  if (paymentStatus === 'deposit_paid') {
+  if (paymentStatus === 'deposit_paid' || status === 'succeeded') {
     return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Deposit received. The remaining balance of {kes(Math.max(0, price - Math.ceil(price * 0.3)))} is payable at the salon.</p>;
   }
   if (paymentStatus === 'paid') {
