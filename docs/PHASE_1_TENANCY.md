@@ -57,7 +57,7 @@ The limiter uses fixed windows (not a sliding window). It is appropriate for the
 
 After applying 0008–0011 in a disposable/staging Supabase project, run:
 
-`supabase/tests/phase_1_tenant_verification.sql`
+`supabase/verification/phase_1_tenant_verification.sql`
 
 It asserts the default tenant and branch exist, checks tenant ownership/backfill completeness, checks key RPCs and RLS flags, and performs a small atomic rate-limit smoke test.
 
