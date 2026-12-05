@@ -3,6 +3,22 @@
 -- verify the actor's membership/relationship inside the database.
 begin;
 
+-- The membership/relationship tables are intentionally self-readable so the
+-- policies above can evaluate their EXISTS predicates for authenticated users.
+grant select on public.salons,public.salon_branches,public.salon_memberships,public.salon_customers to authenticated;
+create policy "read salons I belong to" on public.salons for select to authenticated using (
+  exists(select 1 from public.salon_memberships m where m.salon_id=salons.id and m.user_id=auth.uid() and m.active)
+  or exists(select 1 from public.salon_customers c where c.salon_id=salons.id and c.customer_id=auth.uid() and c.active)
+);
+create policy "read branches in my salons" on public.salon_branches for select to authenticated using (
+  exists(select 1 from public.salon_memberships m where m.salon_id=salon_branches.salon_id and m.user_id=auth.uid() and m.active)
+  or exists(select 1 from public.salon_customers c where c.salon_id=salon_branches.salon_id and c.customer_id=auth.uid() and c.active)
+);
+create policy "read own salon memberships" on public.salon_memberships for select to authenticated
+using (user_id=auth.uid());
+create policy "read own salon customer links" on public.salon_customers for select to authenticated
+using (customer_id=auth.uid());
+
 -- Defense-in-depth policies for direct authenticated Supabase access.
 -- Server routes still use service_role and must enforce their own explicit scope.
 drop policy if exists "read active services" on public.salon_services;
