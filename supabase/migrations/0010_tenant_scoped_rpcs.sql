@@ -3,6 +3,48 @@
 -- verify the actor's membership/relationship inside the database.
 begin;
 
+-- Defense-in-depth policies for direct authenticated Supabase access.
+-- Server routes still use service_role and must enforce their own explicit scope.
+drop policy if exists "read active services" on public.salon_services;
+drop policy if exists "read own appointments" on public.appointments;
+drop policy if exists "read own notifications" on public.notifications;
+
+create policy "active salon relationships read services" on public.salon_services
+for select to authenticated using (
+  active and deleted_at is null and (
+    exists(select 1 from public.salon_memberships m where m.salon_id=salon_services.salon_id and m.user_id=auth.uid() and m.active)
+    or exists(select 1 from public.salon_customers c where c.salon_id=salon_services.salon_id and c.customer_id=auth.uid() and c.active)
+  )
+);
+create policy "salon relationship reads staff profiles" on public.staff_profiles
+for select to authenticated using (
+  exists(select 1 from public.salon_memberships m where m.salon_id=staff_profiles.salon_id and m.user_id=auth.uid() and m.active)
+  or exists(select 1 from public.salon_customers c where c.salon_id=staff_profiles.salon_id and c.customer_id=auth.uid() and c.active)
+);
+create policy "salon relationship reads staff services" on public.staff_services
+for select to authenticated using (
+  exists(select 1 from public.salon_memberships m where m.salon_id=staff_services.salon_id and m.user_id=auth.uid() and m.active)
+  or exists(select 1 from public.salon_customers c where c.salon_id=staff_services.salon_id and c.customer_id=auth.uid() and c.active)
+);
+create policy "salon relationship reads staff hours" on public.staff_hours
+for select to authenticated using (
+  exists(select 1 from public.salon_memberships m where m.salon_id=staff_hours.salon_id and m.user_id=auth.uid() and m.active)
+  or exists(select 1 from public.salon_customers c where c.salon_id=staff_hours.salon_id and c.customer_id=auth.uid() and c.active)
+);
+create policy "read appointments in own salon relationship" on public.appointments
+for select to authenticated using (
+  (customer_id=auth.uid() and exists(select 1 from public.salon_customers c where c.salon_id=appointments.salon_id and c.customer_id=auth.uid() and c.active))
+  or (staff_id=auth.uid() and exists(select 1 from public.salon_memberships m where m.salon_id=appointments.salon_id and m.user_id=auth.uid() and m.active))
+  or exists(select 1 from public.salon_memberships m where m.salon_id=appointments.salon_id and m.user_id=auth.uid() and m.active and m.role in ('owner','admin','manager'))
+);
+create policy "read own notifications in active salon" on public.notifications
+for select to authenticated using (
+  user_id=auth.uid() and (
+    exists(select 1 from public.salon_memberships m where m.salon_id=notifications.salon_id and m.user_id=auth.uid() and m.active)
+    or exists(select 1 from public.salon_customers c where c.salon_id=notifications.salon_id and c.customer_id=auth.uid() and c.active)
+  )
+);
+
 create or replace function public.setting_int_for_salon(p_salon uuid,p_key text,p_default int)
 returns int language sql stable security definer set search_path=public as $fn$
   select coalesce((select value::int from public.salon_settings
