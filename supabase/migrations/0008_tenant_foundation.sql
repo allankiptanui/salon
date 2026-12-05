@@ -128,6 +128,9 @@ alter table public.appointments add constraint appointments_service_tenant_fk fo
 insert into public.salon_customers(salon_id,customer_id)
 select (select id from public.salons where slug='lilland-salon'), id
 from public.profiles where role='customer'
+union
+select (select id from public.salons where slug='lilland-salon'), customer_id
+from public.appointments
 on conflict do nothing;
 
 alter table public.appointments add constraint appointments_customer_tenant_fk foreign key(salon_id,customer_id) references public.salon_customers(salon_id,customer_id);
