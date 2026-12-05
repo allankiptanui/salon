@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getSession } from '@/lib/session';
+import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { can } from '@/lib/permissions';
 import { fmtDateTime, nairobiToday } from '@/lib/salon/dates';
@@ -17,7 +17,7 @@ const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h
 export const dynamic = 'force-dynamic';
 
 export default async function RoleHome() {
-  const s = (await getSession())!;
+  const s = await requireRole(['customer', 'staff', 'manager', 'admin']);
   const db = admin();
 
   if (s.role === 'customer') {
