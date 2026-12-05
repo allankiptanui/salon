@@ -198,6 +198,22 @@ begin
         status=case when status='pending' then 'confirmed' else status end,
         updated_at=now()
     where id=p.appointment_id and salon_id=p.salon_id;
+
+    insert into public.notifications(user_id,salon_id,title,body)
+    select a.customer_id,p.salon_id,'Deposit received',
+      'We received your KES ' || p.amount::text || ' M-Pesa deposit. Receipt: ' || p_receipt_number
+    from public.appointments a
+    where a.id=p.appointment_id and a.salon_id=p.salon_id;
+
+    insert into public.notifications(user_id,salon_id,title,body)
+    select a.staff_id,p.salon_id,'Booking deposit received',
+      'The customer deposit for an appointment has been received.'
+    from public.appointments a
+    where a.id=p.appointment_id and a.salon_id=p.salon_id;
+
+    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+    values(p.customer_id,p.salon_id,'payment.mpesa.deposit','appointment',p.appointment_id::text,
+      jsonb_build_object('payment_id',p.id,'amount',p.amount,'receipt',p_receipt_number));
   else
     update public.salon_payments
     set status='failed',result_code=p_result_code,
