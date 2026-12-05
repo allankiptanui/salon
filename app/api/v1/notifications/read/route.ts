@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const body = readBody.safeParse(await req.json().catch(() => null));
   if (!body.success || (!body.data.all && !body.data.ids?.length)) return fail(400, 'invalid', 'Nothing to mark.');
   let q = admin().from('notifications').update({ read_at: new Date().toISOString() })
-    .eq('user_id', g.s.userId).is('read_at', null);
+    .eq('user_id', g.s.userId).eq('salon_id', g.s.salonId).is('read_at', null);
   if (!body.data.all) q = q.in('id', body.data.ids!);
   const { error } = await q;
   if (error) return fail(500, 'server_error', 'Could not update.');
