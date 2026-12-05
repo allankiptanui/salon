@@ -105,6 +105,11 @@ begin
     return;
   end if;
 
+  if a.price < 1 then raise exception 'no_payment_due'; end if;
+  if a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now() then
+    raise exception 'appointment_not_payable';
+  end if;
+
   if exists (
     select 1 from public.salon_payments p
     where p.salon_id=p_salon and p.appointment_id=p_appointment
