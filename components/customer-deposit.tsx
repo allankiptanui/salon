@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { kes } from '@/lib/salon/format';
 
@@ -75,7 +75,7 @@ export function CustomerDeposit({
     return () => { alive = false; window.clearInterval(timer); };
   }, [appointmentId, router, status]);
 
-  async function startPayment(event: React.FormEvent<HTMLFormElement>) {
+  async function startPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!mobile.trim()) {
       setMessage('Enter the mobile number to receive the M-Pesa prompt.');
@@ -129,7 +129,7 @@ export function CustomerDeposit({
           <h3 className="font-medium">Secure your booking with M-Pesa</h3>
           <p className="mt-1 text-sm text-muted">A 30% deposit is required. The remaining balance is payable at the salon.</p>
         </div>
-        {amount !== null && <span className="text-sm font-semibold text-brand">{kes(amount)} KES</span>}
+        {amount !== null && <span className="text-sm font-semibold text-brand">{kes(amount)}</span>}
       </div>
       <label className="label mt-3 block" htmlFor={`mpesa-phone-${appointmentId}`}>M-Pesa phone number</label>
       <input
