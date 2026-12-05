@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { admin } from '@/lib/supabase/admin';
+import { ok, fail, guard } from '@/lib/api';
+import { serviceBody } from '@/lib/salon-schemas';
+
+const idOk = (id: string) => z.string().uuid().safeParse(id).success;
+
+// Edit. Past appointments keep the price they were booked at (snapshot), so changing a price is safe.
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const g = await guard('service:manage', { limit: 60 });
+  if ('res' in g) return g.res;
+  const { id } = await ctx.params;
+  if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
+  const b = serviceBody.safeParse(await req.json().catch(() => null));
+  if (!b.success) return fail(400, 'invalid', 'Check the name, duration (multiples of 15 min) and price.');
+  const { error } = await admin().from('salon_services').update({
+    name: b.data.name, description: b.data.description || null, duration_min: b.data.durationMin, price: b.data.price, active: b.data.active
+  }).eq('id', id).is('deleted_at', null);
+  if (error) return fail(500, 'server_error', 'Could not save.');
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.update', entity: 'service', entity_id: id });
+  return ok({ id });
+}
+
+// Soft delete: hidden from booking, history stays intact.
+export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const g = await guard('service:manage', { limit: 30 });
+  if ('res' in g) return g.res;
+  const { id } = await ctx.params;
+  if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
+  const { error } = await admin().from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id);
+  if (error) return fail(500, 'server_error', 'Could not delete.');
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.delete', entity: 'service', entity_id: id });
+  return ok({ id });
+}

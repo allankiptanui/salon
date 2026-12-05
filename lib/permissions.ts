@@ -1,0 +1,35 @@
+// Single source of truth for who may do what. Server code calls can() / requirePermission().
+export const ROLES = ['customer', 'staff', 'manager', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
+
+export type Permission =
+  | 'appointment:book' | 'appointment:read_own' | 'appointment:cancel_own'
+  | 'appointment:read_assigned' | 'appointment:update_assigned'
+  | 'appointment:read_all' | 'appointment:update_any'
+  | 'service:manage' | 'staff:manage' | 'customer:read_all'
+  | 'reports:view' | 'user:manage' | 'audit:view';
+
+const customer: Permission[] = ['appointment:book', 'appointment:read_own', 'appointment:cancel_own'];
+const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned'];
+const manager: Permission[] = [
+  ...staff, 'appointment:read_all', 'appointment:update_any', 'service:manage',
+  'staff:manage', 'customer:read_all', 'reports:view'
+];
+const admin: Permission[] = [...manager, 'user:manage', 'audit:view'];
+
+export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
+  customer: new Set(customer),
+  staff: new Set(staff),
+  manager: new Set(manager),
+  admin: new Set(admin)
+};
+
+export function isRole(v: unknown): v is Role {
+  return typeof v === 'string' && (ROLES as readonly string[]).includes(v);
+}
+export function can(role: unknown, perm: Permission): boolean {
+  return isRole(role) && PERMISSIONS[role].has(perm);
+}
+export function homeFor(role: Role): string {
+  return `/app/${role}`;
+}

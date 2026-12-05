@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --bg: 250 247 242; --fg: 28 25 23; --card: 255 255 255; --muted: 120 113 108;
+  --brand: 139 94 60; --brand-fg: 255 255 255; --danger: 185 28 28; --ok: 21 128 61;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: 18 16 14; --fg: 245 241 236; --card: 30 27 24; --muted: 168 162 158;
+    --brand: 214 166 121; --brand-fg: 28 25 23; --danger: 248 113 113; --ok: 74 222 128;
+  }
+}
+body { @apply bg-bg text-fg antialiased; }
+
+@layer components {
+  .field { @apply block min-h-11 w-full rounded-xl border border-fg/20 bg-card px-3 text-sm text-fg placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-brand-fg transition hover:opacity-90 disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-fg/20 px-5 text-sm font-medium hover:bg-fg/5; }
+  .card { @apply rounded-2xl border border-fg/10 bg-card p-5; }
+  .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted; }
+}

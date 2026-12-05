@@ -1,0 +1,79 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { WEEKDAYS } from '@/lib/salon/staff';
+
+type Hour = { weekday: number; start: string; end: string };
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+export function StaffEditor({ id, name, email, active, services, selected, hours }: {
+  id: string; name: string; email: string | null; active: boolean;
+  services: { id: string; name: string }[]; selected: string[]; hours: Hour[];
+}) {
+  const router = useRouter();
+  const [isActive, setActive] = useState(active);
+  const [svc, setSvc] = useState(new Set(selected));
+  const [week, setWeek] = useState<Record<number, Hour | null>>(
+    Object.fromEntries(ORDER.map((d) => [d, hours.find((h) => h.weekday === d) ?? null]))
+  );
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function save() {
+    setBusy(true); setMsg(null);
+    const body = { active: isActive, serviceIds: [...svc], hours: ORDER.map((d) => week[d]).filter(Boolean) };
+    const r = await fetch(`/api/v1/salon/manage/staff/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    setMsg(r.ok ? { ok: true, text: 'Saved.' } : { ok: false, text: j.error?.message ?? 'Could not save.' });
+    if (r.ok) router.refresh();
+  }
+
+  return (
+    <section className="card space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><p className="font-medium">{name}</p><p className="text-xs text-muted">{email}</p></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isActive} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--brand))]" /> Takes bookings</label>
+      </div>
+
+      <div>
+        <p className="label">Services offered</p>
+        <div className="flex flex-wrap gap-2">
+          {services.map((s) => (
+            <label key={s.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm ${svc.has(s.id) ? 'border-brand bg-brand/10' : 'border-fg/20'}`}>
+              <input type="checkbox" className="sr-only" checked={svc.has(s.id)}
+                onChange={(e) => setSvc((p) => { const n = new Set(p); e.target.checked ? n.add(s.id) : n.delete(s.id); return n; })} />
+              {s.name}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="label">Weekly hours (Nairobi time)</p>
+        <ul className="divide-y divide-fg/10">
+          {ORDER.map((d) => {
+            const h = week[d];
+            return (
+              <li key={d} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                <label className="flex w-36 items-center gap-2"><input type="checkbox" checked={!!h} className="h-4 w-4 accent-[rgb(var(--brand))]"
+                  onChange={(e) => setWeek((w) => ({ ...w, [d]: e.target.checked ? { weekday: d, start: '09:00', end: '18:00' } : null }))} /> {WEEKDAYS[d]}</label>
+                {h ? (
+                  <>
+                    <input type="time" aria-label={`${WEEKDAYS[d]} start`} className="field !min-h-9 !w-auto" value={h.start} onChange={(e) => setWeek((w) => ({ ...w, [d]: { ...h, start: e.target.value } }))} />
+                    <span className="text-muted">to</span>
+                    <input type="time" aria-label={`${WEEKDAYS[d]} end`} className="field !min-h-9 !w-auto" value={h.end} onChange={(e) => setWeek((w) => ({ ...w, [d]: { ...h, end: e.target.value } }))} />
+                  </>
+                ) : <span className="text-muted">Off</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
+      <button className="btn !min-h-9 !px-5" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+      <p className="text-xs text-muted">Existing bookings are not moved or cancelled when hours change.</p>
+    </section>
+  );
+}

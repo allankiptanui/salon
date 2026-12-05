@@ -1,0 +1,15 @@
+import { admin } from '@/lib/supabase/admin';
+import { ok, fail, guard, dbFail } from '@/lib/api';
+import { slotsQuery } from '@/lib/salon-schemas';
+
+export async function GET(req: Request) {
+  const g = await guard('appointment:book', { limit: 120 });
+  if ('res' in g) return g.res;
+  const q = slotsQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  if (!q.success) return fail(400, 'invalid', 'service, staff and date (YYYY-MM-DD) are required.');
+  const { data, error } = await admin().rpc('get_slots', {
+    p_service: q.data.service, p_staff: q.data.staff, p_date: q.data.date
+  });
+  if (error) return dbFail(error);
+  return ok((data as { slot: string }[] | string[] | null ?? []).map((r) => (typeof r === 'string' ? r : r.slot)));
+}

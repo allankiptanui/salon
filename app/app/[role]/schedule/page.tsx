@@ -1,0 +1,58 @@
+import Link from 'next/link';
+import { requireRole } from '@/lib/session';
+import { admin } from '@/lib/supabase/admin';
+import { StatusActions } from '@/components/status-actions';
+import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
+import { dayRange } from '@/lib/salon/staff';
+
+export const dynamic = 'force-dynamic';
+const badge: Record<string, string> = {
+  pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
+  cancelled: 'bg-danger/10 text-danger', no_show: 'bg-danger/10 text-danger'
+};
+
+export default async function Schedule({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const s = await requireRole(['staff']);
+  const today = nairobiToday();
+  const raw = (await searchParams).date;
+  const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : today;
+  const [d0, d1] = dayRange(date);
+
+  const { data } = await admin().from('appointments')
+    .select('id,starts_at,ends_at,status,price,notes,salon_services(name,duration_min),profiles!customer_id(full_name,phone)')
+    .eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
+
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">Schedule</h1>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Link className="btn-ghost !min-h-9 !px-4" href={`/app/staff/schedule?date=${addDays(date, -1)}`}>← Previous</Link>
+        <Link className="btn-ghost !min-h-9 !px-4" href="/app/staff/schedule">Today</Link>
+        <Link className="btn-ghost !min-h-9 !px-4" href={`/app/staff/schedule?date=${addDays(date, 1)}`}>Next →</Link>
+        <span className="ml-2 text-sm text-muted">{fmtDay(date)}{date === today ? ' (today)' : ''}</span>
+      </div>
+
+      {!data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
+        <ul className="mt-6 space-y-3">
+          {data.map((a: any) => (
+            <li key={a.id} className={`card ${a.status === 'cancelled' ? 'opacity-60' : ''}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {a.salon_services?.name}</p>
+                  <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}
+                    {a.profiles?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
+                  {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
+                </div>
+                <div className="text-right">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs ${badge[a.status] ?? ''}`}>{a.status.replace('_', ' ')}</span>
+                  <p className="mt-1 text-sm">KES {a.price.toLocaleString()}</p>
+                </div>
+              </div>
+              <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
