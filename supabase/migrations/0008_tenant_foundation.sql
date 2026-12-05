@@ -56,6 +56,23 @@ select id, 'Main Branch', 'MAIN', timezone, true, true
 from public.salons where slug = 'lilland-salon'
 on conflict (salon_id, code) do nothing;
 
+-- New signups are automatically associated with the initial standalone salon.
+-- This replaces the 0001 trigger function after tenant tables exist.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path=public as $fn$
+declare v_salon uuid;
+begin
+  insert into public.profiles(id,email,full_name,phone)
+  values(new.id,new.email,new.raw_user_meta_data->>'full_name',new.raw_user_meta_data->>'phone');
+  select id into v_salon from public.salons where slug='lilland-salon' and active;
+  if v_salon is not null then
+    insert into public.salon_customers(salon_id,customer_id) values(v_salon,new.id)
+    on conflict(salon_id,customer_id) do nothing;
+  end if;
+  return new;
+end;
+$fn$;
+
 alter table public.salon_services add column salon_id uuid;
 alter table public.salon_services add column branch_id uuid;
 alter table public.staff_profiles add column salon_id uuid;
