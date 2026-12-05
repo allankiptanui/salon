@@ -13,7 +13,7 @@ export async function guard(perm: Permission, opts?: { limit?: number }): Promis
   const s = await getSession();
   if (!s) return { res: fail(401, 'unauthorized', 'Please sign in.') };
   if (!can(s.role, perm)) return { res: fail(403, 'forbidden', 'You are not allowed to do that.') };
-  if (!rateLimit(`${s.userId}:${perm}`, opts?.limit ?? 60, 60_000)) {
+  if (!(await rateLimit(`${s.userId}:${perm}`, opts?.limit ?? 60, 60_000))) {
     return { res: fail(429, 'rate_limited', 'Too many requests. Slow down.') };
   }
   return { s };
@@ -31,6 +31,6 @@ export function dbFail(error: { message?: string } | null) {
 export async function authed(limit = 60): Promise<{ s: Session } | { res: NextResponse }> {
   const s = await getSession();
   if (!s) return { res: fail(401, 'unauthorized', 'Please sign in.') };
-  if (!rateLimit(`${s.userId}:authed`, limit, 60_000)) return { res: fail(429, 'rate_limited', 'Too many requests.') };
+  if (!(await rateLimit(`${s.userId}:authed`, limit, 60_000))) return { res: fail(429, 'rate_limited', 'Too many requests.') };
   return { s };
 }
