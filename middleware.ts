@@ -24,8 +24,10 @@ export async function middleware(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims && request.nextUrl.pathname.startsWith('/app')) {
     const url = request.nextUrl.clone();
+    const back = request.nextUrl.pathname + request.nextUrl.search;   // return here after signing in
     url.pathname = '/login';
     url.search = '';
+    url.searchParams.set('next', back);
     return NextResponse.redirect(url);
   }
   return response;

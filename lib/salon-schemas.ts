@@ -32,7 +32,14 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   invalid_hours: { status: 400, message: 'Working hours are invalid (end must be after start, one entry per day).' },
   unknown_service: { status: 400, message: 'One of the selected services does not exist.' },
   too_early: { status: 409, message: 'You can only mark an appointment completed or no-show after it has started.' },
-  too_late_to_cancel: { status: 409, message: 'Appointments can only be cancelled at least 2 hours before the start.' }
+  too_late_to_cancel: { status: 409, message: 'It is too close to the start time to cancel online. Please call the salon.' },
+  cannot_change_self: { status: 409, message: 'You cannot change your own role or suspend yourself.' },
+  last_admin: { status: 409, message: 'There must always be at least one active admin.' },
+  has_future_appointments: { status: 409, message: 'This stylist has upcoming appointments. Cancel or complete them first.' },
+  invalid_role: { status: 400, message: 'Unknown role.' },
+  invalid_audience: { status: 400, message: 'Unknown audience.' },
+  invalid_message: { status: 400, message: 'Title is required (max 80 characters), message max 500.' },
+  invalid_setting: { status: 400, message: 'One of the settings is out of range.' }
 };
 
 export const profileBody = z.object({
@@ -66,3 +73,28 @@ export const rangeQuery = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 }).refine((r) => r.to >= r.from, 'to before from')
   .refine((r) => (Date.parse(r.to) - Date.parse(r.from)) / 86400000 <= 366, 'range too long');
+
+export const userPatch = z.object({
+  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
+  suspended: z.boolean().optional()
+}).refine((b) => b.role !== undefined || b.suspended !== undefined, 'nothing to change');
+
+export const settingsBody = z.object({
+  salon_name: z.string().trim().min(1).max(120),
+  salon_phone: z.string().trim().max(120),
+  salon_address: z.string().trim().max(120),
+  opening_hours: z.string().trim().max(200).default(''),
+  lead_minutes: z.number().int().min(0).max(1440),
+  cancel_hours: z.number().int().min(0).max(72)
+});
+
+export const broadcastBody = z.object({
+  audience: z.enum(['customers', 'staff', 'managers', 'all']),
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().max(500).optional().default('')
+});
+
+export const galleryPatch = z.object({
+  alt: z.string().trim().max(160),
+  caption: z.string().trim().max(160).optional().default('')
+});

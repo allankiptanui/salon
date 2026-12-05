@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { MarkAllRead } from '@/components/mark-read';
 import { fmtDateTime } from '@/lib/salon/dates';
+import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -20,7 +21,7 @@ export default async function Notifications({ searchParams, params }: { searchPa
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Notifications</h1>
+        <PageHeader title="Notifications" />
         {hasUnread && <MarkAllRead />}
       </div>
       {!data?.length ? <p className="card mt-6 text-sm text-muted">You're all caught up.</p> : (

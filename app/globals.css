@@ -2,24 +2,88 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============ Design tokens ============
+   Palette: warm ivory / champagne / charcoal, with restrained gold.
+   Values are "R G B" so Tailwind can add opacity (bg-brand/10).
+   Gold (--gold) is DECORATIVE only (3.2:1). Text and controls use --brand (5.4:1) or --fg. */
 :root {
   color-scheme: light;
-  --bg: 250 247 242; --fg: 28 25 23; --card: 255 255 255; --muted: 120 113 108;
-  --brand: 139 94 60; --brand-fg: 255 255 255; --danger: 185 28 28; --ok: 21 128 61;
+  --bg: 250 247 242;        /* ivory page */
+  --card: 255 255 255;      /* surfaces */
+  --champagne: 241 232 214; /* soft highlight, active nav, hovers */
+  --line: 228 218 203;      /* hairline borders */
+  --fg: 36 33 30;           /* charcoal text */
+  --muted: 106 97 87;       /* secondary text (5.7:1) */
+  --brand: 128 97 46;       /* deep gold: links, prices, selected states (5.4:1) */
+  --brand-fg: 255 255 255;
+  --gold: 169 133 71;       /* decorative accents only */
+  --ink: 28 25 23;          /* primary buttons */
+  --ink-fg: 250 247 242;
+  --danger: 180 35 24;
+  --ok: 27 115 69;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: 18 16 14; --fg: 245 241 236; --card: 30 27 24; --muted: 168 162 158;
-    --brand: 214 166 121; --brand-fg: 28 25 23; --danger: 248 113 113; --ok: 74 222 128;
+    --bg: 20 17 15; --card: 29 25 22; --champagne: 42 36 30; --line: 46 40 34;
+    --fg: 243 237 228; --muted: 168 159 146;
+    --brand: 217 185 127; --brand-fg: 20 17 15; --gold: 212 178 122;
+    --ink: 243 237 228; --ink-fg: 20 17 15;
+    --danger: 242 139 130; --ok: 111 211 154;
   }
 }
-body { @apply bg-bg text-fg antialiased; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 20 17 15; --card: 29 25 22; --champagne: 42 36 30; --line: 46 40 34;
+  --fg: 243 237 228; --muted: 168 159 146;
+  --brand: 217 185 127; --brand-fg: 20 17 15; --gold: 212 178 122;
+  --ink: 243 237 228; --ink-fg: 20 17 15;
+  --danger: 242 139 130; --ok: 111 211 154;
+}
 
+/* ============ Base ============ */
+html { scroll-behavior: smooth; }
+body { @apply bg-bg font-sans text-fg antialiased; font-feature-settings: 'cv11', 'ss01'; text-rendering: optimizeLegibility; }
+h1, h2, h3 { font-family: var(--font-display), Georgia, serif; letter-spacing: -0.01em; }
+::selection { background: rgb(var(--gold) / 0.3); }
+:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; border-radius: 6px; }
+
+/* Respect reduced-motion: no animation, no smooth scroll */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Native <dialog> (modals + mobile drawer) */
+dialog { color: rgb(var(--fg)); }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); backdrop-filter: blur(2px); }
+dialog[open]::backdrop { animation: fade 0.2s ease-out both; }
+
+/* ============ Components ============ */
 @layer components {
-  .field { @apply block min-h-11 w-full rounded-xl border border-fg/20 bg-card px-3 text-sm text-fg placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60; }
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-brand-fg transition hover:opacity-90 disabled:opacity-50; }
-  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-fg/20 px-5 text-sm font-medium hover:bg-fg/5; }
-  .card { @apply rounded-2xl border border-fg/10 bg-card p-5; }
+  .btn { @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-ink-fg transition duration-200 hover:opacity-90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-gold { @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-brand-fg transition duration-200 hover:opacity-90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-full border border-fg/20 bg-transparent px-5 text-sm font-medium text-fg transition duration-200 hover:border-fg/40 hover:bg-fg/5 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-danger { @apply bg-danger text-bg; }
+  .btn-sm { @apply min-h-9 px-4 text-xs; }
+
+  .field { @apply block min-h-11 w-full rounded-xl border border-fg/20 bg-card px-3.5 text-sm text-fg shadow-sm transition placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60; }
+  textarea.field { @apply py-2.5; }
   .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted; }
+  .help { @apply mt-1.5 text-xs text-muted; }
+  .error-text { @apply mt-1.5 text-xs text-danger; }
+
+  .card { @apply rounded-2xl border border-line bg-card p-5 shadow-soft; }
+  .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-gold/50 hover:shadow-lifted; }
+  .eyebrow { @apply text-xs font-medium uppercase tracking-[0.22em] text-brand; }
+  .link { @apply text-brand underline underline-offset-4 hover:opacity-80; }
+
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .skeleton { @apply relative overflow-hidden rounded-xl bg-fg/10; }
+  .skeleton::after { content: ''; @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-fg/10 to-transparent; }
+
+  .table-clean { @apply w-full text-left text-sm; }
+  .table-clean thead { @apply border-b border-line bg-champagne/40 text-xs uppercase tracking-wider text-muted; }
+  .table-clean th, .table-clean td { @apply px-4 py-3; }
+  .table-clean tbody tr { @apply border-b border-line last:border-0; }
+  .table-clean tbody tr:hover { @apply bg-champagne/25; }
 }

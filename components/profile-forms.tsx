@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
+import { PasswordInput } from '@/components/auth/password-input';
 
 export function ProfileForm({ fullName, phone, email }: { fullName: string; phone: string; email: string }) {
   const router = useRouter();
@@ -55,8 +56,8 @@ export function PasswordForm({ title = 'Change password' }: { title?: string }) 
   return (
     <form onSubmit={onSubmit} className="card space-y-4">
       <h2 className="font-semibold">{title}</h2>
-      <div><label className="label" htmlFor="password">New password</label><input id="password" name="password" type="password" className="field" autoComplete="new-password" required minLength={8} /></div>
-      <div><label className="label" htmlFor="confirm">Confirm</label><input id="confirm" name="confirm" type="password" className="field" autoComplete="new-password" required minLength={8} /></div>
+      <div><label className="label" htmlFor="password">New password</label><PasswordInput id="password" autoComplete="new-password" minLength={8} /></div>
+      <div><label className="label" htmlFor="confirm">Confirm</label><PasswordInput id="confirm" name="confirm" autoComplete="new-password" minLength={8} /></div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
       <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Update password'}</button>
     </form>

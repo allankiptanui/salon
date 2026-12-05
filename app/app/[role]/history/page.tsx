@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { fmtDateTime } from '@/lib/salon/dates';
+import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 15;
@@ -21,7 +22,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">History</h1>
+      <PageHeader title="History" />
       {!data?.length ? <p className="card mt-6 text-sm text-muted">No finished appointments yet.</p> : (
         <ul className="mt-6 space-y-2">
           {data.map((a: any) => (

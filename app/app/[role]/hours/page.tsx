@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { WEEKDAYS, hhmm } from '@/lib/salon/staff';
+import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +18,7 @@ export default async function Hours() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">My hours</h1>
-      <p className="mt-2 text-sm text-muted">Customers can only book you inside these hours. Ask a manager to change them.</p>
+      <PageHeader title="My hours" description="Customers can only book you inside these hours. Ask a manager to change them." />
       <ul className="card mt-6 divide-y divide-fg/10 !p-0">
         {order.map((d) => {
           const h: any = byDay.get(d);

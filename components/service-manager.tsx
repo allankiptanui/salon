@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/components/ui/dialog';
+import { ImageField } from '@/components/media/image-field';
 
-export type Svc = { id: string; name: string; description: string | null; duration_min: number; price: number; active: boolean };
+export type Svc = { id: string; name: string; description: string | null; duration_min: number; price: number; active: boolean; image_url?: string | null };
 const DURATIONS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15);
 
 function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
@@ -39,23 +41,14 @@ function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
       <div className="sm:col-span-2"><label className="label">Price (KES)</label><input name="price" type="number" min={0} max={1000000} step={50} className="field" defaultValue={svc?.price ?? 0} required /></div>
       <div className="flex items-end sm:col-span-3"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={svc?.active ?? true} className="h-4 w-4 accent-[rgb(var(--brand))]" /> Bookable</label></div>
       <div className="sm:col-span-12"><label className="label">Description</label><input name="description" className="field" defaultValue={svc?.description ?? ''} maxLength={300} /></div>
+      {svc && <div className="sm:col-span-12"><ImageField target="service" id={svc.id} url={svc.image_url ?? null} label={svc.name} /></div>}
       {error && <p role="alert" className="text-sm text-danger sm:col-span-12">{error}</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-12">
         <button className="btn !min-h-9 !px-4" disabled={busy}>{svc ? 'Save' : 'Add service'}</button>
         {svc && <button type="button" className="btn-ghost !min-h-9 !px-4 text-danger" disabled={busy} onClick={() => setConfirmDel(true)}>Delete</button>}
       </div>
-      {confirmDel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="card w-full max-w-sm">
-            <h3 className="font-semibold">Delete “{svc?.name}”?</h3>
-            <p className="mt-2 text-sm text-muted">It disappears from booking. Past appointments keep their history.</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" className="btn-ghost" onClick={() => setConfirmDel(false)}>Keep it</button>
-              <button type="button" className="btn !bg-danger" onClick={del} disabled={busy}>Yes, delete</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog open={confirmDel} title={`Delete “${svc?.name ?? ''}”?`} description="It disappears from booking. Past appointments keep their history."
+        confirmLabel="Yes, delete" cancelLabel="Keep it" danger busy={busy} onConfirm={del} onCancel={() => setConfirmDel(false)} />
     </form>
   );
 }

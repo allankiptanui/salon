@@ -1,15 +1,14 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/auth-form';
+import { AuthLayout } from '@/components/auth/auth-layout';
 import { getSession } from '@/lib/session';
 import { homeFor } from '@/lib/permissions';
+
+export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function Page() {
   const s = await getSession();
   if (s) redirect(homeFor(s.role));
-  return (
-    <main className="mx-auto min-h-screen max-w-md px-5 py-16">
-      <h1 className="text-3xl font-semibold">Sign in.</h1>
-      <AuthForm mode="login" />
-    </main>
-  );
+  return <AuthLayout title="Welcome back." subtitle="Sign in to book and manage your appointments."><AuthForm mode="login" /></AuthLayout>;
 }

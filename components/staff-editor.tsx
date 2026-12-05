@@ -2,15 +2,19 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WEEKDAYS } from '@/lib/salon/staff';
+import { ImageField } from '@/components/media/image-field';
+import { useToast } from '@/components/ui/toast';
 
 type Hour = { weekday: number; start: string; end: string };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-export function StaffEditor({ id, name, email, active, services, selected, hours }: {
-  id: string; name: string; email: string | null; active: boolean;
+export function StaffEditor({ id, name, email, active, services, selected, hours, bio, photoUrl }: {
+  id: string; name: string; email: string | null; active: boolean; bio: string; photoUrl: string | null;
   services: { id: string; name: string }[]; selected: string[]; hours: Hour[];
 }) {
   const router = useRouter();
+  const { toast } = useToast();
+  const [bioText, setBioText] = useState(bio);
   const [isActive, setActive] = useState(active);
   const [svc, setSvc] = useState(new Set(selected));
   const [week, setWeek] = useState<Record<number, Hour | null>>(
@@ -18,6 +22,11 @@ export function StaffEditor({ id, name, email, active, services, selected, hours
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function saveBio() {
+    const r = await fetch(`/api/v1/salon/manage/staff/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bio: bioText }) });
+    if (r.ok) { toast('Introduction saved.'); router.refresh(); } else toast('Could not save the introduction.', 'error');
+  }
 
   async function save() {
     setBusy(true); setMsg(null);
@@ -34,6 +43,15 @@ export function StaffEditor({ id, name, email, active, services, selected, hours
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="font-medium">{name}</p><p className="text-xs text-muted">{email}</p></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isActive} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--brand))]" /> Takes bookings</label>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+        <ImageField target="staff" id={id} url={photoUrl} label={name} round />
+        <div>
+          <label className="label" htmlFor={`bio-${id}`}>Short introduction (shown on the website, optional)</label>
+          <textarea id={`bio-${id}`} className="field !min-h-20" maxLength={240} value={bioText} onChange={(e) => setBioText(e.target.value)} />
+          <button type="button" className="btn-ghost btn-sm mt-2" onClick={saveBio}>Save introduction</button>
+        </div>
       </div>
 
       <div>

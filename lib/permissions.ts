@@ -7,13 +7,13 @@ export type Permission =
   | 'appointment:read_assigned' | 'appointment:update_assigned'
   | 'appointment:read_all' | 'appointment:update_any'
   | 'service:manage' | 'staff:manage' | 'customer:read_all'
-  | 'reports:view' | 'user:manage' | 'audit:view';
+  | 'media:manage' | 'reports:view' | 'user:manage' | 'audit:view';
 
 const customer: Permission[] = ['appointment:book', 'appointment:read_own', 'appointment:cancel_own'];
 const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned'];
 const manager: Permission[] = [
   ...staff, 'appointment:read_all', 'appointment:update_any', 'service:manage',
-  'staff:manage', 'customer:read_all', 'reports:view'
+  'staff:manage', 'media:manage', 'customer:read_all', 'reports:view'
 ];
 const admin: Permission[] = [...manager, 'user:manage', 'audit:view'];
 

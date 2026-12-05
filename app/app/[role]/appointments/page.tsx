@@ -3,20 +3,22 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { CancelButton } from '@/components/cancel-button';
 import { canCancel, fmtDateTime } from '@/lib/salon/dates';
+import { getSettings } from '@/lib/settings';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { Pagination } from '@/components/ui/pagination';
+import { EmptyState } from '@/components/ui/empty-state';
+import { kes } from '@/lib/salon/format';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
-const badge: Record<string, string> = {
-  pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
-  cancelled: 'bg-danger/10 text-danger', no_show: 'bg-danger/10 text-danger'
-};
-
 export default async function Appointments({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string; booked?: string }> }) {
   const s = await requireRole(['customer']);
   const sp = await searchParams;
   const tab = sp.tab === 'past' ? 'past' : 'upcoming';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const nowIso = new Date().toISOString();
+  const { cancelHours } = await getSettings();
 
   let q = admin().from('appointments')
     .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))', { count: 'exact' })
@@ -29,21 +31,18 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">My appointments</h1>
-        <Link href="/app/customer/book" className="btn">Book new</Link>
-      </div>
-      {sp.booked && <p role="status" className="mt-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booked! You'll get a notification when it's confirmed.</p>}
+      <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<Link href="/app/customer/book" className="btn">Book new</Link>} />
+      {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booked! You will get a notification when it is confirmed.</p>}
 
-      <div className="mt-6 inline-flex rounded-full border border-fg/15 p-1 text-sm">
+      <nav aria-label="Appointments" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
         {(['upcoming', 'past'] as const).map((t) => (
           <Link key={t} href={`/app/customer/appointments?tab=${t}`}
-            className={`rounded-full px-4 py-1.5 capitalize ${tab === t ? 'bg-brand text-brand-fg' : 'text-muted'}`}>{t}</Link>
+            aria-current={tab === t ? 'page' : undefined} className={`rounded-full px-4 py-1.5 capitalize ${tab === t ? 'bg-ink text-ink-fg' : 'text-muted hover:text-fg'}`}>{t}</Link>
         ))}
-      </div>
+      </nav>
 
       {!data?.length ? (
-        <p className="card mt-4 text-sm text-muted">{tab === 'upcoming' ? 'No upcoming appointments.' : 'No past appointments yet.'}</p>
+        <div className="mt-4"><EmptyState title={tab === 'upcoming' ? 'No upcoming appointments' : 'No past appointments yet'} action={tab === 'upcoming' ? <Link href="/app/customer/book" className="btn">Book now</Link> : undefined} /></div>
       ) : (
         <ul className="mt-4 space-y-2">
           {data.map((a: any) => (
@@ -53,22 +52,16 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                 <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm">KES {a.price.toLocaleString()}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs ${badge[a.status] ?? ''}`}>{a.status.replace('_', ' ')}</span>
-                {canCancel(a.status, a.starts_at) && <CancelButton id={a.id} />}
+                <span className="text-sm">{kes(a.price)}</span>
+                <StatusBadge status={a.status} />
+                {canCancel(a.status, a.starts_at, new Date(), cancelHours) && <CancelButton id={a.id} />}
               </div>
             </li>
           ))}
         </ul>
       )}
 
-      {pages > 1 && (
-        <div className="mt-6 flex items-center justify-between text-sm">
-          {page > 1 ? <Link className="btn-ghost" href={`/app/customer/appointments?tab=${tab}&page=${page - 1}`}>Previous</Link> : <span />}
-          <span className="text-muted">Page {page} of {pages}</span>
-          {page < pages ? <Link className="btn-ghost" href={`/app/customer/appointments?tab=${tab}&page=${page + 1}`}>Next</Link> : <span />}
-        </div>
-      )}
+      <Pagination page={page} pages={pages} href={(p) => `/app/customer/appointments?tab=${tab}&page=${p}`} />
     </>
   );
 }

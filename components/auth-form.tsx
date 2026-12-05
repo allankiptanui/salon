@@ -1,66 +1,89 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
+import { PasswordInput } from '@/components/auth/password-input';
+import { passwordStrength, safeNext, validateAuth, type FieldErrors } from '@/lib/salon/auth';
+
+function Err({ id, msg }: { id: string; msg?: string }) { return msg ? <p id={id} role="alert" className="error-text">{msg}</p> : null; }
 
 export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
+  const next = safeNext(useSearchParams().get('next'));
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [errs, setErrs] = useState<FieldErrors>({});
+  const [pw, setPw] = useState('');
+  const strength = passwordStrength(pw);
+  useEffect(() => setReady(true), []);   // the button stays disabled until the page is interactive (no native GET submit)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(''); setNotice(''); setBusy(true);
+    setError(''); setNotice('');
     const f = new FormData(e.currentTarget);
-    const email = String(f.get('email') ?? '').trim();
-    const password = String(f.get('password') ?? '');
+    const v = {
+      full_name: String(f.get('full_name') ?? ''), phone: String(f.get('phone') ?? ''),
+      email: String(f.get('email') ?? '').trim(), password: String(f.get('password') ?? '')
+    };
+    const fe = validateAuth(mode, v);
+    setErrs(fe);
+    if (Object.keys(fe).length) { (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(); return; }
+    setBusy(true);
     const supabase = createClient();
 
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
-        email, password,
-        options: {
-          data: { full_name: String(f.get('full_name') ?? '').trim(), phone: String(f.get('phone') ?? '').trim() },
-          emailRedirectTo: `${location.origin}/auth/callback`
-        }
+        email: v.email, password: v.password,
+        options: { data: { full_name: v.full_name.trim(), phone: v.phone.trim() }, emailRedirectTo: `${location.origin}/auth/callback` }
       });
       setBusy(false);
       if (error) return setError(error.message);
       if (!data.session) return setNotice('Check your email and click the confirmation link to finish.');
     } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
       setBusy(false);
       if (error) return setError('Wrong email or password.');
     }
-    router.replace('/app');
+    router.replace(next);
     router.refresh();
   }
+  const mark = (k: keyof FieldErrors) => (errs[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${k}-err` } : {});
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <form onSubmit={onSubmit} method="post" noValidate className="space-y-5">
       {mode === 'signup' && (
         <>
           <div><label className="label" htmlFor="full_name">Full name</label>
-            <input id="full_name" name="full_name" required maxLength={80} autoComplete="name" className="field" /></div>
-          <div><label className="label" htmlFor="phone">Phone</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="0712 345 678" className="field" /></div>
+            <input id="full_name" name="full_name" required maxLength={80} autoComplete="name" className="field" {...mark('full_name')} /><Err id="full_name-err" msg={errs.full_name} /></div>
+          <div><label className="label" htmlFor="phone">Phone (optional)</label>
+            <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="0712 345 678" className="field" {...mark('phone')} /><Err id="phone-err" msg={errs.phone} /></div>
         </>
       )}
       <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="field" /></div>
-      <div><label className="label" htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" required minLength={8}
-          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} className="field" />
-        {mode === 'login' && <Link href="/forgot-password" className="mt-1.5 inline-block text-xs text-brand underline">Forgot password?</Link>}</div>
+        <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} /><Err id="email-err" msg={errs.email} /></div>
+      <div>
+        <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
+          {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}</div>
+        <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined}
+          value={pw} onChange={setPw} describedBy={errs.password ? 'password-err' : mode === 'signup' ? 'pw-hint' : undefined} invalid={!!errs.password} />
+        <Err id="password-err" msg={errs.password} />
+        {mode === 'signup' && (
+          <div id="pw-hint" className="mt-2">
+            <div className="flex gap-1" aria-hidden>{[1, 2, 3, 4].map((i) => <span key={i} className={`h-1 flex-1 rounded-full ${i <= strength.score ? (strength.score < 3 ? 'bg-danger' : 'bg-ok') : 'bg-line'}`} />)}</div>
+            <p className="help" aria-live="polite">{pw ? `${strength.label}. ` : ''}Use at least 8 characters. A longer phrase is stronger.</p>
+          </div>
+        )}
+      </div>
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
-      <button disabled={busy} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
+      <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
-          ? <>Have an account? <Link href="/login" className="text-brand underline">Sign in</Link></>
-          : <>New here? <Link href="/signup" className="text-brand underline">Create an account</Link></>}
+          ? <>Have an account? <Link href={`/login${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Sign in</Link></>
+          : <>New here? <Link href={`/signup${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Create an account</Link></>}
       </p>
     </form>
   );

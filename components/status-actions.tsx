@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import { nextActions, type Action } from '@/lib/salon/staff';
 
 export function StatusActions({ id, status, startsAt }: { id: string; status: string; startsAt: string }) {
@@ -33,18 +34,9 @@ export function StatusActions({ id, status, startsAt }: { id: string; status: st
         ))}
       </div>
       {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
-      {pending && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="card w-full max-w-sm">
-            <h3 className="font-semibold">{pending.label} this appointment?</h3>
-            <p className="mt-2 text-sm text-muted">The customer will be notified. This cannot be undone.</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button className="btn-ghost" disabled={busy} onClick={() => setPending(null)}>Go back</button>
-              <button className="btn !bg-danger" disabled={busy} onClick={() => run(pending)}>{busy ? 'Working…' : `Yes, ${pending.label.toLowerCase()}`}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog open={!!pending} title={`${pending?.label ?? ''} this appointment?`} description="The customer will be notified. This cannot be undone."
+        confirmLabel={`Yes, ${pending?.label.toLowerCase() ?? ''}`} danger busy={busy}
+        onConfirm={() => pending && run(pending)} onCancel={() => setPending(null)} />
     </div>
   );
 }

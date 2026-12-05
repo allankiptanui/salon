@@ -4,17 +4,17 @@ import { admin } from '@/lib/supabase/admin';
 import { StatusActions } from '@/components/status-actions';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { dayRange } from '@/lib/salon/staff';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { Pagination } from '@/components/ui/pagination';
+import { EmptyState } from '@/components/ui/empty-state';
+import { kes } from '@/lib/salon/format';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const badge: Record<string, string> = {
-  pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
-  cancelled: 'bg-danger/10 text-danger', no_show: 'bg-danger/10 text-danger'
-};
-
 export default async function Bookings({ searchParams, params }: { searchParams: Promise<Record<string, string | undefined>>; params: Promise<{ role: string }> }) {
   await requireRole(['manager', 'admin']);
   const { role } = await params;
@@ -45,8 +45,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Bookings</h1>
-      <form className="card mt-6 grid gap-3 sm:grid-cols-5" method="get">
+      <PageHeader title="Bookings" description="Search, filter and update every appointment." actions={<Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link>} />
+      <form className="card grid gap-3 sm:grid-cols-5" method="get">
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>
         <div><label className="label">From</label><input type="date" name="from" className="field" defaultValue={from} /></div>
@@ -55,7 +55,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
       </form>
       <p className="mt-3 text-sm text-muted">{count ?? 0} result{count === 1 ? '' : 's'}</p>
 
-      {!data?.length ? <p className="card mt-4 text-sm text-muted">No bookings match.</p> : (
+      {!data?.length ? <div className="mt-4"><EmptyState title="No bookings match" text="Try clearing a filter." /></div> : (
         <ul className="mt-4 space-y-3">
           {data.map((a: any) => (
             <li key={a.id} className="card">
@@ -65,20 +65,14 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                   <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}{a.profiles?.phone && <> · +{a.profiles.phone}</>} <span className="text-muted">with {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</span></p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
                 </div>
-                <div className="text-right"><span className={`rounded-full px-2.5 py-0.5 text-xs ${badge[a.status] ?? ''}`}>{a.status.replace('_', ' ')}</span><p className="mt-1 text-sm">KES {a.price.toLocaleString()}</p></div>
+                <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
             </li>
           ))}
         </ul>
       )}
-      {pages > 1 && (
-        <div className="mt-6 flex items-center justify-between text-sm">
-          {page > 1 ? <Link className="btn-ghost" href={link(page - 1)}>Previous</Link> : <span />}
-          <span className="text-muted">Page {page} of {pages}</span>
-          {page < pages ? <Link className="btn-ghost" href={link(page + 1)}>Next</Link> : <span />}
-        </div>
-      )}
+      <Pagination page={page} pages={pages} href={link} />
     </>
   );
 }

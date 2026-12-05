@@ -1,0 +1,40 @@
+import type { Role } from '@/lib/permissions';
+
+// Single source of truth for the dashboard menu and the breadcrumbs. Pure data: easy to test.
+export type NavIcon = 'home' | 'book' | 'calendar' | 'bell' | 'user' | 'users' | 'scissors' | 'clipboard' | 'chart' | 'settings' | 'scroll' | 'image' | 'clock' | 'history';
+export type NavItem = { path: string; label: string; icon: NavIcon };
+
+const home = (label = 'Dashboard'): NavItem => ({ path: '', label, icon: 'home' });
+const tail: NavItem[] = [{ path: '/notifications', label: 'Notifications', icon: 'bell' }, { path: '/profile', label: 'Profile', icon: 'user' }];
+const mgmt: NavItem[] = [
+  { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'Bookings', icon: 'clipboard' }, { path: '/services', label: 'Services', icon: 'scissors' },
+  { path: '/team', label: 'Team', icon: 'users' }, { path: '/gallery', label: 'Gallery', icon: 'image' }, { path: '/customers', label: 'Customers', icon: 'user' }, { path: '/reports', label: 'Reports', icon: 'chart' }
+];
+
+export const NAV: Record<Role, NavItem[]> = {
+  customer: [home('Home'), { path: '/book', label: 'Book', icon: 'book' }, { path: '/appointments', label: 'My appointments', icon: 'calendar' }, ...tail],
+  staff: [home('Home'), { path: '/schedule', label: 'Schedule', icon: 'calendar' }, { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/history', label: 'History', icon: 'history' }, { path: '/hours', label: 'My hours', icon: 'clock' }, ...tail],
+  manager: [home(), ...mgmt, ...tail],
+  admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, ...tail]
+};
+
+/** Is this menu item the current page? The home item only matches exactly. */
+export function isActive(pathname: string, role: string, item: NavItem): boolean {
+  const base = `/app/${role}${item.path}`;
+  return item.path === '' ? pathname === base : pathname === base || pathname.startsWith(base + '/');
+}
+
+/** Breadcrumb trail for a pathname: Role home > section > (sub-page). Unknown segments are title-cased. */
+export function crumbs(pathname: string, role: string, items: NavItem[]): { label: string; href?: string }[] {
+  const root = `/app/${role}`;
+  const out: { label: string; href?: string }[] = [{ label: items[0]?.label ?? 'Home', href: root }];
+  const rest = pathname.startsWith(root) ? pathname.slice(root.length).split('/').filter(Boolean) : [];
+  let acc = root;
+  rest.forEach((seg, i) => {
+    acc += `/${seg}`;
+    const hit = items.find((n) => n.path === `/${seg}` && i === 0);
+    const label = hit?.label ?? (/^[0-9a-f-]{20,}$/i.test(seg) ? 'Details' : seg.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()));
+    out.push({ label, href: i === rest.length - 1 ? undefined : acc });
+  });
+  return out;
+}

@@ -17,7 +17,7 @@ export const fmtDay = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('en-KE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
 // Mirrors the database rule in set_appointment_status (UI hint only; the database is the authority).
-export function canCancel(status: string, startsAtIso: string, now: Date = new Date()): boolean {
+export function canCancel(status: string, startsAtIso: string, now: Date = new Date(), hours = 2): boolean {
   if (status !== 'pending' && status !== 'confirmed') return false;
-  return new Date(startsAtIso).getTime() - now.getTime() >= 2 * 3600 * 1000;
+  return new Date(startsAtIso).getTime() - now.getTime() >= hours * 3600 * 1000;
 }

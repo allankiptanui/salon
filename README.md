@@ -37,8 +37,38 @@ Run `0004_grants.sql` after 0002/0003: some Supabase projects don't give the ser
 ## Module 4: manager dashboard (done)
 Run `supabase/migrations/0005_manager.sql`. Dashboard computed inside Postgres (revenue vs last month, completed, bookings, no-show rate, avg ticket, customers new/active/retention, 14-day charts, team table). Bookings (filters + status actions + pagination), Services (add / edit / hide / soft-delete), Team (services + weekly hours + active, saved atomically), Customers (search, visits, spend, last visit), Reports (CSV export with formula-injection protection). Admins can use all manager pages too.
 
+## Module 5: admin centre (done)
+Run `supabase/migrations/0006_admin.sql`. Admin-only pages: Users (search, filter, change role, suspend / restore with confirmation dialogs, CSV export), Audit log (filter, paginate, CSV export by date range), Settings (salon details, minimum booking notice, customer cancellation window, notify a group of people, security overview). Rules enforced in the database: only admins act, never on yourself, a stylist with upcoming bookings cannot be demoted or suspended, suspending a customer frees their upcoming slots, every change is audited. Suspending also bans the login in Supabase Auth.
+
 ## Roadmap (next modules)
-5 admin (users, roles, audit, export) · 6 M-Pesa payments · 7 email/SMS · 8 e2e + load tests · 9 deployment docs.
+Frontend redesign R1 to R5 done · 6 M-Pesa payments (STK Push) · 7 email/SMS notifications · 8 end-to-end + load tests · 9 deployment docs.
 
 ## Security notes
 Browser never writes to the database; every write goes through an API route using the server-only service key. Never put `SUPABASE_SERVICE_ROLE_KEY` in a `NEXT_PUBLIC_` variable.
+
+
+## Redesign R1: design system and app shell
+
+- **Tokens** (`app/globals.css`, `tailwind.config.ts`): ivory / champagne / charcoal with restrained gold, light and dark. Gold is decorative only; text and controls use the darker `brand` and `ink` colours (all pairs checked against WCAG AA). Existing class names (`btn`, `field`, `card`, `label`, `bg-brand` ...) are kept, so every page picks up the new look.
+- **Fonts**: Cormorant Garamond (headings) + Inter (UI) through `next/font`, self-hosted at build time.
+- **Components** (`components/ui/`): Dialog and ConfirmDialog (native `<dialog>`: focus trap, Esc, backdrop), Toast (`useToast()`), StatusBadge, StatCard, PageHeader, EmptyState, Skeleton, Pagination, Logo. Utility classes: `btn`, `btn-gold`, `btn-ghost`, `btn-danger`, `btn-sm`, `field`, `card`, `badge`, `skeleton`, `table-clean`, `eyebrow`.
+- **Shell** (`components/shell/`, `lib/nav.ts`): collapsible sidebar on desktop, drawer on mobile, header with breadcrumbs, unread bell and profile menu, skip-to-content link. `/app/*` is `noindex`.
+- All five hand-made confirmation dialogs now use `ConfirmDialog`.
+- Removed the temporary `api/v1/debug-session` route and the unused `components/sign-out.tsx`.
+
+## Redesign R2: public website and photos
+
+1. Run `supabase/migrations/0007_media.sql` in the Supabase SQL Editor (creates the `salon-media` Storage bucket, photo columns, `gallery_images`, and the "opening hours" setting). Safe to run twice.
+2. Add `NEXT_PUBLIC_SITE_URL` to `.env.local` (your real address in production).
+3. Sign in as manager or admin: **Gallery** (menu) to upload photos, **Services** for a photo per service, **Team** for a photo and short introduction per stylist, **Settings** (admin) for phone, address and opening hours.
+
+Public pages: `/` (hero, services, team, gallery preview, why book with us, visit us), `/services`, `/gallery` (lightbox), plus `sitemap.xml` and `robots.txt`. Sections hide themselves when they have no data, and nothing is invented: no testimonials exist in the system, so there is no testimonials section. Pages refresh every 5 minutes.
+
+Uploads: only managers/admins, JPG/PNG/WebP up to 5 MB, file type checked from the file's bytes, random file names, old photo deleted on replace, every change audited. Visitors can only read public image URLs; the browser never writes to the database or storage.
+
+## Redesign R3 to R5
+
+- **Booking:** four steps (service, stylist, date and time, review), calendar picker, time slots grouped into morning/afternoon/evening, confirmation screen with an "Add to calendar" file. Same API as before.
+- **Dashboards:** new greeting, stat cards and empty states for every role. **Calendar** (day/week/month; managers see all stylists, stylists see their own). **Customers** list and a customer profile page with history and totals. **Reports** shows the month at a glance plus the CSV download.
+- **Sign-in and sign-up:** split-screen layout, show/hide password, inline validation, strength hint. After login you return to the page you wanted (`?next=`, same-site paths only).
+- Full summary, file list and remaining issues: `docs/REDESIGN.md`.

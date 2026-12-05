@@ -17,3 +17,19 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   if (error) return dbFail(error);
   return ok({ id });
 }
+
+// Short public introduction shown on the website's team section (optional).
+const bioBody = z.object({ bio: z.string().trim().max(240) });
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const g = await guard('staff:manage', { limit: 30 });
+  if ('res' in g) return g.res;
+  const { id } = await ctx.params;
+  if (!z.string().uuid().safeParse(id).success) return fail(400, 'invalid', 'Bad id.');
+  const b = bioBody.safeParse(await req.json().catch(() => null));
+  if (!b.success) return fail(400, 'invalid', 'The introduction can be up to 240 characters.');
+  const { data, error } = await admin().from('staff_profiles').update({ bio: b.data.bio || null }).eq('user_id', id).select('user_id');
+  if (error) return fail(500, 'server_error', 'Could not save.');
+  if (!data?.length) return fail(404, 'not_found', 'Stylist not found.');
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'staff.bio', entity: 'staff', entity_id: id });
+  return ok({ id });
+}

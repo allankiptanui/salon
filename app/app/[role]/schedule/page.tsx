@@ -4,6 +4,7 @@ import { admin } from '@/lib/supabase/admin';
 import { StatusActions } from '@/components/status-actions';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
 import { dayRange } from '@/lib/salon/staff';
+import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 const badge: Record<string, string> = {
@@ -24,7 +25,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Schedule</h1>
+      <PageHeader title="Schedule" />
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Link className="btn-ghost !min-h-9 !px-4" href={`/app/staff/schedule?date=${addDays(date, -1)}`}>← Previous</Link>
         <Link className="btn-ghost !min-h-9 !px-4" href="/app/staff/schedule">Today</Link>

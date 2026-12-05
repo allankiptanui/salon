@@ -6,6 +6,13 @@ import { fmtDateTime, nairobiToday } from '@/lib/salon/dates';
 import { BarChart } from '@/components/bar-chart';
 import { change, derive, type Metrics } from '@/lib/salon/metrics';
 import { dayRange, monthStart } from '@/lib/salon/staff';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { kes } from '@/lib/salon/format';
+
+const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
 export const dynamic = 'force-dynamic';
 
@@ -22,22 +29,19 @@ export default async function RoleHome() {
     const a: any = next?.[0];
     return (
       <>
-        <h1 className="text-2xl font-semibold">Welcome{s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}.</h1>
-        <h2 className="label mt-8">Your next appointment</h2>
+        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your appointments and bookings in one place."
+          actions={<Link href="/app/customer/book" className="btn">Book an appointment</Link>} />
+        <h2 className="label">Your next appointment</h2>
         {a ? (
-          <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div className="card flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="font-medium">{a.salon_services?.name}</p>
-              <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · with {a.staff_profiles?.profiles?.full_name ?? 'your stylist'}</p>
+              <p className="font-display text-2xl font-semibold">{a.salon_services?.name}</p>
+              <p className="mt-1 text-sm text-muted">{fmtDateTime(a.starts_at)} · with {a.staff_profiles?.profiles?.full_name ?? 'your stylist'}</p>
+              <div className="mt-2"><StatusBadge status={a.status} /></div>
             </div>
             <Link href="/app/customer/appointments" className="btn-ghost">Manage</Link>
           </div>
-        ) : (
-          <div className="card flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted">Nothing booked yet.</p>
-            <Link href="/app/customer/book" className="btn">Book now</Link>
-          </div>
-        )}
+        ) : <EmptyState title="Nothing booked yet" text="Pick a service, a stylist and a time. It takes about a minute." action={<Link href="/app/customer/book" className="btn">Book now</Link>} />}
       </>
     );
   }
@@ -49,12 +53,12 @@ export default async function RoleHome() {
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
     const kpis: [string, string, string?][] = [
-      ['Revenue this month', `KES ${m.month.revenue.toLocaleString()}`, `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`],
+      ['Revenue this month', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`],
       ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`],
       ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`],
       ['Today', String(m.today), 'active appointments'],
       ['Awaiting confirmation', String(m.pending), 'future, pending'],
-      ['Avg ticket', `KES ${d.avgTicket.toLocaleString()}`],
+      ['Avg ticket', kes(d.avgTicket)],
       ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month`],
       ['Customers', String(m.customers.total), `${m.customers.new_month} new this month`],
       ['Active (90 days)', String(m.customers.active_90d)],
@@ -63,26 +67,24 @@ export default async function RoleHome() {
     const short = (day: string) => day.slice(8);
     return (
       <>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="mt-1 text-sm text-muted">Live from your bookings. Month figures use Nairobi time.</p>
-        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-          {kpis.map(([label, value, sub]) => (
-            <div key={label} className="card"><p className="label !mb-1">{label}</p><p className="text-xl font-semibold">{value}</p>{sub && <p className="mt-1 text-xs text-muted">{sub}</p>}</div>
-          ))}
+        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
+          actions={<Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link>} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
           <BarChart title="Revenue per day (completed, KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
         </div>
-        <h2 className="label mt-8">Team this month</h2>
-        {!m.staff.length ? <p className="card text-sm text-muted">No stylists yet.</p> : (
+        <h2 className="label mt-10">Team this month</h2>
+        {!m.staff.length ? <EmptyState title="No stylists yet" text="An admin adds stylists from Users, then you set their services and hours in Team." /> : (
           <div className="card overflow-x-auto !p-0">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-fg/10 text-xs uppercase tracking-wider text-muted"><tr><th className="px-4 py-3">Stylist</th><th className="px-4 py-3">Completed</th><th className="px-4 py-3">Revenue</th><th className="px-4 py-3">No-shows</th></tr></thead>
-              <tbody className="divide-y divide-fg/10">
+            <table className="table-clean">
+              <thead><tr><th>Stylist</th><th>Completed</th><th>Revenue</th><th>No-shows</th></tr></thead>
+              <tbody>
                 {m.staff.map((x) => (
-                  <tr key={x.id}><td className="px-4 py-3">{x.name ?? 'Stylist'}{!x.active && <span className="ml-2 text-xs text-muted">(inactive)</span>}</td>
-                    <td className="px-4 py-3">{x.completed}</td><td className="px-4 py-3">KES {x.revenue.toLocaleString()}</td><td className="px-4 py-3">{x.no_shows}</td></tr>
+                  <tr key={x.id}><td>{x.name ?? 'Stylist'}{!x.active && <span className="ml-2 text-xs text-muted">(inactive)</span>}</td>
+                    <td>{x.completed}</td><td>{kes(x.revenue)}</td><td>{x.no_shows}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -108,23 +110,21 @@ export default async function RoleHome() {
     const n: any = nextRows?.[0];
     const stats: [string, string | number][] = [
       ['Today', todayCount ?? 0], ['Awaiting confirmation', toConfirm ?? 0],
-      ['Completed this month', done.length], ['Service value this month', `KES ${earned.toLocaleString()}`]
+      ['Completed this month', done.length], ['Service value this month', kes(earned)]
     ];
     return (
       <>
-        <h1 className="text-2xl font-semibold">Welcome{s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}.</h1>
-        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {stats.map(([label, value]) => (
-            <div key={label} className="card"><p className="label !mb-1">{label}</p><p className="text-2xl font-semibold">{value}</p></div>
-          ))}
+        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link>} />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {stats.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
         </div>
-        <h2 className="label mt-8">Next up</h2>
+        <h2 className="label mt-10">Next up</h2>
         {n ? (
           <div className="card flex flex-wrap items-center justify-between gap-3">
-            <div><p className="font-medium">{n.salon_services?.name} · {n.profiles?.full_name ?? 'Customer'}</p><p className="text-sm text-muted">{fmtDateTime(n.starts_at)} · {n.status}</p></div>
+            <div><p className="font-display text-2xl font-semibold">{n.salon_services?.name} · {n.profiles?.full_name ?? 'Customer'}</p><p className="mt-1 text-sm text-muted">{fmtDateTime(n.starts_at)}</p><div className="mt-2"><StatusBadge status={n.status} /></div></div>
             <Link href="/app/staff/schedule" className="btn-ghost">Open schedule</Link>
           </div>
-        ) : <p className="card text-sm text-muted">Nothing coming up.</p>}
+        ) : <EmptyState title="Nothing coming up" text="New bookings appear here as soon as customers make them." />}
       </>
     );
   }

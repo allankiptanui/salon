@@ -2,6 +2,10 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { fmtDateTime } from '@/lib/salon/dates';
+import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
+import { EmptyState } from '@/components/ui/empty-state';
+import { initials, kes } from '@/lib/salon/format';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -34,27 +38,32 @@ export default async function Customers({ searchParams, params }: { searchParams
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Customers</h1>
-      <form method="get" className="mt-6 flex gap-2">
-        <input name="q" defaultValue={term} placeholder="Search name, email or phone" className="field max-w-sm" />
+      <PageHeader title="Customers" description="Everyone who has an account. Open a customer to see their full history." />
+      <form method="get" className="flex flex-wrap gap-2">
+        <label className="sr-only" htmlFor="q">Search customers</label><input id="q" name="q" defaultValue={term} placeholder="Search name, email or phone" className="field max-w-sm" />
         <button className="btn">Search</button>
         {term && <Link href={`/app/${role}/customers`} className="btn-ghost">Clear</Link>}
       </form>
       <p className="mt-3 text-sm text-muted">{count ?? 0} customer{count === 1 ? '' : 's'}</p>
-      {!data?.length ? <p className="card mt-4 text-sm text-muted">No customers found.</p> : (
+      {!data?.length ? <div className="mt-4"><EmptyState title="No customers found" text={term ? 'Try a different name, email or phone number.' : 'Customers appear here when they sign up.'} /></div> : (
         <div className="card mt-4 overflow-x-auto !p-0">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-fg/10 text-xs uppercase tracking-wider text-muted"><tr><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Visits</th><th className="px-4 py-3">Spent</th><th className="px-4 py-3">Last visit</th></tr></thead>
-            <tbody className="divide-y divide-fg/10">
+          <table className="table-clean">
+            <thead><tr><th>Customer</th><th>Phone</th><th>Visits</th><th>Spent</th><th>Last visit</th></tr></thead>
+            <tbody>
               {data.map((c: any) => {
                 const s = stats.get(c.id);
                 return (
                   <tr key={c.id}>
-                    <td className="px-4 py-3">{c.full_name ?? '—'}<br /><span className="text-xs text-muted">{c.email}</span></td>
-                    <td className="px-4 py-3">{c.phone ? `+${c.phone}` : '—'}</td>
-                    <td className="px-4 py-3">{s?.visits ?? 0}</td>
-                    <td className="px-4 py-3">KES {(s?.spend ?? 0).toLocaleString()}</td>
-                    <td className="px-4 py-3">{s?.last ? fmtDateTime(s.last) : '—'}</td>
+                    <td>
+                      <Link href={`/app/${role}/customers/${c.id}`} className="flex items-center gap-3 hover:text-brand">
+                        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-champagne text-xs font-semibold text-brand">{initials(c.full_name ?? c.email ?? '?')}</span>
+                        <span><span className="block font-medium">{c.full_name ?? 'No name'}</span><span className="block text-xs text-muted">{c.email}</span></span>
+                      </Link>
+                    </td>
+                    <td>{c.phone ? `+${c.phone}` : '—'}</td>
+                    <td>{s?.visits ?? 0}</td>
+                    <td>{kes(s?.spend ?? 0)}</td>
+                    <td>{s?.last ? fmtDateTime(s.last) : '—'}</td>
                   </tr>
                 );
               })}
@@ -62,13 +71,7 @@ export default async function Customers({ searchParams, params }: { searchParams
           </table>
         </div>
       )}
-      {pages > 1 && (
-        <div className="mt-6 flex items-center justify-between text-sm">
-          {page > 1 ? <Link className="btn-ghost" href={link(page - 1)}>Previous</Link> : <span />}
-          <span className="text-muted">Page {page} of {pages}</span>
-          {page < pages ? <Link className="btn-ghost" href={link(page + 1)}>Next</Link> : <span />}
-        </div>
-      )}
+      <Pagination page={page} pages={pages} href={link} />
     </>
   );
 }
