@@ -36,7 +36,7 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
     const { error } = await db.from('gallery_images').delete().eq('id', id).eq('salon_id', g.s.salonId);
     if (error) return fail(500, 'server_error', 'Could not delete.');
   } else if (target === 'service') {
-    const { data } = await db.from('salon_services').select('image_path').eq('id', id).maybeSingle();
+    const { data } = await db.from('salon_services').select('image_path').eq('id', id).eq('salon_id', g.s.salonId).maybeSingle();
     path = data?.image_path ?? null;
     const { error } = await db.from('salon_services').update({ image_path: null }).eq('id', id).eq('salon_id', g.s.salonId);
     if (error) return fail(500, 'server_error', 'Could not remove.');
