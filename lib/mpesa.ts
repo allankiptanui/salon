@@ -14,7 +14,10 @@ function required(name: string): string {
 export { normalizeKenyanPhone } from '@/lib/mpesa-utils';
 import { mpesaTimestamp } from '@/lib/mpesa-utils';
 
+let cachedToken: { value: string; expiresAt: number } | null = null;
+
 async function getAccessToken(): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 30_000) return cachedToken.value;
   const credentials = Buffer.from(
     `${required('MPESA_CONSUMER_KEY')}:${required('MPESA_CONSUMER_SECRET')}`
   ).toString('base64');
@@ -22,10 +25,12 @@ async function getAccessToken(): Promise<string> {
     `${darajaBaseUrl()}/oauth/v1/generate?grant_type=client_credentials`,
     { headers: { Authorization: `Basic ${credentials}` }, cache: 'no-store' }
   );
-  const body = await response.json().catch(() => ({})) as { access_token?: string };
+  const body = await response.json().catch(() => ({})) as { access_token?: string; expires_in?: string | number };
   if (!response.ok || !body.access_token) {
     throw new Error('mpesa_authentication_failed');
   }
+  const lifetimeSeconds = Number(body.expires_in) || 3599;
+  cachedToken = { value: body.access_token, expiresAt: Date.now() + Math.max(60, lifetimeSeconds - 30) * 1000 };
   return body.access_token;
 }
 
