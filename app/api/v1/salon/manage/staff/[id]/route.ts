@@ -27,9 +27,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!z.string().uuid().safeParse(id).success) return fail(400, 'invalid', 'Bad id.');
   const b = bioBody.safeParse(await req.json().catch(() => null));
   if (!b.success) return fail(400, 'invalid', 'The introduction can be up to 240 characters.');
-  const { data, error } = await admin().from('staff_profiles').update({ bio: b.data.bio || null }).eq('user_id', id).select('user_id');
+  const { data, error } = await admin().from('staff_profiles').update({ bio: b.data.bio || null }).eq('user_id', id).eq('salon_id', g.s.salonId).select('user_id');
   if (error) return fail(500, 'server_error', 'Could not save.');
   if (!data?.length) return fail(404, 'not_found', 'Stylist not found.');
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'staff.bio', entity: 'staff', entity_id: id });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'staff.bio', entity: 'staff', entity_id: id });
   return ok({ id });
 }
