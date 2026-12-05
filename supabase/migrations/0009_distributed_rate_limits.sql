@@ -71,4 +71,14 @@ $fn$;
 revoke all on function public.cleanup_api_rate_limits() from public, anon, authenticated;
 grant execute on function public.cleanup_api_rate_limits() to service_role;
 
+-- If pg_cron is enabled on the Supabase project, schedule daily cleanup.
+-- The limiter remains correct without this job; cleanup only bounds old key storage.
+do $schedule$
+begin
+  if to_regprocedure('cron.schedule(text,text,text)') is not null then
+    execute $sql$select cron.schedule('cleanup-api-rate-limits','17 3 * * *','select public.cleanup_api_rate_limits()')$sql$;
+  end if;
+end;
+$schedule$;
+
 commit;
