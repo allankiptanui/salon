@@ -117,3 +117,36 @@ export async function POST(
     return fail(502, 'mpesa_unavailable', 'M-Pesa could not start the payment. Please try again.');
   }
 }
+
+
+// Customers can see their own payment attempts; salon managers can reconcile
+// payments for appointments in their active salon. No browser-supplied salon ID is trusted.
+export async function GET(
+  req: Request,
+  ctx: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session) return fail(401, 'unauthorized', 'Please sign in.');
+  if (session.role === 'staff') {
+    return fail(403, 'forbidden', 'You are not allowed to view payment records.');
+  }
+  const { id } = await ctx.params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return fail(400, 'invalid', 'Invalid appointment ID.');
+  }
+
+  let query = admin().from('salon_payments')
+    .select('id,amount,currency,status,mpesa_receipt_number,created_at,completed_at')
+    .eq('salon_id', session.salonId)
+    .eq('appointment_id', id)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (session.role === 'customer') query = query.eq('customer_id', session.userId);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error('mpesa_payment_history_failed', error.message);
+    return fail(500, 'server_error', 'Could not load payment history.');
+  }
+  return ok(data ?? []);
+}
