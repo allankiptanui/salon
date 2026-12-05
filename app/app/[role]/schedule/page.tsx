@@ -21,7 +21,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
   const { data } = await admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,notes,salon_services(name,duration_min),profiles!customer_id(full_name,phone)')
-    .eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
+    .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
 
   return (
     <>

@@ -2,6 +2,7 @@ import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
 import { can } from '@/lib/permissions';
+import { getSession } from '@/lib/session';
 
 // Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
 export async function POST(req: Request) {
@@ -11,8 +12,8 @@ export async function POST(req: Request) {
   if (!body.success) return fail(400, 'invalid', 'Invalid booking details.');
   const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
 
-  const { data, error } = await admin().rpc('book_appointment', {
-    p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
+  const { data, error } = await admin().rpc('book_appointment_for_salon', {
+    p_salon: g.s.salonId, p_branch: g.s.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key
   });
   if (error) return dbFail(error);
@@ -21,16 +22,16 @@ export async function POST(req: Request) {
 
 // List. Customers see their own; staff their assigned; managers/admins everything. Paginated.
 export async function GET(req: Request) {
-  const s = await (await import('@/lib/session')).getSession();
+  const s = await getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
   const q = pageQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
   const from = (q.page - 1) * q.pageSize;
 
   let query = admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services(name)', { count: 'exact' })
-    .order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
+    .eq('salon_id', s.salonId).order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
   if (!can(s.role, 'appointment:read_all')) {
-    query = s.role === 'staff' ? query.eq('staff_id', s.userId) : query.eq('customer_id', s.userId);
+    query = s.role === 'staff' ? query.eq('staff_id', s.userId).eq('branch_id', s.branchId) : query.eq('customer_id', s.userId);
   }
   const { data, count, error } = await query;
   if (error) return fail(500, 'server_error', 'Could not load appointments.');

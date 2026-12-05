@@ -3,8 +3,8 @@ import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { userPatch } from '@/lib/salon-schemas';
 
-// Change a user's role and/or suspend / restore them. The database functions enforce every safety rule
-// (admin only, never yourself, stylists with upcoming bookings, audit trail).
+// Membership changes are tenant-local; do not mutate a user's global Supabase
+// account ban or global profile role from a salon-scoped admin screen.
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const g = await guard('user:manage', { limit: 30 });
   if ('res' in g) return g.res;
@@ -15,15 +15,16 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const db = admin();
   if (b.data.role) {
-    const { error } = await db.rpc('admin_set_role', { p_actor: g.s.userId, p_user: id, p_role: b.data.role });
+    const { error } = await db.rpc('set_salon_member_role', {
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_user: id, p_role: b.data.role
+    });
     if (error) return dbFail(error);
   }
   if (b.data.suspended !== undefined) {
-    const { error } = await db.rpc('admin_set_suspended', { p_actor: g.s.userId, p_user: id, p_suspend: b.data.suspended });
+    const { error } = await db.rpc('set_salon_member_active', {
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_user: id, p_active: !b.data.suspended
+    });
     if (error) return dbFail(error);
-    // also stop the login itself (best effort: the database flag already blocks every page and API call)
-    const { error: banErr } = await db.auth.admin.updateUserById(id, { ban_duration: b.data.suspended ? '876000h' : 'none' });
-    if (banErr) console.error('[admin] auth ban update failed:', banErr.message);
   }
   return ok({ id });
 }

@@ -10,7 +10,7 @@ export default async function Hours() {
   const s = await requireRole(['staff']);
   const db = admin();
   const [{ data: hours }, { data: svc }] = await Promise.all([
-    db.from('staff_hours').select('weekday,start_time,end_time').eq('staff_id', s.userId),
+    db.from('staff_hours').select('weekday,start_time,end_time').eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId),
     db.from('staff_services').select('salon_services(name)').eq('staff_id', s.userId)
   ]);
   const byDay = new Map((hours ?? []).map((h: any) => [h.weekday, h]));

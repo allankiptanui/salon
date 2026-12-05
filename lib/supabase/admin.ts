@@ -1,7 +1,8 @@
+import 'server-only';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// SERVER ONLY (bypasses Row Level Security). Never import from a 'use client' file.
-// Untyped on purpose until we generate database types.
+// SERVER ONLY (bypasses Row Level Security). Keep this module out of client bundles.
+// Every call site must perform explicit authorization and tenant/record scoping.
 type Admin = SupabaseClient<any, any, any>;
 let client: Admin | null = null;
 

@@ -11,27 +11,37 @@ export const dynamic = 'force-dynamic';
 const PAGE = 20;
 
 export default async function Customers({ searchParams, params }: { searchParams: Promise<{ q?: string; page?: string }>; params: Promise<{ role: string }> }) {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
-  const term = (sp.q ?? '').replace(/[,()%*\\]/g, ' ').trim().slice(0, 60);   // keep the filter syntax safe
+  const term = (sp.q ?? '').replace(/[,()%*\\]/g, ' ').trim().slice(0, 60).toLowerCase();
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const db = admin();
 
-  let q = db.from('profiles').select('id,full_name,email,phone,created_at', { count: 'exact' }).eq('role', 'customer').is('deleted_at', null);
-  if (term) q = q.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
-  const { data, count } = await q.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
-
-  // visit stats for just this page of customers (at most 20 ids)
-  const ids = (data ?? []).map((c: any) => c.id);
-  const { data: appts } = ids.length
-    ? await db.from('appointments').select('customer_id,status,price,starts_at').in('customer_id', ids)
+  const { data: associations, error: associationError } = await db.from('salon_customers')
+    .select('customer_id').eq('salon_id', s.salonId).eq('active', true);
+  if (associationError) throw new Error('customer_list_unavailable');
+  const ids = (associations ?? []).map((x: any) => x.customer_id);
+  const { data: profiles, error } = ids.length
+    ? await db.from('profiles').select('id,full_name,email,phone,created_at')
+        .in('id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+    : { data: [], error: null };
+  if (error) throw new Error('customer_profiles_unavailable');
+  const filtered = (profiles ?? []).filter((p: any) =>
+    !term || [p.full_name, p.email, p.phone].some((v) => String(v ?? '').toLowerCase().includes(term))
+  );
+  const count = filtered.length;
+  const data = filtered.slice((page - 1) * PAGE, page * PAGE);
+  const visibleIds = data.map((x: any) => x.id);
+  const { data: appts } = visibleIds.length
+    ? await db.from('appointments').select('customer_id,status,price,starts_at')
+        .eq('salon_id', s.salonId).in('customer_id', visibleIds)
     : { data: [] as any[] };
   const stats = new Map<string, { visits: number; spend: number; last: string | null }>();
   for (const a of (appts ?? []) as any[]) {
-    const s = stats.get(a.customer_id) ?? { visits: 0, spend: 0, last: null };
-    if (a.status === 'completed') { s.visits++; s.spend += a.price; if (!s.last || a.starts_at > s.last) s.last = a.starts_at; }
-    stats.set(a.customer_id, s);
+    const stat = stats.get(a.customer_id) ?? { visits: 0, spend: 0, last: null };
+    if (a.status === 'completed') { stat.visits++; stat.spend += a.price; if (!stat.last || a.starts_at > stat.last) stat.last = a.starts_at; }
+    stats.set(a.customer_id, stat);
   }
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => `/app/${role}/customers?${new URLSearchParams({ ...(term ? { q: term } : {}), page: String(p) })}`;
