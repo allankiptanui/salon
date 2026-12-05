@@ -87,7 +87,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     <div className="card mx-auto max-w-xl animate-rise text-center">
       <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-ok/15 text-ok"><Check size={28} /></span>
       <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">You are booked</h2>
-      <p className="mt-2 text-sm text-muted">We have saved your appointment. The stylist will confirm it shortly and you will see the update in your notifications.</p>
+      <p className="mt-2 text-sm text-muted">Your booking has been created. Complete the 30% M-Pesa deposit from My appointments to secure it. The remaining balance is payable at the salon.</p>
       <dl className="mx-auto mt-6 max-w-sm space-y-2 rounded-2xl bg-champagne/50 p-4 text-left text-sm">
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
@@ -95,7 +95,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
         <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{kes(service.price)}</dd></div>
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-        <Link href="/app/customer/appointments" className="btn">View my appointments</Link>
+        <Link href="/app/customer/appointments" className="btn">Pay deposit / view appointment</Link>
         <button type="button" className="btn-ghost" onClick={downloadIcs}><CalendarPlus size={16} aria-hidden /> Add to calendar</button>
       </div>
     </div>
