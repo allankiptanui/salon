@@ -11,11 +11,14 @@ declare
     'public.store_mpesa_callback_for_later(text,text,jsonb)',
     'public.replay_pending_mpesa_callback(text,text)',
     'public.record_salon_balance_payment(uuid,uuid,uuid,text,text,text)',
-    'public.record_salon_payment_refund(uuid,uuid,uuid,text,text)'
+    'public.record_salon_payment_refund(uuid,uuid,uuid,text,text)',
+    'public.expire_unpaid_appointment_holds(uuid,uuid)'
   ];
 begin
   if to_regclass('public.salon_payments') is null then raise exception 'FAIL: salon_payments missing'; end if;
   if to_regclass('public.mpesa_callback_inbox') is null then raise exception 'FAIL: mpesa_callback_inbox missing'; end if;
+  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='appointments' and column_name='payment_hold_expires_at') then
+    raise exception 'FAIL: appointment payment hold expiry column missing'; end if;
 
   if not (select relrowsecurity from pg_class where oid='public.salon_payments'::regclass) then
     raise exception 'FAIL: salon_payments RLS is disabled';
