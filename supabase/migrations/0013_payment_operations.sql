@@ -37,7 +37,7 @@ for each row execute function public.manage_appointment_payment_hold();
 create function public.expire_unpaid_appointment_holds(
   p_actor uuid,p_salon uuid
 ) returns integer language plpgsql security definer set search_path=public as $fn$
-declare v_count integer;
+declare v_count integer:=0; v_expired record;
 begin
   if not exists(select 1 from public.profiles where id=p_actor and suspended_at is null and deleted_at is null)
      or not (
@@ -45,16 +45,25 @@ begin
        or public.has_salon_membership(p_actor,p_salon,array['owner','admin','manager','staff'])
      ) then raise exception 'forbidden'; end if;
 
-  update public.appointments a
-  set status='cancelled',updated_at=now()
-  where a.salon_id=p_salon and a.status='pending' and a.payment_status='unpaid'
-    and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now()
-    and not exists(
-      select 1 from public.salon_payments p
-      where p.salon_id=a.salon_id and p.appointment_id=a.id
-        and p.status in ('initiating','pending','succeeded')
-    );
-  get diagnostics v_count=row_count;
+  for v_expired in
+    update public.appointments a
+    set status='cancelled',updated_at=now()
+    where a.salon_id=p_salon and a.status='pending' and a.payment_status='unpaid'
+      and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now()
+      and not exists(
+        select 1 from public.salon_payments p
+        where p.salon_id=a.salon_id and p.appointment_id=a.id
+          and p.status in ('initiating','pending','succeeded')
+      )
+    returning a.id,a.customer_id
+  loop
+    v_count:=v_count+1;
+    insert into public.notifications(user_id,salon_id,title,body)
+    values(v_expired.customer_id,p_salon,'Booking hold expired',
+      'Your booking was released because the 30% deposit was not received within 10 minutes.');
+    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id)
+    values(p_actor,p_salon,'appointment.payment_hold_expired','appointment',v_expired.id::text);
+  end loop;
   return v_count;
 end;
 $fn$;
