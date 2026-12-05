@@ -3,6 +3,62 @@
 -- Safaricom or the salon's approved payment channel; it does not initiate a reversal.
 begin;
 
+-- A newly created unpaid booking holds its slot for ten minutes. The expiry
+-- is processed on availability/booking/payment requests, so no cron is required.
+alter table public.appointments
+  add column if not exists payment_hold_expires_at timestamptz;
+
+create or replace function public.manage_appointment_payment_hold()
+returns trigger language plpgsql set search_path=public as $fn$
+begin
+  if tg_op='INSERT' then
+    if new.status='pending' and new.payment_status='unpaid' then
+      new.payment_hold_expires_at:=coalesce(new.payment_hold_expires_at,now()+interval '10 minutes');
+    end if;
+  else
+    if new.payment_status in ('deposit_paid','paid') or new.status in ('confirmed','completed','cancelled','no_show') then
+      new.payment_hold_expires_at:=null;
+    end if;
+    if old.payment_hold_expires_at is not null
+       and old.status='pending' and new.status='confirmed'
+       and new.payment_status='unpaid' then
+      raise exception 'deposit_required';
+    end if;
+  end if;
+  return new;
+end;
+$fn$;
+
+drop trigger if exists appointments_payment_hold on public.appointments;
+create trigger appointments_payment_hold
+before insert or update on public.appointments
+for each row execute function public.manage_appointment_payment_hold();
+
+create function public.expire_unpaid_appointment_holds(
+  p_actor uuid,p_salon uuid
+) returns integer language plpgsql security definer set search_path=public as $fn$
+declare v_count integer;
+begin
+  if not exists(select 1 from public.profiles where id=p_actor and suspended_at is null and deleted_at is null)
+     or not (
+       exists(select 1 from public.salon_customers where salon_id=p_salon and customer_id=p_actor and active)
+       or public.has_salon_membership(p_actor,p_salon,array['owner','admin','manager','staff'])
+     ) then raise exception 'forbidden'; end if;
+
+  update public.appointments a
+  set status='cancelled',updated_at=now()
+  where a.salon_id=p_salon and a.status='pending' and a.payment_status='unpaid'
+    and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now()
+    and not exists(
+      select 1 from public.salon_payments p
+      where p.salon_id=a.salon_id and p.appointment_id=a.id
+        and p.status in ('initiating','pending','succeeded')
+    );
+  get diagnostics v_count=row_count;
+  return v_count;
+end;
+$fn$;
+
 -- Daraja callbacks can arrive before the STK response IDs have been persisted.
 -- Keep the callback durably and replay it when record_mpesa_stk_request stores those IDs.
 create table public.mpesa_callback_inbox (
@@ -221,11 +277,13 @@ begin
 end;
 $fn$;
 
+revoke all on function public.expire_unpaid_appointment_holds(uuid,uuid) from public,anon,authenticated;
 revoke all on function public.store_mpesa_callback_for_later(text,text,jsonb) from public,anon,authenticated;
 revoke all on function public.replay_pending_mpesa_callback(text,text) from public,anon,authenticated;
 revoke all on function public.record_mpesa_stk_request(uuid,text,text) from public,anon,authenticated;
 revoke all on function public.record_salon_balance_payment(uuid,uuid,uuid,text,text,text) from public,anon,authenticated;
 revoke all on function public.record_salon_payment_refund(uuid,uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.expire_unpaid_appointment_holds(uuid,uuid) to service_role;
 grant execute on function public.store_mpesa_callback_for_later(text,text,jsonb) to service_role;
 grant execute on function public.replay_pending_mpesa_callback(text,text) to service_role;
 grant execute on function public.record_mpesa_stk_request(uuid,text,text) to service_role;
