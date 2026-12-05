@@ -279,6 +279,20 @@ begin
 end;
 $fn$;
 
+-- Disable legacy unscoped SECURITY DEFINER entry points. The application now
+-- calls only the tenant-aware RPCs above. Function owners can still invoke
+-- dependencies internally; service_role callers cannot bypass tenant context.
+revoke all on function public.setting_int(text,integer) from service_role;
+revoke all on function public.get_slots(uuid,uuid,date) from service_role;
+revoke all on function public.book_appointment(uuid,uuid,uuid,timestamptz,text,text) from service_role;
+revoke all on function public.set_appointment_status(uuid,uuid,text) from service_role;
+revoke all on function public.dashboard_metrics(timestamptz) from service_role;
+revoke all on function public.manage_staff(uuid,uuid,boolean,uuid[],jsonb) from service_role;
+revoke all on function public.save_settings(uuid,jsonb) from service_role;
+revoke all on function public.broadcast_notification(uuid,text,text,text) from service_role;
+revoke all on function public.admin_set_role(uuid,uuid,text) from service_role;
+revoke all on function public.admin_set_suspended(uuid,uuid,boolean) from service_role;
+
 revoke all on function public.setting_int_for_salon(uuid,text,integer) from public,anon,authenticated;
 revoke all on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) from public,anon,authenticated;
 revoke all on function public.book_appointment_for_salon(uuid,uuid,uuid,uuid,uuid,timestamptz,text,text) from public,anon,authenticated;
