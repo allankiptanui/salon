@@ -43,6 +43,7 @@ create index salon_memberships_user_active on public.salon_memberships(user_id, 
 create table public.salon_customers (
   salon_id uuid not null references public.salons(id) on delete cascade,
   customer_id uuid not null references public.profiles(id) on delete cascade,
+  active boolean not null default true,
   created_at timestamptz not null default now(),
   primary key (salon_id, customer_id)
 );
