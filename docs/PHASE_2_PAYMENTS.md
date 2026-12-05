@@ -10,7 +10,7 @@ Implemented:
 - Customer-only STK Push initiation for their own appointment.
 - Safaricom Daraja sandbox/production endpoint selection.
 - Callback URL token check plus database matching of CheckoutRequestID, MerchantRequestID, amount, and payer phone.
-- Duplicate callback handling and appointment state transition to `deposit_paid` / `confirmed`.
+- Duplicate callback handling, customer/stylist in-app notifications, audit entry, and appointment state transition to `deposit_paid` / `confirmed`.
 - Tenant-scoped payment history endpoint for the customer and salon managers.
 
 ## Migration
