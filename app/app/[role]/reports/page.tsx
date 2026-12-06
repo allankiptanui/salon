@@ -36,7 +36,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const db = admin();
   const branchFilter = branchId ? [branchId] : s.branchIds;
   const [{ data: raw }, paymentsResult, refundsResult, pendingResult, {data:branches,error:branchError}] = await Promise.all([
-    db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
+    branchId ? db.rpc('dashboard_metrics_for_branch', { p_actor: s.userId, p_salon: s.salonId, p_branch: branchId }) : db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
     db.from('salon_payments')
       .select('amount,status,provider,created_at', { count: 'exact' })
       .eq('salon_id', s.salonId).in('branch_id', branchFilter)
@@ -84,7 +84,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <PageHeader title="Reports" description="Appointment KPIs are consolidated across your authorized branches; payment activity follows the selected branch." />
+      <PageHeader title="Reports" description={branchId ? 'All report KPIs and payment activity are filtered to the selected branch.' : 'Report KPIs and payment activity cover your authorised branches.'} />
       {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
