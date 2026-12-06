@@ -87,7 +87,10 @@ export const settingsBody = z.object({
   salon_address: z.string().trim().max(120),
   opening_hours: z.string().trim().max(200).default(''),
   lead_minutes: z.number().int().min(0).max(1440),
-  cancel_hours: z.number().int().min(0).max(72)
+  cancel_hours: z.number().int().min(0).max(72),
+  deposit_percent: z.number().int().min(1).max(100),
+  payment_hold_minutes: z.number().int().min(1).max(60),
+  policy_reason: z.string().trim().max(1000).optional().default('')
 });
 
 export const broadcastBody = z.object({
