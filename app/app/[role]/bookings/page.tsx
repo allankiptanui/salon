@@ -46,7 +46,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
     (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', s.role === 'manager' ? s.branchIds : s.branchIds)),
-    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).in('branch_id', s.branchIds).order('name')
+    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).order('name')
   ]);
   const queryError = [bookingError, staffError, serviceError].find(Boolean);
   if (queryError) console.error('[bookings] query failed:', queryError.message);
