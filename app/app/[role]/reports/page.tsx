@@ -17,9 +17,9 @@ type PaymentRow = {
 };
 type RefundRow = {
   amount: number;
-  provider: string;
   refunded_at: string | null;
 };
+type PendingPaymentRow = { amount: number };
 
 const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
 const localDay = (value: string) => new Intl.DateTimeFormat('en-CA', {
@@ -32,7 +32,7 @@ export default async function Reports() {
   const start = monthStart(today);
   const end = dayRange(today)[1];
   const db = admin();
-  const [{ data: raw }, paymentsResult, refundsResult] = await Promise.all([
+  const [{ data: raw }, paymentsResult, refundsResult, pendingResult] = await Promise.all([
     db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
     db.from('salon_payments')
       .select('amount,status,provider,created_at', { count: 'exact' })
@@ -43,18 +43,22 @@ export default async function Reports() {
       .select('amount,provider,refunded_at', { count: 'exact' })
       .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('status', 'refunded')
       .gte('refunded_at', start).lt('refunded_at', end)
-      .order('refunded_at', { ascending: false }).limit(10000)
+      .order('refunded_at', { ascending: false }).limit(10000),
+    db.from('salon_payments').select('amount')
+      .eq('salon_id', s.salonId).eq('branch_id', s.branchId)
+      .in('status', ['pending', 'initiating']).limit(10000)
   ]);
   const m = raw as Metrics | null;
   const d = m ? derive(m) : null;
   const rev = m ? change(m.month.revenue, m.prev_month.revenue) : null;
   const payments = (paymentsResult.data ?? []) as PaymentRow[];
   const refunds = (refundsResult.data ?? []) as RefundRow[];
-  const paymentReportError = paymentsResult.error || refundsResult.error;
+  const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
+  const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error;
   const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
   const refunded = sum(refunds);
   const net = gross - refunded;
-  const pending = sum(payments.filter((p) => p.status === 'pending' || p.status === 'initiating'));
+  const pending = sum(pendingPayments);
 
   const daily = new Map<string, { gross: number; refunds: number; count: number }>();
   for (const payment of payments) {
@@ -76,7 +80,7 @@ export default async function Reports() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Appointment performance and financial activity for your active branch." />
+      <PageHeader title="Reports" description="Salon appointment performance and active-branch financial activity." />
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Appointment revenue" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
@@ -103,7 +107,7 @@ export default async function Reports() {
             <StatCard label="Gross receipts" value={kes(gross)} hint="Successful and subsequently refunded payments" />
             <StatCard label="Refunds recorded" value={kes(refunded)} />
             <StatCard label="Net collected" value={kes(net)} />
-            <StatCard label="Pending payments" value={kes(pending)} hint="Initiating or awaiting provider callback" />
+            <StatCard label="Pending payments" value={kes(pending)} hint="All outstanding STK attempts" />
           </div>
           <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
             <div><label className="label" htmlFor="payments-from">From</label><input id="payments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
