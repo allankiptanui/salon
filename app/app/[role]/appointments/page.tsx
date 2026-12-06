@@ -20,6 +20,10 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const nowIso = new Date().toISOString();
   const { cancelHours } = await getSettings(s.salonId);
+  const configuredDepositPercent = Number(process.env.MPESA_DEPOSIT_PERCENT || '30');
+  const depositPercent = Number.isInteger(configuredDepositPercent) && configuredDepositPercent >= 1 && configuredDepositPercent <= 100
+    ? configuredDepositPercent
+    : 30;
 
   let q = admin().from('appointments')
     .select('id,starts_at,status,price,payment_status,salon_services(name),profiles!customer_id(phone),staff_profiles(profiles(full_name))', { count: 'exact' })
@@ -64,6 +68,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                   appointmentId={a.id}
                   price={a.price}
                   paymentStatus={a.payment_status}
+                  depositPercent={depositPercent}
                   phone={a.profiles?.phone ?? ''}
                 />
               )}
