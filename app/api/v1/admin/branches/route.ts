@@ -95,7 +95,8 @@ export async function PATCH(req: Request) {
     return fail(400, 'invalid_branch', 'A primary branch must be active.');
   }
 
-  const { is_primary, approvalReason, ...fields } = changes;
+  const { is_primary, ...fields } = changes;
+  delete fields.approvalReason;
   const patch: Record<string, unknown> = { ...fields };
   if (fields.address !== undefined) patch.address = fields.address || null;
   if (fields.phone !== undefined) patch.phone = fields.phone || null;
