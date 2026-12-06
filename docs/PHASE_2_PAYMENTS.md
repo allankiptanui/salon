@@ -4,8 +4,8 @@
 
 Phase 2 implements the payment lifecycle for the initial Kenya deployment:
 
-- Customers pay a 30% deposit through Safaricom Daraja STK Push before the booking is confirmed.
-- The remaining 70% is collected at the salon and recorded by a manager/admin as cash, card or an M-Pesa receipt.
+- Customers pay a configurable deposit (30% default) through Safaricom Daraja STK Push before the booking is confirmed.
+- The remaining balance is collected at the salon and recorded by a manager/admin as cash, card or an M-Pesa receipt.
 - Successful deposits and balance payments are stored in a tenant-scoped payment ledger.
 - Managers/admins can review branch-level payment totals, daily receipts/refunds and export payment ledger records to CSV.
 - A salon owner/admin can record a refund after it has been completed with Safaricom or the original payment provider.
@@ -25,9 +25,11 @@ Apply only in a dedicated Supabase staging project, after verifying Phase 1:
 6. \`0013_payment_operations.sql\`
 7. \`0014_phase2_payment_hardening.sql\`
 
-Take a verified backup before any production migration. Do not apply 0012 or 0013 to production until all Phase 1 and Phase 2 staging acceptance checks pass.
+Before applying 0013 or 0014, run the read-only \`supabase/verification/phase_2_reconciliation_audit.sql\` in staging and compare its output with the existing schema. Preserve the existing \`salon_payments\` table and all ledger rows; never rerun 0012 against an existing payment table.
 
-Run \`supabase/verification/phase_1_tenant_verification.sql\` then \`supabase/verification/phase_2_payment_verification.sql\`.
+Take a verified backup before any production migration. Do not apply 0012, 0013 or 0014 to production until all Phase 1 and Phase 2 staging acceptance checks pass.
+
+Run \`supabase/verification/phase_1_tenant_verification.sql\`, then the read-only reconciliation audit, then \`supabase/verification/phase_2_payment_verification.sql\` after migrations.
 
 The second script checks payment tables, RLS, browser-role grants and service-role-only RPC permissions. These scripts do not replace transaction testing with Safaricom sandbox credentials.
 
@@ -107,6 +109,10 @@ Owner/admin only. Requires a reason and external refund reference. This endpoint
 - The Daraja OAuth access token is cached per server instance until shortly before expiry.
 - Callback URLs and raw callback payloads must not be written to application logs.
 
+## Build and dependency security
+
+The Phase 2 branch pins Next.js 15.5.29, Zod 4.6.7, Sharp 0.35.6 and PostCSS 8.5.23 (including an npm override for nested PostCSS). CI runs a production dependency audit with high-severity findings treated as failures, followed by type checking, lint, unit tests and a production build. System font stacks avoid build-time Google Fonts network fetches.
+
 ## Environment variables
 
 Set these as server-only Vercel/Supabase deployment environment variables. Never commit real values or expose them through \`NEXT_PUBLIC_*\`.
@@ -125,8 +131,9 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 
 ## Staging acceptance checklist
 
-1. Apply migrations 0008–0014 in order in a disposable Supabase staging project.
-2. Run both SQL verification scripts; require PASS.
+1. Run the read-only reconciliation audit in the staging project and review all existing payment objects, constraints, grants, policies and triggers.
+2. Apply/reconcile migrations 0008–0014 in order in staging, preserving any existing payment records.
+3. Run Phase 1 verification and Phase 2 payment verification; require PASS.
 3. Confirm the payment and callback inbox tables have RLS enabled and no anon/authenticated grants.
 4. Confirm all payment RPCs are executable by \`service_role\` and not by \`authenticated\` or \`anon\`.
 5. Use Daraja sandbox credentials and a registered sandbox test MSISDN to initiate an STK Push.
