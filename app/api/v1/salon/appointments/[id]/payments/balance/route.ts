@@ -42,7 +42,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (error) {
     const message = error.message ?? '';
     if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This idempotency key was already used for a different payment operation.');
-    if (message.includes('deposit_required')) return fail(409, 'deposit_required', 'The 30% deposit must be received before the balance can be settled.');
+    if (message.includes('deposit_required')) return fail(409, 'deposit_required', 'The required deposit must be received before the balance can be settled.');
     if (message.includes('already_paid')) return fail(409, 'already_paid', 'This appointment is already fully paid.');
     if (message.includes('not_found')) return fail(404, 'not_found', 'Appointment not found.');
     if (message.includes('forbidden')) return fail(403, 'forbidden', 'You cannot record payments for this salon.');
