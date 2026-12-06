@@ -91,7 +91,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       operationsQuery = operationsQuery.eq('branch_id',branchId);
     }
     const [{ data: raw, error }, { data: recent, error: recentError }, { data: branchRows, error: branchError }, { data: operationRows, error: operationError }] = await Promise.all([
-      db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
+      branchId ? db.rpc('dashboard_metrics_for_branch', { p_actor: s.userId, p_salon: s.salonId, p_branch: branchId }) : db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
       recentQuery.order('created_at', { ascending: false }).limit(8),
       branchesQuery.order('name'),
       operationsQuery.limit(2000)
@@ -140,7 +140,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
           actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
-        <p className="mb-2 text-xs text-muted">Performance KPIs and charts below remain consolidated across all authorized branches.</p>
+        <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
