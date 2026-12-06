@@ -35,7 +35,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,starts_at,ends_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -51,10 +51,17 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
     (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
-    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).order('name'),
+    db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
-  const queryError = [bookingError, staffError, serviceError, branchError].find(Boolean);
+  const visibleServices = (serviceRows ?? []).filter((x: any) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
+  const { data: eligibleLinks, error: eligibleError } = service
+    ? await db.from('staff_services').select('staff_id').eq('salon_id',s.salonId).eq('service_id',service)
+    : { data: null, error: null };
+  const eligibleIds = eligibleLinks ? new Set(eligibleLinks.map((x: any) => x.staff_id)) : null;
+  const stylists = (stylistRows ?? []).filter((x: any) => !eligibleIds || eligibleIds.has(x.user_id));
+  const data = bookingRows;
+  const queryError = [bookingError, staffError, serviceError, branchError, eligibleError].find(Boolean);
   if (queryError) console.error('[bookings] query failed:', queryError.message);
   const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
@@ -73,7 +80,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
         {s.role !== 'staff' && (branches ?? []).length > 1 && <div><label className="label">Branch</label><select name="branch" className="field" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
-        <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{(services ?? []).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+        <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{visibleServices.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
         <div><label className="label">Reference or notes</label><input name="q" className="field" maxLength={80} placeholder="Booking ID or note" defaultValue={search} /></div>
         <div><label className="label">From</label><input type="date" name="from" className="field" defaultValue={from} /></div>
         <div><label className="label">To</label><input type="date" name="to" className="field" defaultValue={to} /></div>
@@ -87,7 +94,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
             <li key={a.id} className="card">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-medium">{a.salon_services?.name} · {fmtDateTime(a.starts_at)}</p>
+                  <p className="font-medium">{a.salon_services?.name} · {fmtDateTime(a.starts_at)}</p><p className="mt-1 text-xs text-muted">Expected finish: {a.ends_at ? fmtDateTime(a.ends_at) : 'Not recorded'} · Standard duration: {a.salon_services?.duration_min ?? '—'} min</p>
                   <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()} · {a.salon_branches?.name ?? 'Branch'}</p>
                   <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}{a.profiles?.phone && <> · +{a.profiles.phone}</>} <span className="text-muted">with {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</span></p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
