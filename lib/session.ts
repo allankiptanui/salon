@@ -4,13 +4,16 @@ import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 import { type Role, homeFor } from '@/lib/permissions';
 
+export type SalonAuthority = 'owner' | 'admin' | 'manager' | 'staff' | 'customer';
 export type Session = {
   userId: string;
   email: string | null;
   fullName: string | null;
   role: Role;
+  authority: SalonAuthority;
   salonId: string;
   branchId: string;
+  branchIds: string[];
 };
 
 const membershipRole = (role: string): Role | null => {
@@ -37,6 +40,7 @@ export async function getSession(): Promise<Session | null> {
   const requestedSalonId = cookieStore.get('lilland_salon_id')?.value;
   let salonId: string | null = null;
   let role: Role | null = null;
+  let authority: SalonAuthority | null = null;
 
   const membershipsQuery = db.from('salon_memberships')
     .select('salon_id,role,salons!inner(active)')
@@ -52,6 +56,7 @@ export async function getSession(): Promise<Session | null> {
   if (membership && membership.salons?.active !== false) {
     salonId = membership.salon_id;
     role = membershipRole(membership.role);
+    authority = membership.role as SalonAuthority;
   }
 
   // Customers are associated with salons separately from staff/management roles.
@@ -68,21 +73,39 @@ export async function getSession(): Promise<Session | null> {
     if (customerSalon && customerSalon.salons?.active !== false) {
       salonId = customerSalon.salon_id;
       role = 'customer';
+      authority = 'customer';
     }
   }
-  if (!salonId || !role) return null;
+  if (!salonId || !role || !authority) return null;
 
-  let branchId: string | null = null;
+  let branchIds: string[] = [];
   if (role === 'staff') {
     const { data: staff } = await db.from('staff_profiles')
       .select('branch_id').eq('salon_id', salonId).eq('user_id', userId).maybeSingle();
-    branchId = staff?.branch_id ?? null;
-  }
-  if (!branchId) {
+    if (staff?.branch_id) branchIds = [staff.branch_id];
+  } else if (role === 'manager') {
+    const { data: assignments, error } = await db.from('salon_branch_assignments')
+      .select('branch_id').eq('salon_id', salonId).eq('user_id', userId).eq('active', true);
+    if (error) {
+      console.error('[session] branch assignment lookup failed:', error.message);
+      return null;
+    }
+    branchIds = [...new Set((assignments ?? []).map((a) => a.branch_id))];
+  } else if (role === 'admin') {
+    const { data: branches, error } = await db.from('salon_branches')
+      .select('id').eq('salon_id', salonId).eq('active', true);
+    if (error) {
+      console.error('[session] admin branch lookup failed:', error.message);
+      return null;
+    }
+    branchIds = (branches ?? []).map((b) => b.id);
+  } else {
     const { data: branch } = await db.from('salon_branches')
       .select('id').eq('salon_id', salonId).eq('active', true).eq('is_primary', true).maybeSingle();
-    branchId = branch?.id ?? null;
+    if (branch?.id) branchIds = [branch.id];
   }
+
+  const branchId = branchIds[0] ?? null;
   if (!branchId) return null;
 
   return {
@@ -90,8 +113,10 @@ export async function getSession(): Promise<Session | null> {
     email: profile.email,
     fullName: profile.full_name,
     role,
+    authority,
     salonId,
-    branchId
+    branchId,
+    branchIds
   };
 }
 
