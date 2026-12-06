@@ -13,7 +13,12 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
   const b = serviceBody.safeParse(await req.json().catch(() => null));
   if (!b.success) return fail(400, 'invalid', 'Check the name, duration (multiples of 15 min) and price.');
-  const { error } = await admin().from('salon_services').update({
+  const db = admin();
+  const { data: current, error: readError } = await db.from('salon_services').select('id,branch_id').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
+  if (readError) return fail(500,'server_error','Could not verify service access.');
+  if (!current) return fail(404,'not_found','Service not found.');
+  if (g.s.role === 'manager' && (!current.branch_id || !g.s.branchIds.includes(current.branch_id))) return fail(403,'branch_forbidden','You can only manage services assigned to your branches.');
+  const { error } = await db.from('salon_services').update({
     name: b.data.name, description: b.data.description || null, duration_min: b.data.durationMin, price: b.data.price, active: b.data.active
   }).eq('id', id).eq('salon_id', g.s.salonId).is('deleted_at', null);
   if (error) return fail(500, 'server_error', 'Could not save.');
@@ -27,7 +32,12 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if ('res' in g) return g.res;
   const { id } = await ctx.params;
   if (!idOk(id)) return fail(400, 'invalid', 'Bad id.');
-  const { error } = await admin().from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id).eq('salon_id', g.s.salonId);
+  const db = admin();
+  const { data: current, error: readError } = await db.from('salon_services').select('id,branch_id').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
+  if (readError) return fail(500,'server_error','Could not verify service access.');
+  if (!current) return fail(404,'not_found','Service not found.');
+  if (g.s.role === 'manager' && (!current.branch_id || !g.s.branchIds.includes(current.branch_id))) return fail(403,'branch_forbidden','You can only manage services assigned to your branches.');
+  const { error } = await db.from('salon_services').update({ deleted_at: new Date().toISOString(), active: false }).eq('id', id).eq('salon_id', g.s.salonId);
   if (error) return fail(500, 'server_error', 'Could not delete.');
   await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'service.delete', entity: 'service', entity_id: id });
   return ok({ id });
