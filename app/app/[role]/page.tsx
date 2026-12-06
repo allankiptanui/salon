@@ -128,11 +128,11 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <p className="mt-1 text-2xl font-semibold">{requestCount??0}</p>
             <p className="text-xs text-muted">Requests awaiting action or completion</p>
           </Link>
-          <Link href={`/app/${s.role}/approvals`} className="card block hover:border-brand/40">
+          {s.role === 'admin' && <Link href={`/app/${s.role}/approvals`} className="card block hover:border-brand/40">
             <p className="font-semibold">{s.authority==='owner'?'Owner approval queue':'Your approval requests'}</p>
             <p className="mt-1 text-2xl font-semibold">{approvalCount??0}</p>
             <p className="text-xs text-muted">{s.authority==='owner'?'High-risk actions awaiting your decision':'Requests awaiting owner decision'}</p>
-          </Link>
+          </Link>}
         </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Branch operations · today</h2><span className="text-xs text-muted">Nairobi time · refresh to update</span></div>
