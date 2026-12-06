@@ -144,6 +144,6 @@ export async function queryMpesaStkStatus(checkoutRequestId: string): Promise<Mp
   return {
     responseCode: String(body.ResponseCode),
     resultCode: body.ResultCode === undefined ? null : String(body.ResultCode),
-    resultDescription: (body.ResultDesc ?? body.ResponseDescription ?? null)?.slice(0, 250) ?? null
+    resultDescription: (body.ResultDesc ?? body.ResponseDescription ?? '').slice(0, 250) || null
   };
 }
