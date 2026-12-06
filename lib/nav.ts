@@ -1,21 +1,21 @@
 import type { Role } from '@/lib/permissions';
 
 // Single source of truth for the dashboard menu and the breadcrumbs. Pure data: easy to test.
-export type NavIcon = 'home' | 'book' | 'calendar' | 'bell' | 'user' | 'users' | 'scissors' | 'clipboard' | 'chart' | 'settings' | 'scroll' | 'image' | 'clock' | 'history' | 'building';
+export type NavIcon = 'home' | 'book' | 'calendar' | 'bell' | 'user' | 'users' | 'scissors' | 'clipboard' | 'chart' | 'settings' | 'scroll' | 'image' | 'clock' | 'history' | 'building' | 'inbox';
 export type NavItem = { path: string; label: string; icon: NavIcon };
 
 const home = (label = 'Dashboard'): NavItem => ({ path: '', label, icon: 'home' });
 const tail: NavItem[] = [{ path: '/notifications', label: 'Notifications', icon: 'bell' }, { path: '/profile', label: 'Profile', icon: 'user' }];
 const mgmt: NavItem[] = [
   { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'Bookings', icon: 'clipboard' }, { path: '/services', label: 'Services', icon: 'scissors' },
-  { path: '/team', label: 'Team', icon: 'users' }, { path: '/gallery', label: 'Gallery', icon: 'image' }, { path: '/customers', label: 'Customers', icon: 'user' }, { path: '/reports', label: 'Reports', icon: 'chart' }
+  { path: '/team', label: 'Team', icon: 'users' }, { path: '/gallery', label: 'Gallery', icon: 'image' }, { path: '/customers', label: 'Customers', icon: 'user' }, { path: '/reports', label: 'Reports', icon: 'chart' }, { path: '/requests', label: 'Requests', icon: 'inbox' }
 ];
 
 export const NAV: Record<Role, NavItem[]> = {
   customer: [home('Home'), { path: '/book', label: 'Book', icon: 'book' }, { path: '/appointments', label: 'My appointments', icon: 'calendar' }, ...tail],
   staff: [home('Home'), { path: '/schedule', label: 'Schedule', icon: 'calendar' }, { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'My bookings', icon: 'clipboard' }, { path: '/history', label: 'History', icon: 'history' }, { path: '/hours', label: 'My hours', icon: 'clock' }, ...tail],
   manager: [home(), ...mgmt, ...tail],
-  admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/branches', label: 'Branches', icon: 'building' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, ...tail]
+  admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/branches', label: 'Branches', icon: 'building' }, { path: '/requests', label: 'Manager requests', icon: 'inbox' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, ...tail]
 };
 
 /** Is this menu item the current page? The home item only matches exactly. */
