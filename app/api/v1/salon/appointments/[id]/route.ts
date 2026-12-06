@@ -4,6 +4,7 @@ import { ok, fail, dbFail } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { statusBody } from '@/lib/salon-schemas';
 import { rateLimit } from '@/lib/rate-limit';
+import { syncAppointmentToGoogle } from '@/lib/google-calendar';
 
 // Change status. The database function enforces WHO may do WHAT (customer: cancel own >2h ahead;
 // stylist: own appointments; manager/admin: any) and which transitions are legal.
@@ -22,6 +23,17 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const db = admin();
   const { error } = await db.rpc('set_appointment_status_for_salon', { p_actor: s.userId, p_salon: s.salonId, p_id: id, p_status: body.data.status });
   if (error) return dbFail(error);
+  if (body.data.status === 'confirmed' || body.data.status === 'cancelled') {
+    const { data: calendarAppointment } = await db.from('appointments').select('customer_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
+    if (calendarAppointment?.customer_id) {
+      try {
+        await syncAppointmentToGoogle(s.salonId,calendarAppointment.customer_id,id,body.data.status==='cancelled'?'delete':'upsert');
+      } catch (calendarError) {
+        console.error('[google-calendar] appointment status sync failed:',calendarError);
+        await db.from('notifications').insert({user_id:calendarAppointment.customer_id,salon_id:s.salonId,title:'Calendar sync needs attention',body:'Your salon appointment changed, but Google Calendar could not be updated. Reconnect Calendar settings or sync the appointment again.'});
+      }
+    }
+  }
   if (body.data.status === 'cancelled') {
     const reason = (body.data.reason ?? '').trim() || null;
     const { data: appointment } = await db.from('appointments').select('branch_id,customer_id,staff_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
