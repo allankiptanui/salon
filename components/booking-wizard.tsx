@@ -17,7 +17,7 @@ type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
 
-export function BookingWizard({ branches, cancelHours = 2, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; cancelHours?: number; me?: Me; salonName?: string; address?: string }) {
+export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
   const router = useRouter();
   const today = nairobiToday();
   const [step, setStep] = useState(0);
@@ -117,7 +117,7 @@ export function BookingWizard({ branches, cancelHours = 2, me, salonName = 'Lill
     <div className="card mx-auto max-w-xl animate-rise text-center">
       <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-ok/15 text-ok"><Check size={28} /></span>
       <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">You are booked</h2>
-      <p className="mt-2 text-sm text-muted">Your booking has been created. Complete the 30% M-Pesa deposit from My appointments to secure it. The remaining balance is payable at the salon.</p>
+      <p className="mt-2 text-sm text-muted">Your booking is pending. Complete the {depositPercent}% deposit within {paymentHoldMinutes} minutes from My appointments to secure your appointment. The remaining balance is payable at the salon.</p>
       <p className="mt-3 inline-flex rounded-full bg-champagne px-4 py-2 text-sm font-semibold">Booking reference: {bookingId ? `#${bookingId.slice(0, 8).toUpperCase()}` : 'Saved'}</p>
       <dl className="mx-auto mt-6 max-w-sm space-y-2 rounded-2xl bg-champagne/50 p-4 text-left text-sm">
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
@@ -252,7 +252,7 @@ export function BookingWizard({ branches, cancelHours = 2, me, salonName = 'Lill
               <textarea id="notes" className="field !min-h-20" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
             {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
             <button type="button" onClick={confirm} disabled={busy} className="btn w-full">{busy ? 'Booking…' : 'Confirm booking'}</button>
-            <p className="text-center text-xs text-muted">Pay at the salon. Free cancellation up to {cancelHours} hour{cancelHours === 1 ? '' : 's'} before.</p>
+            <p className="text-center text-xs text-muted">A {depositPercent}% deposit is required within {paymentHoldMinutes} minutes to hold this time. Free cancellation is available up to {cancelHours} hour{cancelHours === 1 ? '' : 's'} before.</p>
           </div>
         </section>
       )}
