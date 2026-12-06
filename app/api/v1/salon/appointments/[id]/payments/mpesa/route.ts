@@ -41,13 +41,15 @@ export async function POST(
     return fail(400, 'invalid_phone', 'Use a valid Safaricom number, for example 07XXXXXXXX or 2547XXXXXXXX.');
   }
 
-  const percent = Number(process.env.MPESA_DEPOSIT_PERCENT || '30');
-  if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
-    console.error('MPESA_DEPOSIT_PERCENT must be an integer from 1 to 100.');
-    return fail(503, 'payments_unavailable', 'Payments are not configured correctly.');
-  }
-
   const db = admin();
+  const { data: configuredPercent, error: policyError } = await db.rpc('setting_int_for_salon', {
+    p_salon: session.salonId, p_key: 'deposit_percent', p_default: 30
+  });
+  const percent = Number(configuredPercent);
+  if (policyError || !Number.isInteger(percent) || percent < 1 || percent > 100) {
+    console.error('salon_deposit_policy_unavailable', policyError?.message);
+    return fail(503, 'payments_unavailable', 'The salon deposit policy could not be loaded.');
+  }
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: session.userId, p_salon: session.salonId
   });
