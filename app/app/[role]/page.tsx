@@ -47,8 +47,17 @@ export default async function RoleHome() {
   }
 
   if (s.role === 'manager' || s.role === 'admin') {
-    const { data: raw, error } = await db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId });
-    if (error || !raw) return <p role="alert" className="card text-sm text-danger">Could not load the dashboard. Run migration 0005_manager.sql in Supabase.</p>;
+    const [{ data: raw, error }, { data: recent, error: recentError }] = await Promise.all([
+      db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
+      db.from('appointments').select('id,starts_at,status,profiles!customer_id(full_name),salon_services(name),staff_profiles(profiles(full_name))')
+        .eq('salon_id', s.salonId).order('created_at', { ascending: false }).limit(8)
+    ]);
+    if (error || !raw) {
+      console.error('[management-dashboard] metrics query failed:', error?.message);
+      return <p role="alert" className="card text-sm text-danger">{process.env.NODE_ENV === 'development' ? error?.message ?? 'Dashboard metrics returned no data.' : 'Could not load the dashboard. Please refresh or contact an administrator.'}</p>;
+    }
+    if (recentError) console.error('[management-dashboard] recent appointments query failed:', recentError.message);
+    const recentErrorMessage = recentError ? (process.env.NODE_ENV === 'development' ? recentError.message : 'Recent appointments could not be loaded.') : '';
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
@@ -72,6 +81,17 @@ export default async function RoleHome() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Recent appointments</h2><Link href={`/app/${s.role}/bookings`} className="btn-ghost btn-sm">View all bookings</Link></div>
+          {recentErrorMessage && <p role="alert" className="mb-3 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{recentErrorMessage}</p>}
+          {!recentErrorMessage && !recent?.length ? <EmptyState title="No appointments yet" text="Customer bookings will appear here as soon as they are submitted." /> : (
+            <ul className="space-y-2">{(recent ?? []).map((a: any) => <li key={a.id} className="card flex flex-wrap items-center justify-between gap-3 !py-3">
+              <div><p className="font-medium">{a.salon_services?.name ?? 'Appointment'} · {a.profiles?.full_name ?? 'Customer'}</p>
+                <p className="text-xs text-muted">#{a.id.slice(0, 8).toUpperCase()} · {fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Unassigned'}</p></div>
+              <StatusBadge status={a.status} />
+            </li>)}</ul>
+          )}
+        </section>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
           <BarChart title="Revenue per day (completed, KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />

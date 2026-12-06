@@ -23,6 +23,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
+  const service = UUID.test(sp.service ?? '') ? sp.service! : '';
+  const search = (sp.q ?? '').trim().slice(0, 80);
   const from = DATE.test(sp.from ?? '') ? sp.from! : '';
   const to = DATE.test(sp.to ?? '') ? sp.to! : '';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
@@ -33,15 +35,25 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
+  if (service) q = q.eq('service_id', service);
+  if (search) {
+    if (UUID.test(search)) q = q.eq('id', search);
+    else q = q.ilike('notes', `%${search.replace(/[%,_]/g, ' ')}%`);
+  }
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
-  const [{ data, count }, { data: stylists }] = await Promise.all([
+  const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    (s.role === 'staff' ? Promise.resolve({ data: [] as any[] }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId))
+    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId)),
+    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).order('name')
   ]);
+  const queryError = [bookingError, staffError, serviceError].find(Boolean);
+  if (queryError) console.error('[bookings] query failed:', queryError.message);
+  const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => {
     const u = new URLSearchParams(); if (status) u.set('status', status); if (staff) u.set('staff', staff);
+    if (service) u.set('service', service); if (search) u.set('q', search);
     if (from) u.set('from', from); if (to) u.set('to', to); u.set('page', String(p));
     return `/app/${role}/bookings?${u}`;
   };
@@ -49,22 +61,26 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   return (
     <>
       <PageHeader title="Bookings" description={s.role === "staff" ? "View your assigned bookings and appointment history." : "Search, filter and update every appointment."} actions={<Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link>} />
-      <form className="card grid gap-3 sm:grid-cols-5" method="get">
+      {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
+      <form className="card grid gap-3 sm:grid-cols-6" method="get">
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
+        <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{(services ?? []).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+        <div><label className="label">Reference or notes</label><input name="q" className="field" maxLength={80} placeholder="Booking ID or note" defaultValue={search} /></div>
         <div><label className="label">From</label><input type="date" name="from" className="field" defaultValue={from} /></div>
         <div><label className="label">To</label><input type="date" name="to" className="field" defaultValue={to} /></div>
         <div className="flex items-end gap-2"><button className="btn !min-h-11">Filter</button><Link href={`/app/${role}/bookings`} className="btn-ghost">Clear</Link></div>
       </form>
       <p className="mt-3 text-sm text-muted">{count ?? 0} result{count === 1 ? '' : 's'}</p>
 
-      {!data?.length ? <div className="mt-4"><EmptyState title="No bookings match" text="Try clearing a filter." /></div> : (
+      {errorMessage ? null : !data?.length ? <div className="mt-4"><EmptyState title="No bookings match" text="Try clearing a filter." /></div> : (
         <ul className="mt-4 space-y-3">
           {data.map((a: any) => (
             <li key={a.id} className="card">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{a.salon_services?.name} · {fmtDateTime(a.starts_at)}</p>
+                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
                   <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}{a.profiles?.phone && <> · +{a.profiles.phone}</>} <span className="text-muted">with {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</span></p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
                 </div>

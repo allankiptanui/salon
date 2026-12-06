@@ -32,6 +32,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [bookingId, setBookingId] = useState('');
   const key = useRef(crypto.randomUUID());
   const head = useRef<HTMLHeadingElement>(null);
 
@@ -75,7 +76,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
-    if (r.ok) { setDone(true); router.refresh(); return; }
+    if (r.ok) { setBookingId(typeof j.data?.id === 'string' ? j.data.id : ''); setDone(true); router.refresh(); return; }
     setError(j.error?.message ?? 'Could not book. Please try again.');
     if (r.status === 409) { key.current = crypto.randomUUID(); setStep(2); }   // slot was taken: back to the times
   }
@@ -99,6 +100,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
       <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-ok/15 text-ok"><Check size={28} /></span>
       <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">You are booked</h2>
       <p className="mt-2 text-sm text-muted">Your booking has been created. Complete the 30% M-Pesa deposit from My appointments to secure it. The remaining balance is payable at the salon.</p>
+      <p className="mt-3 inline-flex rounded-full bg-champagne px-4 py-2 text-sm font-semibold">Booking reference: {bookingId ? `#${bookingId.slice(0, 8).toUpperCase()}` : 'Saved'}</p>
       <dl className="mx-auto mt-6 max-w-sm space-y-2 rounded-2xl bg-champagne/50 p-4 text-left text-sm">
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>

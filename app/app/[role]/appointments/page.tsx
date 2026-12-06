@@ -31,7 +31,9 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
     : q.or(`starts_at.lt.${nowIso},status.in.(completed,cancelled,no_show)`).order('starts_at', { ascending: false });
-  const { data, count } = await q.range((page - 1) * PAGE, page * PAGE - 1);
+  const { data, count, error } = await q.range((page - 1) * PAGE, page * PAGE - 1);
+  if (error) console.error('[customer-appointments] query failed:', error.message);
+  const errorMessage = error ? (process.env.NODE_ENV === 'development' ? error.message : 'Your appointments could not be loaded. Please refresh and try again.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
 
   return (
@@ -39,6 +41,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
       <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<Link href="/app/customer/book" className="btn">Book new</Link>} />
       {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booking created. Complete the 30% M-Pesa deposit to secure your appointment.</p>}
 
+      {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <nav aria-label="Appointments" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
         {(['upcoming', 'past'] as const).map((t) => (
           <Link key={t} href={`/app/customer/appointments?tab=${t}`}
@@ -46,7 +49,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
         ))}
       </nav>
 
-      {!data?.length ? (
+      {errorMessage ? null : !data?.length ? (
         <div className="mt-4"><EmptyState title={tab === 'upcoming' ? 'No upcoming appointments' : 'No past appointments yet'} action={tab === 'upcoming' ? <Link href="/app/customer/book" className="btn">Book now</Link> : undefined} /></div>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -55,6 +58,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-medium">{a.salon_services?.name}</p>
+                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
                   <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
                 </div>
                 <div className="flex items-center gap-3">

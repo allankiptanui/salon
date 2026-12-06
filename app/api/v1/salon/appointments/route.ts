@@ -39,6 +39,6 @@ export async function GET(req: Request) {
     query = s.role === 'staff' ? query.eq('staff_id', s.userId).eq('branch_id', s.branchId) : query.eq('customer_id', s.userId);
   }
   const { data, count, error } = await query;
-  if (error) return fail(500, 'server_error', 'Could not load appointments.');
+  if (error) return dbFail(error);
   return Response.json({ data, page: q.page, pageSize: q.pageSize, total: count ?? 0 });
 }

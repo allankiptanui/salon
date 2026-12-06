@@ -19,9 +19,11 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : today;
   const [d0, d1] = dayRange(date);
 
-  const { data } = await admin().from('appointments')
+  const { data, error } = await admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,notes,salon_services(name,duration_min),profiles!customer_id(full_name,phone)')
     .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
+  if (error) console.error('[staff-schedule] query failed:', error.message);
+  const errorMessage = error ? (process.env.NODE_ENV === 'development' ? error.message : 'Your schedule could not be loaded. Please refresh or contact an administrator.') : '';
 
   return (
     <>
@@ -33,13 +35,14 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <span className="ml-2 text-sm text-muted">{fmtDay(date)}{date === today ? ' (today)' : ''}</span>
       </div>
 
-      {!data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
+      {errorMessage ? <p role="alert" className="card mt-6 text-sm text-danger">{errorMessage}</p> : !data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
         <ul className="mt-6 space-y-3">
           {data.map((a: any) => (
             <li key={a.id} className={`card ${a.status === 'cancelled' ? 'opacity-60' : ''}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {a.salon_services?.name}</p>
+                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
                   <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}
                     {a.profiles?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}

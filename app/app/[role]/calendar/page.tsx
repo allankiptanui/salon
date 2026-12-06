@@ -35,9 +35,13 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const db = admin();
   let q = db.from('appointments')
     .select('id,starts_at,status,price,salon_services(name),profiles!customer_id(full_name),staff_profiles(profiles(full_name))')
-    .eq('salon_id', s.salonId).eq('branch_id', s.branchId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
-  if (!all) q = q.eq('staff_id', s.userId); else if (staffFilter) q = q.eq('staff_id', staffFilter);
-  const [{ data }, { data: stylists }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).eq('branch_id', s.branchId) : Promise.resolve({ data: [] as any[] })]);
+    .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
+  if (!all) q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId); else if (staffFilter) q = q.eq('staff_id', staffFilter);
+  const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId) : Promise.resolve({ data: [] as any[], error: null })]);
+  if (appointmentsError) console.error('[calendar] appointment query failed:', appointmentsError.message);
+  if (stylistsError) console.error('[calendar] stylist query failed:', stylistsError.message);
+  const queryError = appointmentsError ?? stylistsError;
+  const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Calendar appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const byDay = groupByDay((data ?? []) as unknown as Appt[]);
 
   const href = (v: View, d: string) => {
@@ -55,6 +59,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title="Calendar" description={all ? 'Every stylist, every booking.' : 'Your bookings.'} />
+      {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link href={href(view, stepDate(view, date, -1))} aria-label="Previous" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card hover:bg-champagne"><ChevronLeft size={18} aria-hidden /></Link>
@@ -79,7 +84,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         </div>
       </div>
 
-      {view === 'month' && (
+      {!errorMessage && view === 'month' && (
         <>
           <div className="hidden md:block">
             <div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border border-line bg-line">
@@ -105,7 +110,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         </>
       )}
 
-      {view === 'week' && (
+      {!errorMessage && view === 'week' && (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDays(date).map((d, i) => {
             const items = byDay.get(d) ?? [];
@@ -119,7 +124,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         </div>
       )}
 
-      {view === 'day' && (
+      {!errorMessage && view === 'day' && (
         (byDay.get(date) ?? []).length === 0 ? <EmptyState title="No bookings on this day" text="Use the arrows to look at another day." /> : (
           <ul className="space-y-3">
             {(byDay.get(date) ?? []).map((a) => (
