@@ -85,7 +85,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader title="Reports" description="Appointment KPIs are consolidated across your authorized branches; payment activity follows the selected branch." />
-      {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}>{s.role === 'admin' && <option value="">All branches</option>}{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
+      {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Appointment revenue" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
@@ -116,7 +116,6 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             <StatCard label="Pending payments" value={kes(pending)} hint="All outstanding STK attempts" />
           </div>
           <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
-            {branchId && <input type="hidden" name="branch" value={branchId} />}
             {branchId && <input type="hidden" name="branch" value={branchId} />}
             <div><label className="label" htmlFor="payments-from">From</label><input id="payments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
             <div><label className="label" htmlFor="payments-to">To</label><input id="payments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
