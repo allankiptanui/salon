@@ -13,7 +13,7 @@ const customer: Permission[] = ['appointment:book', 'appointment:read_own', 'app
 const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned'];
 const manager: Permission[] = [
   ...staff, 'appointment:read_all', 'appointment:update_any', 'service:manage',
-  'staff:manage', 'media:manage', 'customer:read_all', 'reports:view'
+  'staff:manage', 'media:manage', 'customer:read_all', 'reports:view', 'request:submit'
 ];
 const admin: Permission[] = [...manager, 'user:manage', 'audit:view', 'branch:assign', 'request:manage', 'policy:manage', 'approval:manage', 'request:submit'];
 
