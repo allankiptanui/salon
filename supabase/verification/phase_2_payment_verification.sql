@@ -1,5 +1,5 @@
 -- Phase 2 payment schema verification.
--- Run only in a dedicated Supabase staging project after migrations 0008–0013.
+-- Run only in a dedicated Supabase staging project after migrations 0008–0014.
 do $$
 declare
   v_fn text;
