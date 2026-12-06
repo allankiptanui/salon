@@ -131,12 +131,12 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
     const kpis: [string, string, string?][] = [
-      ['Revenue this month', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`],
+      ['Completed service value', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`],
       ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`],
       ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`],
       ['Today', String(m.today), 'active appointments'],
       ['Awaiting confirmation', String(m.pending), 'future, pending'],
-      ['Avg ticket', kes(d.avgTicket)],
+      ['Avg completed ticket', kes(d.avgTicket), 'Completed service value / completed appointments'],
       ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month`],
       ['Customers', String(m.customers.total), `${m.customers.new_month} new this month`],
       ['Active (90 days)', String(m.customers.active_90d)],
@@ -193,13 +193,14 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         </section>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
-          <BarChart title="Revenue per day (completed, KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
+          <BarChart title="Completed service value per day (KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
         </div>
+        <p className="mt-4 text-xs text-muted">Metric definitions: completed service value is the catalogue price attributed to completed appointments, not cash collected. No-show rate = no-shows ÷ (completed + no-shows). Retention = repeat customers ÷ customers with completed appointments. All month metrics use Nairobi time.</p>
         <h2 className="label mt-10">Team this month</h2>
         {!m.staff.length ? <EmptyState title="No stylists yet" text="An admin adds stylists from Users, then you set their services and hours in Team." /> : (
           <div className="card overflow-x-auto !p-0">
             <table className="table-clean">
-              <thead><tr><th>Stylist</th><th>Completed</th><th>Revenue</th><th>No-shows</th></tr></thead>
+              <thead><tr><th>Stylist</th><th>Completed</th><th>Service value</th><th>No-shows</th></tr></thead>
               <tbody>
                 {m.staff.map((x) => (
                   <tr key={x.id}><td>{x.name ?? 'Stylist'}{!x.active && <span className="ml-2 text-xs text-muted">(inactive)</span>}</td>
