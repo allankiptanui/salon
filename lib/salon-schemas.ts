@@ -29,7 +29,7 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   forbidden: { status: 403, message: 'You are not allowed to do that.' },
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },
-  deposit_required: { status: 409, message: 'Receive the 30% deposit before confirming this booking.' },
+  deposit_required: { status: 409, message: 'Receive the required deposit before confirming this booking.' },
   invalid_hours: { status: 400, message: 'Working hours are invalid (end must be after start, one entry per day).' },
   unknown_service: { status: 400, message: 'One of the selected services does not exist.' },
   too_early: { status: 409, message: 'You can only mark an appointment completed or no-show after it has started.' },
