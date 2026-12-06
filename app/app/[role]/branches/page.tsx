@@ -23,7 +23,7 @@ export default async function Branches() {
   }
   return <>
     <PageHeader title="Branches" description="Create and manage salon locations. Changes apply only to this salon." />
-    <div className="space-y-6"><BranchManager branches={branches ?? []}/>
+    <div className="space-y-6"><BranchManager branches={branches ?? []} authority={session.authority === 'owner' ? 'owner' : 'admin'}/>
       <BranchAssignments managers={(managers ?? []) as any[]} branches={(branches ?? []).filter(b=>b.active)} assignments={assignments ?? []}/>
     </div>
   </>;
