@@ -14,7 +14,7 @@ export async function getPublicSite(galleryLimit = 60) {
   catch (e) {
     // Never take the public website down because the database is unreachable (or not configured while building).
     console.error('[site] could not load public data:', (e as Error).message);
-    return { settings: { salonName: 'Lilland Salon', phone: '', address: '', openingHours: '', leadMinutes: 60, cancelHours: 2, depositPercent: 30, paymentHoldMinutes: 10 }, services: [] as PublicService[], stylists: [] as PublicStylist[], photos: [] as PublicPhoto[] };
+    return { settings: { salonName: 'Lilland Salon', phone: '', address: '', openingHours: '', leadMinutes: 60, cancelHours: 2, depositPercent: 30, paymentHoldMinutes: 10, managerRefundLimit: 0 }, services: [] as PublicService[], stylists: [] as PublicStylist[], photos: [] as PublicPhoto[] };
   }
 }
 
