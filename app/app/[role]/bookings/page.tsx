@@ -12,6 +12,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
+import { getSettings } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -31,6 +32,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const to = DATE.test(sp.to ?? '') ? sp.to! : '';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const db = admin();
+  const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
     .select('id,starts_at,status,price,payment_status,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
@@ -92,7 +94,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 </div>
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
-              <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? '30% deposit received' : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
+              <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
               {a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} canRefund={role === 'admin' || role === 'manager'} refundRole={role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
