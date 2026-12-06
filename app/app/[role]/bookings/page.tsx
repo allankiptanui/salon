@@ -95,7 +95,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
               <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
-              {a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
+              {(s.role === 'admin' || s.role === 'manager') && a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
             </li>
