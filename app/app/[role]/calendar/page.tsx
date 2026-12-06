@@ -76,7 +76,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
           {all && (
             <form method="get" className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="view" value={view} /><input type="hidden" name="date" value={date} />
-              {(branches ?? []).length > 1 && <><label className="sr-only" htmlFor="cal-branch">Branch</label><select id="cal-branch" name="branch" defaultValue={branchId} className="field !min-h-10 !w-auto text-sm">{s.role === 'admin' && <option value="">All branches</option>}{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
+              {(branches ?? []).length > 1 && <><label className="sr-only" htmlFor="cal-branch">Branch</label><select id="cal-branch" name="branch" defaultValue={branchId} className="field !min-h-10 !w-auto text-sm"><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
               <label className="sr-only" htmlFor="cal-staff">Stylist</label>
               <select id="cal-staff" name="staff" defaultValue={staffFilter} className="field !min-h-10 !w-auto text-sm"><option value="">All stylists</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select>
               <button className="btn-ghost btn-sm">Apply</button>
