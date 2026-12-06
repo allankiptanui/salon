@@ -18,11 +18,13 @@ export function CustomerDeposit({
   appointmentId,
   price,
   paymentStatus,
+  depositPercent = 30,
   phone = ''
 }: {
   appointmentId: string;
   price: number;
   paymentStatus: string;
+  depositPercent?: number;
   phone?: string;
 }) {
   const router = useRouter();
@@ -91,9 +93,13 @@ export function CustomerDeposit({
         body: JSON.stringify({ phone: mobile.trim() })
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok && response.status !== 409) {
+      if (!response.ok) {
+        const code = body.error?.code;
         setMessage(body.error?.message ?? 'Could not start M-Pesa. Please try again.');
-        if (body.error?.code === 'payment_retry_required' || body.error?.code === 'mpesa_unavailable') {
+        if (code === 'payment_in_progress') {
+          setStatus('pending');
+        } else if (code === 'payment_retry_required' || code === 'mpesa_unavailable') {
+          setStatus('failed');
           key.current = '';
         }
         return;
@@ -101,9 +107,7 @@ export function CustomerDeposit({
       const payment = body.data;
       if (payment?.amount) setAmount(payment.amount);
       setStatus(payment?.status === 'succeeded' ? 'succeeded' : 'pending');
-      setMessage(response.status === 409
-        ? 'A payment is already being processed. Check your phone and wait for confirmation.'
-        : 'M-Pesa prompt sent. Check your phone and enter your PIN to approve the deposit.');
+      setMessage('M-Pesa prompt sent. Check your phone and enter your PIN to approve the deposit.');
     } catch {
       setMessage('Network error. Retry using the same request so an already-sent STK prompt is not duplicated.');
     } finally {
@@ -112,7 +116,8 @@ export function CustomerDeposit({
   }
 
   if (paymentStatus === 'deposit_paid' || status === 'succeeded') {
-    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Deposit received. The remaining balance of {kes(Math.max(0, price - Math.ceil(price * 0.3)))} is payable at the salon.</p>;
+    const balance = amount === null ? null : Math.max(0, price - amount);
+    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Deposit received. {balance === null ? 'The remaining balance is payable at the salon.' : `The remaining balance of ${kes(balance)} is payable at the salon.`}</p>;
   }
   if (paymentStatus === 'paid') {
     return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Payment completed.</p>;
@@ -126,7 +131,7 @@ export function CustomerDeposit({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-medium">Secure your booking with M-Pesa</h3>
-          <p className="mt-1 text-sm text-muted">A 30% deposit is required. The remaining balance is payable at the salon.</p>
+          <p className="mt-1 text-sm text-muted">A {depositPercent}% deposit is required. The remaining balance is payable at the salon.</p>
         </div>
         {amount !== null && <span className="text-sm font-semibold text-brand">{kes(amount)}</span>}
       </div>
