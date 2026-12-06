@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-type Approval={id:string;action_type:string;target_type:string;requested_by:string;requester_name:string;status:string;reason:string;payload:Record<string,unknown>;decision_note:string|null;created_at:string};
+type Approval={id:string;action_type:string;target_type:string;target_id:string;requested_by:string;requester_name:string;status:string;reason:string;payload:Record<string,unknown>;decision_note:string|null;created_at:string};
 export function ApprovalsManager({approvals,canDecide}:{approvals:Approval[];canDecide:boolean}){
  const router=useRouter();const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [message,setMessage]=useState('');
  async function decide(id:string,approve:boolean){
