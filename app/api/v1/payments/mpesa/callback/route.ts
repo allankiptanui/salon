@@ -8,6 +8,9 @@ type Callback = {
 };
 
 export async function POST(req: Request) {
+  const suppliedToken = new URL(req.url).searchParams.get('token');
+  const expectedToken = process.env.MPESA_CALLBACK_TOKEN;
+  if (!expectedToken || !suppliedToken || suppliedToken !== expectedToken) return Response.json({ ResultCode: 1, ResultDesc: 'Unauthorized' }, { status: 401 });
   const payload = await req.json().catch(() => null) as Callback | null;
   const callback = payload?.Body?.stkCallback;
   const checkoutId = callback?.CheckoutRequestID;
