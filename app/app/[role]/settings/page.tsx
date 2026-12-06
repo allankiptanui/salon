@@ -45,6 +45,7 @@ export default async function Settings() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Link href="/app/admin/branches" className="card hover:border-brand/40"><p className="font-semibold">Branches and locations</p><p className="mt-1 text-xs text-muted">Branch hours, managers and service coverage</p></Link>
         <Link href="/app/admin/policies" className="card hover:border-brand/40"><p className="font-semibold">Policy centre</p><p className="mt-1 text-xs text-muted">Versioned booking, privacy, refunds, overtime and customer policies</p></Link>
+        <Link href="/app/admin/waiver-policy" className="card hover:border-brand/40"><p className="font-semibold">Deposit waiver rules</p><p className="mt-1 text-xs text-muted">Eligibility thresholds and manager waiver controls</p></Link>
         <Link href="/app/admin/commissions" className="card hover:border-brand/40"><p className="font-semibold">Commission rules</p><p className="mt-1 text-xs text-muted">Effective-dated service and branch commission configuration</p></Link>
         <Link href="/app/admin/customer-feed" className="card hover:border-brand/40"><p className="font-semibold">Customer engagement</p><p className="mt-1 text-xs text-muted">Care tips, announcements, aftercare and offers</p></Link>
         <Link href="/app/admin/workforce" className="card hover:border-brand/40"><p className="font-semibold">Workforce operations</p><p className="mt-1 text-xs text-muted">Attendance, breaks, overtime, tips and payouts</p></Link>
