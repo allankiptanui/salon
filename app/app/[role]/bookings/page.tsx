@@ -48,7 +48,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
 
   return (
     <>
-      <PageHeader title="Bookings" description="Search, filter and update every appointment." actions={<Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link>} />
+      <PageHeader title="Bookings" description={s.role === "staff" ? "View your assigned bookings and appointment history." : "Search, filter and update every appointment."} actions={<Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link>} />
       <form className="card grid gap-3 sm:grid-cols-5" method="get">
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
