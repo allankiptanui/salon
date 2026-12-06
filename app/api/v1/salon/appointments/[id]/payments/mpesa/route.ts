@@ -146,7 +146,7 @@ export async function GET(
   }
 
   let query = admin().from('salon_payments')
-    .select('id,amount,currency,status,mpesa_receipt_number,created_at,completed_at')
+    .select('id,amount,currency,status,provider,mpesa_receipt_number,created_at,completed_at')
     .eq('salon_id', session.salonId)
     .eq('appointment_id', id)
     .order('created_at', { ascending: false })
