@@ -138,7 +138,7 @@ export async function queryMpesaStkStatus(checkoutRequestId: string): Promise<Mp
     ResultCode?: string | number;
     ResultDesc?: string;
   };
-  if (!response.ok || body.ResponseCode !== '0') {
+  if (!response.ok || String(body.ResponseCode) !== '0') {
     throw new Error('mpesa_stk_query_failed');
   }
   return {
