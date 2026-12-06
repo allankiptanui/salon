@@ -13,12 +13,15 @@ export async function POST(req: Request) {
   const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
 
   const db = admin();
+  const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', body.data.branchId).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
+  if (branchError) return dbFail(branchError);
+  if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: g.s.userId, p_salon: g.s.salonId
   });
   if (expiryError) return dbFail(expiryError);
   const { data, error } = await db.rpc('book_appointment_for_salon', {
-    p_salon: g.s.salonId, p_branch: g.s.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
+    p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key
   });
   if (error) return dbFail(error);
