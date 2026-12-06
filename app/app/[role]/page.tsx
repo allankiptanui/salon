@@ -45,7 +45,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your appointments and bookings in one place."
-          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/book" className="btn">Book an appointment</Link></div>} />
+          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/calendar-settings" className="btn-ghost">Calendar sync</Link><Link href="/app/customer/book" className="btn">Book an appointment</Link></div>} />
         {nextErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{nextErrorMessage}</p>}
         <h2 className="label">Your next appointment</h2>
         {nextErrorMessage ? null : a ? (
