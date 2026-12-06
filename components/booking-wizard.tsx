@@ -14,12 +14,14 @@ import { CardSkeleton } from '@/components/ui/skeleton';
 type Staff = { id: string; name: string | null; photo?: string | null };
 type Service = { id: string; name: string; description: string | null; duration_min: number; price: number; image?: string | null; staff: Staff[] };
 type Me = { name: string; email: string; phone: string };
+type Branch = { id: string; name: string; address: string | null };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
 
-export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon', address = '' }: { cancelHours?: number; me?: Me; salonName?: string; address?: string }) {
+export function BookingWizard({ branches, cancelHours = 2, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; cancelHours?: number; me?: Me; salonName?: string; address?: string }) {
   const router = useRouter();
   const today = nairobiToday();
   const [step, setStep] = useState(0);
+  const [branchId, setBranchId] = useState('');
   const [services, setServices] = useState<Service[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [service, setService] = useState<Service | null>(null);
@@ -37,15 +39,18 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   const head = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    fetch('/api/v1/salon/services').then((r) => r.json()).then((j) => {
+    if (!branchId) { setServices(null); return; }
+    setServices(null);
+    setLoadError('');
+    fetch(`/api/v1/salon/services?branch=${branchId}`).then((r) => r.json()).then((j) => {
       if (j.data) setServices(j.data); else setLoadError(j.error?.message ?? 'Could not load services.');
     }).catch(() => setLoadError('Could not load services.'));
-  }, []);
+  }, [branchId]);
 
   async function loadSlots(svc: string, st: string, d: string) {
     setSlots(null); setSlot(''); setSlotsError('');
     try {
-      const r = await fetch(`/api/v1/salon/slots?service=${svc}&staff=${st}&date=${d}`);
+      const r = await fetch(`/api/v1/salon/slots?branch=${branchId}&service=${svc}&staff=${st}&date=${d}`);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         setSlots([]);
@@ -72,7 +77,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-      body: JSON.stringify({ serviceId: service.id, staffId, startsAt: slot, notes: notes || undefined })
+      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, notes: notes || undefined })
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -89,9 +94,22 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  if (!branches.length) return <p role="alert" className="card text-sm text-danger">No active branches are available. Please contact the salon.</p>;
   if (loadError) return <p role="alert" className="card text-sm text-danger">{loadError}</p>;
+  if (branchId && !services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
+  if (!branchId) return (
+    <section className="card max-w-xl">
+      <h2 className="font-display text-2xl font-semibold">Choose a branch</h2>
+      <p className="mt-1 text-sm text-muted">Select where you want your appointment. Services, stylists and available times depend on the branch.</p>
+      <label className="label mt-4" htmlFor="booking-branch">Branch</label>
+      <select id="booking-branch" className="field" value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+        <option value="">Select a branch</option>
+        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
+      </select>
+    </section>
+  );
   if (!services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
-  if (!services.length) return <p className="card text-sm text-muted">No services are available yet.</p>;
+  if (!services.length) return <p className="card text-sm text-muted">No services are available at this branch yet.</p>;
   const stylist = service?.staff.find((s) => s.id === staffId);
 
   /* ---------- confirmation ---------- */
@@ -116,6 +134,12 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
 
   return (
     <div>
+      <div className="mb-5 max-w-md">
+        <label className="label" htmlFor="booking-branch">Selected branch</label>
+        <select id="booking-branch" className="field" value={branchId} onChange={(event) => { setBranchId(event.target.value); setStep(0); setService(null); setStaffId(''); setSlot(''); setError(''); key.current = crypto.randomUUID(); }}>
+          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
+        </select>
+      </div>
       {/* progress */}
       <ol className="mb-8 grid grid-cols-4 gap-2" aria-label="Booking steps">
         {STEPS.map((l, i) => (
