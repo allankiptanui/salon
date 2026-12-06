@@ -73,7 +73,8 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const staffBody = z.object({
   active: z.boolean(),
   serviceIds: z.array(z.string().uuid()).max(50),
-  hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(7)
+  hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(7),
+  serviceChangeReason: z.string().trim().max(200).optional()
 }).refine((b) => new Set(b.hours.map((h) => h.weekday)).size === b.hours.length, 'duplicate weekday')
   .refine((b) => b.hours.every((h) => h.end > h.start), 'end after start');
 
