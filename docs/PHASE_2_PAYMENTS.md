@@ -111,7 +111,7 @@ Owner/admin only. Requires a reason and external refund reference. This endpoint
 
 ## Build and dependency security
 
-The Phase 2 branch pins Next.js 15.5.29, Zod 4.6.7, Sharp 0.35.6 and PostCSS 8.5.23 (including an npm override for nested PostCSS). CI runs a production dependency audit with high-severity findings treated as failures, followed by type checking, lint, unit tests and a production build. System font stacks avoid build-time Google Fonts network fetches.
+The Phase 2 branch pins Next.js 15.5.29, Zod 4.6.7, Sharp 0.35.6, PostCSS 8.5.23, Vitest 5.1.2 and Vite 8.4.1 (including an npm override for nested PostCSS). CI runs a production dependency audit with high-severity findings treated as failures, followed by type checking, lint, unit tests and a production build. System font stacks avoid build-time Google Fonts network fetches.
 
 ## Environment variables
 
