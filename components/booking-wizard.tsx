@@ -12,7 +12,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
 type Staff = { id: string; name: string | null; photo?: string | null };
-type Service = { id: string; name: string; description: string | null; duration_min: number; price: number; image?: string | null; staff: Staff[] };
+type Service = { id: string; name: string; description: string | null; duration_min: number; avg_duration_min: number | null; duration_sample_size: number; price: number; image?: string | null; staff: Staff[] };
 type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
@@ -145,7 +145,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
         <div className="flex justify-between gap-4"><dt className="text-muted">Branch</dt><dd className="font-medium">{selectedBranch?.name ?? 'Selected branch'}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
-        <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="font-medium">{fmtDay(date)}, {fmtTime(slot)}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br/><span className="text-xs font-normal text-muted">Expected finish {fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())}</span></dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{kes(service.price)}</dd></div>
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
@@ -183,7 +183,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
                   <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-start justify-between gap-3"><span className="font-display text-xl font-semibold">{s.name}</span><span className="shrink-0 text-sm font-medium text-brand">{kes(s.price)}</span></div>
                     {s.description && <p className="mt-1 text-sm text-muted">{s.description}</p>}
-                    <p className="mt-auto pt-3 text-xs text-muted">{duration(s.duration_min)}{s.staff.length === 0 && ' · currently unavailable'}</p>
+                    <p className="mt-auto pt-3 text-xs text-muted">Standard booking time: {duration(s.duration_min)}{s.avg_duration_min!==null&&s.duration_sample_size>=3?` · Recent average: ${duration(s.avg_duration_min)} (n=${s.duration_sample_size})`:''}{s.staff.length === 0 && ' · currently unavailable'}</p>
                   </div>
                 </button>
               </li>
@@ -242,6 +242,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
                     ))}
                   </div>
                 )}
+              {slot&&<p className="mt-3 rounded-xl bg-champagne/60 p-3 text-sm">Expected finish: <strong>{fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())}</strong> based on the standard booking duration. {service.avg_duration_min!==null&&service.duration_sample_size>=3&&<span className="block text-xs text-muted">Recent actual average for this service: {duration(service.avg_duration_min)} from {service.duration_sample_size} completed appointments.</span>}</p>}
               <button type="button" className="btn mt-6 w-full sm:w-auto" disabled={!slot} onClick={() => { setError(''); setStep(3); }}>Continue</button>
             </div>
           </div>
