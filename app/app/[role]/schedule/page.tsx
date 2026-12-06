@@ -9,7 +9,7 @@ import { RefreshAppointments } from '@/components/refresh-appointments';
 
 export const dynamic = 'force-dynamic';
 const badge: Record<string, string> = {
-  pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
+  pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', arrived: 'bg-info/15 text-info', waiting: 'bg-brand/10 text-brand', in_service: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
   cancelled: 'bg-danger/10 text-danger', no_show: 'bg-danger/10 text-danger'
 };
 
@@ -21,7 +21,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const [d0, d1] = dayRange(date);
 
   const { data, error } = await admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),salon_branches!appointments_branch_fk(name)')
+    .select('id,starts_at,ends_at,status,price,payment_status,notes,arrived_at,service_started_at,service_ended_at,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),salon_branches!appointments_branch_fk(name)')
     .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
   if (error) console.error('[staff-schedule] query failed:', error.message);
   const errorMessage = error ? (process.env.NODE_ENV === 'development' ? error.message : 'Your schedule could not be loaded. Please refresh or contact an administrator.') : '';
@@ -53,7 +53,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
                   <p className="mt-1 text-sm">KES {a.price.toLocaleString()}</p>
                 </div>
               </div>
-              <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
+              {(a.arrived_at || a.service_started_at || a.service_ended_at) && <div className="mt-3 grid gap-1 text-xs text-muted sm:grid-cols-3">{a.arrived_at && <p>Arrived: {fmtTime(a.arrived_at)}</p>}{a.service_started_at && <p>Service started: {fmtTime(a.service_started_at)}</p>}{a.service_ended_at && <p>Service ended: {fmtTime(a.service_ended_at)}</p>}</div>}
+              <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
             </li>
           ))}
         </ul>
