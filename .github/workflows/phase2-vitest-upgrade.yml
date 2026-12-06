@@ -24,7 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Upgrade vulnerable test runner
-        run: npm install --save-dev --save-exact vitest@5.1.2
+        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.1
       - name: Audit all dependencies for high severity issues
         run: npm audit --audit-level=high
       - name: Type check
