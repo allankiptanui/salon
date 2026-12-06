@@ -30,12 +30,24 @@ begin
   end if;
 
   if has_table_privilege('anon','public.salon_payments','select')
-     or has_table_privilege('authenticated','public.salon_payments','select') then
-    raise exception 'FAIL: browser roles can read payment ledger';
+     or has_table_privilege('anon','public.salon_payments','insert')
+     or has_table_privilege('anon','public.salon_payments','update')
+     or has_table_privilege('anon','public.salon_payments','delete')
+     or has_table_privilege('authenticated','public.salon_payments','select')
+     or has_table_privilege('authenticated','public.salon_payments','insert')
+     or has_table_privilege('authenticated','public.salon_payments','update')
+     or has_table_privilege('authenticated','public.salon_payments','delete') then
+    raise exception 'FAIL: browser roles have payment ledger table privileges';
   end if;
   if has_table_privilege('anon','public.mpesa_callback_inbox','select')
-     or has_table_privilege('authenticated','public.mpesa_callback_inbox','select') then
-    raise exception 'FAIL: browser roles can read callback inbox';
+     or has_table_privilege('anon','public.mpesa_callback_inbox','insert')
+     or has_table_privilege('anon','public.mpesa_callback_inbox','update')
+     or has_table_privilege('anon','public.mpesa_callback_inbox','delete')
+     or has_table_privilege('authenticated','public.mpesa_callback_inbox','select')
+     or has_table_privilege('authenticated','public.mpesa_callback_inbox','insert')
+     or has_table_privilege('authenticated','public.mpesa_callback_inbox','update')
+     or has_table_privilege('authenticated','public.mpesa_callback_inbox','delete') then
+    raise exception 'FAIL: browser roles have callback inbox table privileges';
   end if;
 
   foreach v_fn in array v_functions loop
@@ -44,6 +56,16 @@ begin
     end if;
     if not has_function_privilege('service_role',v_fn,'execute') then
       raise exception 'FAIL: service_role cannot execute %',v_fn;
+    end if;
+    if not (select p.prosecdef from pg_proc p where p.oid=to_regprocedure(v_fn)) then
+      raise exception 'FAIL: payment RPC is not SECURITY DEFINER: %',v_fn;
+    end if;
+    if not exists (
+      select 1 from pg_proc p
+      where p.oid=to_regprocedure(v_fn)
+        and coalesce(array_to_string(p.proconfig,','),'') like '%search_path=public%'
+    ) then
+      raise exception 'FAIL: payment RPC has no controlled search_path: %',v_fn;
     end if;
     if has_function_privilege('authenticated',v_fn,'execute')
        or has_function_privilege('anon',v_fn,'execute') then
