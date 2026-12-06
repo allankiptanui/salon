@@ -20,14 +20,10 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const tab = sp.tab === 'past' ? 'past' : 'upcoming';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const nowIso = new Date().toISOString();
-  const { cancelHours } = await getSettings(s.salonId);
-  const configuredDepositPercent = Number(process.env.MPESA_DEPOSIT_PERCENT || '30');
-  const depositPercent = Number.isInteger(configuredDepositPercent) && configuredDepositPercent >= 1 && configuredDepositPercent <= 100
-    ? configuredDepositPercent
-    : 30;
+  const { cancelHours, depositPercent } = await getSettings(s.salonId);
 
   let q = admin().from('appointments')
-    .select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name))', { count: 'exact' })
+    .select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
@@ -40,7 +36,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/book" className="btn">Book new</Link></div>} />
-      {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booking created. Complete the 30% M-Pesa deposit to secure your appointment.</p>}
+      {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booking created. Complete the configured deposit to secure your appointment.</p>}
 
       {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <nav aria-label="Appointments" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
@@ -61,6 +57,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                   <p className="font-medium">{a.salon_services?.name}</p>
                   <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
                   <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
+                  <p className="text-xs text-muted">Branch: {a.salon_branches?.name ?? 'Branch details unavailable'}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-sm">{kes(a.price)}</span>
