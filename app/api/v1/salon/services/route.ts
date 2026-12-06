@@ -31,6 +31,12 @@ export async function GET(req: Request) {
 
   if (servicesError) return dbFail(servicesError);
   if (membershipsError) return dbFail(membershipsError);
+  const serviceIds=(services??[]).map((x:any)=>x.id);
+  const {data:durationRows,error:durationError}=serviceIds.length?await db.from('appointments').select('service_id,service_started_at,service_ended_at').eq('salon_id',session.salonId).eq('branch_id',branchId).eq('status','completed').in('service_id',serviceIds).gte('starts_at',new Date(Date.now()-180*86400000).toISOString()).not('service_started_at','is',null).not('service_ended_at','is',null).limit(5000):{data:[] as any[],error:null};
+  if(durationError)return dbFail(durationError);
+  const durationByService=new Map<string,number[]>();
+  for(const row of durationRows??[]){const mins=(new Date(row.service_ended_at).getTime()-new Date(row.service_started_at).getTime())/60000;if(Number.isFinite(mins)&&mins>0&&mins<=480){const list=durationByService.get(row.service_id)??[];list.push(mins);durationByService.set(row.service_id,list);}}
+  const addDuration=(service:any)=>{const values=durationByService.get(service.id)??[];return {avg_duration_min:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null,duration_sample_size:values.length};};
 
   const activeStaffUserIds = [...new Set((memberships ?? []).map((m: { user_id: string }) => m.user_id))];
 
@@ -39,6 +45,7 @@ export async function GET(req: Request) {
   if (activeStaffUserIds.length === 0) {
     return ok((services ?? []).map(({ image_path, ...s }: any) => ({
       ...s,
+      ...addDuration(s),
       image: mediaUrl(image_path),
       staff: []
     })));
@@ -69,6 +76,7 @@ export async function GET(req: Request) {
 
   return ok((services ?? []).map(({ image_path, ...s }: any) => ({
     ...s,
+    ...addDuration(s),
     image: mediaUrl(image_path),
     staff: staffBy.get(s.id) ?? []
   })));
