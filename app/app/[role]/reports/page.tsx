@@ -6,6 +6,7 @@ import { dayRange, monthStart } from '@/lib/salon/staff';
 import { kes } from '@/lib/salon/format';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
+import { ReportExportActions } from '@/components/report-export-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,6 +86,15 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader title="Reports" description={branchId ? 'All report KPIs and payment activity are filtered to the selected branch.' : 'Report KPIs and payment activity cover your authorised branches.'} />
+      <ReportExportActions title={branchId ? 'Branch management report' : 'Salon management report'}
+        metrics={[
+          {label:'Completed service value',value:m?kes(m.month.revenue):'Unavailable'},
+          {label:'Completed appointments',value:m?String(m.month.completed):'Unavailable'},
+          {label:'Average ticket',value:d?kes(d.avgTicket):'Unavailable'},
+          {label:'No-show rate',value:d?String(d.noShowRate)+'%':'Unavailable'},
+          {label:'Net payment collections',value:kes(net)}
+        ]}
+        rows={dailyRows.slice(0,20).map(([day,values])=>({label:day,value:'Gross '+kes(values.gross)+' · Refunds '+kes(values.refunds)+' · Net '+kes(values.gross-values.refunds)}))} />
       {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
