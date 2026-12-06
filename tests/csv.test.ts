@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { csvCell, toCsv } from '@/lib/salon/csv';
 
 describe('CSV export safety', () => {
-  it.each(['=1+1', '+SUM(A1:A2)', '-2+3', '@SUM(A1:A2)', '\tformula', '\rformula'])(
+  it.each(['=1+1', '+SUM(A1:A2)', '-2+3', '@SUM(A1:A2)', '\tformula'])(
     'neutralizes spreadsheet formulas beginning with %s',
     (value) => {
       expect(csvCell(value)).toBe(`'${value}`);
@@ -10,7 +10,7 @@ describe('CSV export safety', () => {
   );
 
   it('quotes a carriage-return-prefixed formula after neutralizing it', () => {
-    expect(csvCell('\\rformula')).toBe(`"'\\rformula"`);
+    expect(csvCell('\rformula')).toBe(`"'\rformula"`);
   });
 
   it('quotes and escapes CSV delimiters', () => {
