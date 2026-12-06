@@ -133,7 +133,8 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 
 1. Run the read-only reconciliation audit in the staging project and review all existing payment objects, constraints, grants, policies and triggers.
 2. Apply/reconcile migrations 0008–0014 in order in staging, preserving any existing payment records.
-3. Run Phase 1 verification and Phase 2 payment verification; require PASS.
+3. Migration 0014 sends `NOTIFY pgrst, 'reload schema'` after its DDL; if applying a manual repair outside the migration, run that notification after the transaction commits.
+4. Run Phase 1 verification and Phase 2 payment verification; require PASS.
 3. Confirm the payment and callback inbox tables have RLS enabled and no anon/authenticated grants.
 4. Confirm all payment RPCs are executable by \`service_role\` and not by \`authenticated\` or \`anon\`.
 5. Use Daraja sandbox credentials and a registered sandbox test MSISDN to initiate an STK Push.
