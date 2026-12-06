@@ -44,11 +44,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       .order('created_at', { ascending: false }).limit(10000),
     db.from('salon_payments')
       .select('amount,provider,refunded_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).in('branch_id', s.branchIds).eq('status', 'refunded')
+      .eq('salon_id', s.salonId).in('branch_id', branchFilter).eq('status', 'refunded')
       .gte('refunded_at', start).lt('refunded_at', end)
       .order('refunded_at', { ascending: false }).limit(10000),
     db.from('salon_payments').select('amount')
-      .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
+      .eq('salon_id', s.salonId).in('branch_id', branchFilter)
       .in('status', ['pending', 'initiating']).limit(10000),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
@@ -97,6 +97,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
       <h2 className="label mt-10">Download appointments</h2>
       <form method="get" action="/api/v1/reports/appointments" className="card grid max-w-xl gap-3 sm:grid-cols-3">
+        {branchId && <input type="hidden" name="branch" value={branchId} />}
         <div><label className="label" htmlFor="appointments-from">From</label><input id="appointments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
         <div><label className="label" htmlFor="appointments-to">To</label><input id="appointments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
         <div className="flex items-end"><button className="btn w-full">Download CSV</button></div>
@@ -114,7 +115,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             <StatCard label="Net collected" value={kes(net)} />
             <StatCard label="Pending payments" value={kes(pending)} hint="All outstanding STK attempts" />
           </div>
-          <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">\n            {branchId && <input type="hidden" name="branch" value={branchId} />}
+          <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
+            {branchId && <input type="hidden" name="branch" value={branchId} />}
+            {branchId && <input type="hidden" name="branch" value={branchId} />}
             <div><label className="label" htmlFor="payments-from">From</label><input id="payments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
             <div><label className="label" htmlFor="payments-to">To</label><input id="payments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
             <div className="flex items-end"><button className="btn w-full">Download payments CSV</button></div>
