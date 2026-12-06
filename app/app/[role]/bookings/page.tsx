@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { StatusActions } from '@/components/status-actions';
+import { RecordBalancePayment } from '@/components/record-balance-payment';
+import { PaymentHistory } from '@/components/payment-history';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { dayRange } from '@/lib/salon/staff';
 import { PageHeader } from '@/components/ui/page-header';
@@ -27,7 +29,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const db = admin();
 
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,notes,salon_services(name),profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,starts_at,status,price,payment_status,notes,salon_services(name),profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
@@ -67,6 +69,9 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 </div>
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
+              <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? '30% deposit received' : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
+              {a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
+              <PaymentHistory appointmentId={a.id} canRefund={role === 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
             </li>
           ))}

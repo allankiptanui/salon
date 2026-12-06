@@ -1,11 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Inter } from 'next/font/google';
 import { ToastProvider } from '@/components/ui/toast';
-
-// Fonts are self-hosted by Next at build time (no runtime request to Google, no layout shift).
-const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-display', display: 'swap' });
-const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 import { siteUrl } from '@/lib/site-url';
 
@@ -22,7 +17,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <ToastProvider>{children}</ToastProvider>
       </body>

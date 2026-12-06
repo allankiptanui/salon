@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { CancelButton } from '@/components/cancel-button';
+import { CustomerDeposit } from '@/components/customer-deposit';
 import { canCancel, fmtDateTime } from '@/lib/salon/dates';
 import { getSettings } from '@/lib/settings';
 import { PageHeader } from '@/components/ui/page-header';
@@ -19,9 +20,13 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const nowIso = new Date().toISOString();
   const { cancelHours } = await getSettings(s.salonId);
+  const configuredDepositPercent = Number(process.env.MPESA_DEPOSIT_PERCENT || '30');
+  const depositPercent = Number.isInteger(configuredDepositPercent) && configuredDepositPercent >= 1 && configuredDepositPercent <= 100
+    ? configuredDepositPercent
+    : 30;
 
   let q = admin().from('appointments')
-    .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))', { count: 'exact' })
+    .select('id,starts_at,status,price,payment_status,salon_services(name),profiles!customer_id(phone),staff_profiles(profiles(full_name))', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
@@ -32,7 +37,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<Link href="/app/customer/book" className="btn">Book new</Link>} />
-      {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booked! You will get a notification when it is confirmed.</p>}
+      {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booking created. Complete the 30% M-Pesa deposit to secure your appointment.</p>}
 
       <nav aria-label="Appointments" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
         {(['upcoming', 'past'] as const).map((t) => (
@@ -44,18 +49,29 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
       {!data?.length ? (
         <div className="mt-4"><EmptyState title={tab === 'upcoming' ? 'No upcoming appointments' : 'No past appointments yet'} action={tab === 'upcoming' ? <Link href="/app/customer/book" className="btn">Book now</Link> : undefined} /></div>
       ) : (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 space-y-3">
           {data.map((a: any) => (
-            <li key={a.id} className="card flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-medium">{a.salon_services?.name}</p>
-                <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
+            <li key={a.id} className="card">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium">{a.salon_services?.name}</p>
+                  <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm">{kes(a.price)}</span>
+                  <StatusBadge status={a.status} />
+                  {canCancel(a.status, a.starts_at, new Date(), cancelHours) && <CancelButton id={a.id} />}
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-sm">{kes(a.price)}</span>
-                <StatusBadge status={a.status} />
-                {canCancel(a.status, a.starts_at, new Date(), cancelHours) && <CancelButton id={a.id} />}
-              </div>
+              {tab === 'upcoming' && (
+                <CustomerDeposit
+                  appointmentId={a.id}
+                  price={a.price}
+                  paymentStatus={a.payment_status}
+                  depositPercent={depositPercent}
+                  phone={a.profiles?.phone ?? ''}
+                />
+              )}
             </li>
           ))}
         </ul>

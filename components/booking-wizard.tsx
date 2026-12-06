@@ -26,6 +26,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   const [staffId, setStaffId] = useState('');
   const [date, setDate] = useState(addDays(today, 1));
   const [slots, setSlots] = useState<string[] | null>(null);
+  const [slotsError, setSlotsError] = useState('');
   const [slot, setSlot] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,10 +42,20 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   }, []);
 
   async function loadSlots(svc: string, st: string, d: string) {
-    setSlots(null); setSlot('');
-    const r = await fetch(`/api/v1/salon/slots?service=${svc}&staff=${st}&date=${d}`);
-    const j = await r.json().catch(() => ({}));
-    setSlots(r.ok ? j.data : []);
+    setSlots(null); setSlot(''); setSlotsError('');
+    try {
+      const r = await fetch(`/api/v1/salon/slots?service=${svc}&staff=${st}&date=${d}`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setSlots([]);
+        setSlotsError(j.error?.message ?? 'Availability could not be loaded. Please try again.');
+        return;
+      }
+      setSlots(Array.isArray(j.data) ? j.data : []);
+    } catch {
+      setSlots([]);
+      setSlotsError('A network error prevented availability from loading. Please try again.');
+    }
   }
   useEffect(() => { if (service && staffId && step === 2) loadSlots(service.id, staffId, date); }, [service, staffId, date, step]);
   // move focus to the step heading so keyboard and screen-reader users land in the right place
@@ -87,7 +98,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     <div className="card mx-auto max-w-xl animate-rise text-center">
       <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-ok/15 text-ok"><Check size={28} /></span>
       <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">You are booked</h2>
-      <p className="mt-2 text-sm text-muted">We have saved your appointment. The stylist will confirm it shortly and you will see the update in your notifications.</p>
+      <p className="mt-2 text-sm text-muted">Your booking has been created. Complete the 30% M-Pesa deposit from My appointments to secure it. The remaining balance is payable at the salon.</p>
       <dl className="mx-auto mt-6 max-w-sm space-y-2 rounded-2xl bg-champagne/50 p-4 text-left text-sm">
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
@@ -95,7 +106,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
         <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{kes(service.price)}</dd></div>
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-        <Link href="/app/customer/appointments" className="btn">View my appointments</Link>
+        <Link href="/app/customer/appointments" className="btn">Pay deposit / view appointment</Link>
         <button type="button" className="btn-ghost" onClick={downloadIcs}><CalendarPlus size={16} aria-hidden /> Add to calendar</button>
       </div>
     </div>
@@ -170,6 +181,7 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
             <div>
               <p className="mb-3 font-medium">{fmtDay(date)}</p>
               {slots === null ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-11" />)}</div>
+                : slotsError ? <p role="alert" className="card text-sm text-danger">{slotsError}</p>
                 : slots.length === 0 ? <p className="card text-sm text-muted">No free times on this day. Please try another date.</p>
                 : (
                   <div className="space-y-5">

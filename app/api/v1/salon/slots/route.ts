@@ -7,7 +7,12 @@ export async function GET(req: Request) {
   if ('res' in g) return g.res;
   const q = slotsQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) return fail(400, 'invalid', 'service, staff and date (YYYY-MM-DD) are required.');
-  const { data, error } = await admin().rpc('get_slots_for_salon', {
+  const db = admin();
+  const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
+    p_actor: g.s.userId, p_salon: g.s.salonId
+  });
+  if (expiryError) return dbFail(expiryError);
+  const { data, error } = await db.rpc('get_slots_for_salon', {
     p_salon: g.s.salonId, p_branch: g.s.branchId, p_service: q.data.service, p_staff: q.data.staff, p_date: q.data.date
   });
   if (error) return dbFail(error);
