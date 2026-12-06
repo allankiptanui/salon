@@ -57,7 +57,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     const staffReviews=(reviews??[]).filter((x:any)=>x.staff_id===st.user_id);
     const averageRating=staffReviews.length?staffReviews.reduce((t:number,x:any)=>t+x.rating,0)/staffReviews.length:null;
     const serviceStats=new Map<string,{name:string;standard:number;actual:number[];count:number}>();
-    for(const a of completed){const key=a.service_id;const d=minutes(a);if(d===null)continue;const old=serviceStats.get(key)??{name:a.salon_services?.name??'Service',standard:a.salon_services?.duration_min??0,actual:[],count:0};old.actual.push(d);old.count++;serviceStats.set(key,old);}
+    for(const a of completed){const key=a.service_id;const d=minutes(a);if(d===null)continue;const svc=Array.isArray(a.salon_services)?a.salon_services[0]:a.salon_services;const old=serviceStats.get(key)??{name:svc?.name??'Service',standard:svc?.duration_min??0,actual:[] as number[],count:0};old.actual.push(d);old.count++;serviceStats.set(key,old);}
     return {id:st.user_id,name:st.profiles?.full_name??'Stylist',averageRating,reviewCount:staffReviews.length,assigned:items.length,completed:completed.length,cancelled:items.filter((a:any)=>a.status==='cancelled').length,declined:items.filter((a:any)=>a.cancellation_source==='stylist').length,clients,revenue,avg,validDurations:durations.length,worked,commission,tipTotal,overtimeRows,serviceStats:[...serviceStats.values()]};
   });
   const totals=rows.reduce((t:any,r:any)=>({bookings:t.bookings+r.assigned,completed:t.completed+r.completed,clients:t.clients+r.clients,revenue:t.revenue+r.revenue}),{bookings:0,completed:0,clients:0,revenue:0});
