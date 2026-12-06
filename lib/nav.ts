@@ -12,10 +12,10 @@ const mgmt: NavItem[] = [
 ];
 
 export const NAV: Record<Role, NavItem[]> = {
-  customer: [home('Home'), { path: '/book', label: 'Book', icon: 'book' }, { path: '/appointments', label: 'My appointments', icon: 'calendar' }, { path: '/calendar-settings', label: 'Calendar sync', icon: 'calendar' }, { path: '/reports', label: 'My reports', icon: 'chart' }, ...tail],
+  customer: [home('Home'), { path: '/book', label: 'Book', icon: 'book' }, { path: '/appointments', label: 'My appointments', icon: 'calendar' }, { path: '/calendar-settings', label: 'Calendar sync', icon: 'calendar' }, { path: '/reports', label: 'My reports', icon: 'chart' }, { path: '/policies', label: 'Policies', icon: 'scroll' }, ...tail],
   staff: [home('Home'), { path: '/schedule', label: 'Schedule', icon: 'calendar' }, { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'My bookings', icon: 'clipboard' }, { path: '/history', label: 'History', icon: 'history' }, { path: '/hours', label: 'My hours', icon: 'clock' }, { path: '/performance', label: 'My performance', icon: 'chart' }, ...tail],
   manager: [home(), ...mgmt, { path: '/requests', label: 'Requests', icon: 'inbox' }, ...tail],
-  admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/branches', label: 'Branches', icon: 'building' }, { path: '/requests', label: 'Manager requests', icon: 'inbox' }, { path: '/approvals', label: 'Approvals', icon: 'inbox' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, { path: '/customer-feed', label: 'Customer feed', icon: 'image' }, ...tail]
+  admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/branches', label: 'Branches', icon: 'building' }, { path: '/requests', label: 'Manager requests', icon: 'inbox' }, { path: '/approvals', label: 'Approvals', icon: 'inbox' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, { path: '/customer-feed', label: 'Customer feed', icon: 'image' }, { path: '/policies', label: 'Policy centre', icon: 'scroll' }, ...tail]
 };
 
 /** Is this menu item the current page? The home item only matches exactly. */
