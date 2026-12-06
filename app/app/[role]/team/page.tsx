@@ -54,10 +54,10 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
         {teamMembers.map((st: any) => (
           <div key={st.user_id} className="space-y-3">
           {s.role === 'manager' && <StaffAccessAction id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} active={!!(membershipById.get(st.user_id) as any)?.active} />}
-          <StaffEditor key={st.user_id} id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} email={st.profiles?.email ?? null}
+          {(membershipById.get(st.user_id) as any)?.active && <StaffEditor key={st.user_id} id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} email={st.profiles?.email ?? null}
             active={st.active} bio={st.bio ?? ''} photoUrl={mediaUrl(st.photo_path)} services={services ?? []}
             selected={(links ?? []).filter((l: any) => l.staff_id === st.user_id).map((l: any) => l.service_id)}
-            hours={(hours ?? []).filter((h: any) => h.staff_id === st.user_id).map((h: any) => ({ weekday: h.weekday, start: h.start_time.slice(0, 5), end: h.end_time.slice(0, 5) }))} />
+            hours={(hours ?? []).filter((h: any) => h.staff_id === st.user_id).map((h: any) => ({ weekday: h.weekday, start: h.start_time.slice(0, 5), end: h.end_time.slice(0, 5) }))} />}
           </div>
         ))}
       </div>
