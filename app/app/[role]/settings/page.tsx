@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { getSettings } from '@/lib/settings';
@@ -39,6 +40,18 @@ export default async function Settings() {
   return (
     <>
       <PageHeader title="Settings" />
+
+      <h2 className="label mt-8">Configuration centre</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Link href="/app/admin/branches" className="card hover:border-brand/40"><p className="font-semibold">Branches and locations</p><p className="mt-1 text-xs text-muted">Branch hours, managers and service coverage</p></Link>
+        <Link href="/app/admin/policies" className="card hover:border-brand/40"><p className="font-semibold">Policy centre</p><p className="mt-1 text-xs text-muted">Versioned booking, privacy, refunds, overtime and customer policies</p></Link>
+        <Link href="/app/admin/commissions" className="card hover:border-brand/40"><p className="font-semibold">Commission rules</p><p className="mt-1 text-xs text-muted">Effective-dated service and branch commission configuration</p></Link>
+        <Link href="/app/admin/customer-feed" className="card hover:border-brand/40"><p className="font-semibold">Customer engagement</p><p className="mt-1 text-xs text-muted">Care tips, announcements, aftercare and offers</p></Link>
+        <Link href="/app/admin/workforce" className="card hover:border-brand/40"><p className="font-semibold">Workforce operations</p><p className="mt-1 text-xs text-muted">Attendance, breaks, overtime, tips and payouts</p></Link>
+        <Link href="/app/admin/reviews" className="card hover:border-brand/40"><p className="font-semibold">Reviews and quality</p><p className="mt-1 text-xs text-muted">Verified customer feedback and moderation</p></Link>
+        <Link href="/app/admin/reports" className="card hover:border-brand/40"><p className="font-semibold">Management reports</p><p className="mt-1 text-xs text-muted">Branch, service, stylist, payments and cancellation analysis</p></Link>
+        <Link href="/app/admin/followups" className="card hover:border-brand/40"><p className="font-semibold">Appointment recovery</p><p className="mt-1 text-xs text-muted">Customer cancellations, stylist declines and escalations</p></Link>
+      </div>
 
       <h2 className="label mt-8">Salon and booking rules</h2>
       <SettingsForm s={s} authority={session.authority === 'owner' ? 'owner' : 'admin'} />
