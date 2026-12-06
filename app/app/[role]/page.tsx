@@ -108,7 +108,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
           actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
-        {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}>{s.role === 'admin' && <option value="">All branches</option>}{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
+        {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">Performance KPIs and charts below remain consolidated across all authorized branches.</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
