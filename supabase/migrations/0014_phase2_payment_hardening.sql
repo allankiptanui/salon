@@ -163,4 +163,7 @@ revoke all on function public.record_salon_balance_payment(uuid,uuid,uuid,text,t
 grant execute on function public.create_mpesa_payment_for_salon(uuid,uuid,uuid,text,integer,text) to service_role;
 grant execute on function public.record_salon_balance_payment(uuid,uuid,uuid,text,text,text) to service_role;
 
+-- Refresh PostgREST's schema cache so the new/updated RPC signatures are visible.
+notify pgrst, 'reload schema';
+
 commit;
