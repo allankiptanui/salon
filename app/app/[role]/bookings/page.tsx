@@ -48,7 +48,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   }
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
-  const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
+  const [{ data: bookingRows, count, error: bookingError }, { data: stylistRows, error: staffError }, { data: serviceRows, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
     (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
