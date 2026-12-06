@@ -26,17 +26,20 @@ const localDay = (value: string) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'
 }).format(new Date(value));
 
-export default async function Reports() {
+export default async function Reports({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const s = await requireRole(['manager', 'admin']);
+  const sp = await searchParams;
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
   const today = nairobiToday();
   const start = monthStart(today);
   const end = dayRange(today)[1];
   const db = admin();
-  const [{ data: raw }, paymentsResult, refundsResult, pendingResult] = await Promise.all([
+  const branchFilter = branchId ? [branchId] : s.branchIds;
+  const [{ data: raw }, paymentsResult, refundsResult, pendingResult, {data:branches,error:branchError}] = await Promise.all([
     db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
     db.from('salon_payments')
       .select('amount,status,provider,created_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
+      .eq('salon_id', s.salonId).in('branch_id', branchFilter)
       .gte('created_at', start).lt('created_at', end)
       .order('created_at', { ascending: false }).limit(10000),
     db.from('salon_payments')
@@ -46,7 +49,8 @@ export default async function Reports() {
       .order('refunded_at', { ascending: false }).limit(10000),
     db.from('salon_payments').select('amount')
       .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
-      .in('status', ['pending', 'initiating']).limit(10000)
+      .in('status', ['pending', 'initiating']).limit(10000),
+    db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
   const m = raw as Metrics | null;
   const d = m ? derive(m) : null;
@@ -54,7 +58,7 @@ export default async function Reports() {
   const payments = (paymentsResult.data ?? []) as PaymentRow[];
   const refunds = (refundsResult.data ?? []) as RefundRow[];
   const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
-  const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error;
+  const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error || branchError;
   const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
   const refunded = sum(refunds);
   const net = gross - refunded;
@@ -80,7 +84,8 @@ export default async function Reports() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Salon appointment performance and active-branch financial activity." />
+      <PageHeader title="Reports" description="Appointment KPIs are consolidated across your authorized branches; payment activity follows the selected branch." />
+      {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}>{s.role === 'admin' && <option value="">All branches</option>}{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Appointment revenue" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
@@ -109,7 +114,7 @@ export default async function Reports() {
             <StatCard label="Net collected" value={kes(net)} />
             <StatCard label="Pending payments" value={kes(pending)} hint="All outstanding STK attempts" />
           </div>
-          <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
+          <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">\n            {branchId && <input type="hidden" name="branch" value={branchId} />}
             <div><label className="label" htmlFor="payments-from">From</label><input id="payments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
             <div><label className="label" htmlFor="payments-to">To</label><input id="payments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
             <div className="flex items-end"><button className="btn w-full">Download payments CSV</button></div>
