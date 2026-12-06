@@ -19,8 +19,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all dependencies (high severity gate)
+        run: npm audit --audit-level=high
       - name: Report development dependency advisories
         run: |
           npm audit --json > /tmp/npm-audit.json || true
