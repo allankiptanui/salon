@@ -38,6 +38,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   const key = useRef(crypto.randomUUID());
   const head = useRef<HTMLHeadingElement>(null);
 
+
   useEffect(() => {
     if (!branchId) { setServices(null); return; }
     setServices(null);
