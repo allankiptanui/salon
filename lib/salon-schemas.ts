@@ -27,6 +27,7 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   slot_unavailable: { status: 409, message: 'That time is no longer available. Please pick another.' },
   service_unavailable: { status: 404, message: 'Service not available.' },
   forbidden: { status: 403, message: 'You are not allowed to do that.' },
+  authority_required: { status: 403, message: 'This action requires salon owner authority.' },
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },
   deposit_required: { status: 409, message: 'Receive the required deposit before confirming this booking.' },
