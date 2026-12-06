@@ -7,6 +7,7 @@ Phase 2 implements the payment lifecycle for the initial Kenya deployment:
 - Customers pay a 30% deposit through Safaricom Daraja STK Push before the booking is confirmed.
 - The remaining 70% is collected at the salon and recorded by a manager/admin as cash, card or an M-Pesa receipt.
 - Successful deposits and balance payments are stored in a tenant-scoped payment ledger.
+- Managers/admins can review branch-level payment totals, daily receipts/refunds and export payment ledger records to CSV.
 - A salon owner/admin can record a refund after it has been completed with Safaricom or the original payment provider.
 - Callback delivery is durable: a callback received before its STK request IDs are saved is queued and replayed once those IDs are persisted.
 
@@ -74,6 +75,12 @@ Migration 0013 adds a durable callback inbox for the narrow race where Safaricom
 \`POST /api/v1/salon/appointments/:id/payments/balance\`
 
 Manager/admin only. Requires an idempotency key and a method of \`cash\`, \`card\` or \`mpesa\`. For M-Pesa, the receipt number is mandatory. The database calculates the remaining balance from successful ledger entries and marks the appointment paid in full.
+
+### Financial reporting and CSV export
+
+`GET /api/v1/reports/payments?from=YYYY-MM-DD&to=YYYY-MM-DD`
+
+Manager/admin only. Exports payment rows created in the selected Nairobi date range plus refunds recorded in that range, deduplicated by payment ID. The export is branch-scoped, formula-injection-safe, capped at 10,000 unique rows and audit logged. The Reports page displays gross receipts, refunds, net collected, pending payments and daily activity for the current month.
 
 ### Record a refund
 
