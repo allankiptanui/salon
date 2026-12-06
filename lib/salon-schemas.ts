@@ -92,8 +92,8 @@ export const settingsBody = z.object({
   opening_hours: z.string().trim().max(200).default(''),
   lead_minutes: z.number().int().min(0).max(1440),
   cancel_hours: z.number().int().min(0).max(72),
-  deposit_percent: z.number().int().min(1).max(100),
-  payment_hold_minutes: z.number().int().min(1).max(60),
+  deposit_percent: z.number().int().min(1).max(100).default(30),
+  payment_hold_minutes: z.number().int().min(1).max(60).default(10),
   policy_reason: z.string().trim().max(1000).optional().default('')
 });
 
