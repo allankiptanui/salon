@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 
-export function StaffClockControls({ openShiftId }: { openShiftId: string | null }) {
+export function StaffClockControls({ openShiftId, breakStartedAt }: { openShiftId: string | null; breakStartedAt: string | null }) {
   const [busy,setBusy]=useState(false);
   const [open,setOpen]=useState(!!openShiftId);
   const [minutes,setMinutes]=useState('60');
@@ -11,20 +11,20 @@ export function StaffClockControls({ openShiftId }: { openShiftId: string | null
   const router=useRouter();
   const {toast}=useToast();
 
-  async function send(action: 'clock_in'|'clock_out') {
+  async function send(action: 'clock_in'|'clock_out'|'break_start'|'break_end') {
     setBusy(true);
     const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
     const j=await r.json().catch(()=>({}));
     setBusy(false);
     if(!r.ok){toast(j.error?.message ?? 'Could not record your time.','error');return;}
-    setOpen(action==='clock_in');
-    toast(action==='clock_in'?'Shift started.':'Shift clock-out recorded.');
+    setOpen(action==='clock_in'?true:action==='clock_out'?false:open);
+    toast(action==='clock_in'?'Shift started.':action==='clock_out'?'Shift clock-out recorded.':action==='break_start'?'Break started.':'Break ended and recorded.');
     router.refresh();
   }
 
   async function requestOvertime() {
     setBusy(true);
-    const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'overtime_request',minutes:Number(minutes),reason})});
+    const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'overtime_request',minutes:Number(minutes),reason,timeEntryId:openShiftId??undefined})});
     const j=await r.json().catch(()=>({}));
     setBusy(false);
     if(!r.ok){toast(j.error?.message ?? 'Could not submit overtime request.','error');return;}
