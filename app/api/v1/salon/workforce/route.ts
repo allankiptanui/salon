@@ -3,7 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 
 const actionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['clock_in','clock_out']) }),
+  z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']) }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const body = actionSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return fail(400, 'invalid', 'Invalid workforce action.');
   const db = admin();
-  if (body.data.action === 'clock_in' || body.data.action === 'clock_out') {
+  if (['clock_in','clock_out','break_start','break_end'].includes(body.data.action)) {
     if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only a stylist can clock their own shift from this screen.');
     const { data, error } = await db.rpc('record_staff_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
