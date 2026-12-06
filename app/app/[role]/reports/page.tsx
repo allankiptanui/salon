@@ -132,7 +132,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     if(a.status==='cancelled')staff.cancelled++;if(a.status==='no_show')staff.noShows++;
     staffGroups.set(staffKey,staff);
     const serviceKey=a.service_id??'unknown';
-    const service=serviceGroups.get(serviceKey)??{id:serviceKey,name:(a.salon_services as any)?.name??'Unknown service',bookings:0,completed:0,cancelled:0,revenue:0,durations:[]};
+    const service=serviceGroups.get(serviceKey)??{id:serviceKey,name:((Array.isArray(a.salon_services)?a.salon_services[0]:a.salon_services) as any)?.name??'Unknown service',bookings:0,completed:0,cancelled:0,revenue:0,durations:[]};
     service.bookings++;if(a.status==='completed'){service.completed++;service.revenue+=a.price;if(a.service_started_at&&a.service_ended_at)service.durations.push((new Date(a.service_ended_at).getTime()-new Date(a.service_started_at).getTime())/60000);}
     if(a.status==='cancelled')service.cancelled++;
     serviceGroups.set(serviceKey,service);
