@@ -32,7 +32,6 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   cannot_self_approve: { status: 409, message: 'You cannot approve your own request.' },
   unsupported_approval_action: { status: 400, message: 'This approval action is not supported yet.' },
   branch_in_use: { status: 409, message: 'Resolve active stylists and future appointments before deactivating this branch.' },
-  approval_not_pending: { status: 409, message: 'This approval request has already been decided.' },
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },
   deposit_required: { status: 409, message: 'Receive the required deposit before confirming this booking.' },
