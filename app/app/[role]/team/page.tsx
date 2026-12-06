@@ -39,6 +39,10 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
     console.error('[team] membership/link query failed:',membershipError?.message,linksError?.message);
     return <><PageHeader title="Team" /><p role="alert" className="card text-sm text-danger">Team assignments could not be loaded.</p></>;
   }
+  const {data:managerAssignments,error:managerAssignmentError}=await db.from('salon_branch_assignments').select('user_id').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true);
+  const assignedManagerIds=[...new Set((managerAssignments??[]).map((x:any)=>x.user_id))];
+  const {data:managerRows,error:managerRowsError}=assignedManagerIds.length?await db.from('salon_memberships').select('user_id,profiles(full_name,email)').eq('salon_id',s.salonId).eq('role','manager').eq('active',true).in('user_id',assignedManagerIds):{data:[] as any[],error:null};
+  if(managerAssignmentError||managerRowsError) console.error('[team] manager hierarchy query failed:',managerAssignmentError?.message,managerRowsError?.message);
   const membershipById = new Map((staffMemberships ?? []).map((m: any) => [m.user_id,m]));
   const teamMembers = (staff ?? []).filter((st: any) => membershipById.has(st.user_id));
 
@@ -49,6 +53,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
         {(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}
       </select></label><button className="btn-ghost">Switch branch</button>
     </form>}
+    {s.role==='admin'&&<section className="mb-8"><h2 className="label mb-3">Branch management hierarchy</h2>{!managerRows?.length?<p className="card text-sm text-muted">No branch manager is currently assigned. Assign a manager to establish branch accountability.</p>:<div className="grid gap-3 md:grid-cols-2">{managerRows.map((m:any)=><article key={m.user_id} className="card"><p className="font-semibold">{m.profiles?.full_name??m.profiles?.email??'Branch manager'}</p><p className="text-xs text-muted">Branch manager · {teamMembers.length} branch team members</p><ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">{teamMembers.map((member:any)=><li key={member.user_id} className="flex justify-between gap-2"><span>{member.profiles?.full_name??'Stylist'}</span><span className="text-xs text-muted">{member.active?'Active':'Inactive'}</span></li>)}</ul></article>)}</div>}</section>}
     {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to this branch.</p> : (
       <div className="space-y-4">
         {teamMembers.map((st: any) => (
