@@ -22,7 +22,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const s = await requireRole(['staff', 'manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
-  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const service = UUID.test(sp.service ?? '') ? sp.service! : '';
