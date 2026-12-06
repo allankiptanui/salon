@@ -52,17 +52,36 @@ export default async function RoleHome() {
   }
 
   if (s.role === 'manager' || s.role === 'admin') {
-    const [{ data: raw, error }, { data: recent, error: recentError }] = await Promise.all([
+    const [opsStart, opsEnd] = dayRange(nairobiToday());
+    let recentQuery = db.from('appointments').select('id,starts_at,status,branch_id,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+      .eq('salon_id', s.salonId);
+    let operationsQuery = db.from('appointments').select('branch_id,status,payment_status')
+      .eq('salon_id', s.salonId).gte('starts_at', opsStart).lt('starts_at', opsEnd);
+    let branchesQuery = db.from('salon_branches').select('id,name,code').eq('salon_id',s.salonId).eq('active',true);
+    if (s.role === 'manager') {
+      recentQuery = recentQuery.in('branch_id', s.branchIds);
+      operationsQuery = operationsQuery.in('branch_id', s.branchIds);
+      branchesQuery = branchesQuery.in('id', s.branchIds);
+    }
+    const [{ data: raw, error }, { data: recent, error: recentError }, { data: branchRows, error: branchError }, { data: operationRows, error: operationError }] = await Promise.all([
       db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
-      db.from('appointments').select('id,starts_at,status,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
-        .eq('salon_id', s.salonId).order('created_at', { ascending: false }).limit(8)
+      recentQuery.order('created_at', { ascending: false }).limit(8),
+      branchesQuery.order('name'),
+      operationsQuery.limit(2000)
     ]);
     if (error || !raw) {
       console.error('[management-dashboard] metrics query failed:', error?.message);
       return <p role="alert" className="card text-sm text-danger">{process.env.NODE_ENV === 'development' ? error?.message ?? 'Dashboard metrics returned no data.' : 'Could not load the dashboard. Please refresh or contact an administrator.'}</p>;
     }
-    if (recentError) console.error('[management-dashboard] recent appointments query failed:', recentError.message);
-    const recentErrorMessage = recentError ? (process.env.NODE_ENV === 'development' ? recentError.message : 'Recent appointments could not be loaded.') : '';
+    if (recentError || branchError || operationError) console.error('[management-dashboard] operations query failed:', recentError?.message, branchError?.message, operationError?.message);
+    const recentErrorMessage = recentError || branchError || operationError ? (process.env.NODE_ENV === 'development' ? recentError?.message ?? branchError?.message ?? operationError?.message : 'Operations data could not be loaded.') : '';
+    const operations = (operationRows ?? []) as { branch_id: string; status: string; payment_status: string }[];
+    const branchOperations = (branchRows ?? []).map((branch: any) => {
+      const rows = operations.filter(row => row.branch_id === branch.id);
+      return { ...branch, total: rows.length, pending: rows.filter(row => row.status === 'pending').length,
+        confirmed: rows.filter(row => row.status === 'confirmed').length, completed: rows.filter(row => row.status === 'completed').length,
+        depositOutstanding: rows.filter(row => row.payment_status === 'unpaid').length };
+    });
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
@@ -86,6 +105,22 @@ export default async function RoleHome() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Branch operations · today</h2><span className="text-xs text-muted">Nairobi time · refresh to update</span></div>
+          {!branchOperations.length ? <EmptyState title="No assigned branches" text="Ask the salon owner to assign your branch access." /> : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {branchOperations.map((branch: any) => <div className="card" key={branch.id}>
+                <div className="flex items-center justify-between gap-3"><p className="font-semibold">{branch.name}</p><span className="text-xs text-muted">{branch.code}</span></div>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  <div><p className="text-lg font-semibold">{branch.total}</p><p className="text-xs text-muted">Appointments</p></div>
+                  <div><p className="text-lg font-semibold">{branch.pending}</p><p className="text-xs text-muted">Pending</p></div>
+                  <div><p className="text-lg font-semibold">{branch.confirmed}</p><p className="text-xs text-muted">Confirmed</p></div>
+                  <div><p className="text-lg font-semibold">{branch.depositOutstanding}</p><p className="text-xs text-muted">Unpaid</p></div>
+                </div>
+              </div>)}
+            </div>
+          )}
+        </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Recent appointments</h2><Link href={`/app/${s.role}/bookings`} className="btn-ghost btn-sm">View all bookings</Link></div>
           {recentErrorMessage && <p role="alert" className="mb-3 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{recentErrorMessage}</p>}
