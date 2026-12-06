@@ -13,6 +13,8 @@ export async function GET(req:Request,ctx:{params:Promise<{id:string}>}){
  if(error)return dbFail(error);if(!a)return fail(404,'not_found','Appointment not found.');
  if(g.s.role==='customer'&&a.customer_id!==g.s.userId)return fail(403,'forbidden','This is not your appointment.');
  if(g.s.role==='manager'&&!g.s.branchIds.includes(a.branch_id))return fail(403,'branch_forbidden','This appointment belongs to another branch.');
+ if(g.s.role==='staff'&&a.staff_id!==g.s.userId)return fail(403,'forbidden','You cannot view availability for another stylist’s appointment.');
+ if(!['customer','manager','admin','staff'].includes(g.s.role))return fail(403,'forbidden','You cannot reschedule this appointment.');
  if(!['pending','confirmed'].includes(a.status))return fail(409,'invalid_status','Only pending or confirmed appointments can be rescheduled.');
  const {data,error:slotError}=await db.rpc('get_slots_for_salon',{p_salon:g.s.salonId,p_branch:a.branch_id,p_service:a.service_id,p_staff:a.staff_id,p_date:date});
  if(slotError)return dbFail(slotError);
