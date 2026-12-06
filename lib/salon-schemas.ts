@@ -16,7 +16,8 @@ export const bookBody = z.object({
 });
 
 export const statusBody = z.object({
-  status: z.enum(['confirmed', 'arrived', 'waiting', 'in_service', 'completed', 'cancelled', 'no_show'])
+  status: z.enum(['confirmed', 'arrived', 'waiting', 'in_service', 'completed', 'cancelled', 'no_show']),
+  reason: z.string().trim().max(500).optional()
 });
 
 export const pageQuery = z.object({
