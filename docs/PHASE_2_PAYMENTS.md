@@ -23,6 +23,7 @@ Apply only in a dedicated Supabase staging project, after verifying Phase 1:
 4. \`0011_tenant_admin_operations.sql\`
 5. \`0012_mpesa_deposits.sql\`
 6. \`0013_payment_operations.sql\`
+7. \`0014_phase2_payment_hardening.sql\`
 
 Take a verified backup before any production migration. Do not apply 0012 or 0013 to production until all Phase 1 and Phase 2 staging acceptance checks pass.
 
@@ -124,7 +125,7 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 
 ## Staging acceptance checklist
 
-1. Apply migrations 0008–0013 in order in a disposable Supabase staging project.
+1. Apply migrations 0008–0014 in order in a disposable Supabase staging project.
 2. Run both SQL verification scripts; require PASS.
 3. Confirm the payment and callback inbox tables have RLS enabled and no anon/authenticated grants.
 4. Confirm all payment RPCs are executable by \`service_role\` and not by \`authenticated\` or \`anon\`.
