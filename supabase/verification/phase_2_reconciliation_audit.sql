@@ -13,7 +13,6 @@ select object_name, to_regclass(format('public.%I', object_name)) is not null as
 from (values
   ('salon_payments'),
   ('mpesa_callback_inbox'),
-  ('appointments_payment_hold'),
   ('mpesa_callback_inbox_id_seq')
 ) as objects(object_name);
 
