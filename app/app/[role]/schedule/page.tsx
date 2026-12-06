@@ -21,7 +21,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const [d0, d1] = dayRange(date);
 
   const { data, error } = await admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone)')
+    .select('id,starts_at,ends_at,status,price,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),salon_branches!appointments_branch_fk(name)')
     .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
   if (error) console.error('[staff-schedule] query failed:', error.message);
   const errorMessage = error ? (process.env.NODE_ENV === 'development' ? error.message : 'Your schedule could not be loaded. Please refresh or contact an administrator.') : '';
@@ -43,7 +43,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {a.salon_services?.name}</p>
-                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
+                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()} · {a.salon_branches?.name ?? 'Branch'}</p>
                   <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}
                     {a.profiles?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
