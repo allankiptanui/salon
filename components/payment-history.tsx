@@ -8,12 +8,13 @@ type Payment = {
   amount: number;
   currency: string;
   status: string;
+  provider: string;
   mpesa_receipt_number: string | null;
   created_at: string;
   completed_at: string | null;
 };
 
-export function PaymentHistory({ appointmentId, canRefund = false }: { appointmentId: string; canRefund?: boolean }) {
+export function PaymentHistory({ appointmentId, canRefund = false, canReconcile = false }: { appointmentId: string; canRefund?: boolean; canReconcile?: boolean }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -41,6 +42,22 @@ export function PaymentHistory({ appointmentId, canRefund = false }: { appointme
     setOpen(next);
     setMessage('');
     if (next && payments.length === 0) await load();
+  }
+
+  async function checkProviderStatus(paymentId: string) {
+    setLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch(`/api/v1/salon/payments/${paymentId}/reconcile`, { method: 'POST' });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error?.message ?? 'Could not query Safaricom.');
+      setMessage(body.data?.message ?? 'Safaricom status checked. The payment ledger still awaits its verified callback.');
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not query Safaricom.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function recordRefund(event: FormEvent<HTMLFormElement>) {
@@ -85,6 +102,7 @@ export function PaymentHistory({ appointmentId, canRefund = false }: { appointme
                   <span className="capitalize">{payment.status}</span>
                 </div>
                 {payment.mpesa_receipt_number && <p className="mt-1 text-xs text-muted">Receipt: {payment.mpesa_receipt_number}</p>}
+                {canReconcile && payment.provider === 'mpesa' && payment.status === 'pending' && <button type="button" className="mt-2 text-xs font-medium underline" disabled={loading} onClick={() => checkProviderStatus(payment.id)}>Check Safaricom status</button>}
                 <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
                 {canRefund && payment.status === 'succeeded' && (
                   <button type="button" className="mt-2 text-xs font-medium text-danger underline" onClick={() => setRefundPaymentId(payment.id)}>
