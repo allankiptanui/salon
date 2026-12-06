@@ -19,9 +19,16 @@ export default async function CustomerDetail({ params }: { params: Promise<{ rol
   const { role, id } = await params;
   if (!UUID.test(id)) notFound();
   const db = admin();
+  const { data: membership, error: membershipError } = await db.from('salon_customers')
+    .select('customer_id').eq('salon_id', s.salonId).eq('customer_id', id).eq('active', true).maybeSingle();
+  if (membershipError || !membership) notFound();
+  let appointmentsQuery = db.from('appointments')
+    .select('id,starts_at,status,price,notes,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+    .eq('salon_id', s.salonId).eq('customer_id', id);
+  if (s.role === 'manager') appointmentsQuery = appointmentsQuery.in('branch_id', s.branchIds);
   const [{ data: c }, { data: appts }] = await Promise.all([
     db.from('profiles').select('id,full_name,email,phone,created_at,suspended_at').eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle(),
-    db.from('appointments').select('id,starts_at,status,price,notes,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('customer_id', id).order('starts_at', { ascending: false }).limit(200)
+    appointmentsQuery.order('starts_at', { ascending: false }).limit(200)
   ]);
   if (!c) notFound();
   const list = (appts ?? []) as any[];
