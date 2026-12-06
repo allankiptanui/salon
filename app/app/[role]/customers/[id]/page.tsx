@@ -22,6 +22,11 @@ export default async function CustomerDetail({ params }: { params: Promise<{ rol
   const { data: membership, error: membershipError } = await db.from('salon_customers')
     .select('customer_id').eq('salon_id', s.salonId).eq('customer_id', id).eq('active', true).maybeSingle();
   if (membershipError || !membership) notFound();
+  if (s.role === 'manager') {
+    const { data: visibleAppointment, error: visibilityError } = await db.from('appointments')
+      .select('id').eq('salon_id',s.salonId).eq('customer_id',id).in('branch_id',s.branchIds).limit(1).maybeSingle();
+    if (visibilityError || !visibleAppointment) notFound();
+  }
   let appointmentsQuery = db.from('appointments')
     .select('id,starts_at,status,price,notes,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
     .eq('salon_id', s.salonId).eq('customer_id', id);
