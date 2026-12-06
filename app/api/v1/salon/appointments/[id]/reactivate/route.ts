@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, guard, dbFail } from '@/lib/api';
+import { syncAppointmentToGoogle } from '@/lib/google-calendar';
 
 const bodySchema = z.object({
   startsAt: z.string().datetime({ offset: true }),
@@ -19,5 +20,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     p_new_start: body.data.startsAt, p_reason: body.data.reason
   });
   if (error) return dbFail(error);
+  const {data:appointment}=await admin().from('appointments').select('customer_id,status').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
+  if(appointment?.status==='confirmed'){
+    try{await syncAppointmentToGoogle(g.s.salonId,appointment.customer_id,id,'upsert');}
+    catch(calendarError){console.error('[google-calendar] reactivation sync failed:',calendarError);await admin().from('notifications').insert({user_id:appointment.customer_id,salon_id:g.s.salonId,title:'Calendar sync needs attention',body:'Your restored appointment could not be added to Google Calendar. Please reconnect or sync it from Calendar settings.'});}
+  }
   return ok({ id, endsAt: data });
 }
