@@ -16,7 +16,7 @@ export const bookBody = z.object({
 });
 
 export const statusBody = z.object({
-  status: z.enum(['confirmed', 'completed', 'cancelled', 'no_show'])
+  status: z.enum(['confirmed', 'arrived', 'waiting', 'in_service', 'completed', 'cancelled', 'no_show'])
 });
 
 export const pageQuery = z.object({
@@ -37,6 +37,7 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },
   deposit_required: { status: 409, message: 'Receive the required deposit before confirming this booking.' },
+  full_payment_required: { status: 409, message: 'Record the full remaining balance before completing this service.' },
   invalid_hours: { status: 400, message: 'Working hours are invalid (end must be after start, one entry per day).' },
   unknown_service: { status: 400, message: 'One of the selected services does not exist.' },
   too_early: { status: 409, message: 'You can only mark an appointment completed or no-show after it has started.' },
