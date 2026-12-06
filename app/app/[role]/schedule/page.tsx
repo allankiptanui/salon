@@ -53,7 +53,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
                   <p className="mt-1 text-sm">KES {a.price.toLocaleString()}</p>
                 </div>
               </div>
-              {(a.arrived_at || a.service_started_at || a.service_ended_at) && <div className="mt-3 grid gap-1 text-xs text-muted sm:grid-cols-3">{a.arrived_at && <p>Arrived: {fmtTime(a.arrived_at)}</p>}{a.service_started_at && <p>Service started: {fmtTime(a.service_started_at)}</p>}{a.service_ended_at && <p>Service ended: {fmtTime(a.service_ended_at)}</p>}</div>}
+              {(a.arrived_at || a.service_started_at || a.service_ended_at) && <div className="mt-3 grid gap-1 text-xs text-muted sm:grid-cols-3">{a.arrived_at && <p>Arrived: {fmtTime(a.arrived_at)}</p>}{a.service_started_at && <p>Service started: {fmtTime(a.service_started_at)}</p>}{a.service_ended_at && <p>Service ended: {fmtTime(a.service_ended_at)}</p>}{a.service_started_at && a.service_ended_at && <p>Actual duration: {Math.max(0, Math.round((new Date(a.service_ended_at).getTime() - new Date(a.service_started_at).getTime()) / 60000))} min</p>}</div>}
               <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
             </li>
           ))}
