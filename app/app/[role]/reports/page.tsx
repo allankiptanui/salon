@@ -1,6 +1,6 @@
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
-import { addDays, nairobiToday } from '@/lib/salon/dates';
+import { nairobiToday } from '@/lib/salon/dates';
 import { change, derive, type Metrics } from '@/lib/salon/metrics';
 import { dayRange, monthStart } from '@/lib/salon/staff';
 import { kes } from '@/lib/salon/format';
