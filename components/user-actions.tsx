@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/ui/dialog';
 const ROLES = ['customer', 'staff', 'manager', 'admin'];
 type Pending = { title: string; text: string; confirm: string; body: { role?: string; suspended?: boolean }; danger: boolean };
 
-export function UserActions({ id, name, role, suspended }: { id: string; name: string; role: string; suspended: boolean }) {
+export function UserActions({ id, name, role, suspended, canPromoteAdmin = false }: { id: string; name: string; role: string; suspended: boolean; canPromoteAdmin?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,12 +31,12 @@ export function UserActions({ id, name, role, suspended }: { id: string; name: s
               : e.target.value === 'staff' ? `${name} becomes a stylist. Set their services and hours in Team.` : `${name} will be a ${e.target.value}.`,
             confirm: 'Change role', body: { role: e.target.value }
           })}>
-          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          {ROLES.filter(r => r !== 'admin' || canPromoteAdmin).map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
         <button className={`btn-ghost !min-h-9 !px-4 text-xs ${suspended ? '' : 'text-danger'}`} disabled={busy}
           onClick={() => setPending(suspended
             ? { title: 'Restore this account?', text: `${name} can sign in again.`, confirm: 'Restore', body: { suspended: false }, danger: false }
-            : { title: 'Suspend this account?', text: `${name} is signed out of everything, cannot sign in, and any upcoming bookings they hold are cancelled.`, confirm: 'Suspend', body: { suspended: true }, danger: true })}>
+            : { title: 'Suspend this account?', text: `${name} will lose access to this salon. This does not suspend their global platform account. Any upcoming bookings they hold may need to be reassigned or resolved.`, confirm: 'Suspend', body: { suspended: true }, danger: true })}>
           {suspended ? 'Restore' : 'Suspend'}
         </button>
       </div>
