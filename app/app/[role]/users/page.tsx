@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
-const ROLES = ['customer', 'staff', 'manager', 'admin'];
+const ROLES = ['customer', 'staff', 'manager', 'admin', 'owner'];
 
 export default async function Users({ searchParams, params }: { searchParams: Promise<{ q?: string; role?: string; page?: string }>; params: Promise<{ role: string }> }) {
   const me = await requireRole(['admin']);
@@ -32,7 +32,7 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
   const people = (profiles ?? []).map((p: any) => {
     const member: any = memberById.get(p.id);
     const customer: any = customerById.get(p.id);
-    const salonRole = member ? (member.role === 'owner' ? 'admin' : member.role) : 'customer';
+    const salonRole = member ? member.role : 'customer';
     const active = member ? member.active : customer?.active;
     return { ...p, role: salonRole, suspended_at: active ? null : 'inactive' };
   }).filter((p: any) =>
@@ -69,7 +69,9 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
               </div>
               {u.id === me.userId
                 ? <span className="rounded-full bg-brand/15 px-3 py-1 text-xs text-brand">you · {u.role}</span>
-                : <UserActions id={u.id} name={u.full_name ?? u.email ?? 'this user'} role={u.role} suspended={!!u.suspended_at} />}
+                : u.role === 'owner' || (me.authority !== 'owner' && u.role === 'admin')
+                  ? <span className="rounded-full bg-fg/5 px-3 py-1 text-xs text-muted">Protected · {u.role}</span>
+                  : <UserActions id={u.id} name={u.full_name ?? u.email ?? 'this user'} role={u.role} suspended={!!u.suspended_at} canPromoteAdmin={me.authority === 'owner'} />}
             </li>
           ))}
         </ul>
