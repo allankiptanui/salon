@@ -16,7 +16,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
   const [{ data: staff, error: staffError }, { data: services, error: servicesError }, { data: hours, error: hoursError }, { data: branches }] = await Promise.all([
     db.from('staff_profiles').select('user_id,active,bio,photo_path,branch_id,profiles(full_name,email)')
       .eq('salon_id', s.salonId).eq('branch_id', branchId),
-    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).is('deleted_at', null)
+    db.from('salon_services').select('id,name,duration_min').eq('salon_id', s.salonId).is('deleted_at', null)
       .or(serviceScope).order('name'),
     db.from('staff_hours').select('staff_id,weekday,start_time,end_time,branch_id')
       .eq('salon_id', s.salonId).eq('branch_id', branchId),
@@ -39,6 +39,8 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
     console.error('[team] membership/link query failed:',membershipError?.message,linksError?.message);
     return <><PageHeader title="Team" /><p role="alert" className="card text-sm text-danger">Team assignments could not be loaded.</p></>;
   }
+  const {data:serviceChanges,error:serviceChangesError}=await db.from('staff_service_changes').select('id,staff_id,service_id,change_type,reason,created_at,salon_services(name),profiles!staff_service_changes_changed_by_fkey(full_name)').eq('salon_id',s.salonId).eq('branch_id',branchId).order('created_at',{ascending:false}).limit(300);
+  if(serviceChangesError)console.error('[team] service history query failed:',serviceChangesError.message);
   const {data:managerAssignments,error:managerAssignmentError}=await db.from('salon_branch_assignments').select('user_id').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true);
   const assignedManagerIds=[...new Set((managerAssignments??[]).map((x:any)=>x.user_id))];
   const {data:managerRows,error:managerRowsError}=assignedManagerIds.length?await db.from('salon_memberships').select('user_id,profiles(full_name,email)').eq('salon_id',s.salonId).eq('role','manager').eq('active',true).in('user_id',assignedManagerIds):{data:[] as any[],error:null};
@@ -63,6 +65,10 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
             active={st.active} bio={st.bio ?? ''} photoUrl={mediaUrl(st.photo_path)} services={services ?? []}
             selected={(links ?? []).filter((l: any) => l.staff_id === st.user_id).map((l: any) => l.service_id)}
             hours={(hours ?? []).filter((h: any) => h.staff_id === st.user_id).map((h: any) => ({ weekday: h.weekday, start: h.start_time.slice(0, 5), end: h.end_time.slice(0, 5) }))} />}
+          <details className="card !py-3"><summary className="cursor-pointer text-sm font-medium">Service assignment history ({(serviceChanges??[]).filter((x:any)=>x.staff_id===st.user_id).length})</summary>
+            <ul className="mt-3 space-y-2">{(serviceChanges??[]).filter((x:any)=>x.staff_id===st.user_id).map((x:any)=><li key={x.id} className="border-t border-line pt-2"><p className="text-sm">{x.salon_services?.name??'Service'} · {x.change_type==='assigned'?'Assigned':'Revoked'}</p><p className="text-xs text-muted">{x.reason} · {x.profiles?.full_name??'Manager/admin'} · {new Date(x.created_at).toLocaleString('en-KE')}</p></li>)}
+            {!serviceChanges?.some((x:any)=>x.staff_id===st.user_id)&&<li className="text-xs text-muted">No service changes recorded.</li>}</ul>
+          </details>
           </div>
         ))}
       </div>
