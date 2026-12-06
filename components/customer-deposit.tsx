@@ -98,7 +98,7 @@ export function CustomerDeposit({
         setMessage(body.error?.message ?? 'Could not start M-Pesa. Please try again.');
         if (code === 'payment_in_progress') {
           setStatus('pending');
-        } else if (code === 'payment_retry_required' || code === 'mpesa_unavailable') {
+        } else if (code === 'payment_retry_required' || code === 'mpesa_unavailable' || code === 'idempotency_key_conflict') {
           setStatus('failed');
           key.current = '';
         }
