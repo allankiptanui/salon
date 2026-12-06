@@ -37,10 +37,11 @@ export async function POST(req: Request) {
     timezone: b.data.timezone, active: true, is_primary: false
   }).select('id,name,code,address,phone,timezone,active,is_primary,created_at').single();
   if (error) return dbFail(error);
-  await db.from('audit_logs').insert({
+  const {error:auditError}=await db.from('audit_logs').insert({
     actor_id: g.s.userId, salon_id: g.s.salonId, action: 'branch.create',
     entity: 'salon_branch', entity_id: data.id, meta: { name: data.name, code: data.code }
   });
+  if(auditError){console.error('[admin-branches] create audit failed:',auditError.message);return fail(500,'audit_failed','The branch was created but its audit record failed. Contact the owner before retrying.');}
   return ok({ branch: data }, 201);
 }
 
@@ -118,9 +119,10 @@ export async function PATCH(req: Request) {
     updated=data;
   }
 
-  await db.from('audit_logs').insert({
+  const {error:auditError}=await db.from('audit_logs').insert({
     actor_id: g.s.userId, salon_id: g.s.salonId, action: 'branch.update',
     entity: 'salon_branch', entity_id: id.data, meta: { before: current, changes }
   });
+  if(auditError){console.error('[admin-branches] update audit failed:',auditError.message);return fail(500,'audit_failed','The branch changed but its audit record failed. Contact the owner before retrying.');}
   return ok({ branch: updated });
 }
