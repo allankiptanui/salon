@@ -11,7 +11,7 @@ type Branch = {
 type Form = { name: string; code: string; address: string; phone: string; timezone: string };
 const empty: Form = { name: '', code: '', address: '', phone: '', timezone: 'Africa/Nairobi' };
 
-export function BranchManager({ branches }: { branches: Branch[] }) {
+export function BranchManager({ branches, authority }: { branches: Branch[]; authority: 'owner' | 'admin' }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(empty);
   const [editing, setEditing] = useState<string | null>(null);
@@ -105,7 +105,7 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
         </ul>}
       </section>
 
-      <ConfirmDialog open={!!pending} title="Request branch deactivation?" description={pending ? `${pending.name} will be taken offline after owner approval. Active stylists and future bookings must be resolved first.` : ''} confirmLabel="Submit request" danger busy={busy} onConfirm={() => pending && update(pending, { active: false })} onCancel={() => {setPending(null);setDeactivationReason('');}}>
+      <ConfirmDialog open={!!pending} title={authority === 'owner' ? 'Deactivate this branch?' : 'Request branch deactivation?'} description={pending ? `${pending.name} cannot be deactivated while active stylists or future bookings remain. ${authority === 'owner' ? 'Your confirmation will deactivate it.' : 'The owner must approve this request.'}` : ''} confirmLabel={authority === 'owner' ? 'Deactivate branch' : 'Submit request'} danger busy={busy} onConfirm={() => pending && update(pending, { active: false })} onCancel={() => {setPending(null);setDeactivationReason('');}}>
         <label className="mt-3 block text-sm">Reason for deactivation<textarea className="field mt-1 min-h-20" minLength={5} maxLength={1000} value={deactivationReason} onChange={e=>setDeactivationReason(e.target.value)} placeholder="Explain why this branch should be deactivated." /></label>
       </ConfirmDialog>
     </div>
