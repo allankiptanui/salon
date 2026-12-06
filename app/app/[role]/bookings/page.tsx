@@ -71,7 +71,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
               </div>
               <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? '30% deposit received' : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
               {a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
-              <PaymentHistory appointmentId={a.id} canRefund={role === 'admin'} />
+              <PaymentHistory appointmentId={a.id} canRefund={role === 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
             </li>
           ))}
