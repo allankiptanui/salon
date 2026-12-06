@@ -9,6 +9,10 @@ describe('CSV export safety', () => {
     }
   );
 
+  it('quotes a carriage-return-prefixed formula after neutralizing it', () => {
+    expect(csvCell('\\rformula')).toBe(`"'\\rformula"`);
+  });
+
   it('quotes and escapes CSV delimiters', () => {
     expect(csvCell('Daisy, "Melly"')).toBe('"Daisy, ""Melly"""');
   });
