@@ -34,12 +34,13 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   else if(branchId) apptQuery=apptQuery.eq('branch_id',branchId);
   else apptQuery=apptQuery.in('branch_id',s.branchIds);
   if(serviceId) apptQuery=apptQuery.eq('service_id',serviceId);
-  const [{data:appointments,error:apptError},{data:timeEntries},{data:commissions},{data:tips},{data:overtime}] = await Promise.all([
+  const [{data:appointments,error:apptError},{data:timeEntries},{data:commissions},{data:tips},{data:overtime},{data:reviews}] = await Promise.all([
     apptQuery.limit(10000),
     db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).limit(10000),
     db.from('staff_commission_ledger').select('staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
     db.from('appointment_tips').select('staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
-    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000)
+    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
+    db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').in('staff_id',staffIds).gte('created_at',start).limit(10000)
   ]);
   if(apptError) return <><PageHeader title="Performance" /><p className="card text-sm text-danger">Appointment metrics could not be loaded.</p></>;
   const rows=visibleStaff.map((st:any)=>{
@@ -53,9 +54,11 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     const commission=(commissions??[]).filter((x:any)=>x.staff_id===st.user_id&&x.status!=='reversed').reduce((t:number,x:any)=>t+x.commission_amount,0);
     const tipTotal=(tips??[]).filter((x:any)=>x.staff_id===st.user_id&&x.status!=='reversed').reduce((t:number,x:any)=>t+x.amount,0);
     const overtimeRows=(overtime??[]).filter((x:any)=>x.staff_id===st.user_id);
+    const staffReviews=(reviews??[]).filter((x:any)=>x.staff_id===st.user_id);
+    const averageRating=staffReviews.length?staffReviews.reduce((t:number,x:any)=>t+x.rating,0)/staffReviews.length:null;
     const serviceStats=new Map<string,{name:string;standard:number;actual:number[];count:number}>();
     for(const a of completed){const key=a.service_id;const d=minutes(a);if(d===null)continue;const old=serviceStats.get(key)??{name:a.salon_services?.name??'Service',standard:a.salon_services?.duration_min??0,actual:[],count:0};old.actual.push(d);old.count++;serviceStats.set(key,old);}
-    return {id:st.user_id,name:st.profiles?.full_name??'Stylist',assigned:items.length,completed:completed.length,cancelled:items.filter((a:any)=>a.status==='cancelled').length,declined:items.filter((a:any)=>a.cancellation_source==='stylist').length,clients,revenue,avg,validDurations:durations.length,worked,commission,tipTotal,overtimeRows,serviceStats:[...serviceStats.values()]};
+    return {id:st.user_id,name:st.profiles?.full_name??'Stylist',averageRating,reviewCount:staffReviews.length,assigned:items.length,completed:completed.length,cancelled:items.filter((a:any)=>a.status==='cancelled').length,declined:items.filter((a:any)=>a.cancellation_source==='stylist').length,clients,revenue,avg,validDurations:durations.length,worked,commission,tipTotal,overtimeRows,serviceStats:[...serviceStats.values()]};
   });
   const totals=rows.reduce((t:any,r:any)=>({bookings:t.bookings+r.assigned,completed:t.completed+r.completed,clients:t.clients+r.clients,revenue:t.revenue+r.revenue}),{bookings:0,completed:0,clients:0,revenue:0});
   return <>
@@ -78,6 +81,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         <div><p className="text-lg font-semibold">{r.worked.toFixed(1)} h</p><p className="text-xs text-muted">Recorded paid hours</p></div>
         <div><p className="text-lg font-semibold">{kes(r.commission)}</p><p className="text-xs text-muted">Accrued commission ledger</p></div>
         <div><p className="text-lg font-semibold">{kes(r.tipTotal)}</p><p className="text-xs text-muted">Recorded tips, separate from revenue</p></div>
+        <div><p className="text-lg font-semibold">{r.averageRating===null?'—':r.averageRating.toFixed(2)+' / 5'}</p><p className="text-xs text-muted">Published reviews · n={r.reviewCount}</p></div>
       </div>
       <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted"><span>{r.cancelled} cancelled</span><span>{r.declined} stylist declines</span><span>{r.overtimeRows.length} overtime requests</span><span>{r.overtimeRows.filter((x:any)=>x.status==='pending').length} awaiting approval</span></div>
       {r.serviceStats.length>0&&<div className="mt-4 overflow-x-auto"><p className="label">Service-specific duration (completed only)</p><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Service</th><th>Standard</th><th>Average actual</th><th>Sample</th></tr></thead><tbody>{r.serviceStats.map((x:any)=><tr key={x.name} className="border-b border-line last:border-0"><td className="py-2">{x.name}</td><td>{x.standard} min</td><td>{Math.round(x.actual.reduce((a:number,b:number)=>a+b,0)/x.actual.length)} min</td><td>{x.count}</td></tr>)}</tbody></table></div>}
