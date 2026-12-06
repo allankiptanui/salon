@@ -14,6 +14,7 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
  const b=schema.safeParse(await req.json().catch(()=>null));
  if(!b.success)return fail(400,'invalid','Provide a clear follow-up note.');
  if(!['staff','manager','admin'].includes(g.s.role))return fail(403,'forbidden','You cannot update this follow-up.');
+ if(g.s.role==='staff'&&b.data.action!=='respond_stylist')return fail(403,'forbidden','Staff can only respond to a clarification request addressed to them.');
  const db=admin();
  const {data:f,error}=await db.from('appointment_followups').select('id,branch_id,appointment_id,followup_type,status,assigned_to').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
  if(error)return dbFail(error);
