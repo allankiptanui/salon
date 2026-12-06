@@ -14,7 +14,7 @@ export default async function AreaLayout({ children, params }: { children: React
   const s = await requireRole(allowed);
 
   const { count } = await admin().from('notifications')
-    .select('id', { count: 'exact', head: true }).eq('user_id', s.userId).is('read_at', null);
+    .select('id', { count: 'exact', head: true }).eq('user_id', s.userId).eq('salon_id', s.salonId).is('read_at', null);
 
   return <Shell role={role} items={NAV[role]} unread={count ?? 0} name={s.fullName ?? ''} email={s.email ?? ''}>{children}</Shell>;
 }

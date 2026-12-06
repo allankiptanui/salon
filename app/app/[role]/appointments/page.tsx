@@ -18,11 +18,11 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const tab = sp.tab === 'past' ? 'past' : 'upcoming';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const nowIso = new Date().toISOString();
-  const { cancelHours } = await getSettings();
+  const { cancelHours } = await getSettings(s.salonId);
 
   let q = admin().from('appointments')
     .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))', { count: 'exact' })
-    .eq('customer_id', s.userId);
+    .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
     : q.or(`starts_at.lt.${nowIso},status.in.(completed,cancelled,no_show)`).order('starts_at', { ascending: false });
