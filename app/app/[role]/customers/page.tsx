@@ -21,7 +21,14 @@ export default async function Customers({ searchParams, params }: { searchParams
   const { data: associations, error: associationError } = await db.from('salon_customers')
     .select('customer_id').eq('salon_id', s.salonId).eq('active', true);
   if (associationError) throw new Error('customer_list_unavailable');
-  const ids = (associations ?? []).map((x: any) => x.customer_id);
+  let ids = (associations ?? []).map((x: any) => x.customer_id);
+  if (s.role === 'manager') {
+    const { data: branchAppointments, error: branchError } = await db.from('appointments')
+      .select('customer_id').eq('salon_id',s.salonId).in('branch_id',s.branchIds);
+    if (branchError) throw new Error('customer_branch_scope_unavailable');
+    const visible = new Set((branchAppointments ?? []).map((a:any)=>a.customer_id));
+    ids = ids.filter((id:string)=>visible.has(id));
+  }
   const { data: profiles, error } = ids.length
     ? await db.from('profiles').select('id,full_name,email,phone,created_at')
         .in('id', ids).is('deleted_at', null).order('created_at', { ascending: false })
@@ -35,7 +42,7 @@ export default async function Customers({ searchParams, params }: { searchParams
   const visibleIds = data.map((x: any) => x.id);
   const { data: appts } = visibleIds.length
     ? await db.from('appointments').select('customer_id,status,price,starts_at')
-        .eq('salon_id', s.salonId).in('customer_id', visibleIds)
+        .eq('salon_id', s.salonId).in('customer_id', visibleIds).in('branch_id', s.branchIds)
     : { data: [] as any[] };
   const stats = new Map<string, { visits: number; spend: number; last: string | null }>();
   for (const a of (appts ?? []) as any[]) {
