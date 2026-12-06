@@ -76,6 +76,20 @@ The post-migration advisor scan returned no health findings. Remaining advisorie
 - Performance INFO/WARN: 16 foreign-key indexes are missing and 11 RLS policies re-evaluate auth/session functions per row. These are performance improvements, not Phase 2 payment acceptance failures. Review index additions and policy rewrites separately, with query-plan and regression checks.
 - Unused-index notices are not grounds for automatic index removal; the project is small and workload may not yet exercise all access paths.
 
+## Phase 2 Preview sandbox configuration (2026-12-06)
+
+Branch-scoped Preview variables have now been created for `phase-2-payment-completion`:
+
+- `MPESA_ENVIRONMENT=sandbox`
+- A dedicated high-entropy `MPESA_CALLBACK_TOKEN` (secret value is not recorded in this document)
+- `NEXT_PUBLIC_SITE_URL=https://salon-git-phase-2-payment-completion-lilland.vercel.app`
+- `MPESA_DEPOSIT_PERCENT=30`
+- `MPESA_TRANSACTION_TYPE=CustomerPayBillOnline`
+
+These variables target Preview deployments for the Phase 2 branch only. Production variables were not modified. The existing Preview/Production shared Supabase service-role configuration remains in place because the owner chose to use the same free-tier database; consequently, all Preview database operations affect the shared project.
+
+**Do not initiate STK requests yet.** Branch-specific sandbox values are still required for `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE` and `MPESA_PASSKEY`. Do not fall back to the currently shared Preview/Production values. Enter the four Daraja sandbox values as sensitive Vercel environment variables targeted only to Preview and the `phase-2-payment-completion` Git branch. After they are saved, create a fresh Preview deployment so it receives the updated environment. No Daraja secrets or callback token values belong in Git or chat.
+
 ## Vercel Preview environment warning
 
 The Vercel project was previously inspected and Preview and Production were both targeted by the same environment-variable entries for the Supabase URL, service-role key and M-Pesa settings. The Preview deployment is therefore configured to use the same Supabase project with privileged server credentials. The owner has elected to use this existing database temporarily, but Preview should still be treated as capable of changing shared application data.
