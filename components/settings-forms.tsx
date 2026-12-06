@@ -18,6 +18,7 @@ export function SettingsForm({ s, authority = 'admin' }: { s: SalonSettings; aut
         salon_name: f.get('salon_name'), salon_phone: f.get('salon_phone'), salon_address: f.get('salon_address'), opening_hours: f.get('opening_hours'),
         lead_minutes: Number(f.get('lead_minutes')), cancel_hours: Number(f.get('cancel_hours')),
         deposit_percent: Number(f.get('deposit_percent')), payment_hold_minutes: Number(f.get('payment_hold_minutes')),
+        manager_refund_limit: Number(f.get('manager_refund_limit')),
         policy_reason: String(f.get('policy_reason') ?? '')
       })
     });
@@ -37,6 +38,7 @@ export function SettingsForm({ s, authority = 'admin' }: { s: SalonSettings; aut
       <div><label className="label" htmlFor="cancel_hours">Customers can cancel up to (hours before)</label><input id="cancel_hours" name="cancel_hours" type="number" min={0} max={72} className="field" defaultValue={s.cancelHours} required /></div>
       <div><label className="label" htmlFor="deposit_percent">Booking deposit (%)</label><input id="deposit_percent" name="deposit_percent" type="number" min={1} max={100} className="field" defaultValue={s.depositPercent} required /></div>
       <div><label className="label" htmlFor="payment_hold_minutes">Unpaid booking hold (minutes)</label><input id="payment_hold_minutes" name="payment_hold_minutes" type="number" min={1} max={60} className="field" defaultValue={s.paymentHoldMinutes} required /></div>
+      <div><label className="label" htmlFor="manager_refund_limit">Manager refund limit (KES per payment)</label><input id="manager_refund_limit" name="manager_refund_limit" type="number" min={0} max={1000000} className="field" defaultValue={s.managerRefundLimit} required /><p className="mt-1 text-xs text-muted">Set to 0 to require admin approval for every manager refund.</p></div>
       {authority === 'admin' && <div className="sm:col-span-2"><label className="label" htmlFor="policy_reason">Reason for payment policy changes (required if deposit or hold changes)</label><textarea id="policy_reason" name="policy_reason" className="field !min-h-20 py-2" maxLength={1000} placeholder="Explain why this policy change is needed." /></div>}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm sm:col-span-2 ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
       <p className="text-xs text-muted sm:col-span-2">Payment policy changes made by an admin are submitted for owner approval. Owner changes take effect immediately.</p>
