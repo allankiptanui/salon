@@ -9,23 +9,41 @@ export const dynamic = 'force-dynamic';
 export default async function Team() {
   const s = await requireRole(['manager', 'admin']);
   const db = admin();
-  const [{ data: staff }, { data: staffMemberships }, { data: services }, { data: links }, { data: hours }] = await Promise.all([
-    db.from('staff_profiles').select('user_id,active,bio,photo_path,profiles(full_name,email)').eq('salon_id', s.salonId),
-    db.from('salon_memberships').select('user_id').eq('salon_id', s.salonId).eq('role', 'staff').eq('active', true),
-    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).is('deleted_at', null).order('name'),
-    db.from('staff_services').select('staff_id,service_id').eq('salon_id', s.salonId),
-    db.from('staff_hours').select('staff_id,weekday,start_time,end_time').eq('salon_id', s.salonId).eq('branch_id', s.branchId)
+  const serviceScope = 'branch_id.is.null,branch_id.in.(' + s.branchIds.join(',') + ')';
+  const [{ data: staff, error: staffError }, { data: services, error: servicesError }, { data: hours, error: hoursError }] = await Promise.all([
+    db.from('staff_profiles').select('user_id,active,bio,photo_path,branch_id,profiles(full_name,email)')
+      .eq('salon_id', s.salonId).in('branch_id', s.branchIds),
+    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).is('deleted_at', null)
+      .or(serviceScope).order('name'),
+    db.from('staff_hours').select('staff_id,weekday,start_time,end_time,branch_id')
+      .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
   ]);
+  if (staffError || servicesError || hoursError) {
+    console.error('[team] branch-scoped query failed:',staffError?.message,servicesError?.message,hoursError?.message);
+    return <><PageHeader title="Team" /><p role="alert" className="card text-sm text-danger">Team data could not be loaded for your assigned branches.</p></>;
+  }
+  const staffIds = (staff ?? []).map((st:any)=>st.user_id);
+  const [{ data: staffMemberships, error: membershipError }, { data: links, error: linksError }] = await Promise.all([
+    staffIds.length ? db.from('salon_memberships').select('user_id')
+      .eq('salon_id',s.salonId).eq('role','staff').eq('active',true).in('user_id',staffIds)
+      : Promise.resolve({data:[],error:null}),
+    staffIds.length ? db.from('staff_services').select('staff_id,service_id')
+      .eq('salon_id',s.salonId).in('staff_id',staffIds)
+      : Promise.resolve({data:[],error:null})
+  ]);
+  if (membershipError || linksError) {
+    console.error('[team] membership/link query failed:',membershipError?.message,linksError?.message);
+    return <><PageHeader title="Team" /><p role="alert" className="card text-sm text-danger">Team assignments could not be loaded.</p></>;
+  }
 
-  // A staff_profiles row can remain after a user is changed to customer.
   // Active salon membership is the source of truth for who belongs on Team.
   const activeStaffIds = new Set((staffMemberships ?? []).map((m: any) => m.user_id));
   const teamMembers = (staff ?? []).filter((st: any) => activeStaffIds.has(st.user_id));
 
   return (
     <>
-      <PageHeader title="Team" description="Set which services each stylist offers and when they work. Customers can only book inside these hours. New stylists are added by an admin." />
-      {!teamMembers.length ? <p className="card text-sm text-muted">No stylists yet.</p> : (
+      <PageHeader title="Team" description="Manage the stylists assigned to your authorized branches. Service and hour changes remain subject to branch-level permissions." />
+      {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to your branches.</p> : (
         <div className="space-y-4">
           {teamMembers.map((st: any) => (
             <StaffEditor key={st.user_id} id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} email={st.profiles?.email ?? null}
