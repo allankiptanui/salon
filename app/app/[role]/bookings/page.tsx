@@ -22,6 +22,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const s = await requireRole(['staff', 'manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const service = UUID.test(sp.service ?? '') ? sp.service! : '';
@@ -34,7 +35,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   let q = db.from('appointments')
     .select('id,starts_at,status,price,payment_status,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
-  if (s.role === 'manager') q = q.in('branch_id', s.branchIds);
+  if (s.role === 'manager') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
+  if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
   if (service) q = q.eq('service_id', service);
@@ -44,17 +46,18 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   }
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
-  const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }] = await Promise.all([
+  const [{ data, count, error: bookingError }, { data: stylists, error: staffError }, { data: services, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', s.role === 'manager' ? s.branchIds : s.branchIds)),
-    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).order('name')
+    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
+    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).order('name'),
+    db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
-  const queryError = [bookingError, staffError, serviceError].find(Boolean);
+  const queryError = [bookingError, staffError, serviceError, branchError].find(Boolean);
   if (queryError) console.error('[bookings] query failed:', queryError.message);
   const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => {
-    const u = new URLSearchParams(); if (status) u.set('status', status); if (staff) u.set('staff', staff);
+    const u = new URLSearchParams(); if (branchId) u.set('branch', branchId); if (status) u.set('status', status); if (staff) u.set('staff', staff);
     if (service) u.set('service', service); if (search) u.set('q', search);
     if (from) u.set('from', from); if (to) u.set('to', to); u.set('page', String(p));
     return `/app/${role}/bookings?${u}`;
@@ -65,6 +68,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
       <PageHeader title="Bookings" description={s.role === "staff" ? "View your assigned bookings and appointment history." : "Search, filter and update every appointment."} actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link></div>} />
       {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <form className="card grid gap-3 sm:grid-cols-6" method="get">
+        {s.role !== 'staff' && (branches ?? []).length > 1 && <div><label className="label">Branch</label><select name="branch" className="field" defaultValue={branchId}>{s.role === 'admin' && <option value="">All branches</option>}{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
         <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{(services ?? []).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
