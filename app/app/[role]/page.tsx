@@ -23,20 +23,24 @@ export default async function RoleHome() {
 
   if (s.role === 'customer') {
     const nowIso = new Date().toISOString();
-    const { data: next } = await db.from('appointments')
+    const { data: next, error: nextError } = await db.from('appointments')
       .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))')
       .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
+    if (nextError) console.error('[customer-dashboard] next appointment query failed:', nextError.message);
+    const nextErrorMessage = nextError ? (process.env.NODE_ENV === 'development' ? nextError.message : 'Your next appointment could not be loaded. Please refresh and try again.') : '';
     const a: any = next?.[0];
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your appointments and bookings in one place."
-          actions={<Link href="/app/customer/book" className="btn">Book an appointment</Link>} />
+          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/book" className="btn">Book an appointment</Link></div>} />
+        {nextErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{nextErrorMessage}</p>}
         <h2 className="label">Your next appointment</h2>
-        {a ? (
+        {nextErrorMessage ? null : a ? (
           <div className="card flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-display text-2xl font-semibold">{a.salon_services?.name}</p>
+              <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
               <p className="mt-1 text-sm text-muted">{fmtDateTime(a.starts_at)} · with {a.staff_profiles?.profiles?.full_name ?? 'your stylist'}</p>
               <div className="mt-2"><StatusBadge status={a.status} /></div>
             </div>
@@ -119,13 +123,16 @@ export default async function RoleHome() {
     const today = nairobiToday();
     const [d0, d1] = dayRange(today);
     const nowIso = new Date().toISOString();
-    const [{ count: todayCount }, { count: toConfirm }, { data: monthDone }, { data: nextRows }] = await Promise.all([
+    const [{ count: todayCount, error: todayError }, { count: toConfirm, error: confirmError }, { data: monthDone, error: monthError }, { data: nextRows, error: nextError }] = await Promise.all([
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', d0).lt('starts_at', d1),
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'pending').gte('starts_at', nowIso),
       db.from('appointments').select('price').eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'completed').gte('starts_at', monthStart(today)).limit(1000),
       db.from('appointments').select('id,starts_at,status,salon_services(name),profiles!customer_id(full_name)')
         .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at').limit(1)
     ]);
+    const dashboardError = [todayError, confirmError, monthError, nextError].find(Boolean);
+    if (dashboardError) console.error('[staff-dashboard] appointment query failed:', dashboardError.message);
+    const dashboardErrorMessage = dashboardError ? (process.env.NODE_ENV === 'development' ? dashboardError.message : 'Your appointment dashboard could not be loaded. Please refresh or contact an administrator.') : '';
     const done = monthDone ?? [];
     const earned = done.reduce((t: number, r: any) => t + r.price, 0);
     const n: any = nextRows?.[0];
@@ -135,14 +142,15 @@ export default async function RoleHome() {
     ];
     return (
       <>
-        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link></div>} />
+        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/staff/bookings" className="btn-ghost">All bookings</Link><Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link></div>} />
+        {dashboardErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{dashboardErrorMessage}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {stats.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
         </div>
         <h2 className="label mt-10">Next up</h2>
-        {n ? (
+        {dashboardErrorMessage ? null : n ? (
           <div className="card flex flex-wrap items-center justify-between gap-3">
-            <div><p className="font-display text-2xl font-semibold">{n.salon_services?.name} · {n.profiles?.full_name ?? 'Customer'}</p><p className="mt-1 text-sm text-muted">{fmtDateTime(n.starts_at)}</p><div className="mt-2"><StatusBadge status={n.status} /></div></div>
+            <div><p className="font-display text-2xl font-semibold">{n.salon_services?.name} · {n.profiles?.full_name ?? 'Customer'}</p><p className="mt-1 text-xs text-muted">Booking reference: #{n.id.slice(0, 8).toUpperCase()}</p><p className="mt-1 text-sm text-muted">{fmtDateTime(n.starts_at)}</p><div className="mt-2"><StatusBadge status={n.status} /></div></div>
             <Link href="/app/staff/schedule" className="btn-ghost">Open schedule</Link>
           </div>
         ) : <EmptyState title="Nothing coming up" text="New bookings appear here as soon as customers make them." />}
