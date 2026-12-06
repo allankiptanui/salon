@@ -125,7 +125,7 @@ begin
   where salon_id=p_salon and customer_id=a.customer_id
     and appointment_id=p_appointment and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.phone_number is not null then
+    if v_existing.phone_number is not null or v_existing.provider <> p_method then
       raise exception 'idempotency_key_conflict';
     end if;
     return query select v_existing.id,v_existing.amount,v_existing.status;
@@ -160,6 +160,9 @@ $fn$;
 
 revoke all on function public.create_mpesa_payment_for_salon(uuid,uuid,uuid,text,integer,text) from public,anon,authenticated;
 revoke all on function public.record_salon_balance_payment(uuid,uuid,uuid,text,text,text) from public,anon,authenticated;
+revoke all on function public.manage_appointment_payment_hold() from public,anon,authenticated;
+revoke all on function public.handle_new_user() from public,anon,authenticated;
+revoke all on function public.rls_auto_enable() from public,anon,authenticated;
 grant execute on function public.create_mpesa_payment_for_salon(uuid,uuid,uuid,text,integer,text) to service_role;
 grant execute on function public.record_salon_balance_payment(uuid,uuid,uuid,text,text,text) to service_role;
 
