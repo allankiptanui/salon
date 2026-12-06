@@ -62,6 +62,12 @@ The authenticated customer must own the appointment. The amount is calculated in
 
 Customers see their own payment records. Salon managers/admins see records for appointments in their active salon. Staff are denied.
 
+### Query a pending STK request
+
+`POST /api/v1/salon/payments/:id/reconcile`
+
+Manager/admin only. This calls Daraja STK Query for a pending M-Pesa ledger entry and returns the provider's current result. It is a read-only reconciliation check: it does not mark a payment successful or failed. The verified STK callback remains authoritative because STK Query does not provide the receipt/phone/amount metadata required by the payment callback RPC. The action is audit logged.
+
 ### Safaricom callback
 
 \`POST /api/v1/payments/mpesa/callback?token=<MPESA_CALLBACK_TOKEN>\`
@@ -139,7 +145,7 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 ## Not included / release blockers
 
 - Automated Safaricom reversal initiation. Refund recording is deliberately separate from the external refund operation.
-- Automated transaction-status polling/reconciliation with Safaricom for callbacks that never arrive. An STK attempt whose callback never arrives remains protected from hold expiry and requires an operator exception process before production launch.
+- Automated scheduled transaction-status reconciliation with Safaricom for callbacks that never arrive. Managers/admins can manually query a pending STK request; a missing callback still requires operator follow-up and is not auto-marked paid.
 - Hold cleanup is request-driven rather than scheduled; stale holds are released on the next availability, booking or payment request, not by a background worker.
 - Production Daraja credentials, Safaricom approval/certification and settlement verification.
 - Email, SMS and WhatsApp delivery (Phase 3).
