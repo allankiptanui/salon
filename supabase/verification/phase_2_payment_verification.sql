@@ -91,6 +91,19 @@ begin
     raise exception 'FAIL: Phase 2 payment reporting indexes missing';
   end if;
 
+  if has_function_privilege('anon','public.manage_appointment_payment_hold()','execute')
+     or has_function_privilege('authenticated','public.manage_appointment_payment_hold()','execute') then
+    raise exception 'FAIL: browser roles can directly execute appointment hold trigger function';
+  end if;
+  if has_function_privilege('anon','public.handle_new_user()','execute')
+     or has_function_privilege('authenticated','public.handle_new_user()','execute') then
+    raise exception 'FAIL: browser roles can directly execute auth trigger function';
+  end if;
+  if has_function_privilege('anon','public.rls_auto_enable()','execute')
+     or has_function_privilege('authenticated','public.rls_auto_enable()','execute') then
+    raise exception 'FAIL: browser roles can directly execute RLS event trigger function';
+  end if;
+
   foreach v_fn in array v_functions loop
     if to_regprocedure(v_fn) is null then
       raise exception 'FAIL: payment RPC missing: %',v_fn;
