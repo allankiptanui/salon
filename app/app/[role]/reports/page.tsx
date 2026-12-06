@@ -117,6 +117,31 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     daily.set(day, entry);
   }
   const dailyRows = [...daily.entries()].sort(([a], [b]) => b.localeCompare(a));
+  const [{data:reportAppointments,error:reportAppointmentsError},{data:reviewRows},{data:followupRows}] = await Promise.all([
+    db.from('appointments').select('id,staff_id,service_id,status,price,customer_id,starts_at,service_started_at,service_ended_at,cancellation_source,cancellation_reason,deposit_waived_at,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('starts_at',start).lt('starts_at',end).order('starts_at',{ascending:false}).limit(10000),
+    db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').gte('created_at',start).lt('created_at',end).limit(10000),
+    db.from('appointment_followups').select('status,followup_type').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000)
+  ]);
+  const staffGroups=new Map<string,any>();
+  const serviceGroups=new Map<string,any>();
+  const cancellationGroups=new Map<string,number>();
+  for(const a of reportAppointments??[]){
+    const staffKey=a.staff_id??'unassigned';
+    const staff=staffGroups.get(staffKey)??{id:staffKey,name:(a.staff_profiles as any)?.profiles?.full_name??'Unassigned',bookings:0,completed:0,cancelled:0,noShows:0,revenue:0,durations:[],ratings:[]};
+    staff.bookings++;if(a.status==='completed'){staff.completed++;staff.revenue+=a.price;if(a.service_started_at&&a.service_ended_at)staff.durations.push((new Date(a.service_ended_at).getTime()-new Date(a.service_started_at).getTime())/60000);}
+    if(a.status==='cancelled')staff.cancelled++;if(a.status==='no_show')staff.noShows++;
+    staffGroups.set(staffKey,staff);
+    const serviceKey=a.service_id??'unknown';
+    const service=serviceGroups.get(serviceKey)??{id:serviceKey,name:(a.salon_services as any)?.name??'Unknown service',bookings:0,completed:0,cancelled:0,revenue:0,durations:[]};
+    service.bookings++;if(a.status==='completed'){service.completed++;service.revenue+=a.price;if(a.service_started_at&&a.service_ended_at)service.durations.push((new Date(a.service_ended_at).getTime()-new Date(a.service_started_at).getTime())/60000);}
+    if(a.status==='cancelled')service.cancelled++;
+    serviceGroups.set(serviceKey,service);
+    if(a.status==='cancelled'){const source=a.cancellation_source??'unspecified';cancellationGroups.set(source,(cancellationGroups.get(source)??0)+1);}
+  }
+  for(const r of reviewRows??[]){const group=staffGroups.get(r.staff_id);if(group)group.ratings.push(r.rating);}
+  const staffReport=[...staffGroups.values()].sort((a,b)=>b.revenue-a.revenue);
+  const serviceReport=[...serviceGroups.values()].sort((a,b)=>b.bookings-a.bookings);
+  const waivers=(reportAppointments??[]).filter((a:any)=>a.deposit_waived_at).length;
 
   return (
     <>
@@ -139,6 +164,21 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           <StatCard label="No-show rate" value={`${d.noShowRate}%`} hint={`${m.month.no_shows} this month`} />
         </div>
       )}
+
+      <section className="mt-10">
+        <h2 className="label mb-3">Branch → stylist → service performance</h2>
+        {reportAppointmentsError?<p className="card text-sm text-danger">Operational detail could not be loaded.</p>:<div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatCard label="Appointments in scope" value={reportAppointments?.length??0}/>
+            <StatCard label="Deposit waivers" value={waivers} hint="Waivers are not counted as paid deposits"/>
+            <StatCard label="Open follow-ups" value={(followupRows??[]).filter((x:any)=>!['resolved','closed'].includes(x.status)).length}/>
+            <StatCard label="Cancellation source records" value={[...cancellationGroups.values()].reduce((a,b)=>a+b,0)}/>
+          </div>
+          <div className="card overflow-x-auto"><h3 className="label">Stylist breakdown</h3><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Stylist</th><th>Bookings</th><th>Completed</th><th>Cancelled</th><th>Revenue</th><th>Avg actual min</th><th>Rating</th></tr></thead><tbody>{staffReport.map((x:any)=><tr key={x.id} className="border-b border-line last:border-0"><td className="py-2">{x.name}</td><td>{x.bookings}</td><td>{x.completed}</td><td>{x.cancelled}</td><td>{kes(x.revenue)}</td><td>{x.durations.length?Math.round(x.durations.reduce((a:number,b:number)=>a+b,0)/x.durations.length):'—'} {x.durations.length?'min':''}</td><td>{x.ratings.length>=3?(x.ratings.reduce((a:number,b:number)=>a+b,0)/x.ratings.length).toFixed(2)+' / 5':'Low sample'} <span className="text-xs text-muted">n={x.ratings.length}</span></td></tr>)}</tbody></table></div>
+          <div className="card overflow-x-auto"><h3 className="label">Service breakdown</h3><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Service</th><th>Bookings</th><th>Completed</th><th>Cancelled</th><th>Revenue</th><th>Avg actual min</th></tr></thead><tbody>{serviceReport.map((x:any)=><tr key={x.id} className="border-b border-line last:border-0"><td className="py-2">{x.name}</td><td>{x.bookings}</td><td>{x.completed}</td><td>{x.cancelled}</td><td>{kes(x.revenue)}</td><td>{x.durations.length?Math.round(x.durations.reduce((a:number,b:number)=>a+b,0)/x.durations.length)+' min':'—'}</td></tr>)}</tbody></table></div>
+          <div className="card"><h3 className="label">Cancellation accountability</h3>{!cancellationGroups.size?<p className="text-sm text-muted">No cancellations in this period.</p>:<ul className="space-y-2 text-sm">{[...cancellationGroups.entries()].map(([source,count])=><li key={source} className="flex justify-between"><span>{source.replaceAll('_',' ')}</span><strong>{count}</strong></li>)}</ul>}</div>
+        </div>}
+      </section>
 
       <h2 className="label mt-10">Download appointments</h2>
       <form method="get" action="/api/v1/reports/appointments" className="card grid max-w-xl gap-3 sm:grid-cols-3">
