@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 import { CustomerCashTipForm } from '@/components/customer-cash-tip-form';
+import { ReviewForm } from '@/components/review-form';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
@@ -66,7 +67,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                   {canCancel(a.status, a.starts_at, new Date(), cancelHours) && <CancelButton id={a.id} />}
                 </div>
               </div>
-              {tab === 'past' && a.status === 'completed' && <CustomerCashTipForm appointmentId={a.id} />}
+              {tab === 'past' && a.status === 'completed' && <><CustomerCashTipForm appointmentId={a.id} /><ReviewForm appointmentId={a.id} /></>}
               {tab === 'upcoming' && (
                 <CustomerDeposit
                   appointmentId={a.id}
