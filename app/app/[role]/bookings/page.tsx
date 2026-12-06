@@ -35,7 +35,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,payment_status,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,starts_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -97,7 +97,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
               <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
               {a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
-              <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
+              <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
             </li>
           ))}
         </ul>
