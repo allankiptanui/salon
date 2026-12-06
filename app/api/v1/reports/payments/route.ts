@@ -15,6 +15,10 @@ export async function GET(req: Request) {
   const parsed = rangeQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!parsed.success) return fail(400, 'invalid', 'Choose a from and to date (max 366 days).');
 
+  const branchParam = new URL(req.url).searchParams.get('branch') ?? '';
+  if (branchParam && !g.s.branchIds.includes(branchParam)) return fail(403, 'branch_forbidden', 'You cannot export data for that branch.');
+  const branchFilter = branchParam ? [branchParam] : g.s.branchIds;
+
   const start = dayRange(parsed.data.from)[0];
   const end = dayRange(parsed.data.to)[1];
   const db = admin();
@@ -22,11 +26,11 @@ export async function GET(req: Request) {
 
   const [created, refunded] = await Promise.all([
     db.from('salon_payments').select(columns, { count: 'exact' })
-      .eq('salon_id', g.s.salonId).in('branch_id', g.s.branchIds)
+      .eq('salon_id', g.s.salonId).in('branch_id', branchFilter)
       .gte('created_at', start).lt('created_at', end)
       .order('created_at').limit(MAX_ROWS),
     db.from('salon_payments').select(columns, { count: 'exact' })
-      .eq('salon_id', g.s.salonId).in('branch_id', g.s.branchIds).eq('status', 'refunded')
+      .eq('salon_id', g.s.salonId).in('branch_id', branchFilter).eq('status', 'refunded')
       .gte('refunded_at', start).lt('refunded_at', end)
       .order('refunded_at').limit(MAX_ROWS)
   ]);
@@ -58,7 +62,7 @@ export async function GET(req: Request) {
 
   const { error: auditError } = await db.from('audit_logs').insert({
     actor_id: g.s.userId, salon_id: g.s.salonId, action: 'report.export',
-    entity: 'salon_payments', meta: { ...parsed.data, rows: rows.length }
+    entity: 'salon_payments', meta: { ...parsed.data, branch: branchParam || 'all_authorized', rows: rows.length }
   });
   if (auditError) console.error('payment_report_audit_failed', auditError.message);
 
