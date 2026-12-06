@@ -142,7 +142,7 @@ export async function queryMpesaStkStatus(checkoutRequestId: string): Promise<Mp
     throw new Error('mpesa_stk_query_failed');
   }
   return {
-    responseCode: body.ResponseCode,
+    responseCode: String(body.ResponseCode),
     resultCode: body.ResultCode === undefined ? null : String(body.ResultCode),
     resultDescription: (body.ResultDesc ?? body.ResponseDescription ?? null)?.slice(0, 250) ?? null
   };
