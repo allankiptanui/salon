@@ -30,6 +30,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const view: View = isView(sp.view) ? sp.view : 'week';
   const date = DATE.test(sp.date ?? '') ? sp.date! : today;
   const all = can(s.role, 'appointment:read_all');
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
   const staffFilter = all && UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const [first, last] = viewRange(view, date);
 
@@ -38,17 +39,18 @@ export default async function CalendarPage({ params, searchParams }: { params: P
     .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
     .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
   if (s.role === 'staff') q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId);
-  else if (s.role === 'manager') q = q.in('branch_id', s.branchIds);
+  else if (s.role === 'manager') q = branchId ? q.eq('branch_id',branchId) : q.in('branch_id', s.branchIds);
+  else if (s.role === 'admin' && branchId) q = q.eq('branch_id',branchId);
   if (staffFilter) q = q.eq('staff_id', staffFilter);
-  const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', s.role === 'manager' ? s.branchIds : s.branchIds) : Promise.resolve({ data: [] as any[], error: null })]);
+  const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }, { data: branches, error: branchesError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds) : Promise.resolve({ data: [] as any[], error: null }), db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')]);
   if (appointmentsError) console.error('[calendar] appointment query failed:', appointmentsError.message);
   if (stylistsError) console.error('[calendar] stylist query failed:', stylistsError.message);
-  const queryError = appointmentsError ?? stylistsError;
+  const queryError = appointmentsError ?? stylistsError ?? branchesError;
   const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Calendar appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const byDay = groupByDay((data ?? []) as unknown as Appt[]);
 
   const href = (v: View, d: string) => {
-    const u = new URLSearchParams({ view: v, date: d }); if (staffFilter) u.set('staff', staffFilter);
+    const u = new URLSearchParams({ view: v, date: d }); if (branchId) u.set('branch',branchId); if (staffFilter) u.set('staff', staffFilter);
     return `/app/${role}/calendar?${u}`;
   };
   const who = (a: Appt) => (all ? `${a.profiles?.full_name ?? 'Customer'} · ${a.staff_profiles?.profiles?.full_name ?? 'Stylist'}` : a.profiles?.full_name ?? 'Customer');
@@ -72,8 +74,9 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {all && (
-            <form method="get" className="flex items-center gap-2">
+            <form method="get" className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="view" value={view} /><input type="hidden" name="date" value={date} />
+              {(branches ?? []).length > 1 && <><label className="sr-only" htmlFor="cal-branch">Branch</label><select id="cal-branch" name="branch" defaultValue={branchId} className="field !min-h-10 !w-auto text-sm">{s.role === 'admin' && <option value="">All branches</option>}{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
               <label className="sr-only" htmlFor="cal-staff">Stylist</label>
               <select id="cal-staff" name="staff" defaultValue={staffFilter} className="field !min-h-10 !w-auto text-sm"><option value="">All stylists</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select>
               <button className="btn-ghost btn-sm">Apply</button>
