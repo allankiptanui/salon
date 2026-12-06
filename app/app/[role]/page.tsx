@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 export default async function RoleHome({ searchParams }: { searchParams?: Promise<{ branch?: string }> }) {
   const s = await requireRole(['customer', 'staff', 'manager', 'admin']);
   const sp = searchParams ? await searchParams : {};
-  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const db = admin();
 
   if (s.role === 'customer') {
