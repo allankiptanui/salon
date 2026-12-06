@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarPlus, Check } from 'lucide-react';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
@@ -69,7 +69,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
     return () => controller.abort();
   }, [branchId]);
 
-  async function loadSlots(svc: string, st: string, d: string) {
+  const loadSlots = useCallback(async (svc: string, st: string, d: string) => {
     setSlots(null); setSlot(''); setSlotsError('');
     try {
       const r = await fetch(`/api/v1/salon/slots?branch=${branchId}&service=${svc}&staff=${st}&date=${d}`);
@@ -84,8 +84,8 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
       setSlots([]);
       setSlotsError('A network error prevented availability from loading. Please try again.');
     }
-  }
-  useEffect(() => { if (service && staffId && step === 2) loadSlots(service.id, staffId, date); }, [service, staffId, date, step]);
+  }, [branchId]);
+  useEffect(() => { if (service && staffId && step === 2) loadSlots(service.id, staffId, date); }, [service, staffId, date, step, loadSlots]);
   // move focus to the step heading so keyboard and screen-reader users land in the right place
   useEffect(() => { head.current?.focus(); }, [step, done]);
 
