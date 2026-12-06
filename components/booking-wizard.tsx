@@ -38,6 +38,22 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   const key = useRef(crypto.randomUUID());
   const head = useRef<HTMLHeadingElement>(null);
 
+  const stylist = service?.staff.find((s) => s.id === staffId);
+  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  function changeBranch(nextBranchId: string) {
+    setBranchId(nextBranchId); setStep(0); setService(null); setStaffId(''); setSlot(''); setError('');
+    setSlots(null); key.current = crypto.randomUUID();
+  }
+  const branchSelector = (
+    <div className="mb-5 max-w-md">
+      <label className="label" htmlFor="booking-branch">Selected branch</label>
+      <select id="booking-branch" className="field" value={branchId} onChange={(event) => changeBranch(event.target.value)}>
+        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
+      </select>
+    </div>
+  );
+
+
 
   useEffect(() => {
     if (!branchId) { setServices(null); return; }
@@ -111,20 +127,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   );
   if (!services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
   if (!services.length) return <div>{branchSelector}<p className="card text-sm text-muted">No services are available at this branch yet. Choose another branch to continue.</p></div>;
-  const stylist = service?.staff.find((s) => s.id === staffId);
-  const selectedBranch = branches.find((branch) => branch.id === branchId);
-  function changeBranch(nextBranchId: string) {
-    setBranchId(nextBranchId); setStep(0); setService(null); setStaffId(''); setSlot(''); setError('');
-    setSlots(null); key.current = crypto.randomUUID();
-  }
-  const branchSelector = (
-    <div className="mb-5 max-w-md">
-      <label className="label" htmlFor="booking-branch">Selected branch</label>
-      <select id="booking-branch" className="field" value={branchId} onChange={(event) => changeBranch(event.target.value)}>
-        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
-      </select>
-    </div>
-  );
+
 
   /* ---------- confirmation ---------- */
   if (done && service && slot) return (
