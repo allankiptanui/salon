@@ -65,6 +65,7 @@ export async function POST(
   });
   if (error) {
     const message = error.message || '';
+    if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This idempotency key belongs to a different payment operation.');
     if (message.includes('payment_in_progress')) {
       return fail(409, 'payment_in_progress', 'A payment request is already in progress for this booking.');
     }
