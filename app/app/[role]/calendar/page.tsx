@@ -35,7 +35,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
 
   const db = admin();
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name),staff_profiles(profiles(full_name))')
+    .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
     .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
   if (!all) q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId); else if (staffFilter) q = q.eq('staff_id', staffFilter);
   const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId) : Promise.resolve({ data: [] as any[], error: null })]);
