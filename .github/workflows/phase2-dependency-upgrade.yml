@@ -27,6 +27,8 @@ jobs:
         run: |
           npm install --save-exact next@15.5.29 zod@4.6.7 sharp@0.35.6
           npm install --save-dev --save-exact eslint-config-next@15.5.29 postcss@8.5.23
+          npm pkg set 'overrides.next.postcss=8.5.23'
+          npm install
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Type check
