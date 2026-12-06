@@ -31,15 +31,19 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
     if (nextError) console.error('[customer-dashboard] next appointment query failed:', nextError.message);
-    const [{data:favourites,error:favouriteError},{data:feed,error:feedError},{data:stylists,error:stylistError}] = await Promise.all([
+    const [{data:favourites,error:favouriteError},{data:feed,error:feedError},{data:stylists,error:stylistError},{data:reviews,error:reviewsError}] = await Promise.all([
       db.from('customer_favorite_stylists').select('staff_id').eq('salon_id',s.salonId).eq('customer_id',s.userId),
       db.from('customer_feed_items').select('id,title,body,category,starts_at,ends_at').eq('salon_id',s.salonId).eq('active',true).lte('starts_at',nowIso).or(`ends_at.is.null,ends_at.gt.${nowIso}`).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).order('starts_at',{ascending:false}).limit(5),
-      db.from('staff_profiles').select('user_id,bio,profiles(full_name)').eq('salon_id',s.salonId).eq('active',true).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).limit(8)
+      db.from('staff_profiles').select('user_id,bio,profiles(full_name)').eq('salon_id',s.salonId).eq('active',true).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).limit(8),
+      db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').gte('created_at',new Date(Date.now()-180*86400000).toISOString()).limit(2000)
     ]);
-    if(favouriteError||feedError||stylistError) console.error('[customer-dashboard] engagement data failed:',favouriteError?.message,feedError?.message,stylistError?.message);
+    if(favouriteError||feedError||stylistError||reviewsError) console.error('[customer-dashboard] engagement data failed:',favouriteError?.message,feedError?.message,stylistError?.message,reviewsError?.message);
     const favouriteIds=new Set((favourites??[]).map((x:any)=>x.staff_id));
     const favouriteStaff=(stylists??[]).filter((x:any)=>favouriteIds.has(x.user_id));
     const suggestedStaff=(stylists??[]).filter((x:any)=>!favouriteIds.has(x.user_id)).slice(0,4);
+    const ratingStats=new Map<string,{sum:number;count:number}>();
+    for(const r of reviews??[]){const v=ratingStats.get(r.staff_id)??{sum:0,count:0};v.sum+=r.rating;v.count++;ratingStats.set(r.staff_id,v);}
+    const recommendedStaff=(stylists??[]).map((x:any)=>({...x,rating:ratingStats.get(x.user_id)})).filter((x:any)=>x.rating?.count>=3).sort((a:any,b:any)=>(b.rating.sum/b.rating.count)-(a.rating.sum/a.rating.count)).slice(0,3);
     const nextErrorMessage = nextError ? (process.env.NODE_ENV === 'development' ? nextError.message : 'Your next appointment could not be loaded. Please refresh and try again.') : '';
     const a: any = next?.[0];
     return (
@@ -66,6 +70,10 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         <section className="mt-8">
           <h2 className="label mb-3">Discover stylists</h2>
           {suggestedStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{suggestedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Available stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial={false} /></div>)}</div> : <p className="text-sm text-muted">No additional stylists to show right now.</p>}
+        </section>
+        <section className="mt-8">
+          <h2 className="label mb-3">Recommended by verified reviews</h2>
+          {!recommendedStaff.length?<p className="card text-sm text-muted">We need at least three published verified reviews before highlighting a stylist by rating. You can still browse and favourite any active stylist.</p>:<div className="grid gap-3 sm:grid-cols-2">{recommendedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">★ {(st.rating.sum/st.rating.count).toFixed(2)} / 5 · {st.rating.count} verified reviews</p></div><FavoriteStylistButton staffId={st.user_id} initial={favouriteIds.has(st.user_id)}/></div>)}</div>}
         </section>
         <section className="mt-8">
           <h2 className="label mb-3">Updates and recommendations</h2>
