@@ -32,7 +32,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const db = admin();
 
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,payment_status,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,starts_at,status,price,payment_status,notes,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
