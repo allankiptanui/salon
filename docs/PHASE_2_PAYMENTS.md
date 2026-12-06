@@ -37,7 +37,7 @@ The second script checks payment tables, RLS, browser-role grants and service-ro
 
 1. Customer selects a service, stylist, date and time.
 2. The booking is created as pending, holds the selected slot for ten minutes, and appears in My appointments.
-3. The customer enters a Kenyan mobile number and requests the 30% deposit.
+3. The customer enters a Kenyan mobile number and requests the configured deposit.
 4. The server calculates the amount from the persisted appointment price. The browser cannot submit an amount, customer ID or salon ID.
 5. Daraja sends an STK prompt to the phone.
 6. The customer enters their M-Pesa PIN.
@@ -135,21 +135,21 @@ A localhost URL cannot receive Safaricom callbacks. Use a deployed sandbox envir
 2. Apply/reconcile migrations 0008–0014 in order in staging, preserving any existing payment records.
 3. Migration 0014 sends `NOTIFY pgrst, 'reload schema'` after its DDL; if applying a manual repair outside the migration, run that notification after the transaction commits.
 4. Run Phase 1 verification and Phase 2 payment verification; require PASS.
-3. Confirm the payment and callback inbox tables have RLS enabled and no anon/authenticated grants.
-4. Confirm all payment RPCs are executable by \`service_role\` and not by \`authenticated\` or \`anon\`.
-5. Use Daraja sandbox credentials and a registered sandbox test MSISDN to initiate an STK Push.
-6. Confirm a successful callback creates exactly one succeeded deposit, updates the appointment to \`deposit_paid\`, and confirms the appointment.
-7. Replay the same callback and confirm no duplicate payment, receipt or state transition occurs.
-8. Exercise the early-callback race: deliver a callback before saving the STK IDs, then save the IDs and confirm the inbox event is replayed.
-9. Test failed/cancelled STK, wrong amount, wrong phone, unknown checkout ID, invalid callback token and duplicate receipt.
-10. Confirm a different customer or salon cannot start or read the payment.
-11. Record the remaining balance using cash, card and M-Pesa receipt; confirm the due amount is computed server-side and the appointment becomes \`paid\`.
-12. Retry a balance request with the same idempotency key; confirm there is only one ledger row.
-13. Record a refund only after a real external refund has been completed; confirm the audit entry and appointment payment status are recalculated.
-14. Confirm existing appointments and their historical payment statuses remain unchanged after migration.
-15. Run \`npm run typecheck\`, \`npm run lint\`, \`npm run test\` and \`npm run build\`.
-16. Confirm an unpaid booking hold is released after ten minutes on the next availability request, and that an active STK attempt is not released prematurely.
-17. Complete a real operator walkthrough in the deployed sandbox environment before enabling payments in production.
+4. Confirm the payment and callback inbox tables have RLS enabled and no anon/authenticated grants.
+5. Confirm all payment RPCs are executable by \`service_role\` and not by \`authenticated\` or \`anon\`.
+6. Use Daraja sandbox credentials and a registered sandbox test MSISDN to initiate an STK Push.
+7. Confirm a successful callback creates exactly one succeeded deposit, updates the appointment to \`deposit_paid\`, and confirms the appointment.
+8. Replay the same callback and confirm no duplicate payment, receipt or state transition occurs.
+9. Exercise the early-callback race: deliver a callback before saving the STK IDs, then save the IDs and confirm the inbox event is replayed.
+10. Test failed/cancelled STK, wrong amount, wrong phone, unknown checkout ID, invalid callback token and duplicate receipt.
+11. Confirm a different customer or salon cannot start or read the payment.
+12. Record the remaining balance using cash, card and M-Pesa receipt; confirm the due amount is computed server-side and the appointment becomes \`paid\`.
+13. Retry a balance request with the same idempotency key; confirm there is only one ledger row.
+14. Record a refund only after a real external refund has been completed; confirm the audit entry and appointment payment status are recalculated.
+15. Confirm existing appointments and their historical payment statuses remain unchanged after migration.
+16. Run \`npm run typecheck\`, \`npm run lint\`, \`npm run test\` and \`npm run build\`.
+17. Confirm an unpaid booking hold is released after ten minutes on the next availability request, and that an active STK attempt is not released prematurely.
+18. Complete a real operator walkthrough in the deployed sandbox environment before enabling payments in production.
 
 ## Not included / release blockers
 
