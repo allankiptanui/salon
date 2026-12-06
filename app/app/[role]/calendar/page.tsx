@@ -30,7 +30,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const view: View = isView(sp.view) ? sp.view : 'week';
   const date = DATE.test(sp.date ?? '') ? sp.date! : today;
   const all = can(s.role, 'appointment:read_all');
-  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const staffFilter = all && UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const [first, last] = viewRange(view, date);
 
