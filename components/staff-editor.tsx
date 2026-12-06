@@ -21,6 +21,7 @@ export function StaffEditor({ id, name, email, active, services, selected, hours
     Object.fromEntries(ORDER.map((d) => [d, hours.find((h) => h.weekday === d) ?? null]))
   );
   const [busy, setBusy] = useState(false);
+  const [serviceChangeReason, setServiceChangeReason] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function saveBio() {
@@ -30,7 +31,9 @@ export function StaffEditor({ id, name, email, active, services, selected, hours
 
   async function save() {
     setBusy(true); setMsg(null);
-    const body = { active: isActive, serviceIds: [...svc], hours: ORDER.map((d) => week[d]).filter(Boolean) };
+    const serviceChanged = [...svc].sort().join(',') !== [...selected].sort().join(',');
+    if (serviceChanged && serviceChangeReason.trim().length < 8) { setBusy(false); setMsg({ ok: false, text: 'Explain why the service permissions are changing (at least 8 characters).' }); return; }
+    const body = { active: isActive, serviceIds: [...svc], hours: ORDER.map((d) => week[d]).filter(Boolean), serviceChangeReason };
     const r = await fetch(`/api/v1/salon/manage/staff/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -66,6 +69,8 @@ export function StaffEditor({ id, name, email, active, services, selected, hours
           ))}
         </div>
       </div>
+
+      {([...svc].sort().join(',') !== [...selected].sort().join(',')) && <div><label className="label" htmlFor={`service-reason-${id}`}>Reason for service changes (required)</label><textarea id={`service-reason-${id}`} className="field !min-h-16" maxLength={200} value={serviceChangeReason} onChange={(e)=>setServiceChangeReason(e.target.value)} placeholder="e.g. Completed advanced fade training" /></div>}
 
       <div>
         <p className="label">Weekly hours (Nairobi time)</p>
