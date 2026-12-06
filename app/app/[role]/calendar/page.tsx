@@ -37,8 +37,10 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   let q = db.from('appointments')
     .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
     .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
-  if (!all) q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId); else if (staffFilter) q = q.eq('staff_id', staffFilter);
-  const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId) : Promise.resolve({ data: [] as any[], error: null })]);
+  if (s.role === 'staff') q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId);
+  else if (s.role === 'manager') q = q.in('branch_id', s.branchIds);
+  if (staffFilter) q = q.eq('staff_id', staffFilter);
+  const [{ data, error: appointmentsError }, { data: stylists, error: stylistsError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', s.role === 'manager' ? s.branchIds : s.branchIds) : Promise.resolve({ data: [] as any[], error: null })]);
   if (appointmentsError) console.error('[calendar] appointment query failed:', appointmentsError.message);
   if (stylistsError) console.error('[calendar] stylist query failed:', stylistsError.message);
   const queryError = appointmentsError ?? stylistsError;
