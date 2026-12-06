@@ -1,14 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { admin } from '@/lib/supabase/admin';
-
-type CallbackItem = { Name?: string; Value?: string | number };
-type StkCallback = {
-  MerchantRequestID?: string;
-  CheckoutRequestID?: string;
-  ResultCode?: number;
-  ResultDesc?: string;
-  CallbackMetadata?: { Item?: CallbackItem[] };
-};
+import { parseMpesaStkCallback } from '@/lib/mpesa-utils';
 
 function validCallbackToken(received: string | null): boolean {
   const expected = process.env.MPESA_CALLBACK_TOKEN;
@@ -16,10 +8,6 @@ function validCallbackToken(received: string | null): boolean {
   const a = Buffer.from(expected);
   const b = Buffer.from(received);
   return a.length === b.length && timingSafeEqual(a, b);
-}
-
-function metadataValue(items: CallbackItem[], name: string): string | number | null {
-  return items.find((item) => item.Name === name)?.Value ?? null;
 }
 
 export async function POST(req: Request) {
@@ -32,28 +20,28 @@ export async function POST(req: Request) {
     return Response.json({ error: 'not_found' }, { status: 404 });
   }
 
-  const body = await req.json().catch(() => null) as
-    | { Body?: { stkCallback?: StkCallback } }
-    | null;
-  const callback = body?.Body?.stkCallback;
-  if (!callback?.CheckoutRequestID || !callback.MerchantRequestID ||
-      typeof callback.ResultCode !== 'number') {
+  const rawBody = await req.text();
+  if (Buffer.byteLength(rawBody, 'utf8') > 32_768) {
+    return Response.json({ error: 'payload_too_large' }, { status: 413 });
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
     return Response.json({ error: 'invalid_callback' }, { status: 400 });
   }
+  const callback = parseMpesaStkCallback(body);
+  if (!callback) return Response.json({ error: 'invalid_callback' }, { status: 400 });
 
-  const items = callback.CallbackMetadata?.Item ?? [];
-  const amount = metadataValue(items, 'Amount');
-  const receipt = metadataValue(items, 'MpesaReceiptNumber');
-  const phone = metadataValue(items, 'PhoneNumber');
-
-  const { data, error } = await admin().rpc('process_mpesa_callback', {
-    p_checkout_request_id: callback.CheckoutRequestID,
-    p_merchant_request_id: callback.MerchantRequestID,
-    p_result_code: callback.ResultCode,
-    p_result_description: callback.ResultDesc ?? null,
-    p_receipt_number: receipt === null ? null : String(receipt),
-    p_amount: amount === null ? null : Number(amount),
-    p_phone: phone === null ? null : String(phone),
+  const db = admin();
+  const { data, error } = await db.rpc('process_mpesa_callback', {
+    p_checkout_request_id: callback.checkoutRequestId,
+    p_merchant_request_id: callback.merchantRequestId,
+    p_result_code: callback.resultCode,
+    p_result_description: callback.resultDescription,
+    p_receipt_number: callback.receiptNumber,
+    p_amount: callback.amount,
+    p_phone: callback.phone,
     p_payload: body
   });
 
@@ -62,22 +50,19 @@ export async function POST(req: Request) {
     return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
   }
   if (data !== true) {
-    // Daraja may deliver the callback before the STK response IDs are committed.
-    // Persist it and replay it from record_mpesa_stk_request once those IDs exist.
-    const { error: inboxError } = await admin().rpc('store_mpesa_callback_for_later', {
-      p_checkout_request_id: callback.CheckoutRequestID,
-      p_merchant_request_id: callback.MerchantRequestID,
+    // Preserve callbacks that arrive before their STK references are committed.
+    const { error: inboxError } = await db.rpc('store_mpesa_callback_for_later', {
+      p_checkout_request_id: callback.checkoutRequestId,
+      p_merchant_request_id: callback.merchantRequestId,
       p_payload: body
     });
     if (inboxError) {
       console.error('mpesa_callback_inbox_failed', inboxError.message);
       return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
     }
-    // Retry immediately as well: this closes the race where STK IDs are saved
-    // after the first processing attempt but before the inbox insert completes.
-    const { error: replayError } = await admin().rpc('replay_pending_mpesa_callback', {
-      p_checkout_request_id: callback.CheckoutRequestID,
-      p_merchant_request_id: callback.MerchantRequestID
+    const { error: replayError } = await db.rpc('replay_pending_mpesa_callback', {
+      p_checkout_request_id: callback.checkoutRequestId,
+      p_merchant_request_id: callback.merchantRequestId
     });
     if (replayError) {
       console.error('mpesa_callback_replay_failed', replayError.message);
