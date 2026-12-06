@@ -11,7 +11,8 @@ const branchBody = z.object({
 });
 const branchPatch = branchBody.partial().extend({
   active: z.boolean().optional(),
-  is_primary: z.boolean().optional()
+  is_primary: z.boolean().optional(),
+  approvalReason: z.string().trim().max(1000).optional()
 }).refine((v) => Object.keys(v).length > 0, 'No changes supplied');
 
 export async function GET() {
@@ -73,39 +74,47 @@ export async function PATCH(req: Request) {
     if ((staffCount ?? 0) > 0 || (bookingCount ?? 0) > 0) {
       return fail(409, 'branch_in_use', 'Reassign active stylists and resolve future confirmed or pending bookings before deactivating this branch.');
     }
+    if (g.s.authority !== 'owner') {
+      const reason = changes.approvalReason?.trim() ?? '';
+      if (reason.length < 5) return fail(400,'approval_reason_required','Provide a reason of at least five characters for owner approval.');
+      const {data:approval,error}=await db.from('admin_approval_requests').insert({
+        salon_id:g.s.salonId,action_type:'branch_deactivation',target_type:'salon_branch',target_id:id.data,
+        requested_by:g.s.userId,reason,payload:{branch_name:current.name}
+      }).select('id,status').single();
+      if(error)return dbFail(error);
+      const {error:auditError}=await db.from('audit_logs').insert({
+        actor_id:g.s.userId,salon_id:g.s.salonId,action:'admin_approval.submit',entity:'admin_approval_request',
+        entity_id:approval.id,meta:{action_type:'branch_deactivation',branch_id:id.data}
+      });
+      if(auditError){console.error('[admin-branches] approval audit failed:',auditError.message);return fail(500,'audit_failed','The branch request could not be audited.');}
+      return ok({pendingApproval:true,approvalId:approval.id});
+    }
   }
+
   if (changes.is_primary === true && changes.active === false) {
     return fail(400, 'invalid_branch', 'A primary branch must be active.');
   }
 
-  const { is_primary, ...fields } = changes;
+  const { is_primary, approvalReason, ...fields } = changes;
   const patch: Record<string, unknown> = { ...fields };
   if (fields.address !== undefined) patch.address = fields.address || null;
   if (fields.phone !== undefined) patch.phone = fields.phone || null;
-
-  let previousPrimary: string | null = null;
   if (is_primary === true && !current.is_primary) {
-    const { data: oldPrimary, error: primaryReadError } = await db.from('salon_branches')
-      .select('id').eq('salon_id', g.s.salonId).eq('is_primary', true).maybeSingle();
-    if (primaryReadError) return dbFail(primaryReadError);
-    previousPrimary = oldPrimary?.id ?? null;
-    if (previousPrimary) {
-      const { error } = await db.from('salon_branches').update({ is_primary: false })
-        .eq('id', previousPrimary).eq('salon_id', g.s.salonId);
-      if (error) return dbFail(error);
-    }
-    patch.is_primary = true;
+    const {error}=await db.rpc('set_primary_branch_for_salon',{p_actor:g.s.userId,p_salon:g.s.salonId,p_branch:id.data});
+    if(error)return dbFail(error);
   }
-
-  const { data: updated, error: updateError } = await db.from('salon_branches').update(patch)
-    .eq('id', id.data).eq('salon_id', g.s.salonId)
-    .select('id,name,code,address,phone,timezone,active,is_primary,created_at').maybeSingle();
-  if (updateError || !updated) {
-    if (previousPrimary) {
-      await db.from('salon_branches').update({ is_primary: true })
-        .eq('id', previousPrimary).eq('salon_id', g.s.salonId);
-    }
-    return updateError ? dbFail(updateError) : fail(404, 'not_found', 'Branch not found.');
+  let updated:any=current;
+  if(Object.keys(patch).length){
+    const { data, error: updateError } = await db.from('salon_branches').update(patch)
+      .eq('id', id.data).eq('salon_id', g.s.salonId)
+      .select('id,name,code,address,phone,timezone,active,is_primary,created_at').maybeSingle();
+    if(updateError||!data)return updateError?dbFail(updateError):fail(404,'not_found','Branch not found.');
+    updated=data;
+  } else if(is_primary===true && !current.is_primary) {
+    const {data,error}=await db.from('salon_branches').select('id,name,code,address,phone,timezone,active,is_primary,created_at')
+      .eq('id',id.data).eq('salon_id',g.s.salonId).single();
+    if(error)return dbFail(error);
+    updated=data;
   }
 
   await db.from('audit_logs').insert({
