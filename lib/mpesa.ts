@@ -100,3 +100,50 @@ export async function initiateMpesaStkPush(input: {
     customerMessage: body.CustomerMessage
   };
 }
+
+
+export type MpesaStkQueryResult = {
+  responseCode: string;
+  resultCode: string | null;
+  resultDescription: string | null;
+};
+
+export async function queryMpesaStkStatus(checkoutRequestId: string): Promise<MpesaStkQueryResult> {
+  if (!checkoutRequestId.trim() || checkoutRequestId.length > 128) {
+    throw new Error('invalid_checkout_request_id');
+  }
+  const shortcode = required('MPESA_SHORTCODE');
+  const timestamp = mpesaTimestamp();
+  const password = Buffer.from(
+    `${shortcode}${required('MPESA_PASSKEY')}${timestamp}`
+  ).toString('base64');
+  const accessToken = await getAccessToken();
+  const response = await fetch(`${darajaBaseUrl()}/mpesa/stkpushquery/v1/query`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    cache: 'no-store',
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId
+    })
+  });
+  const body = await response.json().catch(() => ({})) as {
+    ResponseCode?: string;
+    ResponseDescription?: string;
+    ResultCode?: string | number;
+    ResultDesc?: string;
+  };
+  if (!response.ok || body.ResponseCode !== '0') {
+    throw new Error('mpesa_stk_query_failed');
+  }
+  return {
+    responseCode: body.ResponseCode,
+    resultCode: body.ResultCode === undefined ? null : String(body.ResultCode),
+    resultDescription: (body.ResultDesc ?? body.ResponseDescription ?? null)?.slice(0, 250) ?? null
+  };
+}
