@@ -11,6 +11,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { kes } from '@/lib/salon/format';
+import { RefreshAppointments } from '@/components/refresh-appointments';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -77,7 +78,7 @@ export default async function RoleHome() {
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
-          actions={<Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link>} />
+          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
@@ -134,7 +135,7 @@ export default async function RoleHome() {
     ];
     return (
       <>
-        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link>} />
+        <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link></div>} />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {stats.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
         </div>

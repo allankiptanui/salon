@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { kes } from '@/lib/salon/format';
+import { RefreshAppointments } from '@/components/refresh-appointments';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -60,7 +61,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
 
   return (
     <>
-      <PageHeader title="Bookings" description={s.role === "staff" ? "View your assigned bookings and appointment history." : "Search, filter and update every appointment."} actions={<Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link>} />
+      <PageHeader title="Bookings" description={s.role === "staff" ? "View your assigned bookings and appointment history." : "Search, filter and update every appointment."} actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${role}/calendar`} className="btn-ghost">Calendar view</Link></div>} />
       {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <form className="card grid gap-3 sm:grid-cols-6" method="get">
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>

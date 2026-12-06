@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { kes } from '@/lib/salon/format';
+import { RefreshAppointments } from '@/components/refresh-appointments';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
@@ -38,7 +39,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<Link href="/app/customer/book" className="btn">Book new</Link>} />
+      <PageHeader title="My appointments" description="Upcoming bookings and your history." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/book" className="btn">Book new</Link></div>} />
       {sp.booked && <p role="status" className="mb-4 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Booking created. Complete the 30% M-Pesa deposit to secure your appointment.</p>}
 
       {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}

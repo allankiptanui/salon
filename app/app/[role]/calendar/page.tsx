@@ -9,6 +9,7 @@ import { DOW_SHORT, groupByDay, isView, monthGrid, monthOf, stepDate, viewRange,
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { StatusActions } from '@/components/status-actions';
+import { RefreshAppointments } from '@/components/refresh-appointments';
 import { EmptyState } from '@/components/ui/empty-state';
 
 export const dynamic = 'force-dynamic';
@@ -58,7 +59,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="Calendar" description={all ? 'Every stylist, every booking.' : 'Your bookings.'} />
+      <PageHeader title="Calendar" description={all ? 'Every stylist, every booking.' : 'Your bookings.'} actions={<RefreshAppointments />} />
       {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
