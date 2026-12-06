@@ -22,11 +22,11 @@ export async function GET(req: Request) {
 
   const [created, refunded] = await Promise.all([
     db.from('salon_payments').select(columns, { count: 'exact' })
-      .eq('salon_id', g.s.salonId).eq('branch_id', g.s.branchId)
+      .eq('salon_id', g.s.salonId).in('branch_id', g.s.branchIds)
       .gte('created_at', start).lt('created_at', end)
       .order('created_at').limit(MAX_ROWS),
     db.from('salon_payments').select(columns, { count: 'exact' })
-      .eq('salon_id', g.s.salonId).eq('branch_id', g.s.branchId).eq('status', 'refunded')
+      .eq('salon_id', g.s.salonId).in('branch_id', g.s.branchIds).eq('status', 'refunded')
       .gte('refunded_at', start).lt('refunded_at', end)
       .order('refunded_at').limit(MAX_ROWS)
   ]);
