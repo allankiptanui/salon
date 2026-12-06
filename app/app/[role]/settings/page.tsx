@@ -41,7 +41,7 @@ export default async function Settings() {
       <PageHeader title="Settings" />
 
       <h2 className="label mt-8">Salon and booking rules</h2>
-      <SettingsForm s={s} />
+      <SettingsForm s={s} authority={session.authority === 'owner' ? 'owner' : 'admin'} />
 
       <h2 className="label mt-10">Notify people</h2>
       <BroadcastForm />
