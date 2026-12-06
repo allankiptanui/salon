@@ -2,16 +2,33 @@
 
 **Inspection date:** 2026-12-06  
 **Repository branch:** `phase-2-payment-completion`  
-**Production database:** Supabase project `lilland-salon` (`tqcrorcnawcdlvscztfr`)  
+**Shared Supabase project:** `lilland-salon` (`tqcrorcnawcdlvscztfr`)  
 **Vercel project:** `salon` (`prj_rkr2v7NRA7E8etQz9zX0Tb8W2was`)
 
-## Safety statement
+## Execution environment and data-safety decision
 
-The production database inspection in this report was read-only. No production DDL, DML, migration, payment, refund, or callback replay was executed.
+The owner elected to use the existing Supabase Free-tier project as the temporary Phase 2 development and acceptance database rather than create a separate Supabase branch. This is a shared environment containing existing salon records. All database changes must remain forward-only and non-destructive. Do not reset the project, drop/recreate application tables, truncate data, or run broad cleanup scripts.
 
-## Live schema findings
+Before applying migration 0014, the existing record counts were:
 
-The Vercel production project reference matches the Supabase project inspected. The live database currently contains the Phase 2 payment objects introduced by the 0012/0013 implementation:
+| Table | Rows |
+|---|---:|
+| profiles | 6 |
+| salon_memberships | 3 |
+| salon_services | 5 |
+| staff_profiles | 2 |
+| staff_services | 10 |
+| appointments | 7 |
+| notifications | 21 |
+| audit_logs | 42 |
+| salon_payments | 0 |
+| mpesa_callback_inbox | 0 |
+
+These counts are a pre-migration snapshot, not a guarantee that counts remain unchanged as the app is used. The payment ledger and callback inbox were empty at inspection time.
+
+## Live database reconciliation
+
+The live database already contained the Phase 2 payment objects introduced by migrations 0012/0013:
 
 - `public.salon_payments`
 - `public.mpesa_callback_inbox`
@@ -27,83 +44,68 @@ The Vercel production project reference matches the Supabase project inspected. 
 - `record_salon_balance_payment(uuid,uuid,uuid,text,text,text)`
 - `record_salon_payment_refund(uuid,uuid,uuid,text,text)`
 
-The live payment constraints allow M-Pesa, cash and card providers and the states `initiating`, `pending`, `succeeded`, `failed` and `refunded`. Refund metadata columns are present.
+The live payment constraints allow M-Pesa, cash and card providers and the states `initiating`, `pending`, `succeeded`, `failed` and `refunded`.
 
-### Privileges
+### Migration 0014 applied
 
-The nine payment RPCs inspected are all SECURITY DEFINER, owned by the database owner, and have `search_path=public`. `service_role` can execute them; `anon` and `authenticated` cannot.
+The repository's `supabase/migrations/0014_phase2_payment_hardening.sql` was applied to the existing project on 2026-12-06 after reviewing its SQL. It is wrapped in a transaction and does not drop, truncate, or recreate application tables. It:
 
-The payment ledger and callback inbox are not readable by browser roles. The callback inbox identity sequence is `public.mpesa_callback_inbox_id_seq`; service_role has USAGE, while anon and authenticated do not.
+- Adds `salon_payments_branch_created` and `salon_payments_refunded_at` indexes if absent.
+- Reinforces RLS and grants for the payment ledger and callback inbox.
+- Restricts the callback inbox identity sequence to the server role.
+- Updates deposit creation to reject expired payment holds and enforce deposit idempotency boundaries.
+- Prevents reusing balance-payment idempotency keys across payment methods or against M-Pesa deposit records.
+- Revokes direct browser-role EXECUTE on internal trigger/event-trigger helper functions while preserving trigger definitions.
+- Reloads the PostgREST schema cache.
 
-The current payment ledger contains zero rows. This confirms no existing payment records need to be migrated, but does not constitute a successful payment test.
+The Phase 2 payment verification script `supabase/verification/phase_2_payment_verification.sql` was then executed against the same project. It completed without raising any failed assertions. The assertions cover required payment objects, hold trigger, RLS, table and sequence privileges, reporting indexes, browser-role restrictions, server-role RPC access, SECURITY DEFINER configuration, controlled search_path and provider constraints.
+
+No existing payment or callback records were present before the migration. No customer payment, refund, or callback replay was executed as part of this schema change.
 
 ### Migration history limitation
 
-Neither the `supabase_migrations` schema nor `supabase_migrations.schema_migrations` exists in the inspected database. Supabase's migration listing is therefore empty. Do not infer migration execution history from the repository or from this empty list. Reconcile against actual objects.
+Neither the `supabase_migrations` schema nor `supabase_migrations.schema_migrations` exists in the inspected database. Migration execution history cannot be reconstructed from a Supabase migration list. Reconcile against the actual schema and do not blindly replay older migrations 0012/0013 against the populated project.
 
-### Current gaps relative to migration 0014
+## Supabase advisor findings
 
-The following 0014 objects are absent from the live database:
+The post-migration advisor scan returned no health findings. Remaining advisories:
 
-- `salon_payments_branch_created`
-- `salon_payments_refunded_at`
+- Security INFO: six RLS-enabled tables have no policies, including the payment ledger and callback inbox. These tables are intentionally server-only and inaccessible to browser roles; retain the grants/RLS verification as the control.
+- Security WARN: `btree_gist` extension is installed in `public`; evaluate moving it to a dedicated extensions schema in a separately reviewed change.
+- Security WARN: Supabase Auth leaked-password protection is disabled; enable it in Auth password security settings.
+- Performance INFO/WARN: 16 foreign-key indexes are missing and 11 RLS policies re-evaluate auth/session functions per row. These are performance improvements, not Phase 2 payment acceptance failures. Review index additions and policy rewrites separately, with query-plan and regression checks.
+- Unused-index notices are not grounds for automatic index removal; the project is small and workload may not yet exercise all access paths.
 
-The live database also currently grants direct EXECUTE privileges on these trigger/event-trigger functions to browser roles:
+## Vercel Preview environment warning
 
-- `public.manage_appointment_payment_hold()`
-- `public.handle_new_user()`
-- `public.rls_auto_enable()`
+The Vercel project was previously inspected and Preview and Production were both targeted by the same environment-variable entries for the Supabase URL, service-role key and M-Pesa settings. The Preview deployment is therefore configured to use the same Supabase project with privileged server credentials. The owner has elected to use this existing database temporarily, but Preview should still be treated as capable of changing shared application data.
 
-The triggers themselves are attached to `auth.users` and the DDL command-end event. Migration 0014 now revokes direct browser EXECUTE access while retaining trigger definitions.
+Do not run destructive tests, fabricated callback payloads against production callback URLs, real M-Pesa transactions, or automated payment mutation tests without a controlled test account and explicit confirmation. Daraja sandbox mode and credentials have not been verified from the encrypted Vercel values.
 
-The live deposit-creation RPC also lacks the explicit `payment_hold_expires_at` check added in migration 0014. The migration updates this function to reject expired holds and protects deposit/balance idempotency keys from cross-operation reuse.
+## Repository, CI and deployment
 
-## Vercel environment isolation finding
+- Phase 2 branch: `phase-2-payment-completion`.
+- PR #6 remains open and draft; it targets `phase-1-foundation-hardening`, not `main`. It has not been merged.
+- Latest recorded branch head: `3d5bc7191a245d49ac6699eaf0b69f2531cc6580`.
+- GitHub Actions workflow run `47661058890` for that head completed successfully.
+- Vercel deployment for that head, `dpl_3VJYcrsiQ8kPgtqeFxLVyBzcS8ZP`, is READY.
+- The working booking flow and homepage routing fix are retained in the Phase 2 branch.
 
-The Vercel project currently targets the same environment-variable entries at both **Preview** and **Production** for:
+Do not merge PR #6 or promote the Preview deployment to Production until the PR base is reconciled with current `main`, the full diff is reviewed, and the owner explicitly approves release.
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- All `MPESA_*` variables, including the Daraja credentials and callback token
+## Phase 2 acceptance still outstanding
 
-The server-only Supabase admin client reads `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Therefore Preview deployments currently have the same configured Supabase URL and service-role key as Production. Treat preview deployments as production-connected until Preview is given a separate Supabase branch URL and branch-specific service key. Do not test payment mutations against the current Preview deployment.
+The database schema and security-grant verification pass, and CI/deployment are green. However, a green build and schema assertions do not prove Safaricom transaction acceptance. The following runtime tests remain outstanding:
 
-The M-Pesa environment variable value itself is encrypted and was not inspected. Sandbox mode is not verified.
+1. Confirm Daraja environment is sandbox and credentials are valid; obtain OAuth token.
+2. Execute an STK Push using a dedicated test phone/account.
+3. Verify successful and failed callback handling, early callback inbox replay, and duplicate callback idempotency.
+4. Verify payment hold expiry, retry behaviour, and prevention of double payment.
+5. Verify balance settlement for cash, card and M-Pesa receipt flows.
+6. Verify refund recording and reconciliation. The current refund RPC records an externally completed refund; it does not itself initiate a Safaricom reversal.
+7. Verify tenant isolation and concurrency under the actual API paths.
+8. Run an end-to-end booking-to-payment journey against a dedicated test appointment, then verify no test artefacts remain.
 
-## Repository reconciliation
+Until those tests are completed, report Phase 2 as **schema and CI verified; payment runtime acceptance pending**, not fully payment-certified.
 
-The Phase 2 branch contains `app/welcome/page.tsx`, identical to the current main branch, and does not contain the removed `app/page.tsx`. The homepage route fix is present in the Phase 2 tree. The two commits unique to main are the original rename and its merge commit; the final file tree already reflects the rename.
-
-PR #6 remains a draft against `phase-1-foundation-hardening`, which is the Phase 2 branch's foundation baseline. It has not been merged into main or production.
-
-## Required staging procedure
-
-Because production has no migration tracking table, use a separate isolated Supabase staging branch. The repository contains migrations `0001_profiles.sql` through `0014_phase2_payment_hardening.sql`.
-
-1. Create a temporary isolated staging branch; no production data should be copied.
-2. Apply the full migration sequence 0001–0014 to the fresh branch in order. Do not apply migration 0012 to the existing production payment table.
-3. Run `phase_1_tenant_verification.sql`, `phase_2_reconciliation_audit.sql` and `phase_2_payment_verification.sql`.
-4. Configure Vercel Preview with the staging branch URL and branch-specific server key. Remove Preview from the Production Supabase URL/service-role variable entries; keep production targets unchanged.
-5. Set Preview Daraja to sandbox credentials and a separate callback token.
-6. Test OAuth, STK Push, callback success/failure, early callback replay, duplicate callback, payment idempotency, hold expiry, balance settlement, refunds and tenant isolation.
-7. Delete the temporary staging branch after acceptance to stop its hourly compute charge.
-
-Do not apply migration 0014 to Production until staging verification passes and an explicit production rollout is approved.
-
-## Application and CI status
-
-The Phase 2 branch now includes:
-
-- Configurable deposit percentage display.
-- Correct failed-payment retry handling.
-- Callback payload validation and parser tests.
-- Daraja STK Query client and manager/admin read-only reconciliation endpoint.
-- Branch-scoped payment totals, daily receipt/refund activity and CSV export.
-- CSV formula-injection tests.
-- Payment idempotency and database privilege hardening in migration 0014.
-- A read-only database reconciliation audit script.
-- Production dependency updates and a high-severity dependency audit in CI.
-
-The last recorded CI run for the current application head passed dependency audit, type checking, lint and unit tests; the production build was still running at the time of this report. Do not treat the Phase 2 payment flow as accepted until the build, staging database checks and Daraja sandbox end-to-end tests all pass.
-
-Email, SMS and WhatsApp delivery remain Phase 3.
+Email, SMS and WhatsApp delivery remain Phase 3 and are not blockers for Phase 2.
