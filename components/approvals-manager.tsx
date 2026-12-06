@@ -22,6 +22,7 @@ export function ApprovalsManager({approvals,canDecide}:{approvals:Approval[];can
    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{a.action_type.replaceAll('_',' ')}</p><p className="text-xs text-muted">Requested by {a.requester_name} · {new Date(a.created_at).toLocaleString('en-KE')}</p></div><span className="rounded-full bg-fg/5 px-3 py-1 text-xs">{a.status}</span></div>
    <p className="text-sm">{a.reason}</p>
    {a.action_type==='financial_policy'&&<div className="grid grid-cols-2 gap-3 rounded-lg bg-fg/5 p-3 text-sm"><p>Deposit: <strong>{String(a.payload.deposit_percent)}%</strong></p><p>Payment hold: <strong>{String(a.payload.payment_hold_minutes)} minutes</strong></p></div>}
+   {a.action_type==='branch_deactivation'&&<p className="rounded-lg bg-fg/5 p-3 text-sm">Branch: <strong>{String(a.payload.branch_name??a.target_id)}</strong></p>}
    {a.decision_note&&<p className="text-sm text-muted">Decision note: {a.decision_note}</p>}
    {canDecide&&a.status==='pending'&&<div className="space-y-2 border-t border-fg/10 pt-3"><label className="block text-sm">Decision note (optional)<textarea className="field mt-1 min-h-16" maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} /></label><div className="flex flex-wrap gap-2"><button className="btn" disabled={busy} onClick={()=>void decide(a.id,true)}>Approve</button><button className="btn-ghost text-danger" disabled={busy} onClick={()=>void decide(a.id,false)}>Reject</button></div></div>}
   </article>)}
