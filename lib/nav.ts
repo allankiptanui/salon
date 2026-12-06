@@ -13,7 +13,7 @@ const mgmt: NavItem[] = [
 
 export const NAV: Record<Role, NavItem[]> = {
   customer: [home('Home'), { path: '/book', label: 'Book', icon: 'book' }, { path: '/appointments', label: 'My appointments', icon: 'calendar' }, ...tail],
-  staff: [home('Home'), { path: '/schedule', label: 'Schedule', icon: 'calendar' }, { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/history', label: 'History', icon: 'history' }, { path: '/hours', label: 'My hours', icon: 'clock' }, ...tail],
+  staff: [home('Home'), { path: '/schedule', label: 'Schedule', icon: 'calendar' }, { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'My bookings', icon: 'clipboard' }, { path: '/history', label: 'History', icon: 'history' }, { path: '/hours', label: 'My hours', icon: 'clock' }, ...tail],
   manager: [home(), ...mgmt, ...tail],
   admin: [home(), ...mgmt, { path: '/users', label: 'Users', icon: 'users' }, { path: '/audit', label: 'Audit log', icon: 'scroll' }, { path: '/settings', label: 'Settings', icon: 'settings' }, ...tail]
 };
