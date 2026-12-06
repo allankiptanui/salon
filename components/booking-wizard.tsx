@@ -258,7 +258,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
               <div className="flex justify-between gap-4"><dt className="text-muted">Branch</dt><dd className="font-medium">{selectedBranch?.name ?? 'Selected branch'}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br /><span className="text-xs font-normal text-muted">{duration(service.duration_min)}</span></dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br/><span className="text-xs font-normal text-muted">Expected finish {fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())} · {duration(service.duration_min)}</span></dd></div>
               <div className="flex justify-between gap-4 border-t border-line pt-2"><dt className="text-muted">Price</dt><dd className="font-display text-xl font-semibold text-brand">{kes(service.price)}</dd></div>
             </dl>
             {me && (
