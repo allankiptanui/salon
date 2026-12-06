@@ -5,7 +5,10 @@ export type Action = { status: 'confirmed' | 'arrived' | 'waiting' | 'in_service
 export function nextActions(status: string, startsAtIso: string, paymentStatus = 'unpaid', now: Date = new Date()): Action[] {
   const started = new Date(startsAtIso).getTime() <= now.getTime();
   if (status === 'pending') {
-    return [{ status: 'confirmed', label: 'Confirm', destructive: false }, { status: 'cancelled', label: 'Decline', destructive: true }];
+    const out: Action[] = [];
+    if (paymentStatus === 'deposit_paid' || paymentStatus === 'paid') out.push({ status: 'confirmed', label: 'Confirm', destructive: false });
+    out.push({ status: 'cancelled', label: 'Decline', destructive: true });
+    return out;
   }
   if (status === 'confirmed') {
     const out: Action[] = [{ status: 'arrived', label: 'Mark arrived', destructive: false }];
