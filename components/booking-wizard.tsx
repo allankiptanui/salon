@@ -88,15 +88,15 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
 
   function downloadIcs() {
     if (!service || !slot) return;
-    const ics = makeIcs({ uid: key.current, title: `${service.name} at ${salonName}`, startIso: slot, durationMin: service.duration_min, location: address || undefined, description: `With ${stylist?.name ?? 'your stylist'}` });
+    const ics = makeIcs({ uid: key.current, title: `${service.name} at ${salonName}`, startIso: slot, durationMin: service.duration_min, location: selectedBranch?.address || address || undefined, description: `With ${stylist?.name ?? 'your stylist'}` });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'appointment.ics'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   if (!branches.length) return <p role="alert" className="card text-sm text-danger">No active branches are available. Please contact the salon.</p>;
-  if (loadError) return <p role="alert" className="card text-sm text-danger">{loadError}</p>;
-  if (branchId && !services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
+  if (loadError) return <div>{branchSelector}<p role="alert" className="card text-sm text-danger">{loadError}</p></div>;
+  if (branchId && !services) return <div>{branchSelector}<div className="space-y-3"><CardSkeleton /><CardSkeleton /></div></div>;
   if (!branchId) return (
     <section className="card max-w-xl">
       <h2 className="font-display text-2xl font-semibold">Choose a branch</h2>
@@ -109,8 +109,21 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
     </section>
   );
   if (!services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
-  if (!services.length) return <p className="card text-sm text-muted">No services are available at this branch yet.</p>;
+  if (!services.length) return <div>{branchSelector}<p className="card text-sm text-muted">No services are available at this branch yet. Choose another branch to continue.</p></div>;
   const stylist = service?.staff.find((s) => s.id === staffId);
+  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  function changeBranch(nextBranchId: string) {
+    setBranchId(nextBranchId); setStep(0); setService(null); setStaffId(''); setSlot(''); setError('');
+    setSlots(null); key.current = crypto.randomUUID();
+  }
+  const branchSelector = (
+    <div className="mb-5 max-w-md">
+      <label className="label" htmlFor="booking-branch">Selected branch</label>
+      <select id="booking-branch" className="field" value={branchId} onChange={(event) => changeBranch(event.target.value)}>
+        {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
+      </select>
+    </div>
+  );
 
   /* ---------- confirmation ---------- */
   if (done && service && slot) return (
@@ -120,6 +133,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
       <p className="mt-2 text-sm text-muted">Your booking is pending. Complete the {depositPercent}% deposit within {paymentHoldMinutes} minutes from My appointments to secure your appointment. The remaining balance is payable at the salon.</p>
       <p className="mt-3 inline-flex rounded-full bg-champagne px-4 py-2 text-sm font-semibold">Booking reference: {bookingId ? `#${bookingId.slice(0, 8).toUpperCase()}` : 'Saved'}</p>
       <dl className="mx-auto mt-6 max-w-sm space-y-2 rounded-2xl bg-champagne/50 p-4 text-left text-sm">
+        <div className="flex justify-between gap-4"><dt className="text-muted">Branch</dt><dd className="font-medium">{selectedBranch?.name ?? 'Selected branch'}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="font-medium">{fmtDay(date)}, {fmtTime(slot)}</dd></div>
@@ -134,12 +148,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
 
   return (
     <div>
-      <div className="mb-5 max-w-md">
-        <label className="label" htmlFor="booking-branch">Selected branch</label>
-        <select id="booking-branch" className="field" value={branchId} onChange={(event) => { setBranchId(event.target.value); setStep(0); setService(null); setStaffId(''); setSlot(''); setError(''); key.current = crypto.randomUUID(); }}>
-          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.address ? ` · ${branch.address}` : ''}</option>)}
-        </select>
-      </div>
+      {branchSelector}
       {/* progress */}
       <ol className="mb-8 grid grid-cols-4 gap-2" aria-label="Booking steps">
         {STEPS.map((l, i) => (
@@ -236,6 +245,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
           <h2 ref={head} tabIndex={-1} className="mb-5 font-display text-3xl font-semibold outline-none">Review and confirm</h2>
           <div className="card space-y-4">
             <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-4"><dt className="text-muted">Branch</dt><dd className="font-medium">{selectedBranch?.name ?? 'Selected branch'}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br /><span className="text-xs font-normal text-muted">{duration(service.duration_min)}</span></dd></div>
