@@ -88,6 +88,15 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         confirmed: rows.filter(row => row.status === 'confirmed').length, completed: rows.filter(row => row.status === 'completed').length,
         depositOutstanding: rows.filter(row => row.payment_status === 'unpaid').length };
     });
+    let requestsQuery = db.from('manager_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('status',['submitted','under_review','awaiting_information','in_progress']);
+    if(s.role==='manager') requestsQuery=requestsQuery.eq('submitted_by',s.userId).in('origin_branch_id',s.branchIds);
+    else if(branchId) requestsQuery=requestsQuery.eq('origin_branch_id',branchId);
+    let approvalsQuery = db.from('admin_approval_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).eq('status','pending');
+    if(s.authority!=='owner') approvalsQuery=approvalsQuery.eq('requested_by',s.userId);
+    const [{count:requestCount,error:requestCountError},{count:approvalCount,error:approvalCountError}] = await Promise.all([requestsQuery,approvalsQuery]);
+    if(requestCountError||approvalCountError) console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message);
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
@@ -113,6 +122,18 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
+        <section className="mt-8 grid gap-3 md:grid-cols-2">
+          <Link href={`/app/${s.role}/requests`} className="card block hover:border-brand/40">
+            <p className="font-semibold">{s.role==='admin'?'Manager request inbox':'Your manager requests'}</p>
+            <p className="mt-1 text-2xl font-semibold">{requestCount??0}</p>
+            <p className="text-xs text-muted">Requests awaiting action or completion</p>
+          </Link>
+          <Link href={`/app/${s.role}/approvals`} className="card block hover:border-brand/40">
+            <p className="font-semibold">{s.authority==='owner'?'Owner approval queue':'Your approval requests'}</p>
+            <p className="mt-1 text-2xl font-semibold">{approvalCount??0}</p>
+            <p className="text-xs text-muted">{s.authority==='owner'?'High-risk actions awaiting your decision':'Requests awaiting owner decision'}</p>
+          </Link>
+        </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Branch operations · today</h2><span className="text-xs text-muted">Nairobi time · refresh to update</span></div>
           {!branchOperations.length ? <EmptyState title="No assigned branches" text="Ask the salon owner to assign your branch access." /> : (
