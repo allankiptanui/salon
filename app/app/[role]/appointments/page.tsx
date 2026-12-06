@@ -27,7 +27,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
     : 30;
 
   let q = admin().from('appointments')
-    .select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles(profiles(full_name))', { count: 'exact' })
+    .select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name))', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
