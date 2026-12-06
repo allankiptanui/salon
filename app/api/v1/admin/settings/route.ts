@@ -24,7 +24,7 @@ export async function PUT(req: Request) {
     if (existing?.length) return fail(409,'approval_pending','A payment policy change is already awaiting owner approval.');
     const baseValues = {
       salon_name:values.salon_name,salon_phone:values.salon_phone,salon_address:values.salon_address,
-      opening_hours:values.opening_hours,lead_minutes:values.lead_minutes,cancel_hours:values.cancel_hours
+      opening_hours:values.opening_hours,lead_minutes:values.lead_minutes,cancel_hours:values.cancel_hours,manager_refund_limit:values.manager_refund_limit
     };
     const { error: baseError } = await db.rpc('save_salon_settings', {
       p_actor:g.s.userId,p_salon:g.s.salonId,p_values:Object.fromEntries(Object.entries(baseValues).map(([k,v])=>[k,String(v)]))
