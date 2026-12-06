@@ -36,16 +36,16 @@ export default async function Reports() {
     db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
     db.from('salon_payments')
       .select('amount,status,provider,created_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).eq('branch_id', s.branchId)
+      .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
       .gte('created_at', start).lt('created_at', end)
       .order('created_at', { ascending: false }).limit(10000),
     db.from('salon_payments')
       .select('amount,provider,refunded_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('status', 'refunded')
+      .eq('salon_id', s.salonId).in('branch_id', s.branchIds).eq('status', 'refunded')
       .gte('refunded_at', start).lt('refunded_at', end)
       .order('refunded_at', { ascending: false }).limit(10000),
     db.from('salon_payments').select('amount')
-      .eq('salon_id', s.salonId).eq('branch_id', s.branchId)
+      .eq('salon_id', s.salonId).in('branch_id', s.branchIds)
       .in('status', ['pending', 'initiating']).limit(10000)
   ]);
   const m = raw as Metrics | null;
