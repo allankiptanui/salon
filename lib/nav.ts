@@ -8,7 +8,7 @@ const home = (label = 'Dashboard'): NavItem => ({ path: '', label, icon: 'home' 
 const tail: NavItem[] = [{ path: '/notifications', label: 'Notifications', icon: 'bell' }, { path: '/profile', label: 'Profile', icon: 'user' }];
 const mgmt: NavItem[] = [
   { path: '/calendar', label: 'Calendar', icon: 'calendar' }, { path: '/bookings', label: 'Bookings', icon: 'clipboard' }, { path: '/services', label: 'Services', icon: 'scissors' },
-  { path: '/team', label: 'Team', icon: 'users' }, { path: '/gallery', label: 'Gallery', icon: 'image' }, { path: '/customers', label: 'Customers', icon: 'user' }, { path: '/reports', label: 'Reports', icon: 'chart' }, { path: '/performance', label: 'Performance', icon: 'chart' }, { path: '/workforce', label: 'Workforce', icon: 'clock' }
+  { path: '/team', label: 'Team', icon: 'users' }, { path: '/gallery', label: 'Gallery', icon: 'image' }, { path: '/customers', label: 'Customers', icon: 'user' }, { path: '/reports', label: 'Reports', icon: 'chart' }, { path: '/performance', label: 'Performance', icon: 'chart' }, { path: '/workforce', label: 'Workforce', icon: 'clock' }, { path: '/commissions', label: 'Commissions', icon: 'chart' }
 ];
 
 export const NAV: Record<Role, NavItem[]> = {
