@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   const from = (q.page - 1) * q.pageSize;
 
   let query = admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services(name)', { count: 'exact' })
+    .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services!appointments_service_id_fkey(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
   if (!can(s.role, 'appointment:read_all')) {
     query = s.role === 'staff' ? query.eq('staff_id', s.userId).eq('branch_id', s.branchId) : query.eq('customer_id', s.userId);

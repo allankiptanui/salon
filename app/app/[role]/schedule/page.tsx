@@ -21,7 +21,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const [d0, d1] = dayRange(date);
 
   const { data, error } = await admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,notes,salon_services(name,duration_min),profiles!customer_id(full_name,phone)')
+    .select('id,starts_at,ends_at,status,price,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone)')
     .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).gte('starts_at', d0).lt('starts_at', d1).order('starts_at');
   if (error) console.error('[staff-schedule] query failed:', error.message);
   const errorMessage = error ? (process.env.NODE_ENV === 'development' ? error.message : 'Your schedule could not be loaded. Please refresh or contact an administrator.') : '';

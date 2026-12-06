@@ -24,7 +24,7 @@ export default async function RoleHome() {
   if (s.role === 'customer') {
     const nowIso = new Date().toISOString();
     const { data: next, error: nextError } = await db.from('appointments')
-      .select('id,starts_at,status,price,salon_services(name),staff_profiles(profiles(full_name))')
+      .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),staff_profiles(profiles(full_name))')
       .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
     if (nextError) console.error('[customer-dashboard] next appointment query failed:', nextError.message);
@@ -54,7 +54,7 @@ export default async function RoleHome() {
   if (s.role === 'manager' || s.role === 'admin') {
     const [{ data: raw, error }, { data: recent, error: recentError }] = await Promise.all([
       db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
-      db.from('appointments').select('id,starts_at,status,profiles!customer_id(full_name),salon_services(name),staff_profiles(profiles(full_name))')
+      db.from('appointments').select('id,starts_at,status,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles(profiles(full_name))')
         .eq('salon_id', s.salonId).order('created_at', { ascending: false }).limit(8)
     ]);
     if (error || !raw) {
@@ -127,7 +127,7 @@ export default async function RoleHome() {
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', d0).lt('starts_at', d1),
       db.from('appointments').select('id', { count: 'exact', head: true }).eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'pending').gte('starts_at', nowIso),
       db.from('appointments').select('price').eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).eq('status', 'completed').gte('starts_at', monthStart(today)).limit(1000),
-      db.from('appointments').select('id,starts_at,status,salon_services(name),profiles!customer_id(full_name)')
+      db.from('appointments').select('id,starts_at,status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(full_name)')
         .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at').limit(1)
     ]);
     const dashboardError = [todayError, confirmError, monthError, nextError].find(Boolean);
@@ -158,7 +158,7 @@ export default async function RoleHome() {
     );
   }
 
-  let q = db.from('appointments').select('id,starts_at,status,price,salon_services(name)').eq('salon_id', s.salonId).order('starts_at', { ascending: false }).limit(20);
+  let q = db.from('appointments').select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name)').eq('salon_id', s.salonId).order('starts_at', { ascending: false }).limit(20);
   if (!can(s.role, 'appointment:read_all')) q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   const { data } = await q;
   return (
