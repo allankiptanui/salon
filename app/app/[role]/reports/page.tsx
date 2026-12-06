@@ -29,7 +29,7 @@ const localDay = (value: string) => new Intl.DateTimeFormat('en-CA', {
 export default async function Reports({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const s = await requireRole(['manager', 'admin']);
   const sp = await searchParams;
-  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const today = nairobiToday();
   const start = monthStart(today);
   const end = dayRange(today)[1];
