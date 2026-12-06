@@ -28,8 +28,43 @@ const localDay = (value: string) => new Intl.DateTimeFormat('en-CA', {
 }).format(new Date(value));
 
 export default async function Reports({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
-  const s = await requireRole(['manager', 'admin']);
+  const s = await requireRole(['customer','manager', 'admin']);
   const sp = await searchParams;
+  if (s.role === 'customer') {
+    const db=admin();
+    const [{data:appointments,error:appointmentError},{data:payments,error:paymentError},{data:tips,error:tipError}] = await Promise.all([
+      db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).limit(1000),
+      db.from('salon_payments').select('amount,status,created_at,completed_at,refunded_at,provider').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
+      db.from('appointment_tips').select('amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
+    ]);
+    const appts=appointments??[];
+    const paid=(payments??[]).filter((x:any)=>['succeeded','refunded'].includes(x.status)).reduce((n:number,x:any)=>n+x.amount,0);
+    const refunds=(payments??[]).filter((x:any)=>x.status==='refunded').reduce((n:number,x:any)=>n+x.amount,0);
+    const net=paid-refunds;
+    const confirmed=appts.filter((x:any)=>x.status==='completed').length;
+    const cancelled=appts.filter((x:any)=>x.status==='cancelled').length;
+    const serviceCounts=new Map<string,number>();
+    for(const a of appts){const name=a.salon_services?.name??'Other';serviceCounts.set(name,(serviceCounts.get(name)??0)+1);}
+    const tipTotal=(tips??[]).filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0);
+    return <>
+      <PageHeader title="My salon history" description="Your own appointments, payment history and recorded tips."/>
+      <ReportExportActions title="My salon activity report" metrics={[
+        {label:'Appointments',value:String(appts.length)},{label:'Completed visits',value:String(confirmed)},
+        {label:'Cancelled bookings',value:String(cancelled)},{label:'Net payments',value:kes(net)},
+        {label:'Tips reported',value:kes(tipTotal)}
+      ]} rows={appts.slice(0,30).map((a:any)=>({label:(a.salon_services?.name??'Appointment')+' · '+new Date(a.starts_at).toLocaleDateString('en-KE'),value:a.status}))}/>
+      {appointmentError||paymentError||tipError?<p role="alert" className="card mt-5 text-sm text-danger">Some of your report data could not be loaded.</p>:null}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total appointments" value={appts.length}/>
+        <StatCard label="Completed visits" value={confirmed}/>
+        <StatCard label="Net payments" value={kes(net)} hint="Successful payments less recorded refunds"/>
+        <StatCard label="Tips reported" value={kes(tipTotal)} hint="Cash tips may remain pending reconciliation"/>
+      </div>
+      <section className="mt-8"><h2 className="label mb-3">Services you have booked</h2>{!serviceCounts.size?<p className="card text-sm text-muted">No service history yet.</p>:<div className="card">{[...serviceCounts.entries()].sort((a,b)=>b[1]-a[1]).map(([name,count])=><div key={name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{name}</span><strong>{count}</strong></div>)}</div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Appointment history</h2>{!appts.length?<p className="card text-sm text-muted">Your bookings will appear here.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Service</th><th>Stylist</th><th>Amount</th><th>Status</th></tr></thead><tbody>{appts.map((a:any)=><tr key={a.id} className="border-b border-line last:border-0"><td className="py-2">{new Date(a.starts_at).toLocaleDateString('en-KE')}</td><td>{a.salon_services?.name??'Appointment'}</td><td>{a.staff_profiles?.profiles?.full_name??'—'}</td><td>{kes(a.price)}</td><td>{a.status.replaceAll('_',' ')}</td></tr>)}</tbody></table></div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Payment history</h2>{!payments?.length?<p className="card text-sm text-muted">No payment records yet.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Provider</th><th>Amount</th><th>Status</th></tr></thead><tbody>{payments.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{new Date(x.created_at).toLocaleDateString('en-KE')}</td><td>{x.provider}</td><td>{kes(x.amount)}</td><td>{x.status}</td></tr>)}</tbody></table></div>}</section>
+    </>;
+  }
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const today = nairobiToday();
   const start = monthStart(today);
