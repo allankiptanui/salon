@@ -1,0 +1,50 @@
+name: Phase 2 dependency security update
+
+on:
+  push:
+    branches: [phase-2-payment-completion]
+    paths:
+      - .github/workflows/phase2-dependency-upgrade.yml
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Phase 2 branch
+        uses: actions/checkout@v4
+        with:
+          ref: phase-2-payment-completion
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install patched production dependencies
+        run: |
+          npm install --save-exact next@15.5.29 zod@4.6.7 sharp@0.35.6
+          npm install --save-dev --save-exact eslint-config-next@15.5.29 postcss@8.5.23
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Commit verified dependency lockfile
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No dependency changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "fix(deps): upgrade patched runtime dependencies"
+          git push origin HEAD:phase-2-payment-completion
