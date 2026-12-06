@@ -31,6 +31,11 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [appointmentId, setAppointmentId] = useState('');
+  const [paymentPhone, setPaymentPhone] = useState(me?.phone ?? '');
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentStarted, setPaymentStarted] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState('');
   const key = useRef(crypto.randomUUID());
   const head = useRef<HTMLHeadingElement>(null);
 
@@ -64,9 +69,33 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
-    if (r.ok) { setDone(true); router.refresh(); return; }
+    if (r.ok && j.data?.id) { setAppointmentId(j.data.id); setPaymentPhone(me?.phone ?? ''); setPaymentStarted(true); setPaymentMessage('Your appointment is reserved. Complete the M-PESA payment to confirm payment.'); router.refresh(); return; }
     setError(j.error?.message ?? 'Could not book. Please try again.');
     if (r.status === 409) { key.current = crypto.randomUUID(); setStep(2); }   // slot was taken: back to the times
+  }
+
+  async function startMpesaPayment() {
+    if (!appointmentId || !paymentPhone.trim()) { setPaymentMessage('Enter the M-PESA phone number.'); return; }
+    setPaymentBusy(true); setPaymentMessage('');
+    const r = await fetch('/api/v1/payments/mpesa/stk-push', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appointmentId, phone: paymentPhone.trim() })
+    });
+    const j = await r.json().catch(() => ({}));
+    setPaymentBusy(false);
+    if (r.ok) setPaymentMessage(j.data?.message ?? 'M-PESA prompt sent. Enter your PIN on your phone, then check payment status.');
+    else setPaymentMessage(j.error?.message ?? 'Could not start M-PESA payment. Please try again.');
+  }
+
+  async function checkPaymentStatus() {
+    if (!appointmentId) return;
+    setPaymentBusy(true);
+    const r = await fetch('/api/v1/payments/mpesa/status?appointmentId=' + encodeURIComponent(appointmentId));
+    const j = await r.json().catch(() => ({}));
+    setPaymentBusy(false);
+    if (r.ok && j.data?.paymentStatus === 'paid') { setDone(true); setPaymentStarted(false); setPaymentMessage('Payment received.'); router.refresh(); }
+    else if (r.ok && j.data?.transactionStatus === 'failed') setPaymentMessage(j.data?.message || 'Payment was not completed. You can try again.');
+    else setPaymentMessage('Payment is still pending. Complete the prompt on your phone and check again.');
   }
 
   function downloadIcs() {
@@ -81,6 +110,25 @@ export function BookingWizard({ cancelHours = 2, me, salonName = 'Lilland Salon'
   if (!services) return <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>;
   if (!services.length) return <p className="card text-sm text-muted">No services are available yet.</p>;
   const stylist = service?.staff.find((s) => s.id === staffId);
+
+  /* ---------- payment ---------- */
+  if (paymentStarted && appointmentId && service && slot) return (
+    <div className="card mx-auto max-w-xl">
+      <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">Pay for your appointment</h2>
+      <p className="mt-2 text-sm text-muted">Your appointment has been reserved. Send an M-PESA payment prompt to your phone to complete payment.</p>
+      <div className="mt-5 rounded-2xl bg-champagne/50 p-4 text-sm">
+        <div className="flex justify-between gap-3"><span className="text-muted">Service</span><strong>{service.name}</strong></div>
+        <div className="mt-2 flex justify-between gap-3"><span className="text-muted">Amount</span><strong>{kes(service.price)}</strong></div>
+        <div className="mt-2 flex justify-between gap-3"><span className="text-muted">Appointment</span><strong>{fmtDay(date)}, {fmtTime(slot)}</strong></div>
+      </div>
+      <label className="label mt-5 block" htmlFor="mpesa-phone">M-PESA phone number</label>
+      <input id="mpesa-phone" className="field mt-2" type="tel" autoComplete="tel" placeholder="0712 345 678" value={paymentPhone} onChange={(e) => setPaymentPhone(e.target.value)} />
+      <button type="button" className="btn mt-4 w-full" disabled={paymentBusy} onClick={startMpesaPayment}>{paymentBusy ? 'Please wait…' : 'Send M-PESA prompt'}</button>
+      <button type="button" className="btn-ghost mt-2 w-full" disabled={paymentBusy} onClick={checkPaymentStatus}>I have entered my PIN — check payment</button>
+      {paymentMessage && <p role="status" className="mt-3 rounded-xl bg-champagne/50 p-3 text-sm">{paymentMessage}</p>}
+      <p className="mt-4 text-center text-xs text-muted">Never share your M-PESA PIN with the salon or anyone else. Bank transfer can be enabled after the salon's bank account details are configured.</p>
+    </div>
+  );
 
   /* ---------- confirmation ---------- */
   if (done && service && slot) return (
