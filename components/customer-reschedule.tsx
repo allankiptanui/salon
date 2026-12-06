@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { fmtTime } from '@/lib/salon/dates';
 import { useToast } from '@/components/ui/toast';
 
-export function CustomerReschedule({appointmentId}:{appointmentId:string}){
+export function CustomerReschedule({appointmentId,manager=false}:{appointmentId:string;manager?:boolean}){
  const [date,setDate]=useState('');const [slots,setSlots]=useState<string[]>([]);const [slot,setSlot]=useState('');const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);
  const router=useRouter();const {toast}=useToast();
  async function load(next:string){
@@ -16,10 +16,10 @@ export function CustomerReschedule({appointmentId}:{appointmentId:string}){
  }
  async function save(){
   if(!slot)return;setBusy(true);
-  const r=await fetch('/api/v1/salon/appointments/'+appointmentId+'/reschedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startsAt:slot,reason:'Customer requested a new appointment time'})});
+  const r=await fetch('/api/v1/salon/appointments/'+appointmentId+'/reschedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startsAt:slot,reason:manager?'Manager rescheduled appointment':'Customer requested a new appointment time'})});
   const j=await r.json().catch(()=>({}));setBusy(false);
   if(!r.ok){toast(j.error?.message??'Could not reschedule. Choose another time.','error');if(r.status===409)void load(date);return;}
-  toast('Appointment rescheduled. Your stylist and calendar have been notified.');router.refresh();
+  toast('Appointment rescheduled. The customer, stylist and calendar have been notified.');router.refresh();
  }
  const minDate=new Date().toLocaleDateString('en-CA');
  return <details className="mt-3 border-t border-line pt-3"><summary className="cursor-pointer text-sm font-medium">Change appointment time</summary>
