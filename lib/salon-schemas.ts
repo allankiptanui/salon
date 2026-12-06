@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
 export const slotsQuery = z.object({
+  branch: z.string().uuid(),
   service: z.string().uuid(),
   staff: z.string().uuid(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
 export const bookBody = z.object({
+  branchId: z.string().uuid(),
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startsAt: z.string().datetime({ offset: true }),
