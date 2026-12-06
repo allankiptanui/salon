@@ -8,12 +8,15 @@ export async function GET(req: Request) {
   const q = slotsQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) return fail(400, 'invalid', 'service, staff and date (YYYY-MM-DD) are required.');
   const db = admin();
+  const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', q.data.branch).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
+  if (branchError) return dbFail(branchError);
+  if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: g.s.userId, p_salon: g.s.salonId
   });
   if (expiryError) return dbFail(expiryError);
   const { data, error } = await db.rpc('get_slots_for_salon', {
-    p_salon: g.s.salonId, p_branch: g.s.branchId, p_service: q.data.service, p_staff: q.data.staff, p_date: q.data.date
+    p_salon: g.s.salonId, p_branch: q.data.branch, p_service: q.data.service, p_staff: q.data.staff, p_date: q.data.date
   });
   if (error) return dbFail(error);
   return ok((data as { slot: string }[] | string[] | null ?? []).map((r) => (typeof r === 'string' ? r : r.slot)));
