@@ -13,6 +13,7 @@ import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 import { CustomerCashTipForm } from '@/components/customer-cash-tip-form';
 import { ReviewForm } from '@/components/review-form';
+import { CustomerReschedule } from '@/components/customer-reschedule';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
@@ -25,7 +26,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const { cancelHours, depositPercent } = await getSettings(s.salonId);
 
   let q = admin().from('appointments')
-    .select('id,starts_at,status,price,payment_status,staff_id,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
+    .select('id,starts_at,ends_at,status,price,payment_status,staff_id,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
@@ -58,7 +59,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                 <div>
                   <p className="font-medium">{a.salon_services?.name}</p>
                   <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
-                  <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p>
+                  <p className="text-sm text-muted">{fmtDateTime(a.starts_at)} · {a.staff_profiles?.profiles?.full_name ?? 'Stylist'}</p><p className="text-xs text-muted">Expected finish: {fmtDateTime(a.ends_at)} · {a.salon_services?.duration_min??'—'} min</p>
                   <p className="text-xs text-muted">Branch: {a.salon_branches?.name ?? 'Branch details unavailable'}</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -77,6 +78,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                   phone={a.profiles?.phone ?? ''}
                 />
               )}
+              {tab === 'upcoming' && a.status !== 'in_service' && <CustomerReschedule appointmentId={a.id} />}
             </li>
           ))}
         </ul>
