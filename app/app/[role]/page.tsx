@@ -17,8 +17,10 @@ const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h
 
 export const dynamic = 'force-dynamic';
 
-export default async function RoleHome() {
+export default async function RoleHome({ searchParams }: { searchParams?: Promise<{ branch?: string }> }) {
   const s = await requireRole(['customer', 'staff', 'manager', 'admin']);
+  const sp = searchParams ? await searchParams : {};
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : (s.role === 'manager' ? s.branchId : '');
   const db = admin();
 
   if (s.role === 'customer') {
@@ -59,9 +61,12 @@ export default async function RoleHome() {
       .eq('salon_id', s.salonId).gte('starts_at', opsStart).lt('starts_at', opsEnd);
     let branchesQuery = db.from('salon_branches').select('id,name,code').eq('salon_id',s.salonId).eq('active',true);
     if (s.role === 'manager') {
-      recentQuery = recentQuery.in('branch_id', s.branchIds);
-      operationsQuery = operationsQuery.in('branch_id', s.branchIds);
+      recentQuery = branchId ? recentQuery.eq('branch_id',branchId) : recentQuery.in('branch_id', s.branchIds);
+      operationsQuery = branchId ? operationsQuery.eq('branch_id',branchId) : operationsQuery.in('branch_id', s.branchIds);
       branchesQuery = branchesQuery.in('id', s.branchIds);
+    } else if (s.role === 'admin' && branchId) {
+      recentQuery = recentQuery.eq('branch_id',branchId);
+      operationsQuery = operationsQuery.eq('branch_id',branchId);
     }
     const [{ data: raw, error }, { data: recent, error: recentError }, { data: branchRows, error: branchError }, { data: operationRows, error: operationError }] = await Promise.all([
       db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
@@ -76,7 +81,8 @@ export default async function RoleHome() {
     if (recentError || branchError || operationError) console.error('[management-dashboard] operations query failed:', recentError?.message, branchError?.message, operationError?.message);
     const recentErrorMessage = recentError || branchError || operationError ? (process.env.NODE_ENV === 'development' ? recentError?.message ?? branchError?.message ?? operationError?.message : 'Operations data could not be loaded.') : '';
     const operations = (operationRows ?? []) as { branch_id: string; status: string; payment_status: string }[];
-    const branchOperations = (branchRows ?? []).map((branch: any) => {
+    const visibleBranches = (branchRows ?? []).filter((branch:any)=>!branchId || branch.id===branchId);
+    const branchOperations = visibleBranches.map((branch: any) => {
       const rows = operations.filter(row => row.branch_id === branch.id);
       return { ...branch, total: rows.length, pending: rows.filter(row => row.status === 'pending').length,
         confirmed: rows.filter(row => row.status === 'confirmed').length, completed: rows.filter(row => row.status === 'completed').length,
@@ -102,6 +108,8 @@ export default async function RoleHome() {
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
           actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
+        {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}>{s.role === 'admin' && <option value="">All branches</option>}{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
+        <p className="mb-2 text-xs text-muted">Performance KPIs and charts below remain consolidated across all authorized branches.</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
