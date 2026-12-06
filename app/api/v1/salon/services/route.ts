@@ -4,15 +4,21 @@ import { getSession } from '@/lib/session';
 import { mediaUrl } from '@/lib/media';
 
 // Active services plus stylists who have an active staff membership in this salon.
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return fail(401, 'unauthorized', 'Please sign in.');
 
+  const branchId = new URL(req.url).searchParams.get('branch') ?? '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId)) return fail(400, 'invalid_branch', 'Select a valid branch.');
   const db = admin();
+  const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', branchId).eq('salon_id', session.salonId).eq('active', true).maybeSingle();
+  if (branchError) return dbFail(branchError);
+  if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
   const [{ data: services, error: servicesError }, { data: memberships, error: membershipsError }] = await Promise.all([
     db.from('salon_services')
       .select('id,name,description,duration_min,price,image_path')
       .eq('salon_id', session.salonId)
+      .or(`branch_id.is.null,branch_id.eq.${branchId}`)
       .eq('active', true)
       .is('deleted_at', null)
       .order('price'),
@@ -45,7 +51,7 @@ export async function GET() {
     .eq('salon_id', session.salonId)
     .in('staff_id', activeStaffUserIds)
     .eq('staff_profiles.salon_id', session.salonId)
-    .eq('staff_profiles.branch_id', session.branchId)
+    .eq('staff_profiles.branch_id', branchId)
     .eq('staff_profiles.active', true);
 
   if (linksError) return dbFail(linksError);
