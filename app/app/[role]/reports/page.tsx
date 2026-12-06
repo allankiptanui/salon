@@ -2,39 +2,137 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { addDays, nairobiToday } from '@/lib/salon/dates';
 import { change, derive, type Metrics } from '@/lib/salon/metrics';
+import { dayRange, monthStart } from '@/lib/salon/staff';
 import { kes } from '@/lib/salon/format';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 
 export const dynamic = 'force-dynamic';
 
+type PaymentRow = {
+  amount: number;
+  status: string;
+  provider: string;
+  created_at: string;
+};
+type RefundRow = {
+  amount: number;
+  provider: string;
+  refunded_at: string | null;
+};
+
+const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
+const localDay = (value: string) => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'
+}).format(new Date(value));
+
 export default async function Reports() {
   const s = await requireRole(['manager', 'admin']);
   const today = nairobiToday();
-  const { data: raw } = await admin().rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId });
+  const start = monthStart(today);
+  const end = dayRange(today)[1];
+  const db = admin();
+  const [{ data: raw }, paymentsResult, refundsResult] = await Promise.all([
+    db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
+    db.from('salon_payments')
+      .select('amount,status,provider,created_at', { count: 'exact' })
+      .eq('salon_id', s.salonId).eq('branch_id', s.branchId)
+      .gte('created_at', start).lt('created_at', end)
+      .order('created_at', { ascending: false }).limit(10000),
+    db.from('salon_payments')
+      .select('amount,provider,refunded_at', { count: 'exact' })
+      .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('status', 'refunded')
+      .gte('refunded_at', start).lt('refunded_at', end)
+      .order('refunded_at', { ascending: false }).limit(10000)
+  ]);
   const m = raw as Metrics | null;
   const d = m ? derive(m) : null;
   const rev = m ? change(m.month.revenue, m.prev_month.revenue) : null;
+  const payments = (paymentsResult.data ?? []) as PaymentRow[];
+  const refunds = (refundsResult.data ?? []) as RefundRow[];
+  const paymentReportError = paymentsResult.error || refundsResult.error;
+  const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
+  const refunded = sum(refunds);
+  const net = gross - refunded;
+  const pending = sum(payments.filter((p) => p.status === 'pending' || p.status === 'initiating'));
+
+  const daily = new Map<string, { gross: number; refunds: number; count: number }>();
+  for (const payment of payments) {
+    if (payment.status !== 'succeeded' && payment.status !== 'refunded') continue;
+    const day = localDay(payment.created_at);
+    const entry = daily.get(day) ?? { gross: 0, refunds: 0, count: 0 };
+    entry.gross += payment.amount;
+    entry.count += 1;
+    daily.set(day, entry);
+  }
+  for (const refund of refunds) {
+    if (!refund.refunded_at) continue;
+    const day = localDay(refund.refunded_at);
+    const entry = daily.get(day) ?? { gross: 0, refunds: 0, count: 0 };
+    entry.refunds += refund.amount;
+    daily.set(day, entry);
+  }
+  const dailyRows = [...daily.entries()].sort(([a], [b]) => b.localeCompare(a));
+
   return (
     <>
-      <PageHeader title="Reports" description="This month at a glance, and a spreadsheet of every appointment in any date range." />
+      <PageHeader title="Reports" description="Appointment performance and financial activity for your active branch." />
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Revenue this month" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
+          <StatCard label="Appointment revenue" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
           <StatCard label="Completed" value={m.month.completed} hint={`${m.prev_month.completed} last month`} />
           <StatCard label="Average ticket" value={kes(d.avgTicket)} />
           <StatCard label="No-show rate" value={`${d.noShowRate}%`} hint={`${m.month.no_shows} this month`} />
         </div>
       )}
+
       <h2 className="label mt-10">Download appointments</h2>
       <form method="get" action="/api/v1/reports/appointments" className="card grid max-w-xl gap-3 sm:grid-cols-3">
-        <div><label className="label" htmlFor="from">From</label><input id="from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
-        <div><label className="label" htmlFor="to">To</label><input id="to" type="date" name="to" className="field" defaultValue={addDays(today, 0)} required /></div>
+        <div><label className="label" htmlFor="appointments-from">From</label><input id="appointments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
+        <div><label className="label" htmlFor="appointments-to">To</label><input id="appointments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
         <div className="flex items-end"><button className="btn w-full">Download CSV</button></div>
         <p className="help sm:col-span-3">Up to 366 days. Opens in Excel or Google Sheets.</p>
       </form>
-      <h2 className="label mt-10">Payments</h2>
-      <div className="card max-w-xl text-sm text-muted">Bookings are currently paid at the salon. Online M-Pesa payments and a payments report are the next module; each booking already tracks a paid / unpaid status for it.</div>
+
+      <h2 className="label mt-10">Payments this month</h2>
+      {paymentReportError ? (
+        <p role="status" className="card text-sm text-muted">Payment reporting is not available until the Phase 2 payment schema is fully applied and verified in this database.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Gross receipts" value={kes(gross)} hint="Successful and subsequently refunded payments" />
+            <StatCard label="Refunds recorded" value={kes(refunded)} />
+            <StatCard label="Net collected" value={kes(net)} />
+            <StatCard label="Pending payments" value={kes(pending)} hint="Initiating or awaiting provider callback" />
+          </div>
+          <form method="get" action="/api/v1/reports/payments" className="card mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
+            <div><label className="label" htmlFor="payments-from">From</label><input id="payments-from" type="date" name="from" className="field" defaultValue={`${today.slice(0, 7)}-01`} required /></div>
+            <div><label className="label" htmlFor="payments-to">To</label><input id="payments-to" type="date" name="to" className="field" defaultValue={today} required /></div>
+            <div className="flex items-end"><button className="btn w-full">Download payments CSV</button></div>
+            <p className="help sm:col-span-3">Includes payments created or refunded in the selected Nairobi date range. Maximum 366 days and 10,000 unique payment records.</p>
+          </form>
+          <h3 className="label mt-6">Daily payment activity</h3>
+          {dailyRows.length === 0 ? (
+            <div className="card text-sm text-muted">No payment activity recorded this month.</div>
+          ) : (
+            <div className="card overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead><tr className="border-b border-line text-muted"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Receipts</th><th className="py-2 pr-3">Refunds</th><th className="py-2">Net</th></tr></thead>
+                <tbody>
+                  {dailyRows.map(([day, values]) => (
+                    <tr key={day} className="border-b border-line last:border-0">
+                      <td className="py-2 pr-3">{day}</td>
+                      <td className="py-2 pr-3">{kes(values.gross)}</td>
+                      <td className="py-2 pr-3">{kes(values.refunds)}</td>
+                      <td className="py-2">{kes(values.gross - values.refunds)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
     </>
   );
 }
