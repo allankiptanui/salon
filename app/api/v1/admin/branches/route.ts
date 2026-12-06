@@ -75,9 +75,9 @@ export async function PATCH(req: Request) {
     if ((staffCount ?? 0) > 0 || (bookingCount ?? 0) > 0) {
       return fail(409, 'branch_in_use', 'Reassign active stylists and resolve future confirmed or pending bookings before deactivating this branch.');
     }
+    const reason = changes.approvalReason?.trim() ?? '';
+    if (reason.length < 5) return fail(400,'approval_reason_required','Provide a reason of at least five characters for branch deactivation.');
     if (g.s.authority !== 'owner') {
-      const reason = changes.approvalReason?.trim() ?? '';
-      if (reason.length < 5) return fail(400,'approval_reason_required','Provide a reason of at least five characters for owner approval.');
       const {data:approval,error}=await db.from('admin_approval_requests').insert({
         salon_id:g.s.salonId,action_type:'branch_deactivation',target_type:'salon_branch',target_id:id.data,
         requested_by:g.s.userId,reason,payload:{branch_name:current.name}
