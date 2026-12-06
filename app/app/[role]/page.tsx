@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
+import { FavoriteStylistButton } from '@/components/favorite-stylist-button';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -26,10 +27,19 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
   if (s.role === 'customer') {
     const nowIso = new Date().toISOString();
     const { data: next, error: nextError } = await db.from('appointments')
-      .select('id,starts_at,status,price,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+      .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
       .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
     if (nextError) console.error('[customer-dashboard] next appointment query failed:', nextError.message);
+    const [{data:favourites,error:favouriteError},{data:feed,error:feedError},{data:stylists,error:stylistError}] = await Promise.all([
+      db.from('customer_favorite_stylists').select('staff_id').eq('salon_id',s.salonId).eq('customer_id',s.userId),
+      db.from('customer_feed_items').select('id,title,body,category,starts_at,ends_at').eq('salon_id',s.salonId).eq('active',true).lte('starts_at',nowIso).or(`ends_at.is.null,ends_at.gt.${nowIso}`).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).order('starts_at',{ascending:false}).limit(5),
+      db.from('staff_profiles').select('user_id,bio,profiles(full_name)').eq('salon_id',s.salonId).eq('active',true).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).limit(8)
+    ]);
+    if(favouriteError||feedError||stylistError) console.error('[customer-dashboard] engagement data failed:',favouriteError?.message,feedError?.message,stylistError?.message);
+    const favouriteIds=new Set((favourites??[]).map((x:any)=>x.staff_id));
+    const favouriteStaff=(stylists??[]).filter((x:any)=>favouriteIds.has(x.user_id));
+    const suggestedStaff=(stylists??[]).filter((x:any)=>!favouriteIds.has(x.user_id)).slice(0,4);
     const nextErrorMessage = nextError ? (process.env.NODE_ENV === 'development' ? nextError.message : 'Your next appointment could not be loaded. Please refresh and try again.') : '';
     const a: any = next?.[0];
     return (
@@ -43,12 +53,24 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <div>
               <p className="font-display text-2xl font-semibold">{a.salon_services?.name}</p>
               <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()}</p>
-              <p className="mt-1 text-sm text-muted">{fmtDateTime(a.starts_at)} · with {a.staff_profiles?.profiles?.full_name ?? 'your stylist'}</p>
+              <p className="mt-1 text-sm text-muted">{fmtDateTime(a.starts_at)} · with {a.staff_profiles?.profiles?.full_name ?? 'your stylist'}</p><p className="text-xs text-muted">Expected finish: {fmtDateTime(a.ends_at)} · {a.salon_services?.duration_min ?? '—'} minute service</p>
               <div className="mt-2"><StatusBadge status={a.status} /></div>
             </div>
             <Link href="/app/customer/appointments" className="btn-ghost">Manage</Link>
           </div>
         ) : <EmptyState title="Nothing booked yet" text="Pick a service, a stylist and a time. It takes about a minute." action={<Link href="/app/customer/book" className="btn">Book now</Link>} />}
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between"><h2 className="label">Your favourite stylists</h2><Link href="/app/customer/book" className="btn-ghost btn-sm">Book a visit</Link></div>
+          {favouriteStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{favouriteStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Your saved stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial /></div>)}</div> : <p className="card text-sm text-muted">Save a stylist after browsing the team so you can find them quickly next time.</p>}
+        </section>
+        <section className="mt-8">
+          <h2 className="label mb-3">Discover stylists</h2>
+          {suggestedStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{suggestedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Available stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial={false} /></div>)}</div> : <p className="text-sm text-muted">No additional stylists to show right now.</p>}
+        </section>
+        <section className="mt-8">
+          <h2 className="label mb-3">Updates and recommendations</h2>
+          {!feed?.length ? <p className="card text-sm text-muted">There are no new salon updates right now. Check back for care tips, offers and announcements.</p> : <div className="grid gap-3 sm:grid-cols-2">{feed.map((item:any)=><article key={item.id} className="card"><p className="text-xs uppercase tracking-wide text-muted">{item.category}</p><h3 className="mt-1 font-semibold">{item.title}</h3><p className="mt-2 text-sm text-muted">{item.body}</p></article>)}</div>}
+        </section>
       </>
     );
   }
