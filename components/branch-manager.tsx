@@ -18,6 +18,7 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
   const [editForm, setEditForm] = useState<Form>(empty);
   const [pending, setPending] = useState<Branch | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deactivationReason, setDeactivationReason] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function send(url: string, method: 'POST' | 'PATCH', payload: unknown) {
@@ -26,7 +27,7 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
       const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error?.message ?? 'Could not save branch changes.');
-      setMessage({ ok: true, text: 'Branch changes saved.' });
+      setMessage({ ok: true, text: result.data?.pendingApproval ? 'Branch deactivation request sent to the owner for approval.' : 'Branch changes saved.' });
       router.refresh();
       return true;
     } catch (error) {
@@ -45,8 +46,8 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
     })) setEditing(null);
   }
   async function update(branch: Branch, changes: Record<string, unknown>) {
-    await send('/api/v1/admin/branches', 'PATCH', { id: branch.id, changes });
-    setPending(null);
+    await send('/api/v1/admin/branches', 'PATCH', { id: branch.id, changes: { ...changes, ...(changes.active === false ? { approvalReason: deactivationReason } : {}) } });
+    setPending(null); setDeactivationReason('');
   }
   function startEdit(branch: Branch) {
     setEditing(branch.id);
@@ -89,7 +90,7 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => editing === branch.id ? setEditing(null) : startEdit(branch)}>{editing === branch.id ? 'Close' : 'Edit'}</button>
                 {!branch.is_primary && branch.active && <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => update(branch, { is_primary: true })}>Make primary</button>}
-                {!branch.is_primary && <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => branch.active ? setPending(branch) : update(branch, { active: true })}>{branch.active ? 'Deactivate' : 'Activate'}</button>}
+                {!branch.is_primary && <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => branch.active ? (setDeactivationReason(''),setPending(branch)) : update(branch, { active: true })}>{branch.active ? 'Deactivate' : 'Activate'}</button>}
               </div>
             </div>
             {editing === branch.id && <form className="mt-4 grid gap-3 border-t border-fg/10 pt-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); saveEdit(branch); }}>
@@ -104,7 +105,9 @@ export function BranchManager({ branches }: { branches: Branch[] }) {
         </ul>}
       </section>
 
-      <ConfirmDialog open={!!pending} title="Deactivate this branch?" description={pending ? `${pending.name} will no longer be available for new operations. Branches with active stylists or future bookings cannot be deactivated.` : ''} confirmLabel="Deactivate branch" danger busy={busy} onConfirm={() => pending && update(pending, { active: false })} onCancel={() => setPending(null)} />
+      <ConfirmDialog open={!!pending} title="Request branch deactivation?" description={pending ? `${pending.name} will be taken offline after owner approval. Active stylists and future bookings must be resolved first.` : ''} confirmLabel="Submit request" danger busy={busy} onConfirm={() => pending && update(pending, { active: false })} onCancel={() => {setPending(null);setDeactivationReason('');}}>
+        <label className="mt-3 block text-sm">Reason for deactivation<textarea className="field mt-1 min-h-20" minLength={5} maxLength={1000} value={deactivationReason} onChange={e=>setDeactivationReason(e.target.value)} placeholder="Explain why this branch should be deactivated." /></label>
+      </ConfirmDialog>
     </div>
   );
 }
