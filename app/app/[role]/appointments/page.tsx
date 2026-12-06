@@ -11,6 +11,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
+import { CustomerCashTipForm } from '@/components/customer-cash-tip-form';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
@@ -23,7 +24,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const { cancelHours, depositPercent } = await getSettings(s.salonId);
 
   let q = admin().from('appointments')
-    .select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
+    .select('id,starts_at,status,price,payment_status,staff_id,salon_services!appointments_service_id_fkey(name),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
@@ -65,6 +66,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                   {canCancel(a.status, a.starts_at, new Date(), cancelHours) && <CancelButton id={a.id} />}
                 </div>
               </div>
+              {tab === 'past' && a.status === 'completed' && <CustomerCashTipForm appointmentId={a.id} />}
               {tab === 'upcoming' && (
                 <CustomerDeposit
                   appointmentId={a.id}
