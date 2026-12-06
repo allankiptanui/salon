@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const body = actionSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return fail(400, 'invalid', 'Invalid workforce action.');
   const db = admin();
-  if (['clock_in','clock_out','break_start','break_end'].includes(body.data.action)) {
+  if (body.data.action === 'clock_in' || body.data.action === 'clock_out' || body.data.action === 'break_start' || body.data.action === 'break_end') {
     if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only a stylist can clock their own shift from this screen.');
     const { data, error } = await db.rpc('record_staff_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
