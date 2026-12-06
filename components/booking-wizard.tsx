@@ -57,11 +57,16 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
 
   useEffect(() => {
     if (!branchId) { setServices(null); return; }
+    const controller = new AbortController();
     setServices(null);
     setLoadError('');
-    fetch(`/api/v1/salon/services?branch=${branchId}`).then((r) => r.json()).then((j) => {
+    fetch(`/api/v1/salon/services?branch=${branchId}`, { signal: controller.signal }).then((r) => r.json()).then((j) => {
       if (j.data) setServices(j.data); else setLoadError(j.error?.message ?? 'Could not load services.');
-    }).catch(() => setLoadError('Could not load services.'));
+    }).catch((error) => {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      setLoadError('Could not load services.');
+    });
+    return () => controller.abort();
   }, [branchId]);
 
   async function loadSlots(svc: string, st: string, d: string) {
