@@ -14,7 +14,7 @@ type Payment = {
   completed_at: string | null;
 };
 
-export function PaymentHistory({ appointmentId, canRefund = false, canReconcile = false }: { appointmentId: string; canRefund?: boolean; canReconcile?: boolean }) {
+export function PaymentHistory({ appointmentId, canRefund = false, canReconcile = false, refundRole = 'admin' }: { appointmentId: string; canRefund?: boolean; canReconcile?: boolean; refundRole?: 'admin' | 'manager' }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -73,7 +73,7 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error?.message ?? 'Could not record refund.');
-      setMessage('Refund recorded in the payment ledger.');
+      setMessage(body.data?.requestSubmitted ? 'This refund is above your manager limit. A request has been sent to the admin team. Do not initiate the external refund until it is approved.' : 'Refund recorded in the payment ledger.');
       setReason('');
       setRefundReference('');
       setRefundPaymentId('');
@@ -106,14 +106,14 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
                 <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
                 {canRefund && payment.status === 'succeeded' && (
                   <button type="button" className="mt-2 text-xs font-medium text-danger underline" onClick={() => setRefundPaymentId(payment.id)}>
-                    Record completed refund
+                    {refundRole === 'manager' ? 'Record refund / request approval' : 'Record completed refund'}
                   </button>
                 )}
                 {refundPaymentId === payment.id && (
                   <form onSubmit={recordRefund} className="mt-3 space-y-2 border-t border-line pt-3">
-                    <p className="text-xs text-muted">First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.</p>
+                    <p className="text-xs text-muted">{refundRole === 'manager' ? 'Refunds within your configured limit must be completed with the provider first and include its reference. If the amount is above your limit, leave the reference blank to request admin approval; do not initiate the external refund until approved.' : 'First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.'}</p>
                     <input className="field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Refund reason" minLength={5} maxLength={500} required />
-                    <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required />
+                    <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required={refundRole === 'admin'} />
                     <div className="flex gap-2">
                       <button className="btn" type="submit" disabled={loading}>Record refund</button>
                       <button className="btn-ghost" type="button" onClick={() => setRefundPaymentId('')}>Cancel</button>
