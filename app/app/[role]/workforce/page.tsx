@@ -140,7 +140,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       {s.role==='staff'&&<TimeOffRequestForm/>}
       {!visibleTimeOff.length?<p className="card text-sm text-muted">No time-off requests recorded.</p>:<div className="space-y-2">{visibleTimeOff.map((x:WorkforceTimeOffRequest)=><article key={x.id} className="card">
         <div className="flex flex-wrap items-start justify-between gap-3"><div>
-          <p className="font-medium">{firstRelation(firstRelation(x.staff_profiles)?.profiles)?.full_name??'Staff member'} · {fmtDateTime(x.start_at)} – {fmtDateTime(new Date(new Date(x.end_at).getTime()-86400000).toISOString())}</p>
+          <p className="font-medium">{firstRelation(firstRelation(x.staff_profiles)?.profiles)?.full_name??'Staff member'} · {branches?.find((branch)=>branch.id===x.branch_id)?.name??'Branch'} · {fmtDateTime(x.start_at)} – {fmtDateTime(new Date(new Date(x.end_at).getTime()-86400000).toISOString())}</p>
           <p className="mt-1 text-sm text-muted">{x.reason}</p>
           <p className="mt-1 text-xs text-muted">Submitted {fmtDateTime(x.created_at)} · {x.status.replaceAll('_',' ')}</p>
           {x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}
