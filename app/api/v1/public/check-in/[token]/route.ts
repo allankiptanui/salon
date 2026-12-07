@@ -9,6 +9,8 @@ const schema = z.object({
   recipientName: z.string().trim().min(2).max(80),
   phone: z.string().trim().min(9).max(24),
   email: z.string().trim().email().max(254).optional().or(z.literal('')),
+  notificationChannel: z.enum(['sms','whatsapp','email','none']),
+  transactionalConsent: z.boolean(),
   serviceId: z.string().uuid(),
   recipientAge: z.number().int().min(0).max(120)
 });
@@ -55,11 +57,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     p_recipient_name: body.data.recipientName,
     p_phone_e164: phone,
     p_email: body.data.email || null,
+    p_notification_channel: body.data.notificationChannel,
+    p_transactional_contact_consent: body.data.transactionalConsent,
     p_service_id: body.data.serviceId,
     p_recipient_age: body.data.recipientAge,
     p_access_token_hash: sha256(accessToken),
     p_idempotency_key: idempotencyKey,
-    p_request_fingerprint: sha256(JSON.stringify({ qr: sha256(token), name: body.data.customerName.trim(), recipientName: body.data.recipientName.trim(), phone, email: body.data.email?.trim().toLowerCase() || null, serviceId: body.data.serviceId, recipientAge: body.data.recipientAge }))
+    p_request_fingerprint: sha256(JSON.stringify({ qr: sha256(token), name: body.data.customerName.trim(), recipientName: body.data.recipientName.trim(), phone, email: body.data.email?.trim().toLowerCase() || null, notificationChannel: body.data.notificationChannel, transactionalConsent: body.data.transactionalConsent, serviceId: body.data.serviceId, recipientAge: body.data.recipientAge }))
   });
   if (error) {
     const message = String(error.message ?? '');
