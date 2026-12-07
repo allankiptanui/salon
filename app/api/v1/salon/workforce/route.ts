@@ -7,6 +7,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('time_off_request'), startDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), endDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('time_off_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
   z.object({ action: z.literal('commission_approve'), commissionId: z.string().uuid() }),
   z.object({ action: z.literal('commission_paid'), commissionId: z.string().uuid(), payoutMethod:z.enum(['cash','bank','other']), payoutReference:z.string().trim().min(3).max(120), idempotencyKey:z.string().min(8).max(100) })
@@ -93,6 +95,39 @@ export async function POST(req: Request) {
     await db.from('notifications').insert({user_id:entry.staff_id,salon_id:g.s.salonId,title:'Commission approved',body:'Your commission has been approved and is awaiting payout.'});
     await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.commission_approve',entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
     return ok({id:entry.id,status:'approved'});
+  }
+  if (body.data.action === 'time_off_request') {
+    if (g.s.role !== 'staff') return fail(403,'forbidden','Only staff can submit their own time-off request.');
+    const {data,error}=await db.rpc('request_staff_time_off_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_branch:g.s.branchId,
+      p_start_date:body.data.startDate,p_end_date:body.data.endDate,p_reason:body.data.reason
+    });
+    if(error){
+      const message=String(error.message??'');
+      if(message.includes('invalid_time_off_dates'))return fail(400,'invalid_dates','Choose a future date range of no more than 90 days.');
+      if(message.includes('invalid_time_off_reason'))return fail(400,'invalid_reason','Provide a reason of at least eight characters.');
+      if(message.includes('time_off_overlap'))return fail(409,'time_off_overlap','You already have a pending or approved request during this period.');
+      if(message.includes('staff_branch_mismatch'))return fail(403,'branch_mismatch','Your active staff profile does not match this branch.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'pending'},201);
+  }
+  if (body.data.action === 'time_off_review') {
+    if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can review time-off requests.');
+    const {data,error}=await db.rpc('review_staff_time_off_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_request:body.data.requestId,
+      p_decision:body.data.decision,p_note:body.data.note
+    });
+    if(error){
+      const message=String(error.message??'');
+      if(message.includes('not_found'))return fail(404,'not_found','Time-off request not found.');
+      if(message.includes('invalid_transition'))return fail(409,'invalid_transition','This request has already been reviewed.');
+      if(message.includes('appointments_conflict'))return fail(409,'appointments_conflict','The stylist has existing appointments during these dates. Reschedule or reassign them before approving leave.');
+      if(message.includes('time_off_overlap'))return fail(409,'time_off_overlap','This request overlaps another approved time-off period.');
+      if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:body.data.decision});
   }
   if (body.data.action === 'attendance_correction') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can correct attendance records.');
