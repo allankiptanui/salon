@@ -7,7 +7,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
-  z.object({ action: z.literal('time_off_request'), startDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), endDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('time_off_request'), startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('time_off_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
   z.object({ action: z.literal('commission_approve'), commissionId: z.string().uuid() }),
