@@ -27,6 +27,9 @@ declare
   v_appointment uuid;
   v_existing_age integer;
   v_existing_name text;
+  v_existing_service uuid;
+  v_existing_staff uuid;
+  v_existing_start timestamptz;
 begin
   if p_recipient_age not between 0 and 120
      or length(trim(coalesce(p_recipient_name,''))) not between 2 and 80 then
@@ -34,13 +37,16 @@ begin
   end if;
 
   if p_key is not null then
-    select id,recipient_age,recipient_name
-      into v_appointment,v_existing_age,v_existing_name
+    select id,recipient_age,recipient_name,service_id,staff_id,starts_at
+      into v_appointment,v_existing_age,v_existing_name,v_existing_service,v_existing_staff,v_existing_start
     from public.appointments
     where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
     if found then
       if v_existing_age is distinct from p_recipient_age
-         or v_existing_name is distinct from trim(p_recipient_name) then
+         or v_existing_name is distinct from trim(p_recipient_name)
+         or v_existing_service is distinct from p_service
+         or v_existing_staff is distinct from p_staff
+         or v_existing_start is distinct from p_start then
         raise exception 'idempotency_key_conflict';
       end if;
       return v_appointment;
