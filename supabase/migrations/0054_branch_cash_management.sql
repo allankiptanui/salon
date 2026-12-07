@@ -217,7 +217,7 @@ begin
   if a.payment_status='unpaid' and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now() then
     raise exception 'appointment_hold_expired';
   end if;
-  if a.payment_status='unpaid' and a.status not in ('pending','confirmed') then raise exception 'appointment_not_payable'; end if;
+  if a.payment_status='unpaid' and a.status not in ('pending','confirmed','arrived','waiting') then raise exception 'appointment_not_payable'; end if;
   if a.payment_status='unpaid' and v_paid>=v_deposit_due then raise exception 'deposit_already_satisfied'; end if;
   if a.payment_status='deposit_paid' and v_paid< v_deposit_due then raise exception 'deposit_required'; end if;
   v_apply:=least(p_amount_received,greatest(0,a.price-v_paid));
