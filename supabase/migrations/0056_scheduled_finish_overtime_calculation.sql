@@ -82,7 +82,8 @@ begin
              review_note=concat_ws(' ',nullif(review_note,''),'Actual overtime exceeded the requested minutes; admin review required.')
        where salon_id=p_salon and staff_id=p_staff and time_entry_id=v_entry.id
          and status='approved' and v_actual_overtime>requested_minutes
-       returning 1 into v_escalated_count;
+      ;
+      get diagnostics v_escalated_count = row_count;
 
       if coalesce(v_escalated_count,0)>0 then
         insert into public.notifications(user_id,salon_id,title,body)
