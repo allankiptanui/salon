@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { kes } from '@/lib/salon/format';
 
 type Payment = {
@@ -12,9 +13,12 @@ type Payment = {
   mpesa_receipt_number: string | null;
   created_at: string;
   completed_at: string | null;
+  receipt_number?: string | null;
+  amount_received?: number | null;
+  change_due?: number | null;
 };
 
-export function PaymentHistory({ appointmentId, canRefund = false, canReconcile = false, refundRole = 'admin' }: { appointmentId: string; canRefund?: boolean; canReconcile?: boolean; refundRole?: 'admin' | 'manager' }) {
+export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId = null, canRefund = false, canReconcile = false, refundRole = 'admin' }: { appointmentId: string; role?: string; cashSessionId?: string | null; canRefund?: boolean; canReconcile?: boolean; refundRole?: 'admin' | 'manager' }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -66,14 +70,22 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
     setLoading(true);
     setMessage('');
     try {
-      const response = await fetch(`/api/v1/salon/payments/${refundPaymentId}/refund`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason, refundReference })
-      });
+      const selectedPayment = payments.find((payment) => payment.id === refundPaymentId);
+      const response = selectedPayment?.provider === 'cash'
+        ? await fetch('/api/v1/salon/cash', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'refund', paymentId: refundPaymentId, sessionId: cashSessionId, reason, reference: refundReference || undefined })
+          })
+        : await fetch(`/api/v1/salon/payments/${refundPaymentId}/refund`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason, refundReference })
+          });
+      if (selectedPayment?.provider === 'cash' && !cashSessionId) throw new Error('Open the original branch cash drawer before issuing a cash refund.');
       const body = await response.json();
       if (!response.ok) throw new Error(body.error?.message ?? 'Could not record refund.');
-      setMessage(body.data?.requestSubmitted ? 'This refund is above your manager limit. A request has been sent to the admin team. Do not initiate the external refund until it is approved.' : 'Refund recorded in the payment ledger.');
+      setMessage(body.data?.requestSubmitted || body.data?.status === 'pending' ? 'Refund request submitted for admin approval. Do not hand cash back until the approval is completed.' : 'Refund recorded in the payment ledger and branch cash drawer.');
       setReason('');
       setRefundReference('');
       setRefundPaymentId('');
@@ -102,7 +114,12 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
                   <span className="text-xs text-muted">Method: {payment.provider === 'cash' ? 'Cash' : payment.provider === 'mpesa' ? 'M-Pesa' : payment.provider === 'card' ? 'Card' : payment.provider.replace(/_/g, ' ')}</span>
                   <span className="capitalize">{payment.status}</span>
                 </div>
-                {payment.mpesa_receipt_number && <p className="mt-1 text-xs text-muted">Receipt: {payment.mpesa_receipt_number}</p>}
+                {payment.mpesa_receipt_number && <p className="mt-1 text-xs text-muted">Provider receipt: {payment.mpesa_receipt_number}</p>}
+                {payment.receipt_number && <div className="mt-2 rounded-lg bg-card p-2 text-xs">
+                  <p className="font-medium">Cash receipt: {payment.receipt_number}</p>
+                  <p>Applied: {kes(payment.amount)}{payment.amount_received != null ? ` · Received: ${kes(payment.amount_received)}` : ''}{payment.change_due ? ` · Change: ${kes(payment.change_due)}` : ''}</p>
+                  <Link className="mt-1 inline-block font-medium underline" href={`/app/${role}/receipts/${payment.id}`} target="_blank">View / print receipt</Link>
+                </div>}
                 {canReconcile && payment.provider === 'mpesa' && payment.status === 'pending' && <button type="button" className="mt-2 text-xs font-medium underline" disabled={loading} onClick={() => checkProviderStatus(payment.id)}>Check Safaricom status</button>}
                 <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
                 {canRefund && payment.status === 'succeeded' && (
@@ -112,7 +129,9 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
                 )}
                 {refundPaymentId === payment.id && (
                   <form onSubmit={recordRefund} className="mt-3 space-y-2 border-t border-line pt-3">
-                    <p className="text-xs text-muted">{refundRole === 'manager' ? 'Refunds within your configured limit must be completed with the provider first and include its reference. If the amount is above your limit, leave the reference blank to request admin approval; do not initiate the external refund until approved.' : 'First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.'}</p>
+                    <p className="text-xs text-muted">{payments.find((p) => p.id === payment.id)?.provider === 'cash'
+                      ? 'Cash refunds are paid from the original branch drawer. Managers can refund within their configured limit; larger refunds go to the admin approval queue.'
+                      : refundRole === 'manager' ? 'Refunds within your configured limit must be completed with the provider first and include its reference. If the amount is above your limit, leave the reference blank to request admin approval; do not initiate the external refund until approved.' : 'First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.'}</p>
                     <input className="field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Refund reason" minLength={5} maxLength={500} required />
                     <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required={refundRole === 'admin'} />
                     <div className="flex gap-2">
