@@ -48,7 +48,7 @@ The repository and CI cannot prove actual browser usability or physical salon op
 2. Test desktop, tablet and mobile layouts, including 320px width and 200% zoom.
 3. Complete the full customer journey: registration, family booking, pricing, deposit instructions, appointment status, reschedule, cancellation, waitlist and review.
 4. Complete the reception journey: walk-in, existing-customer match, QR scan, queue call, appointment offer, slot hold, cash deposit, receipt and end-of-day drawer reconciliation.
-5. Complete staff schedule, clock-in/out, break, overtime, time-off, actual service duration and transfer acceptance.
+5. Complete staff schedule, clock-in/out, break, overtime, time-off, attendance correction submission/review (including missed clock-out), actual service duration and transfer acceptance.
 6. Complete manager branch operations, incident escalation, incident resolution, cash reconciliation and staff exceptions.
 7. Complete admin branch oversight, user/role controls, transfer approval, incident assignment, escalated overtime and reporting.
 8. Test concurrent actions from two browser sessions for booking, queue transitions, cash posting, refunds, overtime review and incident updates.
@@ -59,7 +59,8 @@ The repository and CI cannot prove actual browser usability or physical salon op
 
 ## Known remaining limitations
 
-- A staff-submitted missed-punch correction request workflow is not implemented; staff currently notify managers, who can make audited corrections.
+- Staff can submit attendance correction requests against an existing time entry; managers can approve or decline requests within their assigned branches. Approval updates the time entry and writes the audit record in the same database transaction; the staff member and relevant managers receive notifications. A pending request blocks duplicate requests for the same shift.
+- The current attendance schema requires `clock_in_at` and cannot represent a shift with no clock-in. The request workflow therefore supports missed clock-outs and incorrect recorded punch times, but not a completely absent clock-in record. Supporting that case requires a separately reviewed attendance data-model change.
 - Manager request submission and triage use transactional RPCs for state, audit and notification writes; migrations are applied and RPC privileges were verified.
 - Manager request submission now requires a client UUID idempotency key. The key is retained after a network failure and reused for retry; reusing the same key with different request details is rejected. A unique database constraint serializes simultaneous retries, and the stored request response is replayed without duplicate audit entries or notifications.
 - The `manager_request_idempotency` table has RLS enabled, no direct `anon`/`authenticated` access, and service-role-only access. Its RPC is also service-role-only.
