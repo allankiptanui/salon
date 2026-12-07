@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   // 0008 adds tenant-composite foreign keys alongside the original single-column
   // foreign keys. Name the intended FK explicitly to avoid PostgREST ambiguity.
   const { data: links, error: linksError } = await db.from('staff_services')
-    .select('service_id,staff_id,staff_profiles!staff_services_staff_tenant_fk!inner(active,photo_path,profiles(full_name))')
+    .select('service_id,staff_id,staff_profiles!staff_services_staff_tenant_fk!inner(active,photo_path,profiles!staff_profiles_user_id_fkey(full_name))')
     .eq('salon_id', session.salonId)
     .in('staff_id', activeStaffUserIds)
     .eq('staff_profiles.salon_id', session.salonId)
