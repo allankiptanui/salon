@@ -1,6 +1,7 @@
 'use client';
 
 import { kes } from '@/lib/salon/format';
+import { customerDepositMethodLabel } from '@/lib/salon/payment-availability';
 
 export function CustomerDeposit({
   price,
@@ -31,15 +32,6 @@ export function CustomerDeposit({
     return <p role="status" className="mt-3 rounded-xl bg-champagne px-3 py-2 text-sm text-muted">This appointment payment was refunded. Please contact the salon if you need assistance.</p>;
   }
 
-  if (paymentStatus === 'partial') {
-    return (
-      <div role="status" className="mt-3 rounded-xl border border-line bg-card p-4 text-sm">
-        <p className="font-medium">Partial deposit recorded</p>
-        <p className="mt-1 text-muted">Your booking is still awaiting the required deposit. Please speak to reception to confirm the amount remaining. The appointment is not confirmed until the deposit requirement is met.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="mt-3 rounded-2xl border border-line bg-card p-4 text-left">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -56,7 +48,7 @@ export function CustomerDeposit({
       </dl>
       <div className="mt-3 rounded-xl bg-champagne/60 p-3 text-sm">
         <p className="font-medium">How to pay</p>
-        <p className="mt-1 text-muted">Visit or contact salon reception to pay the deposit in cash and request a receipt. Partial payments are recorded, but the booking remains awaiting deposit until the required amount is received.</p>
+        <p className="mt-1 text-muted">Pay through {customerDepositMethodLabel().toLowerCase()} and request a receipt. Partial payments remain recorded, but the booking stays awaiting deposit until the required amount is received.</p>
       </div>
       <p className="mt-3 text-xs text-muted">Your appointment is not confirmed until reception records the required deposit. If this booking has a temporary slot hold, complete the payment arrangement before that hold expires.</p>
     </div>
