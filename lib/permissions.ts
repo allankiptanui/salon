@@ -34,6 +34,12 @@ export function isRole(v: unknown): v is Role {
 export function can(role: unknown, perm: Permission): boolean {
   return isRole(role) && PERMISSIONS[role].has(perm);
 }
+
+/** A shared read-all permission never grants salon-wide access by itself. */
+export function appointmentReadBranchScope(role: unknown, branchIds: string[]): string[] | null {
+  return can(role, 'appointment:read_all') ? branchIds : null;
+}
+
 export function homeFor(role: Role): string {
   return `/app/${role}`;
 }
