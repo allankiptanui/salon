@@ -5,6 +5,19 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StaffQueue } from '@/components/staff-queue';
 import { nairobiToday } from '@/lib/salon/dates';
 
+type QueueEntryRow = {
+  id: string; branch_id: string; queue_date: string; queue_number: number; customer_name: string;
+  recipient_name: string; phone_e164: string; service_id: string; recipient_age: number;
+  price_snapshot: number; currency: string; status: string; checked_in_at: string;
+  salon_branches: { name: string } | null; salon_services: { name: string } | null;
+};
+type StaffProfileRow = { user_id: string; branch_id: string; profiles: { full_name: string | null } | null };
+type StaffServiceRow = { staff_id: string; service_id: string };
+type QueueOfferRow = { queue_entry_id: string; staff_id: string; starts_at: string; ends_at: string; expires_at: string };
+type OfferStaffRow = { id: string; full_name: string | null };
+type QueuePositionRow = { queue_entry_id: string; queue_position: number | string };
+type BranchRow = { id: string; name: string };
+
 export const dynamic = 'force-dynamic';
 
 export default async function QueuePage({ searchParams }: { searchParams: Promise<{ branch?: string; page?: string }> }) {
@@ -36,12 +49,13 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message,membershipError?.message);
     return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
   }
-  const activeStaffIds=new Set((memberships??[]).map((row:any)=>row.user_id));
-  const activeStaffRows=(staffRows??[]).filter((row:any)=>activeStaffIds.has(row.user_id));
-  const staffIds=activeStaffRows.map((row:any)=>row.user_id);
-  const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
+  const activeStaffIds=new Set((memberships??[]).map((row)=>row.user_id));
+  const activeStaffRows=((staffRows??[]) as StaffProfileRow[]).filter((row)=>activeStaffIds.has(row.user_id));
+  const staffIds=activeStaffRows.map((row)=>row.user_id);
+  const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as StaffServiceRow[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
-  const stylists=activeStaffRows.map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
+  const typedServiceLinks=(serviceLinks??[]) as StaffServiceRow[];
+  const stylists=activeStaffRows.map((row)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:typedServiceLinks.filter((link)=>link.staff_id===row.user_id).map((link)=>link.service_id)}));
   const totalPages=Math.max(1,Math.ceil((count??0)/pageSize));
   if(pageNumber>totalPages){
     const params=new URLSearchParams();
@@ -49,32 +63,34 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     params.set('page',String(totalPages));
     redirect(`/app/${s.role}/queue?${params.toString()}`);
   }
-  const queueEntryIds=(data??[]).map((entry:any)=>entry.id);
+  const queueRows=(data??[]) as QueueEntryRow[];
+  const queueEntryIds=queueRows.map((entry)=>entry.id);
   const {data:activeOffers,error:offerError}=queueEntryIds.length
     ? await db.from('appointment_slot_holds')
         .select('queue_entry_id,staff_id,starts_at,ends_at,expires_at')
         .eq('salon_id',s.salonId).eq('status','held').gt('expires_at',new Date().toISOString())
         .in('queue_entry_id',queueEntryIds)
-    : {data:[] as any[],error:null};
+    : {data:[] as QueueOfferRow[],error:null};
   if(offerError)console.error('[queue-page] active offer lookup failed:',offerError.message);
-  const offerStaffIds=[...new Set((activeOffers??[]).map((offer:any)=>offer.staff_id))];
+  const typedOffers=(activeOffers??[]) as QueueOfferRow[];
+  const offerStaffIds=[...new Set(typedOffers.map((offer)=>offer.staff_id))];
   const {data:offerStaff,error:offerStaffError}=offerStaffIds.length
     ? await db.from('profiles').select('id,full_name').in('id',offerStaffIds)
-    : {data:[] as any[],error:null};
+    : {data:[] as OfferStaffRow[],error:null};
   if(offerStaffError)console.error('[queue-page] offer stylist lookup failed:',offerStaffError.message);
-  const offerByEntry=new Map((activeOffers??[]).map((offer:any)=>[offer.queue_entry_id,{
-    staffName:(offerStaff??[]).find((person:any)=>person.id===offer.staff_id)?.full_name??'Assigned stylist',
+  const offerByEntry=new Map(typedOffers.map((offer)=>[offer.queue_entry_id,{
+    staffName:((offerStaff??[]) as OfferStaffRow[]).find((person)=>person.id===offer.staff_id)?.full_name??'Assigned stylist',
     startsAt:offer.starts_at,endsAt:offer.ends_at,expiresAt:offer.expires_at
   }]));
-  const waitingRows=(data??[]).filter((entry:any)=>entry.status==='waiting');
+  const waitingRows=queueRows.filter((entry)=>entry.status==='waiting');
   let positionByEntry=new Map<string,number|null>();
   if(waitingRows.length){
     const {data:positionRows,error:positionError}=await db.rpc('get_walkin_queue_positions',{
-      p_salon:s.salonId,p_queue_entry_ids:waitingRows.map((entry:any)=>entry.id)
+      p_salon:s.salonId,p_queue_entry_ids:waitingRows.map((entry)=>entry.id)
     });
     if(positionError){
       console.error('[queue-page] optimized queue position lookup failed:',positionError.message);
-      const fallback=await Promise.all(waitingRows.map(async(entry:any)=>{
+      const fallback=await Promise.all(waitingRows.map(async(entry)=>{
         const result=await db.from('walk_in_queue_entries').select('id',{count:'exact',head:true})
           .eq('salon_id',s.salonId).eq('branch_id',entry.branch_id).eq('queue_date',entry.queue_date)
           .eq('status','waiting').lte('queue_number',entry.queue_number);
@@ -83,10 +99,10 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       }));
       positionByEntry=new Map(fallback);
     }else{
-      positionByEntry=new Map((positionRows??[]).map((row:any)=>[row.queue_entry_id,Number(row.queue_position)]));
+      positionByEntry=new Map(((positionRows??[]) as QueuePositionRow[]).map((row)=>[row.queue_entry_id,Number(row.queue_position)]));
     }
   }
-  const entries = (data ?? []).map((entry: any, index: number) => {
+  const entries = queueRows.map((entry) => {
     const position = entry.status==='waiting' ? positionByEntry.get(entry.id) ?? null : null;
     return ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
@@ -101,7 +117,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     <PageHeader title="Walk-in queue" description="Live QR arrivals for your authorized branches. The queue refreshes automatically every 15 seconds."/>
     {(branches ?? []).length > 1 && <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
       <label className="text-sm">Branch<select className="field mt-1" name="branch" defaultValue={branchId ?? ''}>
-        <option value="">All authorized branches</option>{(branches ?? []).map((branch: any)=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        <option value="">All authorized branches</option>{((branches ?? []) as BranchRow[]).map((branch)=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
       </select></label>
       <button className="btn-ghost">Apply</button>
     </form>}
