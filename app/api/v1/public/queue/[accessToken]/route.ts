@@ -24,12 +24,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ accessToken: s
   if (!entry || new Date(entry.access_expires_at).getTime() <= Date.now()) {
     return fail(404, 'queue_not_found', 'This queue link is invalid or has expired. Please ask reception for help.');
   }
-  const { count, error: countError } = await db.from('walk_in_queue_entries')
-    .select('id', { count: 'exact', head: true })
-    .eq('branch_id', entry.branch_id).eq('queue_date', entry.queue_date)
-    .in('status', ['waiting', 'called']).lte('checked_in_at', entry.checked_in_at);
-  if (countError) return dbFail(countError);
-  const position = ['waiting', 'called'].includes(entry.status) ? Math.max(1, count ?? 1) : 0;
+  let position = 0;
+  if (entry.status === 'waiting') {
+    const { count, error: countError } = await db.from('walk_in_queue_entries')
+      .select('id', { count: 'exact', head: true })
+      .eq('branch_id', entry.branch_id).eq('queue_date', entry.queue_date)
+      .eq('status', 'waiting').lt('queue_number', entry.queue_number);
+    if (countError) return dbFail(countError);
+    position = (count ?? 0) + 1;
+  }
   return ok({
     queueNumber: `W-${String(entry.queue_number).padStart(3, '0')}`,
     status: entry.status,
