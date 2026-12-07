@@ -71,6 +71,7 @@ alter table public.appointments
   add column if not exists recipient_name text,
   add column if not exists recipient_age integer,
   add column if not exists age_category_id uuid,
+  add column if not exists age_category_label_snapshot text,
   add column if not exists price_variant_id uuid,
   add column if not exists price_source text;
 alter table public.appointments add constraint appointments_age_category_fk
@@ -395,12 +396,12 @@ begin
 
   insert into public.walk_in_queue_entries(
     salon_id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,notification_channel,transactional_contact_consent,
-    service_id,age_category_id,recipient_age,price_snapshot,price_variant_id,price_source,access_token_hash,idempotency_key,request_fingerprint
+    service_id,age_category_id,age_category_label_snapshot,recipient_age,price_snapshot,price_variant_id,price_source,access_token_hash,idempotency_key,request_fingerprint
   ) values(
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
     v_number,trim(p_customer_name),trim(p_recipient_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),coalesce(p_notification_channel,'none'),coalesce(p_transactional_contact_consent,false),
-    p_service_id,v_category.id,p_recipient_age,v_price,v_price_variant,v_price_source,
+    p_service_id,v_category.id,v_category.label,p_recipient_age,v_price,v_price_variant,v_price_source,
     p_access_token_hash,p_idempotency_key,p_request_fingerprint
   ) returning id into v_entry;
 
@@ -654,13 +655,13 @@ begin
     insert into public.appointments(
       customer_id,staff_id,service_id,starts_at,ends_at,price,gross_price,discount_amount,
       notes,idempotency_key,salon_id,branch_id,payment_hold_expires_at,
-      service_duration_min_snapshot,recipient_name,recipient_age,age_category_id,price_variant_id,price_source
+      service_duration_min_snapshot,recipient_name,recipient_age,age_category_id,age_category_label_snapshot,price_variant_id,price_source
     ) values(
       p_customer,p_staff,v_entry.service_id,p_start,v_hold.ends_at,
       v_entry.price_snapshot,v_entry.price_snapshot,0,'Walk-in QR booking',
       'walkin:'||v_entry.id::text,p_salon,v_entry.branch_id,v_expiry,
       v_service.duration_min,v_entry.recipient_name,v_entry.recipient_age,
-      v_entry.age_category_id,v_entry.price_variant_id,v_entry.price_source
+      v_entry.age_category_id,v_entry.age_category_label_snapshot,v_entry.price_variant_id,v_entry.price_source
     )
     on conflict(customer_id,idempotency_key) where idempotency_key is not null
     do nothing
@@ -854,7 +855,7 @@ begin
   );
   update public.appointments set
     price=v_price,gross_price=v_price,recipient_name=trim(p_recipient_name),
-    recipient_age=p_recipient_age,age_category_id=v_category.id,
+    recipient_age=p_recipient_age,age_category_id=v_category.id,age_category_label_snapshot=v_category.label,
     price_variant_id=v_variant_id,price_source=v_source,updated_at=now()
   where id=v_appointment and salon_id=p_salon and customer_id=p_customer
     and status='pending' and payment_status='unpaid' and discount_amount=0;
