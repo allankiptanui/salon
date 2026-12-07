@@ -71,13 +71,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
               </div>
               {tab === 'past' && a.status === 'completed' && <><CustomerCashTipForm appointmentId={a.id} /><ReviewForm appointmentId={a.id} /></>}
               {tab === 'upcoming' && (
-                <CustomerDeposit
-                  appointmentId={a.id}
-                  price={a.price}
-                  paymentStatus={a.payment_status}
-                  depositPercent={depositPercent}
-                  phone={a.profiles?.phone ?? ''}
-                />
+                <CustomerDeposit price={a.price} paymentStatus={a.payment_status} depositPercent={depositPercent} />
               )}
               {tab === 'upcoming' && a.status !== 'in_service' && <CustomerReschedule appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} />
