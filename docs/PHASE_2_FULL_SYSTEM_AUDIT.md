@@ -277,3 +277,11 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 - CI run 1536 on application commit c1c2917b132b6d35f0a155f55f7b9b923348205a passed dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build.
 - The npm audit report still lists five moderate advisories in the ESLint/file-entry-cache/flat-cache/glob/rimraf development dependency chain. The workflow's high-severity gate passed; the advisories remain tracked.
 - An earlier run caught a syntax error in the custom report payout query. The query scope was corrected, and the later CI run passed.
+
+
+### Notification trigger RPC hardening — 2026-12-07
+- The security advisor identified `enqueue_notification_delivery_jobs()` as a SECURITY DEFINER trigger function that was also directly executable by browser roles.
+- Applied `20261207131500_revoke_notification_trigger_rpc` to revoke direct execution from PUBLIC, anon and authenticated while preserving the installed trigger.
+- Verified no public SECURITY DEFINER function is executable by anon/authenticated after the change.
+- A rollback-only notification insert successfully invoked the trigger after revocation; follow-up counts confirmed no test notification or delivery job persisted.
+- The security advisor no longer reports anon/authenticated SECURITY DEFINER RPC exposure. Other advisor findings (RLS-enabled/no-policy informational findings, `btree_gist` in public, leaked-password protection disabled and performance warnings) remain open for deliberate review.
