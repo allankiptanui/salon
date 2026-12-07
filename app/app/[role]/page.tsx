@@ -146,14 +146,19 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
     const timeOffQuery = db.from('staff_time_off_requests').select('id',{count:'exact',head:true})
       .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
+    const incidentQuery = db.from('manager_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).eq('request_type','incident_escalation')
+      .in('status',['submitted','under_review','awaiting_information','in_progress'])
+      .in('origin_branch_id',branchScope);
     const [
       {count:requestCount,error:requestCountError},
       {count:approvalCount,error:approvalCountError},
       {count:overtimeCount,error:overtimeCountError},
-      {count:timeOffCount,error:timeOffCountError}
-    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery]);
-    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError) {
-      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message);
+      {count:timeOffCount,error:timeOffCountError},
+      {count:incidentCount,error:incidentCountError}
+    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery,incidentQuery]);
+    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError||incidentCountError) {
+      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message,incidentCountError?.message);
     }
     const m = raw as Metrics;
     const d = derive(m);
@@ -209,6 +214,11 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
               <p className="text-2xl font-semibold">{branchOperations.reduce((total: number, branch: any) => total + branch.total, 0)}</p>
               <p className="text-sm font-medium">Today's appointments</p>
               <p className="text-xs text-muted">Across the selected branch scope</p>
+            </Link>
+            <Link href={`/app/${s.role}/requests`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{incidentCount ?? 0}</p>
+              <p className="text-sm font-medium">Open incident escalations</p>
+              <p className="text-xs text-muted">Submitted, under review or in progress</p>
             </Link>
           </div>
         </section>
