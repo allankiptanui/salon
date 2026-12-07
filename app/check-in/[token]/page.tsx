@@ -38,8 +38,8 @@ export default async function PublicCheckInPage({ params }: { params: Promise<{ 
         <p className="text-sm text-muted">Sign in to manage your bookings, or browse the salon's appointment options.</p>
         <div className="flex flex-wrap gap-2">
           <Link className="btn" href="/login?next=%2Fapp%2Fcustomer%2Fbook">Book an appointment</Link>
-          <Link className="btn-ghost" href="/login">Sign in</Link>
-          <Link className="btn-ghost" href="/signup">Create account</Link>
+          <Link className="btn-ghost" href="/login?next=%2Fapp%2Fcustomer%2Fbook">Sign in</Link>
+          <Link className="btn-ghost" href="/signup?next=%2Fapp%2Fcustomer%2Fbook">Create account</Link>
         </div>
       </div>
     </main>
