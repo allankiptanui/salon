@@ -20,10 +20,19 @@ function sectionFor(role: string, path: string) {
     if (path === '/performance') return 'Performance';
     return 'Account';
   }
-  if (['/calendar','/bookings','/walk-ins','/queue','/discounts','/cash','/waitlist','/followups','/requests','/approvals'].includes(path)) return 'Operations';
-  if (['/services','/team','/gallery','/customers','/workforce','/commissions','/reviews','/rewards'].includes(path)) return 'People & services';
+  if (role === 'receptionist') {
+    if (['/calendar','/bookings','/walk-ins','/queue'].includes(path)) return 'Operations';
+    if (path === '/customers') return 'Customers';
+    if (path === '/cash') return 'Cash desk';
+    return 'Account';
+  }
+  if (['/calendar','/bookings','/walk-ins','/queue','/waitlist','/followups'].includes(path)) return 'Operations';
+  if (['/customers','/reviews','/rewards','/gallery','/customer-feed'].includes(path)) return 'Customers';
+  if (path === '/cash') return 'Cash desk';
+  if (['/team','/workforce'].includes(path)) return 'Workforce';
+  if (['/discounts','/commissions'].includes(path)) return 'Finance';
   if (['/reports','/performance'].includes(path)) return 'Insights';
-  if (['/settings','/users','/branches','/audit','/customer-feed','/policies'].includes(path)) return 'Administration';
+  if (['/services','/age-pricing','/users','/branches','/settings','/audit','/policies','/requests','/approvals'].includes(path)) return 'Administration';
   return 'Account';
 }
 
@@ -33,7 +42,7 @@ function Links({ role, items, unread, collapsed, onNavigate }: { role: string; i
     ? ['Overview', 'Appointments', 'Your salon', 'Account']
     : role === 'staff'
       ? ['Overview', 'My work', 'Performance', 'Account']
-      : ['Overview', 'Operations', 'People & services', 'Insights', 'Administration', 'Account'];
+      : ['Overview', 'Operations', 'Customers', 'Cash desk', 'Workforce', 'Finance', 'Insights', 'Administration', 'Account'];
   const orderedItems = [...items].sort((a, b) => sectionOrder.indexOf(sectionFor(role, a.path)) - sectionOrder.indexOf(sectionFor(role, b.path)));
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
