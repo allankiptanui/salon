@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 import { type Role, homeFor } from '@/lib/permissions';
 
-export type SalonAuthority = 'owner' | 'admin' | 'manager' | 'staff' | 'customer';
+export type SalonAuthority = 'owner' | 'admin' | 'manager' | 'receptionist' | 'staff' | 'customer';
 export type Session = {
   userId: string;
   email: string | null;
