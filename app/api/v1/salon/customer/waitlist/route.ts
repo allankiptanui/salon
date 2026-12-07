@@ -33,3 +33,18 @@ export async function POST(req:Request){
  if(managers?.length){const {error:nError}=await db.from('notifications').insert(managers.map((x:any)=>({user_id:x.user_id,salon_id:g.s.salonId,title:'New customer waitlist request',body:'A customer joined the waitlist for a service at your branch.'})));if(nError)console.error('[waitlist] manager notification failed:',nError.message);}
  return ok({id:item.id,status:'waiting'});
 }
+
+export async function DELETE(req:Request){
+ const g=await authed();if('res' in g)return g.res;
+ if(g.s.role!=='customer')return fail(403,'forbidden','Only customers can cancel their waitlist requests.');
+ const b=z.object({id:z.string().uuid()}).safeParse(await req.json().catch(()=>null));
+ if(!b.success)return fail(400,'invalid','Invalid waitlist request.');
+ const db=admin();
+ const {data:item,error}=await db.from('customer_waitlist').select('id,branch_id,status').eq('id',b.data.id).eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId).maybeSingle();
+ if(error)return dbFail(error);if(!item)return fail(404,'not_found','Waitlist request not found.');
+ if(!['waiting','offered'].includes(item.status))return fail(409,'invalid_transition','This waitlist request can no longer be cancelled.');
+ const {error:updateError}=await db.from('customer_waitlist').update({status:'cancelled',updated_at:new Date().toISOString()}).eq('id',item.id).eq('salon_id',g.s.salonId);
+ if(updateError)return dbFail(updateError);
+ await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'waitlist.customer_cancelled',entity:'customer_waitlist',entity_id:item.id,meta:{branch_id:item.branch_id}});
+ return ok({id:item.id,status:'cancelled'});
+}
