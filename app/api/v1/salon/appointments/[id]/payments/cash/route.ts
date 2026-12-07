@@ -26,7 +26,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const db = admin();
   const { data: appointment, error: appointmentError } = await db.from('appointments')
-    .select('id,branch_id').eq('id', id).eq('salon_id', session.salonId).maybeSingle();
+    .select('id,branch_id,status,payment_status,payment_hold_expires_at').eq('id', id).eq('salon_id', session.salonId).maybeSingle();
   if (appointmentError) {
     console.error('[cash-payment] appointment lookup failed:', appointmentError.message);
     return fail(500, 'payment_failed', 'Could not verify the appointment.');
@@ -40,6 +40,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (expiryError) {
     console.error('[cash-payment] booking hold validation failed:', expiryError.message);
     return fail(500, 'payment_failed', 'Could not validate the booking hold.');
+  }
+  if (appointment.status === 'pending' && appointment.payment_status === 'unpaid' &&
+      appointment.payment_hold_expires_at && new Date(appointment.payment_hold_expires_at).getTime() <= Date.now()) {
+    return fail(409, 'appointment_hold_expired', 'The temporary booking hold expired. The slot has been released; arrange a refund or create a new booking before taking more cash.');
   }
   const { data: drawer, error: drawerError } = await db.from('cash_drawer_sessions')
     .select('id').eq('salon_id', session.salonId).eq('branch_id', appointment.branch_id).is('closed_at', null).maybeSingle();
