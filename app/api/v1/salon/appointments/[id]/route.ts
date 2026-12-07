@@ -24,14 +24,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const { error } = await db.rpc('set_appointment_status_for_salon', { p_actor: s.userId, p_salon: s.salonId, p_id: id, p_status: body.data.status });
   if (error) return dbFail(error);
   if (body.data.status === 'confirmed' || body.data.status === 'cancelled') {
-    const { data: calendarAppointment } = await db.from('appointments').select('customer_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
-    if (calendarAppointment?.customer_id) {
-      try {
-        await syncAppointmentToGoogle(s.salonId,calendarAppointment.customer_id,id,body.data.status==='cancelled'?'delete':'upsert');
-      } catch (calendarError) {
-        console.error('[google-calendar] appointment status sync failed:',calendarError);
-        await db.from('notifications').insert({user_id:calendarAppointment.customer_id,salon_id:s.salonId,title:'Calendar sync needs attention',body:'Your salon appointment changed, but Google Calendar could not be updated. Reconnect Calendar settings or sync the appointment again.'});
-      }
+    const { data: calendarAppointment } = await db.from('appointments').select('customer_id,staff_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
+    for (const calendarUser of new Set([calendarAppointment?.customer_id,calendarAppointment?.staff_id].filter(Boolean) as string[])) {
+      try { await syncAppointmentToGoogle(s.salonId,calendarUser,id,body.data.status==='cancelled'?'delete':'upsert'); }
+      catch (calendarError) { console.error('[google-calendar] appointment status sync failed:',calendarError); await db.from('notifications').insert({user_id:calendarUser,salon_id:s.salonId,title:'Calendar sync needs attention',body:'An appointment changed, but Google Calendar could not be updated. Reconnect Calendar settings or sync the appointment again.'}); }
     }
   }
   if (body.data.status === 'cancelled') {
