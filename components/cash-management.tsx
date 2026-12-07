@@ -6,7 +6,7 @@ import { kes } from '@/lib/salon/format';
 
 type Branch = { id: string; name: string };
 type Entry = { id: string; entry_type: string; direction: string; amount: number; category: string | null; note: string | null; reference: string | null; created_at: string };
-type Refund = { id: string; payment_id: string; amount: number; reason: string; branch_id: string; created_at: string; salon_branches?: { name?: string } };
+type Refund = { id: string; payment_id: string; amount: number; reason: string; branch_id: string; created_at: string; salon_branches?: { name?: string }[] };
 type Reconciliation = { id: string; business_date: string; opening_float: number; collections: number; expenses: number; refunds: number; expected_closing: number; counted_closing: number; variance: number };
 
 export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, businessDate }: {
@@ -147,7 +147,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <h2 className="font-semibold">Refund approvals</h2>
         {!pendingRefunds.length ? <p className="mt-2 text-sm text-muted">No cash refunds are awaiting admin approval.</p> : <ul className="mt-3 space-y-3">
           {pendingRefunds.map((r)=><li key={r.id} className="rounded-xl border border-line p-3">
-            <div className="flex flex-wrap justify-between gap-2"><strong>{kes(r.amount)}</strong><span className="text-xs text-muted">{r.salon_branches?.name ?? 'Branch'}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><strong>{kes(r.amount)}</strong><span className="text-xs text-muted">{r.salon_branches?.[0]?.name ?? 'Branch'}</span></div>
             <p className="mt-1 text-sm">{r.reason}</p><p className="mt-1 text-xs text-muted">Payment {r.payment_id.slice(0,8).toUpperCase()} · {new Date(r.created_at).toLocaleString('en-KE')}</p>
             <div className="mt-3 flex gap-2"><button type="button" className="btn" disabled={busy || !drawer} onClick={()=>decideRefund(r.id,true)}>Confirm cash returned & approve</button><button type="button" className="btn-ghost text-danger" disabled={busy} onClick={()=>decideRefund(r.id,false)}>Reject</button></div>
             {!drawer && <p className="mt-2 text-xs text-muted">Open the branch drawer to pay an approved refund.</p>}
