@@ -160,7 +160,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader title="Reports" description={branchId ? 'All report KPIs and payment activity are filtered to the selected branch.' : 'Report KPIs and payment activity cover your authorised branches.'} />
-      <ReportExportActions title={branchId ? 'Branch management report' : 'Salon management report'}
+      <ReportExportActions title={(branchId ? 'Branch management report' : 'Salon management report')+' · '+start+' to '+today}
         metrics={[
           {label:'Completed service value',value:m?kes(m.month.revenue):'Unavailable'},
           {label:'Completed appointments',value:m?String(m.month.completed):'Unavailable'},
