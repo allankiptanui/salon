@@ -86,7 +86,7 @@ begin
   join public.profiles p on p.id=m.user_id
   where m.salon_id=p_salon and m.user_id=p_actor and m.active
     and p.suspended_at is null and p.deleted_at is null;
-  if v_role not in ('manager','admin','owner') then raise exception 'forbidden'; end if;
+  if v_role is null or v_role not in ('manager','admin','owner') then raise exception 'forbidden'; end if;
 
   select * into a from public.appointments where id=p_appointment and salon_id=p_salon for update;
   if not found then raise exception 'not_found'; end if;
