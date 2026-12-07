@@ -95,7 +95,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
       {branches.length > 1 && <form method="get" className="card flex flex-wrap items-end gap-2">
         <label className="text-sm">Branch<select name="branch" value={branchFilter} onChange={(e)=>setBranchFilter(e.target.value)} className="field mt-1">
           {branches.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}
-        </select></label><button className="btn-ghost" type="button" onClick={()=>{window.location.href=`/app/admin/cash?branch=${branchFilter}`;}}>View branch</button>
+        </select></label><button className="btn-ghost" type="button" onClick={()=>{window.location.href=`/app/${role}/cash?branch=${branchFilter}`;}}>View branch</button>
       </form>}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
