@@ -6,7 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('open'), branchId: z.string().uuid(), openingFloat: z.number().int().min(0).max(1_000_000) }),
-  z.object({ action: z.literal('expense'), sessionId: z.string().uuid(), amount: z.number().int().min(1).max(1_000_000), category: z.string().trim().min(2).max(80), note: z.string().trim().min(3).max(500) }),
+  z.object({ action: z.literal('expense'), sessionId: z.string().uuid(), amount: z.number().int().min(1).max(1_000_000), category: z.string().trim().min(2).max(80), note: z.string().trim().min(3).max(500), idempotencyKey: z.string().min(8).max(100) }),
   z.object({ action: z.literal('close'), sessionId: z.string().uuid(), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('reconcile'), branchId: z.string().uuid(), date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional(), cashReturned: z.boolean().optional().default(false) }),
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     if (!drawer || !session.branchIds.includes(drawer.branch_id)) return fail(403, 'branch_forbidden', 'You cannot record expenses for this drawer.');
     const { data, error } = await db.rpc('add_cash_expense_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_session: body.sessionId,
-      p_amount: body.amount, p_category: body.category, p_note: body.note
+      p_amount: body.amount, p_category: body.category, p_note: body.note, p_idempotency_key: body.idempotencyKey
     });
     if (error) return cashError(error.message);
     return ok({ entryId: data }, 201);
@@ -117,6 +117,7 @@ function cashError(message: string) {
   if (message.includes('drawer_already_open')) return fail(409, 'drawer_already_open', 'A cash drawer is already open for this branch.');
   if (message.includes('drawer_required')) return fail(409, 'drawer_required', 'An open cash drawer is required for this operation.');
   if (message.includes('insufficient_drawer_cash')) return fail(409, 'insufficient_drawer_cash', 'The drawer does not contain enough cash for this expense or refund. Reconcile the till or wait for more collections.');
+  if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This request key was already used for a different cash operation.');
   if (message.includes('drawer_not_open')) return fail(409, 'drawer_not_open', 'This cash drawer is already closed.');
   if (message.includes('open_drawers_remain')) return fail(409, 'open_drawers_remain', 'Close all branch cash drawers before daily reconciliation.');
   if (message.includes('day_already_reconciled')) return fail(409, 'day_already_reconciled', 'This branch day has already been reconciled.');
