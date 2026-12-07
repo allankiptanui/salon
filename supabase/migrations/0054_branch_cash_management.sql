@@ -490,7 +490,7 @@ grant execute on function public.set_salon_member_role(uuid,uuid,uuid,text) to s
 create or replace function public.expire_unpaid_appointment_holds(
  p_actor uuid,p_salon uuid,p_branch uuid
 ) returns integer language plpgsql security definer set search_path=public as $fn$
-declare v_count integer:=0; v_expired record; v_hold_minutes integer; v_deposit_percent integer; v_role text;
+declare v_count integer:=0; v_expired record; v_hold_minutes integer; v_deposit_percent integer; v_role text; v_partial_cash integer;
 begin
   if not exists(select 1 from public.profiles where id=p_actor and suspended_at is null and deleted_at is null) then
     raise exception 'forbidden';
@@ -521,13 +521,27 @@ begin
       and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now()
       and not exists(select 1 from public.salon_payments p where p.salon_id=a.salon_id
         and p.appointment_id=a.id and p.status in ('initiating','pending'))
-    returning a.id,a.customer_id
+    returning a.id,a.customer_id,a.branch_id
   loop
     v_count:=v_count+1;
+    select coalesce(sum(amount),0)::integer into v_partial_cash from public.salon_payments
+      where salon_id=p_salon and appointment_id=v_expired.id and provider='cash' and status='succeeded';
     insert into public.notifications(user_id,salon_id,title,body)
     values(v_expired.customer_id,p_salon,'Booking hold expired',
-      'Your booking was released because the '||v_deposit_percent::text
-      ||'% deposit was not received within '||v_hold_minutes::text||' minutes.');
+      case when v_partial_cash>0 then 'Your booking was released because the required '||v_deposit_percent::text
+        ||'% deposit was not completed within '||v_hold_minutes::text||' minutes. Your partial cash payment of KES '
+        ||v_partial_cash::text||' remains recorded. Contact the branch to arrange a refund or rebooking.'
+      else 'Your booking was released because the '||v_deposit_percent::text
+        ||'% deposit was not received within '||v_hold_minutes::text||' minutes.' end);
+    if v_partial_cash>0 then
+      insert into public.notifications(user_id,salon_id,title,body)
+      select m.user_id,p_salon,'Expired booking has partial cash','Booking '||v_expired.id::text||' expired with KES '
+        ||v_partial_cash::text||' in partial cash deposits. Review the payment history and arrange the appropriate refund or rebooking.'
+      from public.salon_memberships m
+      where m.salon_id=p_salon and m.active and (m.role in ('owner','admin') or
+        (m.role='manager' and exists(select 1 from public.salon_branch_assignments ba
+          where ba.salon_id=p_salon and ba.user_id=m.user_id and ba.branch_id=v_expired.branch_id and ba.active)));
+    end if;
     insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id)
     values(p_actor,p_salon,'appointment.payment_hold_expired','appointment',v_expired.id::text);
   end loop;
