@@ -59,6 +59,7 @@ export async function POST(req: Request) {
     if(error){
       const m=error.message??'';
       if(m.includes('not_found'))return fail(404,'not_found','Commission record not found.');
+      if(m.includes('payout_idempotency_conflict'))return fail(409,'idempotency_key_conflict','This payout key was already used for a different ledger item.');
       if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Commission must be approved before payout.');
       if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
       if(m.includes('cash_drawer_not_open'))return fail(409,'cash_drawer_not_open','Open the branch cash drawer before recording a cash payout, or choose bank/other.');
