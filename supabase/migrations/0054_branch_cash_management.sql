@@ -1252,6 +1252,42 @@ $fn$;
 revoke all on function public.manager_waive_appointment_deposit_for_salon(uuid,uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.manager_waive_appointment_deposit_for_salon(uuid,uuid,uuid,text,text) to service_role;
 
+
+create or replace function public.get_slots_for_salon(
+ p_salon uuid,p_branch uuid,p_service uuid,p_staff uuid,p_date date
+) returns table(slot timestamptz)
+language sql stable security definer set search_path=public as $fn$
+  with svc as (
+    select duration_min from public.salon_services
+    where id=p_service and salon_id=p_salon and active and deleted_at is null
+      and (branch_id is null or branch_id=p_branch)
+  ), hrs as (
+    select (p_date+h.start_time) at time zone 'Africa/Nairobi' as s,
+           (p_date+h.end_time) at time zone 'Africa/Nairobi' as e
+    from public.staff_hours h
+    join public.staff_profiles sp on sp.user_id=h.staff_id and sp.salon_id=h.salon_id and sp.active
+    join public.staff_services ss on ss.salon_id=h.salon_id and ss.staff_id=h.staff_id and ss.service_id=p_service
+    where h.salon_id=p_salon and h.branch_id=p_branch and h.staff_id=p_staff
+      and h.weekday=extract(dow from p_date)::integer and sp.branch_id=p_branch
+  ), grid as (
+    select g as slot,g+make_interval(mins=>(select duration_min from svc)) as slot_end,hrs.e
+    from hrs,generate_series(hrs.s,hrs.e,interval '30 minutes') g
+    where exists(select 1 from svc)
+  )
+  select grid.slot from grid
+  where grid.slot_end<=grid.e
+    and grid.slot>now()+make_interval(mins=>public.setting_int_for_salon(p_salon,'lead_minutes',60))
+    and not exists (
+      select 1 from public.appointments a
+      where a.salon_id=p_salon and a.branch_id=p_branch and a.staff_id=p_staff
+        and a.status in ('pending','confirmed','arrived','waiting','in_service')
+        and tstzrange(a.starts_at,a.ends_at,'[)')&&tstzrange(grid.slot,grid.slot_end,'[)')
+    )
+  order by grid.slot;
+$fn$;
+revoke all on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) from public,anon,authenticated;
+grant execute on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) to service_role;
+
 create sequence if not exists public.cash_receipt_seq;
 revoke all on sequence public.cash_receipt_seq from public,anon,authenticated;
 grant usage,select on sequence public.cash_receipt_seq to service_role;
