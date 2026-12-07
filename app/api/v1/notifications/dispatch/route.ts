@@ -19,7 +19,8 @@ async function sendEmail(to:string,title:string,body:string,jobId:string){
 async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,body:string){
   const sid=process.env.TWILIO_ACCOUNT_SID,token=process.env.TWILIO_AUTH_TOKEN;
   const from=channel==='sms'?process.env.TWILIO_SMS_FROM:process.env.TWILIO_WHATSAPP_FROM;
-  if(!sid||!token||!from)return {configured:false as const};
+  const whatsappTemplate=process.env.TWILIO_WHATSAPP_TEMPLATE_SID;
+  if(!sid||!token||!from||(channel==='whatsapp'&&!whatsappTemplate))return {configured:false as const};
   const to=channel==='whatsapp'?`whatsapp:${normalizePhone(toValue)}`:normalizePhone(toValue);
   const form=new URLSearchParams({From:from,To:to,Body:`${title}\n\n${body??''}`.slice(0,1500)});
   if(process.env.TWILIO_STATUS_CALLBACK_URL)form.set('StatusCallback',process.env.TWILIO_STATUS_CALLBACK_URL);
