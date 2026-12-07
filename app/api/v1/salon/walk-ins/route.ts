@@ -54,6 +54,9 @@ export async function POST(req: Request) {
   let createdGuest = false;
 
   if (customerId) {
+    if (profiles?.[0]?.role && profiles[0].role !== 'customer') {
+      return fail(409, 'customer_is_staff', 'That phone number belongs to a salon team member. Use a customer contact number.');
+    }
     const { data: membership, error: membershipError } = await db.from('salon_memberships')
       .select('role').eq('salon_id',session.salonId).eq('user_id',customerId).eq('active',true).maybeSingle();
     if (membershipError) return fail(500, 'customer_lookup_failed', 'Could not verify the customer account.');
