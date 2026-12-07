@@ -451,6 +451,7 @@ begin
     elsif p_role='receptionist' then
       select id into v_branch from public.salon_branches where salon_id=p_salon and is_primary and active;
       if v_branch is null then raise exception 'branch_required'; end if;
+      delete from public.salon_branch_assignments where salon_id=p_salon and user_id=p_user and branch_id<>v_branch;
       insert into public.salon_branch_assignments(salon_id,branch_id,user_id,assigned_by,active)
         values(p_salon,v_branch,p_user,p_actor,true)
         on conflict(salon_id,branch_id,user_id) do update set active=true,assigned_by=p_actor;
@@ -502,6 +503,43 @@ end;
 $fn$;
 revoke all on function public.expire_unpaid_appointment_holds(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.expire_unpaid_appointment_holds(uuid,uuid) to service_role;
+
+
+-- Cash refunds must use the branch drawer workflow so the till ledger cannot be bypassed.
+create or replace function public.record_salon_payment_refund(
+ p_actor uuid,p_salon uuid,p_payment_id uuid,p_reason text,p_refund_reference text
+) returns void language plpgsql security definer set search_path=public as $function$
+declare v_payment public.salon_payments%rowtype; v_role text; v_limit integer; v_paid integer; v_refunded boolean;
+begin
+ select role into v_role from public.salon_memberships where salon_id=p_salon and user_id=p_actor and active;
+ if coalesce(v_role,'') not in ('owner','admin','manager') then raise exception 'forbidden'; end if;
+ select * into v_payment from public.salon_payments where id=p_payment_id and salon_id=p_salon for update;
+ if not found then raise exception 'not_found'; end if;
+ if v_payment.provider='cash' then raise exception 'cash_refund_requires_drawer'; end if;
+ if v_role='manager' then
+   if not exists(select 1 from public.salon_branch_assignments where salon_id=p_salon and user_id=p_actor and branch_id=v_payment.branch_id and active) then raise exception 'forbidden'; end if;
+   v_limit:=public.setting_int_for_salon(p_salon,'manager_refund_limit',0);
+   if v_payment.amount>v_limit then raise exception 'refund_limit_exceeded'; end if;
+ end if;
+ if length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500
+   or length(trim(coalesce(p_refund_reference,'')))<3 or length(p_refund_reference)>100 then raise exception 'invalid_refund_details'; end if;
+ if v_payment.status='refunded' then return; end if;
+ if v_payment.status<>'succeeded' then raise exception 'payment_not_refundable'; end if;
+ update public.salon_payments set status='refunded',refund_reason=trim(p_reason),
+   refund_reference=trim(p_refund_reference),refunded_by=p_actor,refunded_at=now(),updated_at=now()
+ where id=v_payment.id;
+ select coalesce(sum(sp.amount),0)::integer into v_paid from public.salon_payments sp
+ where sp.salon_id=p_salon and sp.appointment_id=v_payment.appointment_id and sp.status='succeeded';
+ select exists(select 1 from public.salon_payments where salon_id=p_salon and appointment_id=v_payment.appointment_id and status='refunded') into v_refunded;
+ update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>0 then 'deposit_paid' when v_refunded then 'refunded' else 'unpaid' end,
+   updated_at=now() where id=v_payment.appointment_id and salon_id=p_salon;
+ insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+ values(p_actor,p_salon,'payment.refund.recorded','payment',v_payment.id::text,
+  jsonb_build_object('appointment_id',v_payment.appointment_id,'amount',v_payment.amount,'reason',p_reason,'refund_reference',p_refund_reference,'actor_role',v_role));
+end;
+$function$;
+revoke all on function public.record_salon_payment_refund(uuid,uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.record_salon_payment_refund(uuid,uuid,uuid,text,text) to service_role;
 
 create sequence if not exists public.cash_receipt_seq;
 revoke all on sequence public.cash_receipt_seq from public,anon,authenticated;
