@@ -218,3 +218,6 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Let an offer expire; verify the queue returns to waiting and the expired invitation cannot create an appointment.
 - Try accepting the same invitation twice, accepting it from a second customer account, and replaying the acceptance request after a network timeout; verify single-use/idempotent behavior and no duplicate appointments.
 - Verify the reception queue shows the current offer state, but never exposes the raw invitation token to other customers or unauthorised roles.
+
+- While an offer remains active, refresh reception and use **Reissue invitation link**. Verify the previous token is invalidated, the new link opens the same offer, and the original slot expiry is not extended.
+- Try reissuing after the hold expires or after the customer accepts; the API must reject the request and must not create another appointment or extend the hold.
