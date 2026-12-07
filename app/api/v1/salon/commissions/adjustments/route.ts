@@ -5,7 +5,7 @@ import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 
 const createSchema=z.object({ledgerId:z.string().uuid(),amount:z.number().int().refine(x=>x!==0),type:z.enum(['adjustment','reversal']),reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().min(8).max(100)});
-const decisionSchema=z.object({adjustmentId:z.string().uuid(),decision:z.enum(['approved','rejected','paid']),note:z.string().trim().max(500).optional()});
+const decisionSchema=z.object({adjustmentId:z.string().uuid(),decision:z.enum(['approved','rejected','paid']),note:z.string().trim().max(500).optional(),payoutMethod:z.enum(['cash','bank','other']).optional(),payoutReference:z.string().trim().min(3).max(120).optional(),idempotencyKey:z.string().min(8).max(100).optional()}).superRefine((v,ctx)=>{if(v.decision==='paid'&&(!v.payoutMethod||!v.payoutReference||!v.idempotencyKey))ctx.addIssue({code:'custom',message:'Payout method, reference and idempotency key are required.'});});
 
 export async function POST(req:Request){
  const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
@@ -38,9 +38,23 @@ export async function PATCH(req:Request){
  if(!entry)return fail(404,'not_found','Adjustment not found.');
  if(s.role==='manager'&&(!s.branchIds.includes(entry.branch_id)||entry.created_by===s.userId||p.data.decision==='paid'))return fail(403,'forbidden','Managers may approve only another manager’s adjustment in an assigned branch; payout is admin-only.');
  if(entry.created_by===s.userId&&p.data.decision!=='paid')return fail(403,'self_approval_forbidden','A different manager or administrator must review the adjustment.');
- const expected=p.data.decision==='paid'?'approved':'pending';
+ if(p.data.decision==='paid'){
+  if(s.role!=='admin')return fail(403,'admin_required','Only an administrator can record commission payouts.');
+  const {data:payoutId,error:payoutError}=await db.rpc('record_staff_commission_payout_for_salon',{
+   p_actor:s.userId,p_salon:s.salonId,p_ledger:null,p_adjustment:entry.id,
+   p_method:p.data.payoutMethod,p_reference:p.data.payoutReference,p_idempotency_key:p.data.idempotencyKey
+  });
+  if(payoutError){
+   const m=payoutError.message??'';
+   if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Adjustment must be approved before payout or recovery.');
+   if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
+   return fail(500,'payout_failed','Could not record the adjustment payout.');
+  }
+  return ok({id:entry.id,payoutId,status:'paid'});
+ }
+ const expected='pending';p.data.decision==='paid'?'approved':'pending';
  if(entry.status!==expected)return fail(409,'invalid_transition','The adjustment is not in the expected state.');
- const patch=p.data.decision==='rejected'?{status:'rejected'}:p.data.decision==='approved'?{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()}:{status:'paid'};
+ const patch=p.data.decision==='rejected'?{status:'rejected'}:{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()};
  const {data:updated,error:updateError}=await db.from('staff_commission_adjustments').update(patch).eq('id',entry.id).eq('salon_id',s.salonId).eq('status',expected).select('id').maybeSingle();
  if(updateError)return fail(500,'adjustment_update_failed','Could not update the adjustment.');
  if(!updated)return fail(409,'concurrent_update','The adjustment was changed by another administrator.');
