@@ -46,6 +46,7 @@ export async function PATCH(req:Request){
   });
   if(payoutError){
    const m=payoutError.message??'';
+   if(m.includes('payout_idempotency_conflict'))return fail(409,'idempotency_key_conflict','This payout key was already used for a different ledger item.');
    if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Adjustment must be approved before payout or recovery.');
    if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
    if(m.includes('cash_drawer_not_open'))return fail(409,'cash_drawer_not_open','Open the branch cash drawer before recording a cash recovery, or choose bank/other.');
