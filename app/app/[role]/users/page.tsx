@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
-const ROLES = ['customer', 'staff', 'manager', 'admin', 'owner'];
+const ROLES = ['customer', 'staff', 'receptionist', 'manager', 'admin', 'owner'];
 
 export default async function Users({ searchParams, params }: { searchParams: Promise<{ q?: string; role?: string; page?: string }>; params: Promise<{ role: string }> }) {
   const me = await requireRole(['admin']);
