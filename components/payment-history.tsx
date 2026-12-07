@@ -73,7 +73,6 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
     setMessage('');
     try {
       const selectedPayment = payments.find((payment) => payment.id === refundPaymentId);
-      if (selectedPayment?.provider === 'cash' && !cashSessionId) throw new Error('Open the original branch cash drawer before issuing a cash refund.');
       const response = selectedPayment?.provider === 'cash'
         ? await fetch('/api/v1/salon/cash', {
             method: 'POST',
