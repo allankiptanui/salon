@@ -347,6 +347,8 @@ begin
  insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,payment_id,reference,note,created_by)
  values(p_salon,p.branch_id,d.id,'refund','out',p.amount,p.id,
    coalesce(nullif(trim(p_reference),''),'CASH-REFUND-'||p.id::text),trim(p_reason),p_actor);
+ insert into public.notifications(user_id,salon_id,title,body)
+ values(p.customer_id,p_salon,'Cash refund completed','A cash refund of KES '||p.amount::text||' was recorded. Reason: '||trim(p_reason)||'.');
  select coalesce(sum(amount),0)::integer into v_paid from public.salon_payments where salon_id=p_salon and appointment_id=p.appointment_id and status='succeeded';
  select greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer)
    into v_deposit_due from public.appointments where id=p.appointment_id and salon_id=p_salon;
@@ -370,6 +372,8 @@ begin
  if p_approved and p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  if not p_approved then
    update public.cash_refund_requests set status='rejected',decided_by=p_actor,decided_at=now(),decision_note=left(coalesce(p_note,'Rejected by admin'),500) where id=r.id;
+   insert into public.notifications(user_id,salon_id,title,body)
+   values(r.requested_by,p_salon,'Cash refund request rejected','Your cash refund request was rejected. Note: '||coalesce(p_note,'No additional note.'));
    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
    values(p_actor,p_salon,'cash.refund.rejected','cash_refund_request',r.id::text,jsonb_build_object('payment_id',r.payment_id,'note',p_note));
    return;
@@ -378,6 +382,8 @@ begin
  update public.cash_refund_requests set status='approved',decided_by=p_actor,decided_at=now(),
    decision_note=left(coalesce(p_note,'Approved and paid from branch cash drawer'),500),
    refund_reference='CASH-REFUND-'||r.payment_id::text where id=r.id;
+ insert into public.notifications(user_id,salon_id,title,body)
+ values(r.requested_by,p_salon,'Cash refund approved','Your cash refund request was approved and paid from the branch cash drawer.');
 end;
 $$;
 
