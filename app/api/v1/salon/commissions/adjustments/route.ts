@@ -48,6 +48,7 @@ export async function PATCH(req:Request){
    const m=payoutError.message??'';
    if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Adjustment must be approved before payout or recovery.');
    if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
+   if(m.includes('cash_drawer_not_open'))return fail(409,'cash_drawer_not_open','Open the branch cash drawer before recording a cash recovery, or choose bank/other.');
    return fail(500,'payout_failed','Could not record the adjustment payout.');
   }
   return ok({id:entry.id,payoutId,status:'paid'});
