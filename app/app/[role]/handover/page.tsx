@@ -19,7 +19,7 @@ export default async function ReceptionHandoverPage({searchParams}:{searchParams
   const branch=(branches??[]).find(b=>b.id===branchId);
   if(!branch)return <><PageHeader title="Reception shift handover"/><p className="card text-sm text-muted">No active branch is assigned to your account.</p></>;
   const {data:rows,error}=await db.from('reception_shift_handovers')
-    .select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at')
+    .select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at,acknowledged_by,acknowledged_at')
     .eq('salon_id',s.salonId).eq('branch_id',branch.id).order('created_at',{ascending:false}).limit(15);
   if(error) {
     console.error('[reception-handover] history failed:',error.message);
@@ -33,6 +33,6 @@ export default async function ReceptionHandoverPage({searchParams}:{searchParams
       </select></label>
       <button className="btn-ghost">Switch branch</button>
     </form>}
-    <ReceptionShiftHandover branchId={branch.id} branchName={branch.name} initialRows={rows??[]}/>
+    <ReceptionShiftHandover branchId={branch.id} branchName={branch.name} currentUserId={s.userId} initialRows={rows??[]}/>
   </>;
 }
