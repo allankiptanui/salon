@@ -50,12 +50,6 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     const reviews=reviewResult.data??[];
     const reportResults=[appointmentResult,paymentResult,tipResult,loyaltyResult,redemptionResult,reviewResult];
     const reportError=reportResults.some(result=>result.error||result.truncated);
-    const appointmentError=appointmentResult.error??(appointmentResult.truncated?new Error('report_limit_reached'):null);
-    const paymentError=paymentResult.error??(paymentResult.truncated?new Error('report_limit_reached'):null);
-    const tipError=tipResult.error??(tipResult.truncated?new Error('report_limit_reached'):null);
-    const loyaltyError=loyaltyResult.error??(loyaltyResult.truncated?new Error('report_limit_reached'):null);
-    const redemptionError=redemptionResult.error??(redemptionResult.truncated?new Error('report_limit_reached'):null);
-    const reviewError=reviewResult.error??(reviewResult.truncated?new Error('report_limit_reached'):null);
     const appts=appointments;
     const paid=(payments??[]).filter((x:any)=>['succeeded','refunded'].includes(x.status)).reduce((n:number,x:any)=>n+x.amount,0);
     const refunds=(payments??[]).filter((x:any)=>x.status==='refunded').reduce((n:number,x:any)=>n+x.amount,0);
