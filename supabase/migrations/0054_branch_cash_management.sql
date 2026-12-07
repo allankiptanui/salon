@@ -256,13 +256,16 @@ $$;
 create or replace function public.add_cash_expense_for_salon(
  p_actor uuid,p_salon uuid,p_session uuid,p_amount integer,p_category text,p_note text
 ) returns uuid language plpgsql security definer set search_path=public as $$
-declare d public.cash_drawer_sessions%rowtype; v_id uuid;
+declare d public.cash_drawer_sessions%rowtype; v_id uuid; v_balance integer;
 begin
  if p_amount is null or p_amount<1 or p_amount>1000000 or length(trim(coalesce(p_category,'')))<2
    or length(p_category)>80 or length(trim(coalesce(p_note,'')))<3 or length(p_note)>500 then raise exception 'invalid_expense'; end if;
  select * into d from public.cash_drawer_sessions where id=p_session and salon_id=p_salon and closed_at is null for update;
  if not found then raise exception 'drawer_required'; end if;
  if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
+ select d.opening_float+coalesce(sum(amount) filter(where direction='in'),0)-coalesce(sum(amount) filter(where direction='out'),0)
+   into v_balance from public.cash_drawer_entries where session_id=d.id;
+ if p_amount>v_balance then raise exception 'insufficient_drawer_cash'; end if;
  insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,category,note,created_by)
  values(p_salon,d.branch_id,d.id,'expense','out',p_amount,trim(p_category),trim(p_note),p_actor) returning id into v_id;
  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
@@ -335,7 +338,7 @@ $$;
 create or replace function public.complete_cash_refund_for_salon(
  p_actor uuid,p_salon uuid,p_payment uuid,p_reason text,p_session uuid,p_reference text,p_cash_returned boolean
 ) returns void language plpgsql security definer set search_path=public as $$
-declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer; v_paid integer; v_deposit_due integer;
+declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer; v_paid integer; v_deposit_due integer; v_balance integer;
 begin
  if p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  select * into p from public.salon_payments where id=p_payment and salon_id=p_salon for update;
@@ -351,6 +354,9 @@ begin
  if length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500 then raise exception 'invalid_refund_reason'; end if;
  select * into d from public.cash_drawer_sessions where id=p_session and salon_id=p_salon and branch_id=p.branch_id and closed_at is null for update;
  if not found then raise exception 'drawer_required'; end if;
+ select d.opening_float+coalesce(sum(amount) filter(where direction='in'),0)-coalesce(sum(amount) filter(where direction='out'),0)
+   into v_balance from public.cash_drawer_entries where session_id=d.id;
+ if p.amount>v_balance then raise exception 'insufficient_drawer_cash'; end if;
  update public.salon_payments set status='refunded',refund_reason=trim(p_reason),
    refund_reference=coalesce(nullif(trim(p_reference),''),'CASH-REFUND-'||p.id::text),
    refunded_by=p_actor,refunded_at=now(),updated_at=now() where id=p.id;
