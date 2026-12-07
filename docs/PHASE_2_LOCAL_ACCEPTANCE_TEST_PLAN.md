@@ -12,15 +12,16 @@
 3. Copy the existing Supabase URL, publishable key and service-role key from the existing environment into local `.env.local`. Never commit that file.
 4. Set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
 5. Start with `npm.cmd run dev`.
-6. Use the existing test accounts and existing database records. Do not run seed scripts or replay migrations.
+6. Use disposable role-specific test accounts created through Supabase Auth Admin and remove them after acceptance. Do not insert directly into `auth.users`, run seed scripts, or replay migrations.
 
 Google Calendar tests additionally require the OAuth client and encryption/state secrets described in `GOOGLE_CALENDAR_SETUP.md`. SMS/WhatsApp dispatch is not enabled until a provider and credentials are selected.
 
 ## A. Role and branch isolation
 
-- Sign in as customer, staff, manager and admin.
+- Sign in as customer, staff, receptionist, manager and admin using disposable role-specific test accounts.
 - Verify each portal exposes only its role-authorised navigation and actions.
-- Verify manager data is limited to assigned branches.
+- Verify manager and receptionist data is limited to actively assigned branches in both API responses and direct authenticated table reads (RLS); an inactive or unassigned branch must return no appointments.
+- Verify staff can read only their own assigned appointments and customers can read only their own appointments.
 - As admin, select one branch and verify dashboard KPIs, calendar, bookings, team, reports and workforce views are restricted to that branch.
 - Select a service and verify the stylist filter contains only active qualified stylists for the selected branch.
 - Confirm the staff test account is the active staff account (Allan); do not use Daisy as an active stylist test account.
