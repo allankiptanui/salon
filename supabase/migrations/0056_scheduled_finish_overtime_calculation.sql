@@ -1,11 +1,12 @@
--- 0056: calculate overtime from the scheduled finish, not total shift duration.
+-- 0056: enforce one open shift, calculate overtime from scheduled finish,
+-- and bind each overtime request to the staff member's open shift.
 begin;
 
 alter table public.staff_overtime_requests
   drop constraint if exists staff_overtime_requests_actual_minutes_check;
 alter table public.staff_overtime_requests
   add constraint staff_overtime_requests_actual_minutes_check
-  check (actual_minutes is null or actual_minutes >= 0);
+  check (actual_minutes is null or (actual_minutes >= 0 and actual_minutes <= 1440));
 
 create or replace function public.record_staff_time_for_salon(
   p_actor uuid,p_salon uuid,p_staff uuid,p_branch uuid,p_action text,p_reason text default null
@@ -18,13 +19,13 @@ declare
   v_entry public.staff_time_entries%rowtype;
   v_scheduled_end timestamptz;
   v_actual_overtime integer;
-  v_escalated_count integer;
+  v_escalated_count integer := 0;
 begin
   select role into v_role from public.salon_memberships
    where salon_id=p_salon and user_id=p_actor and active;
 
   if p_actor=p_staff then
-    if v_role<>'staff' then raise exception 'forbidden'; end if;
+    if coalesce(v_role,'')<>'staff' then raise exception 'forbidden'; end if;
   elsif coalesce(v_role,'') not in ('manager','admin','owner') then
     raise exception 'forbidden';
   end if;
@@ -44,8 +45,12 @@ begin
       where salon_id=p_salon and staff_id=p_staff and clock_out_at is null) then
       raise exception 'shift_already_open';
     end if;
-    insert into public.staff_time_entries(salon_id,branch_id,staff_id,recorded_by)
-    values(p_salon,p_branch,p_staff,p_actor) returning id into v_id;
+    begin
+      insert into public.staff_time_entries(salon_id,branch_id,staff_id,recorded_by)
+      values(p_salon,p_branch,p_staff,p_actor) returning id into v_id;
+    exception when unique_violation then
+      raise exception 'shift_already_open';
+    end;
 
   elsif p_action='clock_out' then
     select * into v_entry from public.staff_time_entries
@@ -57,15 +62,13 @@ begin
       where id=v_entry.id returning * into v_entry;
     v_id:=v_entry.id;
 
-    -- Overtime is time worked after the scheduled local finish, not
-    -- total worked time minus scheduled duration (which misses late arrivals).
     select ((v_entry.clock_in_at at time zone 'Africa/Nairobi')::date + h.end_time)
              at time zone 'Africa/Nairobi'
       into v_scheduled_end
       from public.staff_hours h
      where h.salon_id=p_salon and h.staff_id=p_staff
-       and h.branch_id=p_branch
-       and h.weekday=extract(dow from (v_entry.clock_in_at at time zone 'Africa/Nairobi'))::integer;
+       and h.weekday=extract(dow from (v_entry.clock_in_at at time zone 'Africa/Nairobi'))::integer
+     limit 1;
 
     if v_scheduled_end is not null then
       v_actual_overtime:=greatest(0,floor(extract(epoch from (v_entry.clock_out_at-v_scheduled_end))/60)::integer);
@@ -73,23 +76,20 @@ begin
          set actual_minutes=v_actual_overtime
        where salon_id=p_salon and staff_id=p_staff and time_entry_id=v_entry.id;
 
-      -- If actual overtime exceeds the approved/requested amount, escalate
-      -- instead of silently treating the extra time as authorised.
       update public.staff_overtime_requests
          set status='needs_admin_approval',
              reviewed_by=null,
              reviewed_at=null,
              review_note=concat_ws(' ',nullif(review_note,''),'Actual overtime exceeded the requested minutes; admin review required.')
        where salon_id=p_salon and staff_id=p_staff and time_entry_id=v_entry.id
-         and status='approved' and v_actual_overtime>requested_minutes
-      ;
+         and status in ('pending','approved') and v_actual_overtime>requested_minutes;
       get diagnostics v_escalated_count = row_count;
 
-      if coalesce(v_escalated_count,0)>0 then
+      if v_escalated_count>0 then
         insert into public.notifications(user_id,salon_id,title,body)
-        values(p_staff,p_salon,'Overtime escalated','Actual overtime exceeded the approved request. An admin must review the additional time.');
+        values(p_staff,p_salon,'Overtime escalated','Actual overtime exceeded the requested amount. An admin must review the additional time.');
         insert into public.notifications(user_id,salon_id,title,body)
-        select m.user_id,p_salon,'Overtime requires admin review','Actual overtime exceeded the approved request. Review the workforce record.'
+        select m.user_id,p_salon,'Overtime requires admin review','Actual overtime exceeded the requested amount. Review the workforce record.'
           from public.salon_memberships m
          where m.salon_id=p_salon and m.active and m.role in ('admin','owner') and m.user_id<>p_actor;
       end if;
@@ -162,7 +162,6 @@ end $$;
 
 revoke all on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) from public,anon,authenticated;
 grant execute on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) to service_role;
-
 revoke all on function public.record_staff_time_for_salon(uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.record_staff_time_for_salon(uuid,uuid,uuid,uuid,text,text) to service_role;
 
