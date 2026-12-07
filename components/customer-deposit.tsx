@@ -12,6 +12,7 @@ type PaymentRecord = {
   currency: string;
   status: PaymentStatus;
   mpesa_receipt_number: string | null;
+  provider?: string;
 };
 
 export function CustomerDeposit({
@@ -32,6 +33,7 @@ export function CustomerDeposit({
   const [status, setStatus] = useState<PaymentStatus | 'idle'>('idle');
   const [amount, setAmount] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const key = useRef('');
@@ -46,6 +48,8 @@ export function CustomerDeposit({
         setStatus(latest.status);
         setAmount(latest.amount);
         setReceipt(latest.mpesa_receipt_number);
+        setPaymentMethod(latest.provider ?? null);
+        setPaymentMethod(latest.provider ?? null);
       })
       .catch(() => undefined);
     return () => { alive = false; };
@@ -117,10 +121,10 @@ export function CustomerDeposit({
 
   if (paymentStatus === 'deposit_paid' || status === 'succeeded') {
     const balance = amount === null ? null : Math.max(0, price - amount);
-    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Deposit received. {balance === null ? 'The remaining balance is payable at the salon.' : `The remaining balance of ${kes(balance)} is payable at the salon.`}</p>;
+    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Deposit received{paymentMethod ? ` via ${paymentMethod === 'cash' ? 'cash' : paymentMethod === 'mpesa' ? 'M-Pesa' : paymentMethod === 'card' ? 'card' : paymentMethod}` : ''}. {balance === null ? 'The remaining balance is payable at the salon.' : `The remaining balance of ${kes(balance)} is payable at the salon.`}</p>;
   }
   if (paymentStatus === 'paid') {
-    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Payment completed.</p>;
+    return <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Payment completed{paymentMethod ? ` · recorded via ${paymentMethod === 'cash' ? 'cash' : paymentMethod === 'mpesa' ? 'M-Pesa' : paymentMethod === 'card' ? 'card' : paymentMethod}` : ''}.</p>;
   }
   if (paymentStatus === 'refunded') {
     return <p className="mt-3 rounded-xl bg-champagne px-3 py-2 text-sm text-muted">This appointment payment was refunded. Please contact the salon if you need assistance.</p>;
