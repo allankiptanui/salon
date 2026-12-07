@@ -146,6 +146,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         </form>
       </section>}
 
+      {role !== 'receptionist' && <p className="text-xs text-muted">Manager direct cash-refund limit: {kes(managerRefundLimit)}. Refunds above this amount require administrator approval.</p>}
       {role === 'admin' && <section className="card">
         <h2 className="font-semibold">Refund approvals</h2>
         {!pendingRefunds.length ? <p className="mt-2 text-sm text-muted">No cash refunds are awaiting admin approval.</p> : <ul className="mt-3 space-y-3">
