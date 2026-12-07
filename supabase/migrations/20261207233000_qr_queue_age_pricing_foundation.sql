@@ -130,6 +130,7 @@ create table if not exists public.walk_in_queue_entries (
   age_category_id uuid not null,
   recipient_age integer not null check (recipient_age between 0 and 120),
   price_snapshot integer not null check (price_snapshot >= 0),
+  price_variant_id uuid references public.service_price_variants(id),
   currency text not null default 'KES' check (currency = 'KES'),
   price_source text not null check (price_source in ('branch_variant','salon_variant','adult_base')),
   access_token_hash text not null unique check (length(access_token_hash) = 64),
@@ -237,6 +238,7 @@ declare
   v_category record;
   v_price integer;
   v_price_branch uuid;
+  v_price_variant uuid;
   v_price_source text;
   v_number integer;
   v_entry uuid;
@@ -310,8 +312,8 @@ begin
     raise exception 'age_category_ambiguous';
   end if;
 
-  select p.price, p.branch_id
-    into v_price, v_price_branch
+  select p.price, p.branch_id, p.id
+    into v_price, v_price_branch, v_price_variant
   from public.service_price_variants p
   where p.salon_id=v_qr.salon_id and p.service_id=p_service_id
     and p.age_category_id=v_category.id and p.active
@@ -325,6 +327,7 @@ begin
   elsif v_category.category_key='adult' then
     v_price := v_service.price;
     v_price_branch := null;
+    v_price_variant := null;
     v_price_source := 'adult_base';
   else
     raise exception 'child_service_price_not_configured';
@@ -338,12 +341,12 @@ begin
 
   insert into public.walk_in_queue_entries(
     salon_id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,
-    service_id,age_category_id,recipient_age,price_snapshot,price_source,access_token_hash,idempotency_key,request_fingerprint
+    service_id,age_category_id,recipient_age,price_snapshot,price_variant_id,price_source,access_token_hash,idempotency_key,request_fingerprint
   ) values(
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
     v_number,trim(p_customer_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
-    p_service_id,v_category.id,p_recipient_age,v_price,v_price_source,
+    p_service_id,v_category.id,p_recipient_age,v_price,v_price_variant,v_price_source,
     p_access_token_hash,p_idempotency_key,p_request_fingerprint
   ) returning id into v_entry;
 
@@ -597,13 +600,13 @@ begin
     insert into public.appointments(
       customer_id,staff_id,service_id,starts_at,ends_at,price,gross_price,discount_amount,
       notes,idempotency_key,salon_id,branch_id,payment_hold_expires_at,
-      service_duration_min_snapshot,recipient_name,recipient_age,age_category_id,price_source
+      service_duration_min_snapshot,recipient_name,recipient_age,age_category_id,price_variant_id,price_source
     ) values(
       p_customer,p_staff,v_entry.service_id,p_start,v_hold.ends_at,
       v_entry.price_snapshot,v_entry.price_snapshot,0,'Walk-in QR booking',
       'walkin:'||v_entry.id::text,p_salon,v_entry.branch_id,v_expiry,
       v_service.duration_min,v_entry.customer_name,v_entry.recipient_age,
-      v_entry.age_category_id,v_entry.price_source
+      v_entry.age_category_id,v_entry.price_variant_id,v_entry.price_source
     )
     on conflict(customer_id,idempotency_key) where idempotency_key is not null
     do nothing
