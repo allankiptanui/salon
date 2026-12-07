@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Stylist = { id: string; name: string; branchId: string; serviceIds: string[] };
@@ -15,6 +15,7 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invitationUrl, setInvitationUrl] = useState('');
+  const [notificationQueued, setNotificationQueued] = useState(false);
   const eligible = stylists.filter((stylist) => stylist.branchId === entry.branchId && stylist.serviceIds.includes(entry.serviceId));
   const [staffId, setStaffId] = useState(eligible[0]?.id ?? '');
   async function offer() {
@@ -27,6 +28,7 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) { setError(result.error?.message ?? 'Could not create appointment offer.'); return; }
       setInvitationUrl(result.data.invitationUrl);
+      setNotificationQueued(Boolean(result.data.notificationQueued));
     } catch { setError('Network error. Please retry.'); }
     finally { setBusy(false); }
   }
@@ -43,7 +45,7 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
         <p className="text-xs font-medium">Secure customer invitation</p>
         <p className="mt-1 break-all text-xs text-muted">{invitationUrl}</p>
         <button type="button" className="btn-ghost btn-sm mt-2" onClick={()=>void navigator.clipboard.writeText(invitationUrl)}>Copy invitation link</button>
-        <p className="mt-2 text-xs text-muted">Share this link with the customer. Automatic guest SMS/WhatsApp/email delivery is not active until the salon provider and consent settings are configured.</p>
+        <p className="mt-2 text-xs text-muted">{notificationQueued ? 'A consented notification has been queued. It will be sent when the configured notification dispatcher runs.' : 'No automatic notification was queued. Copy and share this invitation with the customer, or confirm their preferred contact channel and consent.'}</p>
       </div>}
     </>}
   </div>;
@@ -51,6 +53,10 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
 
 export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: Stylist[] }) {
   const router = useRouter();
+  useEffect(() => {
+    const refresh = window.setInterval(() => router.refresh(), 15000);
+    return () => window.clearInterval(refresh);
+  }, [router]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   async function action(id: string, value: 'call'|'return_to_queue'|'left'|'cancel') {
