@@ -7,6 +7,14 @@ import { dayRange } from '@/lib/salon/staff';
 import { PageHeader } from '@/components/ui/page-header';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 
+type StaffScheduleAppointment = {
+  id: string; starts_at: string; ends_at: string; status: string; price: number; payment_status: string | null;
+  notes: string | null; arrived_at: string | null; service_started_at: string | null; service_ended_at: string | null;
+  salon_services: { name: string; duration_min: number } | null;
+  profiles: { full_name: string | null; phone: string | null } | null;
+  salon_branches: { name: string } | null;
+};
+
 export const dynamic = 'force-dynamic';
 const badge: Record<string, string> = {
   pending: 'bg-brand/15 text-brand', confirmed: 'bg-ok/15 text-ok', arrived: 'bg-info/15 text-info', waiting: 'bg-brand/10 text-brand', in_service: 'bg-ok/15 text-ok', completed: 'bg-fg/10 text-muted',
@@ -38,7 +46,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
       {errorMessage ? <p role="alert" className="card mt-6 text-sm text-danger">{errorMessage}</p> : !data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
         <ul className="mt-6 space-y-3">
-          {data.map((a: any) => (
+          {((data ?? []) as StaffScheduleAppointment[]).map((a) => (
             <li key={a.id} className={`card ${a.status === 'cancelled' ? 'opacity-60' : ''}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
