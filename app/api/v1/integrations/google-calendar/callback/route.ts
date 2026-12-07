@@ -10,7 +10,7 @@ export async function GET(req:Request){
  const s=await getSession();
  const base=process.env.NEXT_PUBLIC_SITE_URL??'http://localhost:3000';
  const fail=(reason:string)=>NextResponse.redirect(new URL('/app/customer/calendar-settings?google='+encodeURIComponent(reason),base));
- if(!s||s.role!=='customer')return fail('session_expired');
+ if(!s||!['customer','staff'].includes(s.role))return fail('session_expired');
  const url=new URL(req.url);const code=url.searchParams.get('code');const state=url.searchParams.get('state');
  if(url.searchParams.get('error'))return fail('consent_cancelled');
  const cookie=(await cookies()).get('google_calendar_oauth_state')?.value;
