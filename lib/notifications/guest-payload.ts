@@ -3,8 +3,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 export type GuestNotificationPayload = { to: string; title: string; body: string };
 
 function encryptionKey() {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required to encrypt guest notification payloads.');
+  const secret = process.env.GUEST_NOTIFICATION_ENCRYPTION_KEY;
+  if (!secret || secret.length < 32) throw new Error('GUEST_NOTIFICATION_ENCRYPTION_KEY must be configured with at least 32 characters.');
   return createHash('sha256').update(secret).digest();
 }
 
