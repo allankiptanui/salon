@@ -18,7 +18,7 @@ export type Session = {
 
 const membershipRole = (role: string): Role | null => {
   if (role === 'owner' || role === 'admin') return 'admin';
-  if (role === 'manager' || role === 'staff') return role;
+  if (role === 'manager' || role === 'staff' || role === 'receptionist') return role;
   return null;
 };
 
@@ -83,7 +83,7 @@ export async function getSession(): Promise<Session | null> {
     const { data: staff } = await db.from('staff_profiles')
       .select('branch_id').eq('salon_id', salonId).eq('user_id', userId).maybeSingle();
     if (staff?.branch_id) branchIds = [staff.branch_id];
-  } else if (role === 'manager') {
+  } else if (role === 'manager' || role === 'receptionist') {
     const { data: assignments, error } = await db.from('salon_branch_assignments')
       .select('branch_id').eq('salon_id', salonId).eq('user_id', userId).eq('active', true);
     if (error) {
