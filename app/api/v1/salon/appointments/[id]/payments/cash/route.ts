@@ -9,8 +9,8 @@ const bodySchema = z.object({ amountReceived: z.number().int().min(1).max(1_000_
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return fail(401, 'unauthorized', 'Please sign in.');
-  if (!['receptionist', 'manager', 'admin'].includes(session.role)) {
-    return fail(403, 'forbidden', 'Only reception, managers and administrators can collect cash.');
+  if (!['receptionist', 'manager'].includes(session.role)) {
+    return fail(403, 'forbidden', 'Only receptionists and managers can collect cash.');
   }
   if (!(await rateLimit(`${session.userId}:cash-payment`, 30, 60_000))) {
     return fail(429, 'rate_limited', 'Too many cash payment updates. Try again shortly.');
