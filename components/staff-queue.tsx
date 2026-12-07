@@ -11,12 +11,12 @@ type Entry = {
 };
 
 function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
-  const [staffId, setStaffId] = useState(stylists[0]?.id ?? '');
   const [startsAt, setStartsAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invitationUrl, setInvitationUrl] = useState('');
   const eligible = stylists.filter((stylist) => stylist.branchId === entry.branchId && stylist.serviceIds.includes(entry.serviceId));
+  const [staffId, setStaffId] = useState(eligible[0]?.id ?? '');
   async function offer() {
     setBusy(true); setError(''); setInvitationUrl('');
     try {
@@ -81,7 +81,8 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
             <p className="mt-2 text-sm font-semibold">{entry.currency} {entry.price.toLocaleString()}</p>
           </div>
         </div>
-        {["waiting","called"].includes(entry.status) && <OfferForm entry={entry} stylists={stylists} />}\n        <div className="flex flex-wrap gap-2">
+        {["waiting","called"].includes(entry.status) && <OfferForm entry={entry} stylists={stylists} />} 
+        <div className="flex flex-wrap gap-2">
           {entry.status === 'waiting' && <button className="btn" disabled={!!busy} onClick={() => action(entry.id,'call')}>{busy===entry.id?'Saving…':'Call customer'}</button>}
           {['called','offered'].includes(entry.status) && <button className="btn-ghost" disabled={!!busy} onClick={() => action(entry.id,'return_to_queue')}>Return to queue</button>}
           <button className="btn-ghost" disabled={!!busy} onClick={() => action(entry.id,'left')}>Mark left</button>
