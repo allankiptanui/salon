@@ -77,7 +77,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
 
   useEffect(() => {
     if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); return; }
-    const age = Number(recipientAge);
+    const age = recipientAge.trim() === '' ? Number.NaN : Number(recipientAge);
     if (!Number.isInteger(age) || age < 0 || age > 120) {
       setQuotedPrice(null); setQuoteError('Enter a valid age between 0 and 120.'); return;
     }
@@ -125,7 +125,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   }
 
   async function confirm() {
-    if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;
+    if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;\n    if ((recipientName.trim() || me?.name?.trim() || 'Customer').length < 2) { setError('Enter the name of the person receiving the service.'); return; }
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
