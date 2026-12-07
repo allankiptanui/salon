@@ -7,6 +7,7 @@ const item = (path: string, label: string, icon: NavIcon, section: NavSection): 
 const home = (label = 'Dashboard'): NavItem => item('', label, 'home', 'Overview');
 const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account')];
 const cash = item('/cash', 'Cash desk', 'history', 'Finance');
+const handover = item('/handover', 'Shift handover', 'clipboard', 'Daily operations');
 
 const management: NavItem[] = [
   item('/calendar', 'Calendar', 'calendar', 'Daily operations'),
@@ -15,6 +16,7 @@ const management: NavItem[] = [
   item('/queue', 'Live queue', 'clock', 'Daily operations'),
   item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
   item('/followups', 'Follow-ups', 'inbox', 'Daily operations'),
+  handover,
   item('/customers', 'Customer directory', 'user', 'Customer experience'),
   item('/reviews', 'Reviews & feedback', 'chart', 'Customer experience'),
   item('/rewards', 'Loyalty & rewards', 'history', 'Customer experience'),
@@ -59,6 +61,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/walk-ins', 'Walk-in customers', 'users', 'Daily operations'),
     item('/queue', 'Live queue', 'clock', 'Daily operations'),
     item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
+    handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
     cash,
     ...account
