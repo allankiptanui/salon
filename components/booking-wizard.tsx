@@ -11,7 +11,7 @@ import { makeIcs } from '@/lib/salon/ics';
 import { DatePicker } from '@/components/ui/date-picker';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
-type Staff = { id: string; name: string | null; photo?: string | null };
+type Staff = { id: string; name: string | null; photo?: string | null; rating_avg?:number|null; rating_count?:number; avg_duration_min?:number|null; duration_sample_size?:number };
 type Service = { id: string; name: string; description: string | null; duration_min: number; avg_duration_min: number | null; duration_sample_size: number; price: number; image?: string | null; staff: Staff[] };
 type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
@@ -206,7 +206,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
                     <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-champagne font-display text-lg text-gold">
                       {st.photo ? <Image src={st.photo} alt="" fill sizes="56px" className="object-cover" /> : initials(st.name ?? '?')}
                     </span>
-                    <span className="font-medium">{st.name}</span>
+                    <span className="min-w-0"><span className="block font-medium">{st.name}</span><span className="mt-1 block text-xs text-muted">{(st.rating_count??0)>=3?`★ ${st.rating_avg?.toFixed(2)} / 5 · ${st.rating_count} verified reviews`:'Limited verified review sample'}{st.avg_duration_min!==null&&st.avg_duration_min!==undefined&&(st.duration_sample_size??0)>=3?` · Typical ${duration(st.avg_duration_min)} for this service`:''}</span>{(st.rating_count??0)>=3&&<span className="mt-1 inline-block text-[10px] font-medium text-brand">Recommended from verified reviews</span>}</span>
                   </button>
                 </li>
               ))}
