@@ -8,25 +8,51 @@ import { Dialog } from '@/components/ui/dialog';
 import { NavGlyph } from './icons';
 import { isActive, type NavItem } from '@/lib/nav';
 
+function sectionFor(role: string, path: string) {
+  if (path === '' || path === '/notifications' || path === '/profile') return path === '' ? 'Overview' : 'Account';
+  if (role === 'customer') {
+    if (['/book','/appointments','/calendar-settings'].includes(path)) return 'Appointments';
+    if (['/reports','/policies','/waitlist','/rewards'].includes(path)) return 'Your salon';
+    return 'Account';
+  }
+  if (role === 'staff') {
+    if (['/schedule','/calendar','/calendar-settings','/bookings','/history','/hours'].includes(path)) return 'My work';
+    if (path === '/performance') return 'Performance';
+    return 'Account';
+  }
+  if (['/calendar','/bookings','/waitlist','/followups','/requests','/approvals'].includes(path)) return 'Operations';
+  if (['/services','/team','/gallery','/customers','/workforce','/commissions','/reviews','/rewards'].includes(path)) return 'People & services';
+  if (['/reports','/performance'].includes(path)) return 'Insights';
+  if (['/settings','/users','/branches','/audit','/customer-feed','/policies'].includes(path)) return 'Administration';
+  return 'Account';
+}
+
 function Links({ role, items, unread, collapsed, onNavigate }: { role: string; items: NavItem[]; unread: number; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
       {items.map((it) => {
         const active = isActive(pathname, role, it);
+        const section = sectionFor(role, it.path);
+        const previous = items[items.indexOf(it) - 1];
+        const showSection = !previous || sectionFor(role, previous.path) !== section;
         return (
-          <Link key={it.path} href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined}
-            aria-current={active ? 'page' : undefined}
-            className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
-            {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-gold" />}
-            <NavGlyph name={it.icon} />
-            <span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
-            {it.path === '/notifications' && unread > 0 && (
-              <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>
-                {unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span>
-              </span>
-            )}
-          </Link>
+          <div key={it.path}>
+            {showSection && !collapsed && <p className="mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/75 first:mt-1">{section}</p>}
+            {showSection && collapsed && <span aria-hidden className="my-2 block border-t border-line" />}
+            <Link href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg shadow-sm' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
+              {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-gold" />}
+              <NavGlyph name={it.icon} />
+              <span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
+              {it.path === '/notifications' && unread > 0 && (
+                <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>
+                  {unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span>
+                </span>
+              )}
+            </Link>
+          </div>
         );
       })}
     </nav>
