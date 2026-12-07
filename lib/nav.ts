@@ -10,7 +10,7 @@ const cash = item('/cash', 'Cash desk', 'history', 'Finance');
 const handover = item('/handover', 'Shift handover', 'clipboard', 'Daily operations');
 
 const management: NavItem[] = [
-  item('/calendar', 'Calendar', 'calendar', 'Daily operations'),
+  item('/calendar', 'Team calendar', 'calendar', 'Daily operations'),
   item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
   item('/walk-ins', 'Walk-in customers', 'users', 'Daily operations'),
   item('/queue', 'Live queue', 'clock', 'Daily operations'),
@@ -46,8 +46,8 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   staff: [
     home('My day'),
-    item('/schedule', 'Today’s schedule', 'calendar', 'My work'),
-    item('/calendar', 'Calendar', 'calendar', 'My work'),
+    item('/schedule', 'My daily schedule', 'calendar', 'My work'),
+    item('/calendar', 'My calendar', 'calendar', 'My work'),
     item('/bookings', 'Appointments', 'clipboard', 'My work'),
     item('/history', 'Service history', 'history', 'My work'),
     item('/hours', 'Working hours', 'clock', 'My work'),
