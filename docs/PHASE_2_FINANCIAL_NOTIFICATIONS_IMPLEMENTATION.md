@@ -155,3 +155,14 @@ Verification:
 - Hard bounces and spam complaints suppress future transactional and marketing email for that user, without changing SMS/WhatsApp consent.
 - Added unit tests for valid signatures, modified bodies, stale timestamps, signature rotation and missing/malformed inputs.
 - Live callback delivery still requires Resend credentials, a configured webhook endpoint and `RESEND_WEBHOOK_SECRET`.
+
+
+## Authenticated acceptance and report reconciliation update — 2026-12-07
+
+- Corrected outstanding receivables so cancelled and no-show appointments are excluded unless a separate no-show charge policy is introduced. Pending/confirmed/active/completed balances subtract only successful payments and never become negative.
+- Added unit regression coverage for cancelled/no-show exclusion, active/completed outstanding balances, successful payment deduction and overpayment clamping.
+- Applied and committed `20261207190000_branch_scoped_appointment_rls`: managers and receptionists can read appointments only in actively assigned branches at the database layer; staff and customers remain limited to their own appointments; owners/admins retain salon-wide read access.
+- Verified the current manager's active Main Branch assignment is allowed and inactive Rongai assignment is denied by the branch predicate. The helper is not executable by `anon`; authenticated role execution is granted.
+- GitHub Actions CI run 1580 passed the financial-report fix; run 1582 passed the RLS migration commit (dependency audit, TypeScript, lint, unit tests and production build).
+- Disposable authenticated accounts were not created through direct SQL. The connected Supabase tools do not expose Auth Admin create/delete operations, and direct writes to `auth.users` were blocked. No test users or fixture appointments were persisted. Full sign-in/API/UI acceptance remains pending until a supported Auth Admin path is available.
+- No production deployment, merge to `main`, or M-Pesa work was performed.
