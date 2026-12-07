@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StaffClockControls } from '@/components/staff-clock-controls';
 import { AttendanceCorrectionForm } from '@/components/attendance-correction-form';
 import { AttendanceCorrectionRequestForm, AttendanceCorrectionReviewActions } from '@/components/attendance-correction-requests';
+import { MissedClockInRequestForm, MissedClockInReviewActions } from '@/components/missed-clock-in-requests';
 import { TimeOffRequestForm } from '@/components/time-off-request-form';
 import { TimeOffReviewActions } from '@/components/time-off-review-actions';
 import { OvertimeReviewActions } from '@/components/overtime-review-actions';
@@ -32,7 +33,8 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     {data:commissions,error:commissionsError},
     {data:adjustments,error:adjustmentsError},
     {data:timeOff,error:timeOffError},
-    {data:correctionRequests,error:correctionRequestsError}
+    {data:correctionRequests,error:correctionRequestsError},
+    {data:missedClockIns,error:missedClockInsError}
   ] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name'),
     scopeWorkforceQuery(db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,correction_reason,staff_profiles:staff_profiles!staff_time_entries_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).or(`clock_out_at.is.null,clock_in_at.gte.${new Date(Date.now()-31*86400000).toISOString()}`)).order('clock_in_at',{ascending:false}).limit(500),
@@ -41,13 +43,15 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     scopeWorkforceQuery(db.from('staff_commission_ledger').select('id,staff_id,branch_id,commission_amount,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_ledger_payout_id_fkey(reference,method),staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
     scopeWorkforceQuery(db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
     scopeWorkforceQuery(db.from('staff_time_off_requests').select('id,staff_id,branch_id,start_at,end_at,reason,status,review_note,created_at,staff_profiles!staff_time_off_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
-    scopeWorkforceQuery(db.from('staff_attendance_correction_requests').select('id,staff_id,branch_id,time_entry_id,proposed_clock_in_at,proposed_clock_out_at,reason,status,review_note,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
+    scopeWorkforceQuery(db.from('staff_attendance_correction_requests').select('id,staff_id,branch_id,time_entry_id,proposed_clock_in_at,proposed_clock_out_at,reason,status,review_note,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
+    scopeWorkforceQuery(db.from('staff_missed_clock_in_requests').select('id,staff_id,branch_id,claimed_clock_in_at,claimed_clock_out_at,reason,status,review_note,created_time_entry_id,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
   ]);
-  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError].filter(Boolean);
+  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
   const visibleTimeOff=visible(timeOff??[]);
   const visibleCorrectionRequests=visible(correctionRequests??[]);
+  const visibleMissedClockIns=visible(missedClockIns??[]);
   const visibleEntries=visible(entries??[]);
   const visibleEntryIds=visibleEntries.map((x:any)=>x.id);
   const {data:breakRows,error:breakRowsError}=visibleEntryIds.length
@@ -72,6 +76,19 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       <div className="card"><p className="label">Commission ledger</p><p className="text-xl font-semibold">{kes(visibleCommissions.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.commission_amount,0))}</p></div>
     </div>
     {s.role==='staff'&&<StaffClockControls openShiftId={openHours.find((x:any)=>x.staff_id===s.userId)?.id??null} clockInAt={openHours.find((x:any)=>x.staff_id===s.userId)?.clock_in_at??null} breakMinutes={openHours.find((x:any)=>x.staff_id===s.userId)?.break_minutes??0} breakStartedAt={openHours.find((x:any)=>x.staff_id===s.userId)?.break_started_at??null}/>}
+
+    {s.role==='staff'&&<MissedClockInRequestForm/>}
+    <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
+      {!visibleMissedClockIns.length?<p className="card text-sm text-muted">No missed clock-in reports recorded.</p>:<div className="space-y-2">{visibleMissedClockIns.map((x:any)=><article key={x.id} className="card">
+        <p className="font-medium">Staff {x.staff_id.slice(0,8)} · {x.status.replaceAll('_',' ')}</p>
+        <p className="mt-1 text-sm">Claimed clock-in: {fmtDateTime(x.claimed_clock_in_at)}</p>
+        <p className="text-sm">Claimed clock-out: {x.claimed_clock_out_at?fmtDateTime(x.claimed_clock_out_at):'Not yet clocked out'}</p>
+        <p className="mt-1 text-sm text-muted">{x.reason}</p><p className="mt-1 text-xs text-muted">Submitted {fmtDateTime(x.created_at)}</p>
+        {x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}
+        {x.status==='approved'&&<p className="mt-1 text-xs text-muted">Attendance entry: {x.created_time_entry_id}</p>}
+        {s.role!=='staff'&&x.status==='pending'&&<MissedClockInReviewActions requestId={x.id}/>}
+      </article>)}</div>}
+    </section>
     <section className="mt-8"><h2 className="label mb-3">Attendance correction requests</h2>
       {!visibleCorrectionRequests.length?<p className="card text-sm text-muted">No attendance correction requests recorded.</p>:<div className="space-y-2">{visibleCorrectionRequests.map((x:any)=><article key={x.id} className="card">
         <div className="flex flex-wrap items-start justify-between gap-3"><div>
