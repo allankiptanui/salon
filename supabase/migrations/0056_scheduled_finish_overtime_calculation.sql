@@ -119,6 +119,50 @@ begin
   return v_id;
 end $$;
 
+create or replace function public.submit_staff_overtime_for_salon(
+  p_actor uuid,p_salon uuid,p_branch uuid,p_minutes integer,p_reason text,p_time_entry uuid default null
+) returns uuid
+language plpgsql security definer set search_path=public
+as $
+declare
+  v_role text;
+  v_entry public.staff_time_entries%rowtype;
+  v_id uuid;
+begin
+  select role into v_role from public.salon_memberships
+   where salon_id=p_salon and user_id=p_actor and active;
+  if coalesce(v_role,'')<>'staff' then raise exception 'forbidden'; end if;
+  if p_minutes not between 1 and 720 or length(trim(coalesce(p_reason,'')))<8 then
+    raise exception 'invalid_request';
+  end if;
+  if p_time_entry is null then raise exception 'open_shift_required'; end if;
+
+  select * into v_entry from public.staff_time_entries
+   where id=p_time_entry and salon_id=p_salon and staff_id=p_actor
+     and branch_id=p_branch and clock_out_at is null
+   for update;
+  if not found then raise exception 'invalid_time_entry'; end if;
+
+  if exists(select 1 from public.staff_overtime_requests
+    where salon_id=p_salon and staff_id=p_actor and time_entry_id=p_time_entry
+      and status in ('pending','approved','needs_admin_approval')) then
+    raise exception 'overtime_request_exists';
+  end if;
+
+  insert into public.staff_overtime_requests(salon_id,branch_id,staff_id,time_entry_id,requested_minutes,reason)
+  values(p_salon,v_entry.branch_id,p_actor,p_time_entry,p_minutes,trim(p_reason))
+  returning id into v_id;
+
+  insert into public.notifications(user_id,salon_id,title,body)
+  select m.user_id,p_salon,'Overtime approval requested','A staff member submitted an overtime request for your branch.'
+    from public.salon_branch_assignments m
+   where m.salon_id=p_salon and m.branch_id=v_entry.branch_id and m.active and m.user_id<>p_actor;
+  return v_id;
+end $;
+
+revoke all on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) from public,anon,authenticated;
+grant execute on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) to service_role;
+
 revoke all on function public.record_staff_time_for_salon(uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.record_staff_time_for_salon(uuid,uuid,uuid,uuid,text,text) to service_role;
 
