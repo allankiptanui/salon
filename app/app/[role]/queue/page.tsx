@@ -31,7 +31,9 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message);
     return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
   }
-  const activeStaffIds=new Set((memberships??[]).map((row:any)=>row.user_id));\n  const activeStaffRows=(staffRows??[]).filter((row:any)=>activeStaffIds.has(row.user_id));\n  const staffIds=activeStaffRows.map((row:any)=>row.user_id);
+  const activeStaffIds=new Set((memberships??[]).map((row:any)=>row.user_id));
+  const activeStaffRows=(staffRows??[]).filter((row:any)=>activeStaffIds.has(row.user_id));
+  const staffIds=activeStaffRows.map((row:any)=>row.user_id);
   const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const stylists=activeStaffRows.map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
