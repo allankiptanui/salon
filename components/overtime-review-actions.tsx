@@ -19,7 +19,7 @@ export function OvertimeReviewActions({ id }: { id: string }) {
   }
 
   async function submit() {
-    if (busy || (decision === 'rejected' && note.trim().length < 4)) return;
+    if (busy || (decision === 'rejected' && note.trim().length < 8)) return;
     setBusy(true);
     try {
       const response = await fetch('/api/v1/salon/workforce', {
@@ -54,7 +54,7 @@ export function OvertimeReviewActions({ id }: { id: string }) {
         <div className="w-full max-w-md rounded-xl border border-line bg-panel p-3" aria-label="Review overtime request">
           <p className="text-sm font-medium">{decision === 'approved' ? 'Approve overtime' : 'Reject overtime'}</p>
           <label className="mt-2 block text-xs text-muted">
-            {decision === 'rejected' ? 'Rejection reason (required)' : 'Review note (optional)'}
+            {decision === 'rejected' ? 'Rejection reason (at least 8 characters)' : 'Review note (optional)'}
             <textarea
               className="field mt-1 !min-h-16"
               maxLength={500}
@@ -64,7 +64,7 @@ export function OvertimeReviewActions({ id }: { id: string }) {
             />
           </label>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn btn-sm" disabled={busy || (decision === 'rejected' && note.trim().length < 4)} onClick={submit}>
+            <button type="button" className="btn btn-sm" disabled={busy || (decision === 'rejected' && note.trim().length < 8)} onClick={submit}>
               {busy ? 'Saving…' : 'Confirm decision'}
             </button>
             <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
