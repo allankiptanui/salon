@@ -63,6 +63,7 @@ export function PublicQueueStatus({ accessToken }: { accessToken: string }) {
           {status.position > 0 && <p className="text-sm text-muted">You are currently {status.position === 1 ? 'next' : `number ${status.position}`} in the active queue.</p>}
           <div className="rounded-xl bg-surface p-3 text-left">
             <p className="text-sm font-medium">{status.service}</p>
+            <p className="mt-1 text-sm">Price: {status.currency} {status.price.toLocaleString()}</p>
             <p className="mt-1 text-xs text-muted">Checked in {new Date(status.checkedInAt).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}</p>
           </div>
           {status.status === 'offered' && <p className="text-sm">Reception has prepared an appointment offer. Please check the message sent to your phone or ask reception to continue.</p>}
