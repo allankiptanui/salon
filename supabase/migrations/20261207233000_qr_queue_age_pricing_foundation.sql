@@ -736,6 +736,7 @@ declare
   v_price integer;
   v_source text;
   v_appointment uuid;
+  v_existing_age integer;
 begin
   if p_recipient_age not between 0 and 120
      or length(trim(coalesce(p_recipient_name,''))) not between 2 and 80 then
@@ -743,11 +744,11 @@ begin
   end if;
 
   if p_key is not null then
-    select id,recipient_age into v_appointment,v_category
+    select id,recipient_age into v_appointment,v_existing_age
     from public.appointments
     where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
     if found then
-      if v_category.recipient_age is distinct from p_recipient_age then
+      if v_existing_age is distinct from p_recipient_age then
         raise exception 'idempotency_key_conflict';
       end if;
       return v_appointment;
