@@ -15,7 +15,7 @@
 
 ## Existing database state checked
 
-Read-only inspection of the existing shared Supabase project confirmed the required columns exist on `cash_drawer_sessions`, `reception_shift_handovers`, `manager_requests`, and `salon_payments`. The current changes require no schema migration. No data rows were inserted, updated, or deleted during this inspection.
+Read-only inspection of the existing shared Supabase project confirmed the required columns exist on `cash_drawer_sessions`, `reception_shift_handovers`, `manager_requests`, and `salon_payments`. Migration `20261207220240_receptionist_card_balance_payment_authorization.sql` was applied to the existing project. It updates the server-only balance-payment RPC to admit receptionist membership for card settlement only, retains the appointment row lock/idempotency/audit behaviour, revokes browser-role EXECUTE, and grants EXECUTE only to `service_role`. No application data rows were inserted, updated, or deleted during the schema change.
 
 ## Automated tests added
 
@@ -54,4 +54,4 @@ These require the application running with an authenticated receptionist/manager
 
 ## Release status
 
-**Implementation committed; runtime acceptance pending.** Do not mark Priority 3 fully verified until the authenticated role/branch tests above pass. No migration was applied because the current work uses existing schema. No deployment or M-Pesa transaction was started.
+**Implementation committed; runtime acceptance pending.** The receptionist card-balance authorization migration is applied and recorded in the existing Supabase migration history. Do not mark Priority 3 fully verified until the authenticated role/branch tests above pass. No deployment or M-Pesa transaction was started.
