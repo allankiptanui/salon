@@ -76,7 +76,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       .lt('starts_at',timeOffEnd).gt('ends_at',timeOffStart).order('starts_at').limit(500)
     : {data:[] as TimeOffConflictAppointment[],error:null};
   if(timeOffAppointmentsError)console.error('[workforce] time-off appointment conflict lookup failed:',timeOffAppointmentsError.message);
-  const timeOffAppointments=(timeOffAppointmentRows??[]) as {id:string;staff_id:string;branch_id:string;starts_at:string;ends_at:string;status:string;profiles:{full_name:string|null}|{full_name:string|null}[]|null;salon_services:{name:string}|{name:string}[]|null}[];
+  const timeOffAppointments=(timeOffAppointmentRows??[]) as TimeOffConflictAppointment[];
   const timeOffAppointmentsFor=(request:Pick<WorkforceTimeOffRequest,'staff_id'|'start_at'|'end_at'>):TimeOffConflictAppointment[]=>timeOffAppointments.filter(appointment=>
     appointment.staff_id===request.staff_id&&appointment.starts_at<request.end_at&&appointment.ends_at>request.start_at
   );
