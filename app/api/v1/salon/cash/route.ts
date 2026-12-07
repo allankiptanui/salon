@@ -9,8 +9,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('expense'), sessionId: z.string().uuid(), amount: z.number().int().min(1).max(1_000_000), category: z.string().trim().min(2).max(80), note: z.string().trim().min(3).max(500) }),
   z.object({ action: z.literal('close'), sessionId: z.string().uuid(), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('reconcile'), branchId: z.string().uuid(), date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
-  z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional() }),
-  z.object({ action: z.literal('decide_refund'), requestId: z.string().uuid(), sessionId: z.string().uuid().optional(), approved: z.boolean(), note: z.string().trim().max(500).optional() })
+  z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional(), cashReturned: z.boolean().optional().default(false) }),
+  z.object({ action: z.literal('decide_refund'), requestId: z.string().uuid(), sessionId: z.string().uuid().optional(), approved: z.boolean(), cashReturned: z.boolean().optional().default(false), note: z.string().trim().max(500).optional() })
 ]);
 
 export async function POST(req: Request) {
@@ -84,9 +84,10 @@ export async function POST(req: Request) {
       return ok({ status: request?.status ?? 'pending', requestId: request?.request_id ?? null, amount: request?.amount ?? null }, 202);
     }
     if (!error.message.includes('refund_requires_drawer_action')) return cashError(error.message);
+    if (!body.cashReturned) return fail(400, 'cash_return_confirmation_required', 'Confirm that the physical cash refund has been handed to the customer.');
     const { error: refundError } = await db.rpc('complete_cash_refund_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_payment: body.paymentId,
-      p_reason: body.reason, p_session: body.sessionId, p_reference: body.reference ?? null
+      p_reason: body.reason, p_session: body.sessionId, p_reference: body.reference ?? null, p_cash_returned: body.cashReturned
     });
     if (refundError) return cashError(refundError.message);
     return ok({ paymentId: body.paymentId, status: 'refunded' }, 201);
@@ -100,9 +101,10 @@ export async function POST(req: Request) {
     if (!request) return fail(404, 'not_found', 'Refund request not found.');
     if (!session.branchIds.includes(request.branch_id)) return fail(403, 'branch_forbidden', 'You cannot approve refunds for this branch.');
     if (body.approved && !body.sessionId) return fail(400, 'drawer_required', 'Select the branch cash drawer to pay the approved refund.');
+    if (body.approved && !body.cashReturned) return fail(400, 'cash_return_confirmation_required', 'Confirm that the physical cash refund has been handed to the customer.');
     const { error } = await db.rpc('approve_cash_refund_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_request: body.requestId,
-      p_session: body.sessionId ?? null, p_approved: body.approved, p_note: body.note ?? null
+      p_session: body.sessionId ?? null, p_approved: body.approved, p_note: body.note ?? null, p_cash_returned: body.cashReturned
     });
     if (error) return cashError(error.message);
     return ok({ requestId: body.requestId, status: body.approved ? 'approved' : 'rejected' });
@@ -118,6 +120,7 @@ function cashError(message: string) {
   if (message.includes('open_drawers_remain')) return fail(409, 'open_drawers_remain', 'Close all branch cash drawers before daily reconciliation.');
   if (message.includes('day_already_reconciled')) return fail(409, 'day_already_reconciled', 'This branch day has already been reconciled.');
   if (message.includes('no_cash_sessions_for_day')) return fail(409, 'no_cash_sessions_for_day', 'There are no cash drawer sessions for this branch and date.');
+  if (message.includes('cash_return_confirmation_required')) return fail(400, 'cash_return_confirmation_required', 'Confirm that the physical cash refund has been handed to the customer.');
   if (message.includes('refund_limit_exceeded')) return fail(403, 'refund_limit_exceeded', 'This refund exceeds the manager limit and must be approved by an administrator.');
   if (message.includes('cash_payment_not_refundable')) return fail(409, 'cash_payment_not_refundable', 'Only a successful cash payment can be refunded.');
   if (message.includes('refund_already_pending')) return fail(409, 'refund_already_pending', 'A refund request is already awaiting a decision.');
