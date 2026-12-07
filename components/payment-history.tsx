@@ -144,7 +144,7 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
                     </label>}
                     <div className="flex gap-2">
                       <button className="btn" type="submit" disabled={loading}>Record refund</button>
-                      <button className="btn-ghost" type="button" onClick={() => setRefundPaymentId('')}>Cancel</button>
+                      <button className="btn-ghost" type="button" onClick={() => { setRefundPaymentId(''); setCashReturned(false); setReason(''); setRefundReference(''); }}>Cancel</button>
                     </div>
                   </form>
                 )}
