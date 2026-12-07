@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ui/dialog';
 
-const ROLES = ['customer', 'staff', 'manager', 'admin'];
+const ROLES = ['customer', 'staff', 'receptionist', 'manager', 'admin'];
 type Pending = { title: string; text: string; confirm: string; body: { role?: string; suspended?: boolean }; danger: boolean };
 
 export function UserActions({ id, name, role, suspended, canPromoteAdmin = false }: { id: string; name: string; role: string; suspended: boolean; canPromoteAdmin?: boolean }) {
@@ -28,7 +28,7 @@ export function UserActions({ id, name, role, suspended, canPromoteAdmin = false
           onChange={(e) => e.target.value !== role && setPending({
             title: `Change role to ${e.target.value}?`, danger: e.target.value === 'admin',
             text: e.target.value === 'admin' ? `${name} will get full control of the whole system.`
-              : e.target.value === 'staff' ? `${name} becomes a stylist. Set their services and hours in Team.` : `${name} will be a ${e.target.value}.`,
+              : e.target.value === 'staff' ? `${name} becomes a stylist. Set their services and hours in Team.` : e.target.value === 'receptionist' ? `${name} can collect cash and manage the assigned branch till, but will not receive manager permissions.` : `${name} will be a ${e.target.value}.`,
             confirm: 'Change role', body: { role: e.target.value }
           })}>
           {ROLES.filter(r => r !== 'admin' || canPromoteAdmin).map((r) => <option key={r} value={r}>{r}</option>)}
