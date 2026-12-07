@@ -53,6 +53,8 @@ Migrations applied to the existing Supabase project:
 - `20261207124000_qr_queue_foreign_key_indexes.sql`
 - `20261207125000_sync_walkin_queue_appointment_status.sql`
 - `20261207130000_serialize_walkin_slot_reservations.sql`
+- `20261207131000_age_price_reception_walkins.sql`
+- `20261207132000_fix_reception_walkin_idempotency.sql`
 
 Tables:
 - `branch_checkin_qr`
@@ -104,7 +106,7 @@ Implemented in source on `phase-2-payment-completion`:
 - Staff queue view and queue actions.
 - Temporary slot holds and single-use appointment invitations.
 - Customer account continuation and invitation claim.
-- Age-based pricing for QR and normal bookings.
+- Age-based pricing for QR, normal customer bookings and receptionist-created manual walk-ins.
 - Admin age-category and price configuration.
 - Encrypted guest notification outbox and dispatch integration.
 
@@ -120,6 +122,7 @@ Validated:
 - Offer creation and the ordinary-booking hold trigger now acquire the same per-stylist transaction advisory lock. Function-definition verification confirmed both paths use the same lock key, closing the concurrent check-then-insert race.
 - Branch authorization test verified the Main Branch manager cannot rotate a QR credential for unassigned Rongai; no data was changed.
 - Pricing test verified a child gets the KES 450 branch override over the KES 500 salon price, while an adult without a specific variant falls back to the KES 500 base service price; all fixtures were rolled back.
+- Reception-created walk-in booking RPC test verified a child recipient receives the configured KES 450 branch price and the appointment stores recipient name, age, category, price source and pending/unpaid state; the appointment was rolled back.
 - Supabase performance advisor now reports no unindexed foreign keys on the new QR/queue/age-pricing tables after adding covering indexes.
 - Function ACL verification confirmed all QR/queue/booking/guest-dispatch RPCs are executable by `service_role` only; `anon` and `authenticated` cannot execute them. New tables have RLS enabled and no browser table grants.
 - Transactional call to the normal age-priced booking RPC verified a KES 450 appointment price, recipient name/age, branch price source and immutable age-category label snapshot; the test appointment was rolled back.
