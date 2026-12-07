@@ -64,6 +64,7 @@ export async function POST(req: Request) {
     await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.'+body.data.action,entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
     return ok({id:entry.id,status:patch.status});
   }
+  if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
   if (!['manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only managers or admins can review overtime.');
   const { error } = await db.rpc('review_staff_overtime_for_salon', {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
