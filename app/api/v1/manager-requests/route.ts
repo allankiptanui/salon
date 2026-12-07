@@ -70,20 +70,23 @@ export async function PATCH(req: Request) {
   if (!parsed.success) return fail(400, 'invalid_request', parsed.error.issues[0]?.message ?? 'Invalid request update.');
   const db = admin();
   const { data: before, error: readError } = await db.from('manager_requests')
-    .select('id,status,assigned_admin_id,request_type,resolution_summary').eq('id', parsed.data.id).eq('salon_id', g.s.salonId).maybeSingle();
+    .select('id,status,assigned_admin_id,request_type,resolution_summary,updated_at').eq('id', parsed.data.id).eq('salon_id', g.s.salonId).maybeSingle();
   if (readError) return dbFail(readError);
   if (!before) return fail(404, 'not_found', 'Manager request not found.');
   if (parsed.data.resolutionSummary !== undefined && before.request_type !== 'incident_escalation') {
     return fail(400, 'not_an_incident', 'Resolution summaries are only available for incident escalations.');
   }
-  if (parsed.data.status === 'completed' && before.request_type === 'incident_escalation' && !parsed.data.resolutionSummary && !before.resolution_summary) {
+  const effectiveResolution = parsed.data.resolutionSummary !== undefined
+    ? parsed.data.resolutionSummary?.trim()
+    : before.resolution_summary?.trim();
+  if (parsed.data.status === 'completed' && before.request_type === 'incident_escalation' && !effectiveResolution) {
     return fail(400, 'resolution_required', 'Add a resolution summary before closing an incident.');
   }
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (parsed.data.status !== undefined) patch.status = parsed.data.status;
   if (parsed.data.response !== undefined) patch.response = parsed.data.response || null;
   if (parsed.data.resolutionSummary !== undefined) patch.resolution_summary = parsed.data.resolutionSummary || null;
-  if (parsed.data.status === 'completed' && before.request_type === 'incident_escalation') {
+  if (parsed.data.status === 'completed' && before.request_type === 'incident_escalation' && before.status !== 'completed') {
     patch.resolved_at = new Date().toISOString();
     patch.closed_by = g.s.userId;
   } else if (parsed.data.status && parsed.data.status !== 'completed') {
@@ -100,9 +103,10 @@ export async function PATCH(req: Request) {
     patch.assigned_admin_id = parsed.data.assignedAdminId;
   }
   const { data, error } = await db.from('manager_requests').update(patch)
-    .eq('id', parsed.data.id).eq('salon_id', g.s.salonId)
-    .select('id,status,response,assigned_admin_id,resolution_summary,resolved_at,closed_by,updated_at').single();
+    .eq('id', parsed.data.id).eq('salon_id', g.s.salonId).eq('updated_at',before.updated_at)
+    .select('id,status,response,assigned_admin_id,resolution_summary,resolved_at,closed_by,updated_at').maybeSingle();
   if (error) return dbFail(error);
+  if (!data) return fail(409,'concurrent_update','This request changed while you were reviewing it. Refresh before applying another update.');
   const { error: auditError } = await db.from('audit_logs').insert({
     actor_id: g.s.userId, salon_id: g.s.salonId, action: 'manager_request.update',
     entity: 'manager_request', entity_id: data.id, meta: { before, after: data }
