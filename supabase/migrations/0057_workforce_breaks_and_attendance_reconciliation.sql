@@ -137,7 +137,8 @@ begin
 
     update public.staff_time_entries set break_started_at=now() where id=v_entry.id;
     insert into public.staff_time_breaks(salon_id,branch_id,staff_id,time_entry_id,started_at,started_by)
-    values(p_salon,p_branch,p_staff,v_entry.id,now(),p_actor) returning id into v_id;
+    values(p_salon,p_branch,p_staff,v_entry.id,now(),p_actor);
+    v_id:=v_entry.id;
 
   elsif p_action='break_end' then
     select * into v_entry from public.staff_time_entries
@@ -235,11 +236,14 @@ begin
       extract(epoch from (v_entry.clock_out_at-v_scheduled_end))/60-v_unpaid_overtime_break_minutes
     )::integer);
     update public.staff_overtime_requests
-       set actual_minutes=v_actual_overtime,
-           status=case when v_actual_overtime>requested_minutes then 'needs_admin_approval' else status end,
-           reviewed_by=case when v_actual_overtime>requested_minutes then null else reviewed_by end,
-           reviewed_at=case when v_actual_overtime>requested_minutes then null else reviewed_at end
+       set actual_minutes=v_actual_overtime
      where time_entry_id=v_entry.id and salon_id=p_salon;
+
+    update public.staff_overtime_requests
+       set status='needs_admin_approval',reviewed_by=null,reviewed_at=null,
+           review_note=concat_ws(' ',nullif(review_note,''),'Corrected attendance shows overtime above the requested amount; admin review required.')
+     where time_entry_id=v_entry.id and salon_id=p_salon
+       and status in ('pending','approved') and v_actual_overtime>requested_minutes;
   end if;
 
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
