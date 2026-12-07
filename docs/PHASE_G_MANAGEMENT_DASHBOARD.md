@@ -23,6 +23,10 @@
 - Updated the hours page to pass the active shift start and break totals to shared clock controls.
 - Admin dashboard overtime counts now include both `pending` and `needs_admin_approval`; manager counts remain limited to requests awaiting manager action.
 
+## Database verification
+
+The incident-detail migration is present in the live project and recorded as `20261207171533` with ledger name `phase_g_incident_escalation_details`. Read-only catalog checks confirm the five incident columns exist on `manager_requests`, RLS is enabled, direct SELECT is denied to `anon` and `authenticated`, and `service_role` SELECT is allowed. The assistant did not apply the migration.
+
 ## Acceptance outstanding
 
 - Verify managers see only assigned branches and can select all their authorised branches.
