@@ -17,6 +17,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
   const [pw, setPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
   const strength = passwordStrength(pw);
   useEffect(() => setReady(true), []);   // the button stays disabled until the page is interactive (no native GET submit)
 
@@ -26,7 +27,8 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     const f = new FormData(e.currentTarget);
     const v = {
       full_name: String(f.get('full_name') ?? ''), phone: String(f.get('phone') ?? ''),
-      email: String(f.get('email') ?? '').trim(), password: String(f.get('password') ?? '')
+      email: String(f.get('email') ?? '').trim(), password: String(f.get('password') ?? ''),
+      confirm_password: String(f.get('confirm_password') ?? '')
     };
     const fe = validateAuth(mode, v);
     setErrs(fe);
@@ -77,6 +79,11 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           </div>
         )}
       </div>
+      {mode === 'signup' && <div><label className="label" htmlFor="confirm_password">Confirm password</label>
+        <PasswordInput id="confirm_password" name="confirm_password" autoComplete="new-password" minLength={8}
+          value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined} invalid={!!errs.confirm_password} />
+        <Err id="confirm_password-err" msg={errs.confirm_password} />
+      </div>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
       <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
