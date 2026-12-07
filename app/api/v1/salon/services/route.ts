@@ -3,7 +3,7 @@ import { ok, fail, dbFail } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { mediaUrl } from '@/lib/media';
 
-// Active services plus stylists who have an active staff membership in this salon.
+// Only branch-assigned active services are bookable at the selected branch.
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return fail(401, 'unauthorized', 'Please sign in.');
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     db.from('salon_services')
       .select('id,name,description,duration_min,price,image_path')
       .eq('salon_id', session.salonId)
-      .or(`branch_id.is.null,branch_id.eq.${branchId}`)
+      .eq('branch_id', branchId)
       .eq('active', true)
       .is('deleted_at', null)
       .order('price'),
