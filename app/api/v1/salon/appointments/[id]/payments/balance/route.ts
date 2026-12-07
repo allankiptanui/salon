@@ -5,7 +5,7 @@ import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
-  method: z.enum(['cash', 'card', 'mpesa']),
+  method: z.enum(['card', 'mpesa']),
   reference: z.string().trim().max(100).optional()
 });
 
