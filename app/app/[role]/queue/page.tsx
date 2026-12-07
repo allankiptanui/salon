@@ -86,7 +86,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const offerByEntry=new Map(typedOffers.map((offer)=>[offer.queue_entry_id,{
     staffName:((offerStaff??[]) as OfferStaffRow[]).find((person)=>person.id===offer.staff_id)?.full_name??'Assigned stylist',
     startsAt:offer.starts_at,endsAt:offer.ends_at,expiresAt:offer.expires_at
-  }]));
+  }] as const));
   const waitingRows=queueRows.filter((entry)=>entry.status==='waiting');
   let positionByEntry=new Map<string,number|null>();
   if(waitingRows.length){
@@ -104,7 +104,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       }));
       positionByEntry=new Map(fallback);
     }else{
-      positionByEntry=new Map(((positionRows??[]) as QueuePositionRow[]).map((row)=>[row.queue_entry_id,Number(row.queue_position)]));
+      positionByEntry=new Map(((positionRows??[]) as QueuePositionRow[]).map((row)=>[row.queue_entry_id,Number(row.queue_position)] as const));
     }
   }
   const entries = queueRows.map((entry) => {
