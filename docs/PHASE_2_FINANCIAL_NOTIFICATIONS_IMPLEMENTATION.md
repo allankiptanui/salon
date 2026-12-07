@@ -145,3 +145,13 @@ Verification:
 - Verified the database function contains the exact allocation and fixed-commission cap.
 - Verified a 333/333/334 split with a KES 100 discount allocates 33/33/34, totalling exactly KES 100.
 - Rechecked the existing commission ledger: one existing row, zero gross/discount/net invariant violations. No existing ledger rows were rewritten by this migration.
+
+
+## Resend delivery callbacks
+
+- Added `POST /api/v1/notifications/resend/status` for Resend delivery lifecycle callbacks.
+- Implemented raw-body Svix signature verification with constant-time comparison and a five-minute timestamp tolerance; multiple active v1 signatures are supported for secret rotation.
+- Delivered events update the matching email job to `delivered`; delayed events retain `sent`; bounce/complaint/failure events mark it failed.
+- Hard bounces and spam complaints suppress future transactional and marketing email for that user, without changing SMS/WhatsApp consent.
+- Added unit tests for valid signatures, modified bodies, stale timestamps, signature rotation and missing/malformed inputs.
+- Live callback delivery still requires Resend credentials, a configured webhook endpoint and `RESEND_WEBHOOK_SECRET`.
