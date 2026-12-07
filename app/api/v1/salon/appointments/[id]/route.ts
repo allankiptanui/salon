@@ -21,7 +21,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return fail(400, 'reason_required', 'A stylist decline requires a reason of at least 8 characters.');
   }
   const db = admin();
-  const { error } = await db.rpc('set_appointment_status_for_salon', { p_actor: s.userId, p_salon: s.salonId, p_id: id, p_status: body.data.status });
+  const { error } = body.data.status === 'cancelled'
+    ? await db.rpc('set_appointment_status_with_reason_for_salon', {
+        p_actor: s.userId, p_salon: s.salonId, p_id: id,
+        p_status: body.data.status, p_reason: body.data.reason ?? null
+      })
+    : await db.rpc('set_appointment_status_for_salon', {
+        p_actor: s.userId, p_salon: s.salonId, p_id: id, p_status: body.data.status
+      });
   if (error) return dbFail(error);
   if (body.data.status === 'confirmed' || body.data.status === 'cancelled') {
     const { data: calendarAppointment } = await db.from('appointments').select('customer_id,staff_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
@@ -29,18 +36,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       try { await syncAppointmentToGoogle(s.salonId,calendarUser,id,body.data.status==='cancelled'?'delete':'upsert'); }
       catch (calendarError) { console.error('[google-calendar] appointment status sync failed:',calendarError); await db.from('notifications').insert({user_id:calendarUser,salon_id:s.salonId,title:'Calendar sync needs attention',body:'An appointment changed, but Google Calendar could not be updated. Reconnect Calendar settings or sync the appointment again.'}); }
     }
-  }
-  if (body.data.status === 'cancelled') {
-    const reason = (body.data.reason ?? '').trim() || null;
-    await db.from('appointments').update({ cancellation_reason: reason }).eq('id',id).eq('salon_id',s.salonId);
-    await db.from('appointment_followups').update({ reason }).eq('salon_id',s.salonId).eq('appointment_id',id).in('status',['open','awaiting_manager']);
-    if (reason) {
-      await db.from('appointment_workflow_events').insert({salon_id:s.salonId,appointment_id:id,actor_id:s.userId,event_type:'cancellation_reason_recorded',reason,metadata:{source:s.role}});
-    }
-    // The status RPC creates the branch-manager follow-up and notifications
-    // transactionally. Do not send a second manager notification here: doing
-    // so duplicated alerts and could notify branch-assignment rows that are
-    // not active manager memberships.
   }
   return ok({ id, status: body.data.status });
 }
