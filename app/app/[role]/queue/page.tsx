@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
+import { QueryErrorState } from '@/components/ui/query-error-state';
 import { StaffQueue } from '@/components/staff-queue';
 import { nairobiToday } from '@/lib/salon/dates';
 
@@ -51,7 +52,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   ]);
   if (error || branchError || staffError || membershipError) {
     console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message,membershipError?.message);
-    return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
+    return <><PageHeader title="Walk-in queue"/><QueryErrorState title="Queue unavailable" message="The queue could not be loaded. Retry, or contact an administrator if the problem continues." /></>;
   }
   const activeStaffIds=new Set((memberships??[]).map((row)=>row.user_id));
   const activeStaffRows=((staffRows??[]) as StaffProfileRow[]).filter((row)=>activeStaffIds.has(row.user_id));
