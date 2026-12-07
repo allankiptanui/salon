@@ -116,6 +116,7 @@ function cashError(message: string) {
   if (message.includes('forbidden')) return fail(403, 'forbidden', 'You do not have permission for this branch cash operation.');
   if (message.includes('drawer_already_open')) return fail(409, 'drawer_already_open', 'A cash drawer is already open for this branch.');
   if (message.includes('drawer_required')) return fail(409, 'drawer_required', 'An open cash drawer is required for this operation.');
+  if (message.includes('insufficient_drawer_cash')) return fail(409, 'insufficient_drawer_cash', 'The drawer does not contain enough cash for this expense or refund. Reconcile the till or wait for more collections.');
   if (message.includes('drawer_not_open')) return fail(409, 'drawer_not_open', 'This cash drawer is already closed.');
   if (message.includes('open_drawers_remain')) return fail(409, 'open_drawers_remain', 'Close all branch cash drawers before daily reconciliation.');
   if (message.includes('day_already_reconciled')) return fail(409, 'day_already_reconciled', 'This branch day has already been reconciled.');
