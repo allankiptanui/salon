@@ -71,6 +71,7 @@ export async function PATCH(req: Request) {
 
   if (error) {
     const message = String(error.message ?? '');
+    if (message.includes('transition_walkin_queue_entry')) return fail(503, 'queue_transition_unavailable', 'The queue integrity update is pending. Queue status changes are temporarily unavailable; contact an administrator.');
     if (message.includes('forbidden')) return fail(403, 'branch_forbidden', 'You cannot update this branch queue.');
     if (message.includes('queue_entry_not_found')) return fail(404, 'queue_entry_not_found', 'Queue entry not found.');
     if (message.includes('invalid_queue_transition')) return fail(409, 'invalid_queue_transition', 'That queue entry can no longer be changed using this action.');
