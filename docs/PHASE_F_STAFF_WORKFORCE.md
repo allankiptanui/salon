@@ -3,7 +3,7 @@
 **Target branch:** `phase-2-payment-completion`  
 **Scope:** Staff schedule, attendance, breaks, time off, overtime, tips and commission operations  
 **Deployment:** No manual deployment, promotion or merge  
-**Database:** No migration applied by this phase
+**Database:** No migration applied by this assistant
 
 ## Verified in source
 
@@ -24,11 +24,11 @@
 - Payout and adjustment idempotency keys are retained on network errors so a retry cannot silently create a duplicate payout/adjustment.
 - Overtime review now uses a new RPC that returns the authoritative final status, records an audit entry and notifies the staff member; manager approvals over 120 minutes are explicitly returned as `needs_admin_approval`.
 
-## Pending database migration
+## Database migration verification
 
-- `supabase/migrations/20261207235000_return_overtime_review_status.sql`
-
-The API now calls this new RPC. It has not been applied to Supabase. Until the migration is applied through an approved non-production workflow, overtime review requests using the updated API will fail with a missing-function error. Do not apply it to production as part of this phase.
+- Source: `supabase/migrations/20261207235000_return_overtime_review_status.sql`
+- A subsequent read-only verification confirms `public.review_staff_overtime_with_status_for_salon(uuid,uuid,uuid,text,text)` exists, is executable by `service_role`, and is not executable by `anon` or `authenticated`.
+- The assistant did not apply this migration. The updated overtime API can call the verified RPC.
 
 ## Acceptance outstanding
 
