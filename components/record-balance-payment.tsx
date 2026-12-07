@@ -6,9 +6,8 @@ import { kes } from '@/lib/salon/format';
 
 export function RecordBalancePayment({ appointmentId }: { appointmentId: string }) {
   const router = useRouter();
-  const [method, setMethod] = useState<'cash' | 'card' | 'mpesa'>('cash');
+  const [method, setMethod] = useState<'card' | 'mpesa'>('mpesa');
   const [reference, setReference] = useState('');
-  const [cashReceived, setCashReceived] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const key = useRef('');
@@ -41,10 +40,9 @@ export function RecordBalancePayment({ appointmentId }: { appointmentId: string 
 
   return (
     <form onSubmit={submit} className="mt-3 rounded-xl border border-line bg-card p-3">
-      <p className="text-sm font-medium">Record remaining balance at salon</p>
+      <p className="text-sm font-medium">Record remaining non-cash balance at salon</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-[9rem_1fr_auto]">
-        <select className="field" value={method} onChange={(event) => { setMethod(event.target.value as typeof method); setCashReceived(false); }} disabled={busy}>
-          <option value="cash">Cash</option>
+        <select className="field" value={method} onChange={(event) => setMethod(event.target.value as typeof method)} disabled={busy}>
           <option value="card">Card</option>
           <option value="mpesa">M-Pesa</option>
         </select>
@@ -53,9 +51,8 @@ export function RecordBalancePayment({ appointmentId }: { appointmentId: string 
         ) : (
           <input className="field" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Optional transaction reference" maxLength={100} disabled={busy} />
         )}
-        <button className="btn" type="submit" disabled={busy || (method === 'cash' && !cashReceived)}>{busy ? 'Saving…' : 'Record received payment'}</button>
+        <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Record received payment'}</button>
       </div>
-      {method === 'cash' && <label className="mt-2 flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={cashReceived} onChange={(event) => setCashReceived(event.target.checked)} disabled={busy} required />I confirm the cash has physically been received from the customer. This action records the payment in the salon ledger.</label>}
       {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
     </form>
   );
