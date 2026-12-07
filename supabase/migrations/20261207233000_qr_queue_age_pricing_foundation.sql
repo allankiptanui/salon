@@ -23,7 +23,7 @@ create index if not exists branch_checkin_qr_active_branch_idx
 create table if not exists public.salon_age_categories (
   id uuid primary key default gen_random_uuid(),
   salon_id uuid not null references public.salons(id) on delete cascade,
-  category_key text not null check (category_key ~ '^[a-z][a-z0-9_]{1,30}$'),
+  category_key text not null check (category_key in ('child','adult')),
   label text not null check (length(trim(label)) between 1 and 50),
   min_age integer not null check (min_age between 0 and 120),
   max_age integer check (max_age between min_age and 120),
