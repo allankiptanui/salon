@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { UserActions } from '@/components/user-actions';
+import { ReceptionistOnboarding } from '@/components/receptionist-onboarding';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -17,11 +18,13 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
   const role = ROLES.includes(sp.role ?? '') ? sp.role! : '';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const db = admin();
-  const [{ data: memberships, error: memberError }, { data: customers, error: customerError }] = await Promise.all([
+  const [{ data: memberships, error: memberError }, { data: customers, error: customerError }, { data: branches, error: branchError }, { data: assignments, error: assignmentError }] = await Promise.all([
     db.from('salon_memberships').select('user_id,role,active').eq('salon_id', me.salonId),
-    db.from('salon_customers').select('customer_id,active').eq('salon_id', me.salonId)
+    db.from('salon_customers').select('customer_id,active').eq('salon_id', me.salonId),
+    db.from('salon_branches').select('id,name,code').eq('salon_id', me.salonId).eq('active', true).order('name'),
+    db.from('salon_branch_assignments').select('user_id,branch_id,active').eq('salon_id', me.salonId)
   ]);
-  if (memberError || customerError) throw new Error('salon_users_unavailable');
+  if (memberError || customerError || branchError || assignmentError) throw new Error('salon_users_unavailable');
   const ids = [...new Set([...(memberships ?? []).map((m: any) => m.user_id), ...(customers ?? []).map((c: any) => c.customer_id)])];
   const { data: profiles, error } = ids.length
     ? await db.from('profiles').select('id,full_name,email,phone,created_at').in('id', ids).is('deleted_at', null)
@@ -29,16 +32,25 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
   if (error) throw new Error('salon_user_profiles_unavailable');
   const memberById = new Map((memberships ?? []).map((m: any) => [m.user_id, m]));
   const customerById = new Map((customers ?? []).map((m: any) => [m.customer_id, m]));
+  const branchIdsByUser = new Map<string, string[]>();
+  for (const a of assignments ?? []) if (a.active) branchIdsByUser.set(a.user_id, [...(branchIdsByUser.get(a.user_id) ?? []), a.branch_id]);
   const people = (profiles ?? []).map((p: any) => {
     const member: any = memberById.get(p.id);
     const customer: any = customerById.get(p.id);
     const salonRole = member ? member.role : 'customer';
     const active = member ? member.active : customer?.active;
-    return { ...p, role: salonRole, suspended_at: active ? null : 'inactive' };
+    return { ...p, role: salonRole, active: !!active, suspended_at: active ? null : 'inactive' };
   }).filter((p: any) =>
     (!role || p.role === role) &&
     (!term || [p.full_name, p.email, p.phone].some((v) => String(v ?? '').toLowerCase().includes(term)))
   );
+  const onboardingCandidates = (profiles ?? []).map((p: any) => {
+    const member: any = memberById.get(p.id);
+    const customer: any = customerById.get(p.id);
+    return { id: p.id, name: p.full_name ?? 'Unnamed account', email: p.email ?? null,
+      role: member?.role ?? 'customer', active: member ? !!member.active : !!customer?.active,
+      branchIds: branchIdsByUser.get(p.id) ?? [] };
+  }).filter((p: any) => p.id !== me.userId);
   const count = people.length;
   const data = people.slice((page - 1) * PAGE, page * PAGE);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
@@ -49,7 +61,8 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Users" description="Change roles, suspend or restore accounts." actions={<a className="btn-ghost" href="/api/v1/admin/export/users">Export CSV</a>} />
+      <PageHeader title="Users" description="Manage salon accounts, roles and access." actions={<a className="btn-ghost" href="/api/v1/admin/export/users">Export CSV</a>} />
+      <div className="mb-6"><ReceptionistOnboarding candidates={onboardingCandidates} branches={(branches ?? []) as any[]} /></div>
       <form method="get" className="flex flex-wrap gap-2">
         <input name="q" defaultValue={term} placeholder="Search name, email or phone" className="field max-w-xs" />
         <select name="role" defaultValue={role} className="field !w-auto"><option value="">All roles</option>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select>
@@ -57,13 +70,12 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
         {(term || role) && <Link href={`/app/${area}/users`} className="btn-ghost">Clear</Link>}
       </form>
       <p className="mt-3 text-sm text-muted">{count ?? 0} user{count === 1 ? '' : 's'}</p>
-
       {!data?.length ? <p className="card mt-4 text-sm text-muted">No users found.</p> : (
         <ul className="mt-4 space-y-2">
           {data.map((u: any) => (
             <li key={u.id} className={`card flex flex-wrap items-center justify-between gap-3 ${u.suspended_at ? 'opacity-70' : ''}`}>
               <div>
-                <p className="font-medium">{u.full_name ?? '—'} {u.suspended_at && <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">suspended</span>}</p>
+                <p className="font-medium">{u.full_name ?? '—'} {u.suspended_at && <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">inactive</span>}</p>
                 <p className="text-sm text-muted">{u.email}{u.phone ? ` · +${u.phone}` : ''}</p>
                 <p className="text-xs text-muted">Joined {fmtDateTime(u.created_at)}</p>
               </div>
