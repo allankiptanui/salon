@@ -38,10 +38,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (reason) {
       await db.from('appointment_workflow_events').insert({salon_id:s.salonId,appointment_id:id,actor_id:s.userId,event_type:'cancellation_reason_recorded',reason,metadata:{source:s.role}});
     }
-    if (appointment && s.role === 'staff') {
-      const {data:managers}=await db.from('salon_branch_assignments').select('user_id').eq('salon_id',s.salonId).eq('branch_id',appointment.branch_id).eq('active',true);
-      if (managers?.length) await db.from('notifications').insert(managers.map((m:any)=>({user_id:m.user_id,salon_id:s.salonId,title:'Stylist declined an appointment',body:`A stylist declined a booking. Reason: ${reason??'Not provided'}`})));
-    }
+    // The status RPC creates the branch-manager follow-up and notifications
+    // transactionally. Do not send a second manager notification here: doing
+    // so duplicated alerts and could notify branch-assignment rows that are
+    // not active manager memberships.
+    void appointment;
   }
   return ok({ id, status: body.data.status });
 }
