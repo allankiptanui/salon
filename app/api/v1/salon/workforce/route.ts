@@ -61,6 +61,7 @@ export async function POST(req: Request) {
       if(m.includes('not_found'))return fail(404,'not_found','Commission record not found.');
       if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Commission must be approved before payout.');
       if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
+      if(m.includes('cash_drawer_not_open'))return fail(409,'cash_drawer_not_open','Open the branch cash drawer before recording a cash payout, or choose bank/other.');
       return fail(500,'payout_failed','Could not record the commission payout.');
     }
     return ok({id:body.data.commissionId,payoutId:data,status:'paid'});
