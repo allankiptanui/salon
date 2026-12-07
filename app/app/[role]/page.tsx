@@ -180,9 +180,9 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     const kpis: [string, string, string?, string?][] = [
       ['Completed service value', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`, bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
       ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`, bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
-      ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`, bookingDrilldown({ from: metricMonthStart, to: metricToday })],
-      ['Today', String(m.today), 'active appointments', bookingDrilldown({ from: metricToday, to: metricToday })],
-      ['Awaiting confirmation', String(m.pending), 'future, pending', bookingDrilldown({ status: 'pending' })],
+      ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`],
+      ['Today', String(m.today), 'active appointments'],
+      ['Awaiting confirmation', String(m.pending), 'future, pending', bookingDrilldown({ status: 'pending', from: metricToday })],
       ['Avg completed ticket', kes(d.avgTicket), 'Completed service value ÷ completed appointments', bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
       ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month · no-shows ÷ (completed + no-shows)`, bookingDrilldown({ status: 'no_show', from: metricMonthStart, to: metricToday })],
       ['Customers', String(m.customers.total), `${m.customers.new_month} new this month`],
@@ -272,7 +272,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
           <BarChart title="Completed service value per day (KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
         </div>
-        <p className="mt-4 text-xs text-muted">Metric definitions: completed service value is the catalogue value of completed appointments, not cash collected. Average completed ticket = completed service value ÷ completed appointments. No-show rate = no-shows ÷ (completed + no-shows). Retention = repeat customers ÷ customers with completed appointments. Month metrics use Africa/Nairobi dates.</p>
+        <p className="mt-4 text-xs text-muted">Metric definitions: completed service value is the recorded appointment value for completed services, not cash collected. Average completed ticket = completed service value ÷ completed appointments. No-show rate = no-shows ÷ (completed + no-shows). Retention = repeat customers ÷ customers with completed appointments. Month metrics use Africa/Nairobi dates.</p>
         <h2 className="label mt-10">Team this month</h2>
         {!m.staff.length ? <EmptyState title="No stylists yet" text="An admin adds stylists from Users, then you set their services and hours in Team." /> : (
           <div className="card overflow-x-auto !p-0">
