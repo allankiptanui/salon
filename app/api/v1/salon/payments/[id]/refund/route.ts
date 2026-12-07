@@ -45,7 +45,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const {data:existingRequest,error:existingError}=await db.from('manager_requests')
       .select('id,status').eq('salon_id',session.salonId).eq('origin_branch_id',payment.branch_id)
       .eq('submitted_by',session.userId).eq('title','Reception refund approval requested')
-      .eq('status','submitted').ilike('description',`%Payment ID: ${payment.id}%`).maybeSingle();
+      .in('status',['submitted','under_review','awaiting_information','in_progress']).ilike('description',`%Payment ID: ${payment.id}%`).maybeSingle();
     if(existingError)return dbFail(existingError);
     if(existingRequest)return ok({paymentId:id,requestSubmitted:true,requestId:existingRequest.id,status:'pending'},202);
     const {data:request,error:requestError}=await db.from('manager_requests').insert({
