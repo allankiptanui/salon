@@ -26,7 +26,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       : Promise.resolve({data:[] as any[],error:null}),
     s.role==='admin' ? db.from('cash_refund_requests')
       .select('id,payment_id,amount,reason,branch_id,created_at,salon_branches!cash_refund_branch_fk(name)')
-      .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',s.branchIds).order('created_at',{ascending:true}).limit(100)
+      .eq('salon_id',s.salonId).eq('status','pending').eq('branch_id',branchId).order('created_at',{ascending:true}).limit(100)
       : Promise.resolve({data:[] as any[],error:null})
   ]);
   if (entriesError || refundsError) {
