@@ -35,7 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!session.branchIds.includes(appointment.branch_id)) return fail(403, 'branch_forbidden', 'You cannot collect cash for an appointment outside your assigned branches.');
 
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
-    p_actor: session.userId, p_salon: session.salonId
+    p_actor: session.userId, p_salon: session.salonId, p_branch: appointment.branch_id
   });
   if (expiryError) {
     console.error('[cash-payment] booking hold validation failed:', expiryError.message);
