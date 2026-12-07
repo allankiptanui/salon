@@ -19,7 +19,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   let query = db.from('walk_in_queue_entries')
     .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', s.salonId).in('status', ['waiting','called','offered'])
-    .order('checked_in_at', { ascending: true }).limit(200);
+    .order('queue_date', { ascending: true }).order('queue_number', { ascending: true }).limit(200);
   if (branchId) query = query.eq('branch_id', branchId);
   else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
   const [{ data, error }, { data: branches, error: branchError }, { data: staffRows, error: staffError }, { data: memberships, error: membershipError }] = await Promise.all([
