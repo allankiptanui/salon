@@ -44,6 +44,6 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   return <>
     <PageHeader title="Branch cash management" description={`Till operations, shift close, expenses and daily reconciliation · ${branch.name}`} />
     <CashManagement role={s.role as 'receptionist'|'manager'|'admin'} branch={branch}
-      branches={branches??[]} drawer={drawer} entries={entries??[]} pendingRefunds={pendingRefunds??[]} reconciliations={reconciliations??[]} shiftHistory={shiftHistory??[]} businessDate={nairobiToday()} />
+      branches={branches??[]} drawer={drawer} entries={entries??[]} pendingRefunds={pendingRefunds??[]} reconciliations={reconciliations??[]} shiftHistory={shiftHistory??[]} managerRefundLimit={settings.managerRefundLimit} businessDate={nairobiToday()} />
   </>;
 }
