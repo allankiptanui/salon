@@ -37,13 +37,25 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     const supabase = createClient();
 
     if (mode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({
-        email: v.email, password: v.password,
-        options: { data: { full_name: v.full_name.trim(), phone: v.phone.trim() }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` }
-      });
+      try {
+        const response = await fetch('/api/v1/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(v)
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setBusy(false);
+          return setError(body.error?.message ?? 'Could not create your account. Please try again.');
+        }
+      } catch {
+        setBusy(false);
+        return setError('Network error. Your account was not confirmed as created. Check your connection and try again.');
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
       setBusy(false);
-      if (error) return setError(error.message);
-      if (!data.session) return setNotice('Check your email and click the confirmation link to finish.');
+      if (error) return setNotice('Your account was created. Sign in using your email address and password to continue.');
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
       setBusy(false);
