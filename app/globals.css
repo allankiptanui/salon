@@ -139,3 +139,68 @@ html[data-contrast="high"] :focus-visible {
   outline-width: 3px;
   outline-offset: 3px;
 }
+
+
+/* ============ Shared interaction and layout primitives (Phase C) ============ */
+@layer base {
+  button, input, select, textarea { font: inherit; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  a { text-underline-offset: 0.18em; }
+  input, select, textarea { accent-color: rgb(var(--brand)); }
+}
+
+@layer components {
+  .btn, .btn-gold, .btn-ghost {
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 160ms;
+  }
+  .btn:active:not(:disabled), .btn-gold:active:not(:disabled), .btn-ghost:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .field {
+    @apply focus-visible:ring-2 focus-visible:ring-brand/25;
+    min-width: 0;
+  }
+  .field[aria-invalid="true"], .field.border-danger {
+    border-color: rgb(var(--danger));
+  }
+  .card {
+    min-width: 0;
+    box-shadow: 0 1px 2px rgb(var(--fg) / 0.035), 0 5px 18px rgb(var(--fg) / 0.035);
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-card;
+    min-width: 0;
+  }
+  .section-heading {
+    @apply flex flex-wrap items-center justify-between gap-3;
+  }
+  .table-wrap {
+    @apply w-full overflow-x-auto rounded-xl border border-line;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-wrap .table-clean { min-width: 36rem; }
+  .table-clean th { @apply whitespace-nowrap font-semibold; }
+  .table-clean td { @apply align-middle; }
+  .action-link {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-brand transition-colors hover:bg-brand/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
+  }
+  .form-grid {
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2;
+  }
+  .form-grid > .form-span { @apply sm:col-span-2; }
+}
+
+/* Keep dense workspaces usable on narrow screens and high zoom levels. */
+@media (max-width: 639px) {
+  .card { @apply rounded-xl p-4; }
+  .table-wrap .table-clean { min-width: 32rem; }
+  .btn, .btn-gold, .btn-ghost { @apply px-4; }
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid CanvasText; }
+  .badge { border: 1px solid currentColor; }
+}
