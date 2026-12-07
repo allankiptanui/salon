@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
+import { encryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 
 const schema = z.object({
@@ -44,5 +45,37 @@ export async function POST(req: Request) {
   }
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const invitationUrl = new URL(`/continue-booking/${token}`, baseUrl).toString();
-  return ok({ ...data, invitationUrl }, 201);
+  let notificationQueued = false;
+  const { data: contact, error: contactError } = await db.from('walk_in_queue_entries')
+    .select('customer_name,recipient_name,phone_e164,email,notification_channel,transactional_contact_consent,price_snapshot,currency,service_id,branch_id')
+    .eq('id', entry.id).eq('salon_id', g.s.salonId).maybeSingle();
+  if (contactError) console.error('[queue-offer] contact lookup failed:', contactError.message);
+  if (contact?.transactional_contact_consent && contact.notification_channel !== 'none') {
+    const [{ data: service }, { data: branch }, { data: stylist }] = await Promise.all([
+      db.from('salon_services').select('name').eq('id', contact.service_id).maybeSingle(),
+      db.from('salon_branches').select('name').eq('id', contact.branch_id).maybeSingle(),
+      db.from('profiles').select('full_name').eq('id', parsed.data.staffId).maybeSingle()
+    ]);
+    const channel = contact.notification_channel as 'sms'|'whatsapp'|'email';
+    const destination = channel === 'email' ? contact.email : contact.phone_e164;
+    if (destination) {
+      try {
+        const payload = encryptGuestNotificationPayload({
+          to: destination,
+          title: 'Your salon appointment offer',
+          body: `Hello ${contact.customer_name}. We have an appointment offer for ${contact.recipient_name}: ${service?.name ?? 'your service'} at ${branch?.name ?? 'the salon'} with ${stylist?.full_name ?? 'your stylist'} on ${new Date(parsed.data.startsAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}. Price: KES ${Number(contact.price_snapshot).toLocaleString()}. This offer expires in 10 minutes. Review and continue securely: ${invitationUrl}`
+        });
+        const { error: jobError } = await db.from('guest_notification_delivery_jobs').insert({
+          salon_id: g.s.salonId, queue_entry_id: entry.id, invitation_id: data.invite_id,
+          channel, payload_ciphertext: payload.ciphertext, payload_iv: payload.iv, payload_tag: payload.tag,
+          idempotency_key: `walkin-offer:${data.invite_id}:${channel}`
+        });
+        if (jobError) console.error('[queue-offer] guest notification queue failed:', jobError.message);
+        else notificationQueued = true;
+      } catch (payloadError) {
+        console.error('[queue-offer] guest notification encryption failed:', payloadError);
+      }
+    }
+  }
+  return ok({ ...data, invitationUrl, notificationQueued }, 201);
 }
