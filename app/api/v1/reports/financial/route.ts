@@ -22,7 +22,7 @@ export async function GET(req:Request){
   if(branch&&!g.s.branchIds.includes(branch))return fail(403,'branch_forbidden','You cannot report on this branch.');
   if(staff&&!/^[0-9a-f-]{36}$/i.test(staff))return fail(400,'invalid_staff','Invalid stylist filter.');
   if(service&&!/^[0-9a-f-]{36}$/i.test(service))return fail(400,'invalid_service','Invalid service filter.');
-  if(!['all','appointments','payments','cash','tips','commissions','discounts'].includes(type))return fail(400,'invalid_type','Invalid transaction type.');
+  if(!['all','appointments','payments','cash','tips','commissions','discounts','waivers'].includes(type))return fail(400,'invalid_type','Invalid transaction type.');
   if(provider&&!['cash','mpesa','card','bank','other'].includes(provider))return fail(400,'invalid_provider','Invalid payment method.');
   if(status&&!['succeeded','pending','initiating','failed','refunded','cancelled'].includes(status))return fail(400,'invalid_status','Invalid payment status.');
   const format=url.searchParams.get('format')??'csv';
@@ -67,6 +67,11 @@ export async function GET(req:Request){
     if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('service_id',service);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'commissions',...x})));
   }
+  if(should('waivers')){
+    let q=db.from('appointments').select('id,branch_id,staff_id,service_id,deposit_waived_amount,deposit_waiver_reason,deposit_waiver_policy,deposit_waived_at').eq('salon_id',g.s.salonId).in('branch_id',branches).not('deposit_waived_at','is',null).gte('deposit_waived_at',from).lt('deposit_waived_at',to);
+    if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('service_id',service);
+    queries.push(q.order('deposit_waived_at').limit(MAX_ROWS).then((x:any)=>({key:'waivers',...x})));
+  }
   if(should('discounts')){
     let q=db.from('appointment_discounts').select('id,branch_id,appointment_id,actor_id,gross_price,discount_amount,net_price,reason,created_at').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
     if(scopedAppointmentIds)q=q.in('appointment_id',scopedAppointmentIds);
@@ -105,12 +110,14 @@ export async function GET(req:Request){
   for(const x of (datasets.get('commissions')??[]) as any[])push({date:x.created_at,type:'commission',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.gross_basis_amount??x.basis_amount,discount:x.discount_amount??0,net:x.commission_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:JSON.stringify(x.rule_snapshot??{})});
   for(const x of (datasets.get('commission_adjustments')??[]) as any[])push({date:x.created_at,type:`commission_${x.adjustment_type}`,reference:x.id,branch:x.branch_id,appointment:'',staff:x.staff_id,gross:0,discount:0,net:x.adjustment_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.reason});
   for(const x of (datasets.get('discounts')??[]) as any[])push({date:x.created_at,type:'discount',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:'',gross:x.gross_price,discount:x.discount_amount,net:x.net_price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'applied',detail:x.reason});
+  for(const x of (datasets.get('waivers')??[]) as any[])push({date:x.deposit_waived_at,type:'deposit_waiver',reference:x.id,branch:x.branch_id,appointment:x.id,staff:x.staff_id??'',gross:x.deposit_waived_amount??0,discount:0,net:0,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'waived',detail:`policy=${x.deposit_waiver_policy??''}; reason=${x.deposit_waiver_reason??''}; ${x.deposit_waived_amount===null?'historical amount not snapshotted':''}`});
   rows.sort((a,b)=>a.date.localeCompare(b.date));
   const columns=['date','transaction_type','reference','branch_id','appointment_id','staff_id','gross_kes','discount_kes','net_kes','collections_kes','cash_drawer_in_kes','cash_drawer_out_kes','refunds_kes','status','detail'];
   const csv=toCsv(columns,rows.map(x=>[new Date(x.date).toLocaleString('sv-SE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.branch,x.appointment,x.staff,x.gross,x.discount,x.net,x.collections,x.cashIn,x.cashOut,x.refundAmount,x.status,x.detail]));
   const summary={from:parsed.data.from,to:parsed.data.to,branch:branch||'all_authorized',staff:staff||'all',service:service||'all',provider:provider||'all',status:status||'all',type,rows:rows.length,
     bookedGross:rows.filter(x=>x.type==='appointment').reduce((n,x)=>n+x.gross,0),
     discounts:rows.filter(x=>x.type==='discount').reduce((n,x)=>n+x.discount,0),
+    depositWaivers:rows.filter(x=>x.type==='deposit_waiver').length,depositWaivedAmount:rows.filter(x=>x.type==='deposit_waiver').reduce((n,x)=>n+x.gross,0),
     successfulPayments:rows.reduce((n,x)=>n+x.collections,0),refunds:rows.reduce((n,x)=>n+x.refundAmount,0),
     outstanding:rows.filter(x=>x.type==='outstanding_balance').reduce((n,x)=>n+x.net,0),
     cashDrawerIn:rows.reduce((n,x)=>n+x.cashIn,0),cashDrawerOut:rows.reduce((n,x)=>n+x.cashOut,0)};
