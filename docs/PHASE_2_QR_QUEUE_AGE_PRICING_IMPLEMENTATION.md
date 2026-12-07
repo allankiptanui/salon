@@ -149,7 +149,7 @@ Not yet accepted end-to-end:
 - Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted; current connector access has no Auth Admin create/delete action.
 - SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities, callback URLs, `GUEST_NOTIFICATION_ENCRYPTION_KEY` and a scheduled dispatcher must be configured before real delivery. The guest outbox does not report delivery before provider callbacks.
 - The QR manager opens a printable QR image through a third-party QR-image service. Physical print/scan acceptance and a branded first-party print layout remain outstanding; the QR service receives the public check-in URL.
-- Existing customer sign-up/sign-in, email confirmation, sign-out and password reset remain the authentication path. Phone OTP login and customer family-member management remain outstanding.
+- Existing customer sign-up/sign-in, email confirmation, sign-out and password reset remain the authentication path. Phone OTP login remains outstanding and requires Auth SMS-provider configuration plus a verified account-linking flow. Customer family-member management is implemented through the guardian-owned family API and customer portal.
 - Full staff/customer UI walkthrough, physical queue operation and payment/receipt reconciliation remain outstanding.
 
 ## Acceptance checklist
@@ -170,3 +170,23 @@ Not yet accepted end-to-end:
 - [ ] Consented guest notifications are sent through the selected channel and provider callbacks update status.
 - [ ] All disposable accounts and fixtures are removed after testing.
 - [ ] No production deployment or merge to `main` occurs before explicit approval.
+
+
+## Verification addendum — 7 December 2026
+
+The active implementation branch was re-audited at commit `e72f3c029867e23f53147f1a1d089f8c39c2cb69`.
+
+- GitHub Actions CI for that commit completed successfully: dependency audit, TypeScript, lint, unit tests and production build all passed.
+- The existing Supabase project `tqcrorcnawcdlvscztfr` was confirmed active. The nine QR/queue/age-pricing/family/guest-notification tables have RLS enabled and explicit grants limited to `postgres` and `service_role`.
+- The branch's invitation-recovery migration `20261207133000_reissue_walkin_booking_invite.sql` was missing from the live migration history. It was applied additively to the existing project as migration `20261207122952_reissue_walkin_booking_invite`.
+- Post-migration verification confirmed `reissue_walkin_booking_invite` exists, uses `SECURITY DEFINER` with `search_path=public`, and is executable by `service_role` only (not `anon` or `authenticated`).
+- A negative authorization-path SQL test passed: an actor without salon membership was rejected with `forbidden`. The test created no records.
+- No application source deployment, production promotion, merge to `main`, or M-Pesa integration was performed.
+
+Remaining acceptance work:
+- Phone OTP sign-in and verified phone/email identity linking, after Supabase Auth SMS delivery is configured.
+- Authenticated browser/API walkthrough with disposable customer and staff accounts.
+- Physical QR print/scan acceptance.
+- Live SMS/WhatsApp/email delivery and callback verification after provider configuration.
+- Final deposit/payment and receipt acceptance; M-Pesa remains the last payment integration stage.
+- Vercel preview build currently reports a build-rate-limit status failure; this is separate from the successful GitHub Actions CI run and has not been bypassed with a deployment.
