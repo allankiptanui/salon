@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { createCheckinQrSvg } from '@/lib/salon/checkin-qr';
 
 type Branch = { id: string; name: string; code: string; active: boolean };
@@ -64,7 +65,7 @@ export function BranchCheckinQrManager({ branches }: { branches: Branch[] }) {
         {state?.loading&&<p className="mt-3 text-xs text-muted">Retrieving saved QR credential…</p>}
         {state?.needsRotation&&<p className="mt-3 rounded-lg bg-surface p-3 text-xs text-muted">This QR was created before encrypted recovery was introduced. It will continue to work, but its original link cannot be recovered. Rotate once and replace the printed code to enable persistent retrieval.</p>}
         {state?.url&&qrImage&&<div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="w-56 max-w-full rounded-xl border border-line bg-white p-3"><img src={qrImage} alt={`Branch check-in QR code for ${branch.name}`} className="h-auto w-full" /></div>
+          <div className="w-56 max-w-full rounded-xl border border-line bg-white p-3"><Image src={qrImage} alt={`Branch check-in QR code for ${branch.name}`} width={420} height={420} unoptimized className="h-auto w-full" /></div>
           <div className="min-w-0 flex-1 space-y-2">
             <p className="break-all rounded-lg bg-surface p-2 text-xs">{state.url}</p>
             {state.createdAt&&<p className="text-xs text-muted">Active since {new Date(state.createdAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}</p>}
