@@ -30,12 +30,13 @@ export async function POST(req:Request){
 
 export async function PATCH(req:Request){
  const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
- if(s.role!=='admin')return fail(403,'admin_required','Only an administrator can approve or pay commission adjustments.');
+ if(!['manager','admin'].includes(s.role))return fail(403,'forbidden','Only management can approve commission adjustments.');
  const p=decisionSchema.safeParse(await req.json().catch(()=>null));if(!p.success)return fail(400,'invalid','Check the adjustment decision.');
  const db=admin();
- const {data:entry,error:loadError}=await db.from('staff_commission_adjustments').select('id,branch_id,staff_id,status,adjustment_amount').eq('id',p.data.adjustmentId).eq('salon_id',s.salonId).maybeSingle();
+ const {data:entry,error:loadError}=await db.from('staff_commission_adjustments').select('id,branch_id,staff_id,status,adjustment_amount,created_by').eq('id',p.data.adjustmentId).eq('salon_id',s.salonId).maybeSingle();
  if(loadError)return fail(500,'adjustment_unavailable','Could not load the adjustment.');
  if(!entry)return fail(404,'not_found','Adjustment not found.');
+ if(s.role==='manager'&&(!s.branchIds.includes(entry.branch_id)||entry.created_by===s.userId||p.data.decision==='paid'))return fail(403,'forbidden','Managers may approve only another manager’s adjustment in an assigned branch; payout is admin-only.');
  const expected=p.data.decision==='paid'?'approved':'pending';
  if(entry.status!==expected)return fail(409,'invalid_transition','The adjustment is not in the expected state.');
  const patch=p.data.decision==='rejected'?{status:'rejected'}:p.data.decision==='approved'?{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()}:{status:'paid'};
