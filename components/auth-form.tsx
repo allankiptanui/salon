@@ -37,7 +37,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
         email: v.email, password: v.password,
-        options: { data: { full_name: v.full_name.trim(), phone: v.phone.trim() }, emailRedirectTo: `${location.origin}/auth/callback` }
+        options: { data: { full_name: v.full_name.trim(), phone: v.phone.trim() }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` }
       });
       setBusy(false);
       if (error) return setError(error.message);
