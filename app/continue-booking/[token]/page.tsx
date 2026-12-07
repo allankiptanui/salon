@@ -19,7 +19,7 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
     .eq('token_hash', tokenHash).maybeSingle();
   if (!invite) return <main className="mx-auto max-w-lg px-4 py-12"><p className="card text-sm">This booking invitation is invalid. Please ask reception for a new offer.</p></main>;
   const [{ data: entry }, { data: hold }] = await Promise.all([
-    db.from('walk_in_queue_entries').select('customer_name,recipient_name,recipient_age,price_snapshot,currency,service_id,branch_id,status').eq('id', invite.queue_entry_id).maybeSingle(),
+    db.from('walk_in_queue_entries').select('customer_name,recipient_name,recipient_age,age_category_label_snapshot,price_snapshot,currency,service_id,branch_id,status').eq('id', invite.queue_entry_id).maybeSingle(),
     db.from('appointment_slot_holds').select('staff_id,starts_at,ends_at,status,expires_at').eq('id', invite.slot_hold_id).maybeSingle()
   ]);
   if (!entry || !hold) return <main className="mx-auto max-w-lg px-4 py-12"><p className="card text-sm">This booking offer is no longer available.</p></main>;
@@ -46,7 +46,7 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
         <div><p className="text-xs text-muted">Branch</p><p className="font-medium">{branch?.name ?? 'Salon branch'}</p></div>
         <div><p className="text-xs text-muted">Stylist</p><p className="font-medium">{staff?.full_name ?? 'Assigned stylist'}</p></div>
         <div><p className="text-xs text-muted">Appointment time</p><p className="font-medium">{new Date(hold.starts_at).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}</p></div>
-        <div><p className="text-xs text-muted">Price</p><p className="text-xl font-semibold">{kes(entry.price_snapshot)}</p><p className="text-xs text-muted">{entry.recipient_age} years · age-based price locked for this offer</p></div>
+        <div><p className="text-xs text-muted">Price</p><p className="text-xl font-semibold">{kes(entry.price_snapshot)}</p><p className="text-xs text-muted">{entry.recipient_age} years · {entry.age_category_label_snapshot} price locked for this offer</p></div>
         <p className="text-xs text-muted">This invitation expires {new Date(invite.expires_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})}. The appointment is not confirmed until the required deposit is successfully paid.</p>
       </section>
       {expired ? <p role="alert" className="card text-sm text-danger">This offer has expired. Please ask reception to offer another appointment time.</p>
