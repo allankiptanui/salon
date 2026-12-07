@@ -29,12 +29,18 @@ function sectionFor(role: string, path: string) {
 
 function Links({ role, items, unread, collapsed, onNavigate }: { role: string; items: NavItem[]; unread: number; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const sectionOrder = role === 'customer'
+    ? ['Overview', 'Appointments', 'Your salon', 'Account']
+    : role === 'staff'
+      ? ['Overview', 'My work', 'Performance', 'Account']
+      : ['Overview', 'Operations', 'People & services', 'Insights', 'Administration', 'Account'];
+  const orderedItems = [...items].sort((a, b) => sectionOrder.indexOf(sectionFor(role, a.path)) - sectionOrder.indexOf(sectionFor(role, b.path)));
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {items.map((it) => {
+      {orderedItems.map((it, index) => {
         const active = isActive(pathname, role, it);
         const section = sectionFor(role, it.path);
-        const previous = items[items.indexOf(it) - 1];
+        const previous = orderedItems[index - 1];
         const showSection = !previous || sectionFor(role, previous.path) !== section;
         return (
           <div key={it.path}>
