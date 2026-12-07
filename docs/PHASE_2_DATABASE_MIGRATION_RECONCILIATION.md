@@ -7,8 +7,8 @@
 
 ## Migration ledger
 
-- Recorded migration count: **74**
-- Latest recorded version: `20261207170808`
+- Recorded migration count: **75**
+- Latest recorded version: `20261207171533`
 - Latest eight recorded versions:
   - `20261207164951`
   - `20261207164957`
@@ -18,6 +18,7 @@
   - `20261207170745`
   - `20261207170754`
   - `20261207170808`
+  - `20261207171533`
 
 The migration ledger's `name` field maps all eight entries to SQL source files present in the inspected Git tree, but the recorded `version` timestamp does not match the source filename prefix. The current mapping is:
 
@@ -29,6 +30,7 @@ The migration ledger's `name` field maps all eight entries to SQL source files p
 | `20261207165212` | `0058_staff_time_off_and_booking_blocks` | `supabase/migrations/0058_staff_time_off_and_booking_blocks.sql` |
 | `20261207170629` | `0059_staff_transfer_approval_workflow` | `supabase/migrations/0059_staff_transfer_approval_workflow.sql` |
 | `20261207170808` | `0060_enforce_staff_transfer_effective_date` | `supabase/migrations/0060_enforce_staff_transfer_effective_date.sql` |
+| `20261207171533` | `phase_g_incident_escalation_details` | `supabase/migrations/20261207240000_phase_g_incident_escalation_details.sql` |
 | `20261207170745` | `atomic_walkin_queue_transitions` | `supabase/migrations/20261207234000_atomic_walkin_queue_transitions.sql` |
 | `20261207170754` | `return_overtime_review_status` | `supabase/migrations/20261207235000_return_overtime_review_status.sql` |
 
@@ -45,6 +47,7 @@ This is a version-prefix convention mismatch, not missing SQL source. The ledger
 | Overtime review execute: `service_role` | Allowed |
 | Overtime review execute: `anon` / `authenticated` | Denied |
 | `staff_transfer_requests` | Present |
+| `manager_requests` RLS | Enabled; direct anon/authenticated SELECT denied; service_role SELECT allowed |
 | Staff transfer table RLS | Enabled |
 | Staff transfer table SELECT: `anon` / `authenticated` | Denied |
 | Staff transfer request/review RPCs | Present; service-role only |
