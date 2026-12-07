@@ -37,6 +37,7 @@ export async function PATCH(req:Request){
  if(loadError)return fail(500,'adjustment_unavailable','Could not load the adjustment.');
  if(!entry)return fail(404,'not_found','Adjustment not found.');
  if(s.role==='manager'&&(!s.branchIds.includes(entry.branch_id)||entry.created_by===s.userId||p.data.decision==='paid'))return fail(403,'forbidden','Managers may approve only another manager’s adjustment in an assigned branch; payout is admin-only.');
+ if(entry.created_by===s.userId&&p.data.decision!=='paid')return fail(403,'self_approval_forbidden','A different manager or administrator must review the adjustment.');
  const expected=p.data.decision==='paid'?'approved':'pending';
  if(entry.status!==expected)return fail(409,'invalid_transition','The adjustment is not in the expected state.');
  const patch=p.data.decision==='rejected'?{status:'rejected'}:p.data.decision==='approved'?{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()}:{status:'paid'};
