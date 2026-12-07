@@ -96,6 +96,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined} invalid={!!errs.confirm_password} />
         <Err id="confirm_password-err" msg={errs.confirm_password} />
       </div>}
+      {mode === 'signup' && <p className="help">Email confirmation and SMS verification are temporarily disabled. Use an email address you control; ownership verification will be restored before production launch.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
       <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
