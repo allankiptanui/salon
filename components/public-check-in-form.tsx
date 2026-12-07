@@ -13,12 +13,16 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
   const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [notificationChannel, setNotificationChannel] = useState<'sms'|'whatsapp'|'email'|'none'>('sms');
+  const [transactionalConsent, setTransactionalConsent] = useState(false);
   const [serviceId, setServiceId] = useState(services[0]?.id ?? '');
   const [age, setAge] = useState('25');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    if (notificationChannel !== 'none' && !transactionalConsent) { setError('Consent to transactional booking updates or select no messages.'); return; }
+    if (notificationChannel === 'email' && !email.trim()) { setError('Enter an email address for email updates.'); return; }
     if (!services.some((service) => service.id === serviceId)) {
       setError('Select a service offered at this branch.');
       return;
@@ -45,6 +49,8 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
           recipientName,
           phone,
           email: email || undefined,
+          notificationChannel,
+          transactionalConsent,
           serviceId,
           recipientAge: Number(age)
         })
@@ -72,7 +78,9 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
       {!services.length ? <p className="rounded-xl border border-line p-3 text-sm text-muted">Online check-in is not available because this branch has no active services. Please ask reception for help.</p> : <>
         <label className="block text-sm">Your name / parent or guardian<input className="field mt-1" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => { setName(event.target.value); if (!recipientName) setRecipientName(event.target.value); }} /></label>\n        <label className="block text-sm">Name of the person receiving the service<input className="field mt-1" required minLength={2} maxLength={80} value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></label>
         <label className="block text-sm">Mobile number<input className="field mt-1" autoComplete="tel" inputMode="tel" placeholder="0712 345 678" required value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-        <label className="block text-sm">Email (optional)<input className="field mt-1" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        <label className="block text-sm">Email (required when email updates are selected)<input className="field mt-1" type="email" autoComplete="email" required={notificationChannel === 'email'} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      <label className="block text-sm">Booking update channel<select className="field mt-1" value={notificationChannel} onChange={(event) => setNotificationChannel(event.target.value as 'sms'|'whatsapp'|'email'|'none')}><option value="sms">SMS text message</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="none">No messages (ask reception)</option></select></label>
+      {notificationChannel !== 'none' && <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" checked={transactionalConsent} onChange={(event) => setTransactionalConsent(event.target.checked)} /><span>I agree to receive transactional queue and booking updates through the selected channel. This is not marketing consent.</span></label>}
         <label className="block text-sm">Service<select className="field mt-1" required value={serviceId} onChange={(event) => setServiceId(event.target.value)}>{services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.duration_min} min</option>)}</select></label>
         <label className="block text-sm">Age of the person receiving the service<input className="field mt-1" type="number" min={0} max={120} step={1} required value={age} onChange={(event) => setAge(event.target.value)} /></label>
         <p className="text-xs text-muted">The salon's configured age categories determine the price. The price is confirmed before any appointment is accepted or payment is requested.</p>
