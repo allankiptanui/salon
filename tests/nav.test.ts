@@ -12,7 +12,8 @@ describe('nav', () => {
   it('receptionists have dedicated navigation with notifications and cash access', () => {
     expect(NAV.receptionist.some((item) => item.path === '/cash')).toBe(true);
     expect(NAV.receptionist.some((item) => item.path === '/notifications')).toBe(true);
-    expect(NAV.receptionist.some((item) => item.path === '/calendar')).toBe(false);
+    expect(NAV.receptionist.some((item) => item.path === '/calendar')).toBe(true);
+    expect(NAV.receptionist.some((item) => item.path === '/customers')).toBe(true);
   });
   it('only admin sees users, audit and settings', () => {
     const has = (r: 'manager' | 'admin', p: string) => NAV[r].some((i) => i.path === p);
