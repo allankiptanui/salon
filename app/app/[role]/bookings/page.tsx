@@ -43,7 +43,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,branch_id,service_id,staff_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,branch_id,service_id,staff_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,deposit_waived_amount,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -129,7 +129,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 </div>
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
-              <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.deposit_waived_at ? 'Deposit waived · balance outstanding' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
+              <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.deposit_waived_at ? `Deposit waived · ${a.deposit_waived_amount===null?'historical amount unavailable':kes(a.deposit_waived_amount)} · balance outstanding` : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
               {['receptionist','manager'].includes(s.role) && ['unpaid','deposit_paid'].includes(a.payment_status) && a.status !== 'cancelled' && a.status !== 'no_show' && (() => {
                 const paid = paidByAppointment.get(a.id) ?? 0;
                 const depositDue = Math.ceil(a.price * depositPercent / 100);
