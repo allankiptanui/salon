@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
@@ -23,14 +24,15 @@ const chip: Record<string, string> = {
 type Appt = { id: string; starts_at: string; ends_at: string; status: string; price: number; salon_services: { name: string; duration_min: number } | null; profiles: { full_name: string | null } | null; staff_profiles: { profiles: { full_name: string | null } | null } | null };
 
 export default async function CalendarPage({ params, searchParams }: { params: Promise<{ role: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const s = await requireRole(['staff', 'manager', 'admin']);
+  const s = await requireRole(['staff', 'receptionist', 'manager', 'admin']);
   const { role } = await params;
+  if (role !== s.role) notFound();
   const sp = await searchParams;
   const today = nairobiToday();
   const view: View = isView(sp.view) ? sp.view : 'week';
   const date = DATE.test(sp.date ?? '') ? sp.date! : today;
-  const all = can(s.role, 'appointment:read_all');
-  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
+  const all = can(s.role, 'appointment:read_all') || s.role === 'receptionist';
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (['manager', 'receptionist'].includes(s.role) ? s.branchId : '');
   const staffFilter = all && UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const serviceFilter = UUID.test(sp.service ?? '') ? sp.service! : '';
   const [first, last] = viewRange(view, date);
@@ -40,7 +42,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
     .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))')
     .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
   if (s.role === 'staff') q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId);
-  else if (s.role === 'manager') q = branchId ? q.eq('branch_id',branchId) : q.in('branch_id', s.branchIds);
+  else if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id',branchId) : q.in('branch_id', s.branchIds);
   else if (s.role === 'admin' && branchId) q = q.eq('branch_id',branchId);
   if (staffFilter) q = q.eq('staff_id', staffFilter);
   if (serviceFilter) q = q.eq('service_id', serviceFilter);
@@ -72,7 +74,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="Calendar" description={all ? 'Every stylist, every booking.' : 'Your bookings.'} actions={<RefreshAppointments />} />
+      <PageHeader title="Calendar" description={s.role === 'receptionist' ? 'Read-only appointment calendar for your assigned branches.' : all ? 'Every stylist, every booking.' : 'Your bookings.'} actions={<RefreshAppointments />} />
       {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -148,7 +150,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
               <li key={a.id} className="card flex flex-wrap items-start justify-between gap-3">
                 <div className="flex gap-4"><p className="w-14 font-display text-2xl font-semibold">{fmtTime(a.starts_at)}</p>
                   <div><p className="font-medium">{a.salon_services?.name}</p><p className="text-sm text-muted">{who(a)}</p><p className="text-xs text-muted">Expected duration: {a.salon_services?.duration_min ?? 0} min · Ends {fmtTime(a.ends_at)}</p></div></div>
-                <div className="flex flex-col items-end gap-2"><StatusBadge status={a.status} /><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} /></div>
+                <div className="flex flex-col items-end gap-2"><StatusBadge status={a.status} />{s.role !== 'receptionist' && <StatusActions id={a.id} status={a.status} startsAt={a.starts_at} />}</div>
               </li>
             ))}
           </ul>
