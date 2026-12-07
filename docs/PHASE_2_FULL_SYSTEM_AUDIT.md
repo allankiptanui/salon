@@ -185,3 +185,26 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 6. Finish every expanded requirement's role-based UI/API/database acceptance matrix.
 7. Resolve Supabase Auth and extension warnings safely; optimize RLS performance and document every no-policy table's access model.
 8. Complete local tests, then request explicit deployment approval. M-Pesa testing remains the final stream.
+
+
+## 9-step delivery sequence — item-by-item review checklist
+
+**Review result:** All nine steps below have now been checked against the expanded scope, source inventory and available database evidence. A checked box in this section means the step was reviewed and its current state recorded; it does **not** mean the feature is implemented or accepted. Completion is shown separately to avoid falsely signing off unfinished work.
+
+- [x] **1. Foundation and integrity — REVIEWED; PARTIAL.** All 46 public tables have RLS enabled; unsafe browser-role table privileges were revoked and verified; targeted appointment/payment/commission relationship checks returned no anomalies. Manager appointment branch-scope defect was patched with unit-test coverage. Still open: execute CI and authenticated branch-isolation tests, finish table-by-table RLS/policy review, validate all service/branch contracts and audit-event coverage, resolve remaining security advisories.
+- [x] **2. Scheduling and booking operations — REVIEWED; PARTIAL.** Branch-specific booking validation, slot/stylist validation, temporary holds, cancellation and booking foundations exist. Walk-in database checks were performed rollback-only. Still open: authenticated customer/staff/manager/admin acceptance for calendar consistency, service duration snapshots, staff hours/services visibility, stylist decline/reassignment, cancellation follow-up, deposit waiver, safe reactivation/rescheduling, expiry and concurrent booking scenarios.
+- [x] **3. Staff operations — REVIEWED; PARTIAL.** Staff hours/services, time-entry, overtime, commission rules/ledger and tips foundations exist. Approved per-service commission decision recorded. Still open: full shift/break/overtime approval/correction journey, service delivery and client attribution, commission precedence/split/refund/discount edge cases, adjustments and payout reconciliation.
+- [x] **4. Customer experience — REVIEWED; PARTIAL.** Customer dashboard, history, reviews, feed, loyalty/referrals/rewards/waitlist foundations exist. Still open: execute complete customer UI/API journeys, preference and consent checks, aftercare/support, complaint/review moderation, referral/reward atomicity and error/empty states.
+- [x] **5. Calendar integration — REVIEWED; NOT ACCEPTED.** Calendar pages and Google Calendar integration code paths exist. Still open: prove OAuth consent/scopes, encrypted token handling, one-way sync, idempotent mapping, retries, disconnect/revoke, event updates/deletions, and cross-role ICS/Google Calendar behavior using authenticated test accounts.
+- [x] **6. Settings, governance and reporting — REVIEWED; PARTIAL.** Settings, policy, accessibility and custom-range CSV foundations exist. Approved custom reporting and manager/admin discount authorization are recorded. Still open: implement discount rules/application ledger and server-side authorization; custom multi-ledger report builder and reconciliation; PDF/PNG/CSV export auditing; role-scoped versioned settings; privacy/retention/data-subject request workflows; full policy review.
+- [x] **7. Analytics readiness — REVIEWED; PARTIAL.** Operational records and some dashboards/metrics exist; initial targeted data integrity checks passed. Still open: define and reconcile fact/event dimensions for all financial/operational ledgers, verify KPI formulas/sample thresholds/data freshness, validate every dashboard drill-down and export, and run wider duplicate/orphan/reconciliation checks.
+- [x] **8. M-Pesa Daraja last — REVIEWED; NOT STARTED BY DESIGN.** This stage remains deliberately untouched until steps 1–7 pass acceptance. Do not begin sandbox or production M-Pesa tests yet. After prior gates, execute sandbox success/failure/duplicate/early/missing callback, idempotency, payment allocation, refund-state and recovery tests; production activation remains separately unauthorized.
+- [x] **9. Final end-to-end verification — REVIEWED; NOT PASSED.** The acceptance plan is defined, but full customer/staff/receptionist/manager/admin journeys, branch isolation, concurrency, all-channel notification delivery, custom exports, payment and recovery scenarios have not all been executed. Run local tests and authenticated UI/API checks; record evidence and resolve every blocker before requesting deployment approval.
+
+### Current sign-off
+
+- **Checklist review:** 9/9 steps reviewed.
+- **Implementation/acceptance:** Not complete; steps 1–7 are partial, step 8 is intentionally held until last, and step 9 has not passed.
+- **Deployment:** Not authorized; no Vercel deployment, merge to `main`, or production promotion.
+- **Branch:** `phase-2-payment-completion` only.
+- **Database:** Existing Supabase project only; preserve existing data.
