@@ -2,12 +2,13 @@
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useToast} from '@/components/ui/toast';
-type Option={id:string;name:string};
+type Option={id:string;name:string;branch_id?:string|null};
 function localDateTime(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
 export function DiscountRuleCreateForm({branches,services}:{branches:Option[];services:Option[]}){
  const [name,setName]=useState('');const [branchId,setBranch]=useState('');const [serviceId,setService]=useState('');
  const [discountType,setType]=useState<'percentage'|'fixed'>('percentage');const [discountValue,setValue]=useState('10');const [cap,setCap]=useState('');
- const [startsAt,setStarts]=useState(localDateTime());const [endsAt,setEnds]=useState('');
+ const [startsAt,setStarts]=useState(localDateTime());
+ const servicesForBranch=services.filter(x=>!x.branch_id||!branchId||x.branch_id===branchId);const [endsAt,setEnds]=useState('');
  const [busy,setBusy]=useState(false);const router=useRouter();const {toast}=useToast();
  async function save(){
   setBusy(true);
@@ -24,7 +25,7 @@ export function DiscountRuleCreateForm({branches,services}:{branches:Option[];se
   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
    <label className="text-sm">Rule name<input className="field mt-1" value={name} onChange={e=>setName(e.target.value)} minLength={3} maxLength={100}/></label>
    <label className="text-sm">Branch<select className="field mt-1" value={branchId} onChange={e=>setBranch(e.target.value)}><option value="">All branches</option>{branches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-   <label className="text-sm">Service<select className="field mt-1" value={serviceId} onChange={e=>setService(e.target.value)}><option value="">All services</option>{services.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+   <label className="text-sm">Service<select className="field mt-1" value={serviceId} onChange={e=>setService(e.target.value)}><option value="">All services</option>{servicesForBranch.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
    <label className="text-sm">Type<select className="field mt-1" value={discountType} onChange={e=>setType(e.target.value as any)}><option value="percentage">Percentage</option><option value="fixed">Fixed KES</option></select></label>
    <label className="text-sm">Value<input className="field mt-1" type="number" min="0.01" max={discountType==='percentage'?100:100000} step="0.01" value={discountValue} onChange={e=>setValue(e.target.value)}/></label>
    <label className="text-sm">Maximum discount (KES, optional)<input className="field mt-1" type="number" min="1" step="1" value={cap} onChange={e=>setCap(e.target.value)}/></label>
