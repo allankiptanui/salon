@@ -1145,10 +1145,10 @@ begin
  v_hold:=greatest(1,least(60,public.setting_int_for_salon(p_salon,'payment_hold_minutes',10)));
  begin
    insert into public.appointments(
-     customer_id,staff_id,service_id,starts_at,ends_at,notes,idempotency_key,
+     customer_id,staff_id,service_id,starts_at,ends_at,price,notes,idempotency_key,
      salon_id,branch_id,payment_hold_expires_at,service_duration_min_snapshot
    ) values(
-     p_customer,p_staff,p_service,p_start,p_start+make_interval(mins=>v_service.duration_min),
+     p_customer,p_staff,p_service,p_start,p_start+make_interval(mins=>v_service.duration_min),v_service.price,
      left('Walk-in · '||coalesce(p_notes,''),500),p_key,p_salon,p_branch,
      now()+make_interval(mins=>v_hold),v_service.duration_min
    ) on conflict(customer_id,idempotency_key) where idempotency_key is not null
