@@ -61,12 +61,12 @@ The existing management reports page now exposes the custom filters and export a
 Implemented:
 - Commission ledger rows now preserve service id, gross basis, discount allocation, net basis and an immutable snapshot of the applied rule.
 - Rule precedence is branch+service, service-only, branch-only, then salon-wide; within the same scope, the latest effective rule wins.
-- Commission percentage calculations use the net service basis after discounts.
+- Commission percentage calculations use the net service basis after discounts; fixed commissions are capped at that net basis.
 - Service-level attribution records support multiple service/stylist allocations within one appointment. The completion trigger requires allocations to total the appointment gross value when split attribution is present.
 - Discount allocation is prorated across attributed services.
 - Commission accrual is protected by unique attribution keys and remains separate from adjustment/reversal entries.
 - Manager/admin users can record a service split before completion; active staff and staff-service eligibility are validated server-side.
-- Managers can request adjustments and reversals in assigned branches; another manager may approve/reject, but cannot approve their own request.
+- Managers can request adjustments and reversals in assigned branches; a different manager or administrator must approve/reject, and no requester can self-approve.
 - Admins can approve/reject and mark approved adjustments paid.
 - Reversals are negative, idempotent and cannot exceed the remaining original accrued commission.
 - Adjustment actions create audit entries and notify the affected stylist.
@@ -91,7 +91,7 @@ Read-only verification confirmed:
 
 ## 6. Verification still required
 
-- Run the latest GitHub Actions workflow to completion and resolve any typecheck/lint/test/build failures.
+- GitHub Actions CI passed typecheck, lint, unit tests and production build on the latest verified application-code commit; re-run after subsequent commission hardening commits.
 - Execute authenticated API/UI tests for manager branch boundaries, admin scope, discount rejection cases, idempotency, commission split allocation, reversals, payout transitions and report filters.
 - Run a rollback-only DB acceptance test for the new discount, attribution, commission adjustment and notification queue functions. This was not executed in this pass.
 - Configure test provider credentials and a trusted scheduler; verify email/SMS/WhatsApp with consenting test recipients and confirm provider callbacks.
