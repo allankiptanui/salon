@@ -30,14 +30,20 @@ export default async function CustomerDetail({ params }: { params: Promise<{ rol
       .select('id').eq('salon_id',s.salonId).eq('customer_id',id).in('branch_id',s.branchIds).limit(1).maybeSingle();
     if (visibilityError || !visibleAppointment) notFound();
   }
-  let appointmentsQuery = db.from('appointments')
-    .select(isReceptionist ? 'id,starts_at,status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))' : 'id,starts_at,status,price,notes,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
-    .eq('salon_id', s.salonId).eq('customer_id', id);
-  if (branchScoped) appointmentsQuery = appointmentsQuery.in('branch_id', s.branchIds);
-  const [{ data: c }, { data: appts }] = await Promise.all([
-    db.from('profiles').select(isReceptionist ? 'id,full_name,phone,created_at' : 'id,full_name,email,phone,created_at,suspended_at').eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle(),
-    appointmentsQuery.order('starts_at', { ascending: false }).limit(200)
+  const appointmentsQuery: any = isReceptionist
+    ? db.from('appointments').select('id,starts_at,status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+        .eq('salon_id', s.salonId).eq('customer_id', id)
+    : db.from('appointments').select('id,starts_at,status,price,notes,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+        .eq('salon_id', s.salonId).eq('customer_id', id);
+  const scopedAppointmentsQuery = branchScoped ? appointmentsQuery.in('branch_id', s.branchIds) : appointmentsQuery;
+  const [profileResult, appointmentResult] = await Promise.all([
+    isReceptionist
+      ? db.from('profiles').select('id,full_name,phone,created_at').eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle()
+      : db.from('profiles').select('id,full_name,email,phone,created_at,suspended_at').eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle(),
+    scopedAppointmentsQuery.order('starts_at', { ascending: false }).limit(200)
   ]);
+  const c = profileResult.data as any;
+  const appts = appointmentResult.data;
   if (!c) notFound();
   const list = (appts ?? []) as any[];
   const st = customerStats(list.map((a) => ({ status: a.status, price: a.price ?? 0, starts_at: a.starts_at })));
