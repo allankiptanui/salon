@@ -46,7 +46,10 @@ The resolved price, recipient name, recipient age, category, variant and source 
 
 ## Data model and endpoints
 
-New migration: `supabase/migrations/20261207233000_qr_queue_age_pricing_foundation.sql`
+Migrations applied to the existing Supabase project:
+- `20261207122000_qr_queue_age_pricing_foundation.sql`
+- `20261207123000_suppress_expired_guest_notifications.sql`
+- `20261207123500_fix_guest_notification_claim_ambiguity.sql`
 
 Tables:
 - `branch_checkin_qr`
@@ -92,7 +95,9 @@ Guest notification payloads are encrypted at rest using AES-256-GCM. The dispatc
 
 Implemented in source on `phase-2-payment-completion`:
 - Public QR check-in and private queue status pages.
-- Branch QR token generation/rotation UI with a printable QR-image link from a third-party QR service (an on-device QR renderer and branded print layout remain future improvements).
+- Branch QR token generation/atomic rotation UI with a printable QR-image link from a third-party QR service (a branded print layout and first-party QR renderer remain future improvements).
+- Staff queue auto-refreshes every 15 seconds and groups the queue under Operations in the navigation.
+- QR rotation is transactional: a failed replacement cannot leave a branch without an active QR credential.
 - Staff queue view and queue actions.
 - Temporary slot holds and single-use appointment invitations.
 - Customer account continuation and invitation claim.
@@ -102,24 +107,28 @@ Implemented in source on `phase-2-payment-completion`:
 
 Validated:
 - Migration DDL/function compilation inside a transaction that was rolled back.
-- Transactional database exercise for child QR check-in (KES 450 branch price), appointment offer and 10-minute queue hold; all fixtures were rolled back.
+- Transactional database exercise for child QR check-in (KES 450 branch override over a KES 500 salon price), duplicate idempotency replay, appointment offer and 10-minute queue hold; all fixtures were rolled back.
+- End-to-end database conversion test verified the invitation was claimed once, the queue entry became `converted`, the hold became `claimed`, and a pending/unpaid appointment retained the child recipient's name, age and KES 450 price snapshot; all fixtures were rolled back.
+- QR rotation RPC was tested with a manager assigned to the target branch; temporary QR and audit rows were rolled back.
+- Guest notification outbox test claimed a valid invitation job and suppressed an expired invitation job; both jobs and all fixtures were rolled back.
+- Function ACL verification confirmed all QR/queue/booking/guest-dispatch RPCs are executable by `service_role` only; `anon` and `authenticated` cannot execute them. New tables have RLS enabled and no browser table grants.
 - Transactional call to the normal age-priced booking RPC verified a KES 450 appointment price, recipient name/age, branch price source and immutable age-category label snapshot; the test appointment was rolled back.
 - Guest outbox claim function was exercised with a temporary encrypted-payload fixture; the claimed job and all fixtures were rolled back.
 - GitHub CI on commit `4ced13b5aea93983540ef9b8eca930010a6e1b1a`: dependency audit, TypeScript, lint, unit tests and production build passed.
 
 Not yet accepted end-to-end:
-- The migration has not been applied to the shared Supabase project.
-- Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted.
-- SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities and a scheduled dispatcher must be configured before real delivery.
-- The QR manager currently produces a URL; generating the actual printable QR graphic remains outstanding.
-- Phone OTP login and customer family-member management remain outstanding. Current customer sign-up/sign-in continues to use the existing email/password and email-verification flow.
+- The three additive QR/queue/age-pricing migrations are applied to the existing Supabase project. No second database was created.
+- Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted; current connector access has no Auth Admin create/delete action.
+- SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities, callback URLs and a scheduled dispatcher must be configured before real delivery. The guest outbox does not report delivery before provider callbacks.
+- The QR manager opens a printable QR image through a third-party QR-image service. Physical print/scan acceptance and a branded first-party print layout remain outstanding; the QR service receives the public check-in URL.
+- Existing customer sign-up/sign-in, email confirmation, sign-out and password reset remain the authentication path. Phone OTP login and customer family-member management remain outstanding.
 - Full staff/customer UI walkthrough, physical queue operation and payment/receipt reconciliation remain outstanding.
 
 ## Acceptance checklist
 
 - [ ] Admin configures non-overlapping Child and Adult age bands.
 - [ ] Admin configures prices for each active service and relevant branch.
-- [ ] QR token is generated, printed as a QR code, scanned and revoked successfully.
+- [ ] QR token is generated, printed as a QR code, scanned and revoked successfully (physical scan not yet tested).
 - [ ] Guest check-in validates branch, service, phone, age, consent and rate limits.
 - [ ] Duplicate submissions return the same queue entry.
 - [ ] Customer sees only their queue number/status.
