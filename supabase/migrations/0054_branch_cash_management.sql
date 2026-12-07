@@ -52,6 +52,8 @@ create unique index if not exists cash_drawer_one_open_per_branch
 create index if not exists cash_drawer_sessions_branch_date
   on public.cash_drawer_sessions(salon_id,branch_id,opened_at desc);
 
+alter table public.salon_payments add constraint salon_payments_cash_drawer_session_fk foreign key (cash_drawer_session_id) references public.cash_drawer_sessions(id) on delete restrict;
+
 create table if not exists public.cash_drawer_entries (
   id uuid primary key default gen_random_uuid(),
   salon_id uuid not null references public.salons(id) on delete cascade,
@@ -540,6 +542,85 @@ end;
 $function$;
 revoke all on function public.record_salon_payment_refund(uuid,uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.record_salon_payment_refund(uuid,uuid,uuid,text,text) to service_role;
+
+
+-- Walk-in bookings are created by reception/management on behalf of a customer.
+-- They use the same deposit percentage and expiry hold as online bookings, but may
+-- start immediately when the selected stylist is actually on shift and free.
+create or replace function public.book_walk_in_appointment_for_salon(
+ p_actor uuid,p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,
+ p_start timestamptz,p_notes text,p_key text
+) returns uuid language plpgsql security definer set search_path=public as $fn$
+declare
+ v_role text; v_service public.salon_services%rowtype; v_id uuid;
+ v_hold integer; v_local_start timestamp; v_local_end timestamp;
+begin
+ select role into v_role from public.salon_memberships
+ where salon_id=p_salon and user_id=p_actor and active;
+ if coalesce(v_role,'') not in ('owner','admin','manager','receptionist') then raise exception 'forbidden'; end if;
+ if not exists(select 1 from public.profiles where id=p_actor and suspended_at is null and deleted_at is null) then raise exception 'forbidden'; end if;
+ if v_role in ('manager','receptionist') and not exists(
+   select 1 from public.salon_branch_assignments where salon_id=p_salon and user_id=p_actor and branch_id=p_branch and active
+ ) then raise exception 'forbidden'; end if;
+ if not exists(select 1 from public.salon_branches where id=p_branch and salon_id=p_salon and active) then raise exception 'branch_not_found'; end if;
+ if not exists(select 1 from public.salon_customers where salon_id=p_salon and customer_id=p_customer and active) then raise exception 'customer_not_found'; end if;
+ if length(coalesce(p_key,''))<8 or length(p_key)>100 then raise exception 'invalid_idempotency_key'; end if;
+ select id into v_id from public.appointments where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
+ if found then return v_id; end if;
+ select * into v_service from public.salon_services
+ where id=p_service and salon_id=p_salon and branch_id=p_branch and active and deleted_at is null;
+ if not found then raise exception 'service_unavailable'; end if;
+ if not exists(
+   select 1 from public.staff_profiles sp
+   join public.salon_memberships sm on sm.salon_id=sp.salon_id and sm.user_id=sp.user_id and sm.active and sm.role='staff'
+   join public.staff_services ss on ss.salon_id=sp.salon_id and ss.staff_id=sp.user_id and ss.service_id=p_service
+   where sp.salon_id=p_salon and sp.branch_id=p_branch and sp.user_id=p_staff and sp.active
+ ) then raise exception 'stylist_unavailable'; end if;
+ if p_start<now()-interval '5 minutes' or p_start>now()+interval '2 hours' then raise exception 'walk_in_time_invalid'; end if;
+ v_local_start:=p_start at time zone 'Africa/Nairobi';
+ v_local_end:=v_local_start+make_interval(mins=>v_service.duration_min);
+ if not exists(
+   select 1 from public.staff_hours h
+   where h.salon_id=p_salon and h.branch_id=p_branch and h.staff_id=p_staff
+     and h.weekday=extract(dow from v_local_start)::integer
+     and v_local_start::time>=h.start_time and v_local_end::time<=h.end_time
+ ) then raise exception 'stylist_off_shift'; end if;
+ if exists(
+   select 1 from public.appointments a where a.salon_id=p_salon and a.branch_id=p_branch
+     and a.staff_id=p_staff and a.status in ('pending','confirmed')
+     and tstzrange(a.starts_at,a.ends_at)&&tstzrange(p_start,p_start+make_interval(mins=>v_service.duration_min))
+ ) then raise exception 'slot_unavailable'; end if;
+ v_hold:=greatest(1,least(60,public.setting_int_for_salon(p_salon,'payment_hold_minutes',10)));
+ begin
+   insert into public.appointments(
+     customer_id,staff_id,service_id,starts_at,ends_at,notes,idempotency_key,
+     salon_id,branch_id,payment_hold_expires_at,service_duration_min_snapshot
+   ) values(
+     p_customer,p_staff,p_service,p_start,p_start+make_interval(mins=>v_service.duration_min),
+     left('Walk-in · '||coalesce(p_notes,''),500),p_key,p_salon,p_branch,
+     now()+make_interval(mins=>v_hold),v_service.duration_min
+   ) on conflict(customer_id,idempotency_key) where idempotency_key is not null
+     do nothing returning id into v_id;
+ exception when exclusion_violation then raise exception 'slot_unavailable';
+ end;
+ if v_id is null then
+   select id into v_id from public.appointments where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
+ end if;
+ if v_id is null then raise exception 'slot_unavailable'; end if;
+ insert into public.notifications(user_id,salon_id,title,body)
+ values(p_customer,p_salon,'Walk-in booking created',
+   v_service.name||' at '||to_char(p_start at time zone 'Africa/Nairobi','DD Mon YYYY HH24:MI')
+   ||'. Pay the configured deposit within '||v_hold::text||' minutes to secure the appointment.'),
+   (p_staff,p_salon,'Walk-in appointment added','A walk-in booking was added to your schedule.');
+ insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+ values(p_actor,p_salon,'appointment.walk_in_created','appointment',v_id::text,
+   jsonb_build_object('branch_id',p_branch,'customer_id',p_customer,'staff_id',p_staff,'service_id',p_service,
+    'payment_hold_expires_at',now()+make_interval(mins=>v_hold)));
+ return v_id;
+end;
+$fn$;
+revoke all on function public.book_walk_in_appointment_for_salon(uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,text,text) from public,anon,authenticated;
+grant execute on function public.book_walk_in_appointment_for_salon(uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,text,text) to service_role;
 
 create sequence if not exists public.cash_receipt_seq;
 revoke all on sequence public.cash_receipt_seq from public,anon,authenticated;
