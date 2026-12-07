@@ -6,7 +6,7 @@ import { syncAppointmentToGoogle } from '@/lib/google-calendar';
 export const runtime='nodejs';
 export async function POST(req:Request){
  const g=await authed();if('res' in g)return g.res;
- if(g.s.role!=='customer')return fail(403,'forbidden','Only customers can sync their calendar.');
+ if(!['customer','staff'].includes(g.s.role))return fail(403,'forbidden','Only customers and staff can sync their own calendar events.');
  const b=z.object({appointmentId:z.string().uuid()}).safeParse(await req.json().catch(()=>null));
  if(!b.success)return fail(400,'invalid','Invalid appointment.');
  try{
