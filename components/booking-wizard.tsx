@@ -139,15 +139,20 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;
     if ((recipientName.trim() || me?.name?.trim() || 'Customer').length < 2) { setError('Enter the name of the person receiving the service.'); return; }
     setBusy(true); setError('');
-    const r = await fetch('/api/v1/salon/appointments', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes || undefined })
-    });
-    const j = await r.json().catch(() => ({}));
-    setBusy(false);
-    if (r.ok) { setBookingId(typeof j.data?.id === 'string' ? j.data.id : ''); setDone(true); router.refresh(); return; }
-    setError(j.error?.message ?? 'Could not book. Please try again.');
-    if (r.status === 409) { key.current = crypto.randomUUID(); setStep(2); }   // slot was taken: back to the times
+    try {
+      const r = await fetch('/api/v1/salon/appointments', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
+        body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes.trim() || undefined })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { setBookingId(typeof j.data?.id === 'string' ? j.data.id : ''); setDone(true); router.refresh(); return; }
+      setError(j.error?.message ?? 'Could not book. Please try again.');
+      if (r.status === 409) { key.current = crypto.randomUUID(); setStep(2); }
+    } catch {
+      setError('A network error prevented the booking from being submitted. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function downloadIcs() {
