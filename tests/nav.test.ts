@@ -4,10 +4,15 @@ import { can } from '@/lib/permissions';
 
 describe('nav', () => {
   it('every role has a home item first and a profile item', () => {
-    for (const r of ['customer', 'staff', 'manager', 'admin'] as const) {
+    for (const r of ['customer', 'staff', 'receptionist', 'manager', 'admin'] as const) {
       expect(NAV[r][0].path).toBe('');
       expect(NAV[r].some((i) => i.path === '/profile')).toBe(true);
     }
+  });
+  it('receptionists have dedicated navigation with notifications and cash access', () => {
+    expect(NAV.receptionist.some((item) => item.path === '/cash')).toBe(true);
+    expect(NAV.receptionist.some((item) => item.path === '/notifications')).toBe(true);
+    expect(NAV.receptionist.some((item) => item.path === '/calendar')).toBe(false);
   });
   it('only admin sees users, audit and settings', () => {
     const has = (r: 'manager' | 'admin', p: string) => NAV[r].some((i) => i.path === p);
