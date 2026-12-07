@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
@@ -41,6 +42,13 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const stylists=activeStaffRows.map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
+  const totalPages=Math.max(1,Math.ceil((count??0)/pageSize));
+  if(pageNumber>totalPages){
+    const params=new URLSearchParams();
+    if(branchId)params.set('branch',branchId);
+    params.set('page',String(totalPages));
+    redirect(`/app/${s.role}/queue?${params.toString()}`);
+  }
   const queueEntryIds=(data??[]).map((entry:any)=>entry.id);
   const {data:activeOffers,error:offerError}=queueEntryIds.length
     ? await db.from('appointment_slot_holds')
