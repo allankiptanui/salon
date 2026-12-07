@@ -4,11 +4,12 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { kes } from '@/lib/salon/format';
 
-export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, drawerSessionId }: {
+export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, drawerSessionId, role = 'receptionist' }: {
   appointmentId: string;
   amountDue: number;
   paymentStatus: 'unpaid' | 'deposit_paid';
   drawerSessionId: string | null;
+  role?: string;
 }) {
   const router = useRouter();
   const [received, setReceived] = useState(String(amountDue));
@@ -57,7 +58,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><p className="text-sm font-medium">Collect cash {paymentStatus === 'unpaid' ? 'deposit' : 'balance'}</p>
           <p className="mt-1 text-xs text-muted">Outstanding to secure/settle: {kes(amountDue)}. Enter the physical amount handed over.</p></div>
-        {!drawerSessionId && <a className="text-xs font-medium underline" href="/app/receptionist/cash">Open branch cash drawer</a>}
+        {!drawerSessionId && <a className="text-xs font-medium underline" href={`/app/${role}/cash`}>Open branch cash drawer</a>}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <input className="field max-w-48" type="number" min="1" step="1" inputMode="numeric" value={received}
@@ -73,7 +74,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
         <p className="font-semibold">Digital receipt · {receipt.number}</p>
         <p>Applied to appointment: {kes(receipt.applied)}</p>
         <p>Change to return: {kes(receipt.change)}</p>
-        <a className="mt-2 inline-block font-medium underline" href={`/app/receptionist/receipts/${body.data.paymentId}`} target="_blank" rel="noreferrer">Open printable receipt</a>
+        <a className="mt-2 inline-block font-medium underline" href={`/app/${role}/receipts/${body.data.paymentId}`} target="_blank" rel="noreferrer">Open printable receipt</a>
       </div>}
     </form>
   );
