@@ -76,7 +76,7 @@ export async function POST(req:Request){
           : await sendTwilio(job.channel,payload.to,payload.title,payload.body);
         if(!outcome.configured){
           await db.from('guest_notification_delivery_jobs').update({
-            status:'queued',last_error:'provider_not_configured',
+            status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
             next_attempt_at:new Date(Date.now()+60*60_000).toISOString(),
             locked_at:null,updated_at:new Date().toISOString()
           }).eq('id',job.job_id);
