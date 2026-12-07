@@ -135,3 +135,13 @@ Verification:
 - The notification trigger remains installed.
 - A rollback-only notification insert successfully invoked the trigger after the revoke.
 - Follow-up counts confirmed zero persisted test notifications and zero persisted delivery jobs.
+
+
+## Financial reconciliation hardening — 2026-12-07
+
+- Corrected custom report classification so a fully refunded payment is counted in the refund column and is **not** also counted as a successful collection or cash drawer receipt.
+- Added unit tests for successful cash, refunded cash, and failed/pending payment classification.
+- Added migration `20261207133000_exact_commission_discount_allocation`: split-service discount allocation now uses a deterministic largest-remainder method so per-service discount shares sum exactly to the appointment discount. Fixed-KES commission amounts are capped at the net service basis.
+- Verified the database function contains the exact allocation and fixed-commission cap.
+- Verified a 333/333/334 split with a KES 100 discount allocates 33/33/34, totalling exactly KES 100.
+- Rechecked the existing commission ledger: one existing row, zero gross/discount/net invariant violations. No existing ledger rows were rewritten by this migration.
