@@ -6,11 +6,11 @@ export function safeNext(raw: string | null | undefined, fallback = '/app'): str
   return raw;
 }
 
-export type FieldErrors = Partial<Record<'full_name' | 'phone' | 'email' | 'password', string>>;
+export type FieldErrors = Partial<Record<'full_name' | 'phone' | 'email' | 'password' | 'confirm_password', string>>;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Friendly checks before we call the server (the server stays the authority). */
-export function validateAuth(mode: 'login' | 'signup', v: { full_name?: string; phone?: string; email: string; password: string }): FieldErrors {
+export function validateAuth(mode: 'login' | 'signup', v: { full_name?: string; phone?: string; email: string; password: string; confirm_password?: string }): FieldErrors {
   const e: FieldErrors = {};
   if (!EMAIL.test(v.email.trim())) e.email = 'Enter a valid email address, like name@example.com.';
   if (mode === 'login') { if (!v.password) e.password = 'Enter your password.'; return e; }
@@ -18,6 +18,7 @@ export function validateAuth(mode: 'login' | 'signup', v: { full_name?: string; 
   const digits = (v.phone ?? '').replace(/[\s()+-]/g, '');
   if (digits && !/^\d{9,15}$/.test(digits)) e.phone = 'Use digits only, for example 0712 345 678.';
   if (v.password.length < 8) e.password = 'Use at least 8 characters.';
+  if ((v.confirm_password ?? '') !== v.password) e.confirm_password = 'Passwords do not match.';
   return e;
 }
 
