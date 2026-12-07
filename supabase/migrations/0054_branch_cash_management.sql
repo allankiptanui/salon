@@ -1104,7 +1104,7 @@ create or replace function public.book_walk_in_appointment_for_salon(
  p_start timestamptz,p_notes text,p_key text
 ) returns uuid language plpgsql security definer set search_path=public as $fn$
 declare
- v_role text; v_service public.salon_services%rowtype; v_id uuid;
+ v_role text; v_service public.salon_services%rowtype; v_id uuid; v_existing public.appointments%rowtype;
  v_hold integer; v_local_start timestamp; v_local_end timestamp;
 begin
  select role into v_role from public.salon_memberships
@@ -1117,8 +1117,11 @@ begin
  if not exists(select 1 from public.salon_branches where id=p_branch and salon_id=p_salon and active) then raise exception 'branch_not_found'; end if;
  if not exists(select 1 from public.salon_customers where salon_id=p_salon and customer_id=p_customer and active) then raise exception 'customer_not_found'; end if;
  if length(coalesce(p_key,''))<8 or length(p_key)>100 then raise exception 'invalid_idempotency_key'; end if;
- select id into v_id from public.appointments where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
- if found then return v_id; end if;
+ select * into v_existing from public.appointments where salon_id=p_salon and customer_id=p_customer and idempotency_key=p_key;
+ if found then
+   if v_existing.service_id<>p_service or v_existing.staff_id<>p_staff or v_existing.starts_at<>p_start then raise exception 'idempotency_key_conflict'; end if;
+   return v_existing.id;
+ end if;
  select * into v_service from public.salon_services
  where id=p_service and salon_id=p_salon and branch_id=p_branch and active and deleted_at is null;
  if not found then raise exception 'service_unavailable'; end if;
