@@ -26,6 +26,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const [branchId, setBranchId] = useState(initialBranchId);
   const [services, setServices] = useState<Service[] | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [serviceReload, setServiceReload] = useState(0);
   const [service, setService] = useState<Service | null>(null);
   const [staffId, setStaffId] = useState('');
   const [date, setDate] = useState(addDays(today, 1));
@@ -82,7 +83,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
       setLoadError('Could not load services.');
     });
     return () => controller.abort();
-  }, [branchId]);
+  }, [branchId, serviceReload]);
 
   useEffect(() => {
     if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); setQuoteLoading(false); return; }
@@ -186,7 +187,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   }
 
   if (!branches.length) return <p role="alert" className="card text-sm text-danger">No active branches are available. Please contact the salon.</p>;
-  if (loadError) return <div>{branchSelector}<p role="alert" className="card text-sm text-danger">{loadError}</p></div>;
+  if (loadError) return <div>{branchSelector}<div role="alert" className="card space-y-3 border border-danger/30 bg-danger/5 text-sm"><p className="text-danger">{loadError}</p><button type="button" className="btn-ghost" onClick={() => { setServices(null); setLoadError(''); setServiceReload((value) => value + 1); }}>Retry loading services</button></div></div>;
   if (branchId && !services) return <div>{branchSelector}<div className="space-y-3"><CardSkeleton /><CardSkeleton /></div></div>;
   if (!branchId) return (
     <section className="card max-w-xl">
@@ -316,7 +317,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
             <div>
               <p className="mb-3 font-medium">{fmtDay(date)}</p>
               {slots === null ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-11" />)}</div>
-                : slotsError ? <p role="alert" className="card text-sm text-danger">{slotsError}</p>
+                 : slotsError ? <div role="alert" className="card space-y-3 border border-danger/30 bg-danger/5 text-sm"><p className="text-danger">{slotsError}</p><button type="button" className="btn-ghost" onClick={() => { void loadSlots(service.id, staffId, date, new AbortController().signal); }}>Retry availability</button></div>
                 : slots.length === 0 ? <p className="card text-sm text-muted">No free times on this day. Please try another date.</p>
                 : (
                   <div className="space-y-5">
