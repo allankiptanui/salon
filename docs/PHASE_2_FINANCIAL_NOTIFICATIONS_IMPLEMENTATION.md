@@ -83,6 +83,7 @@ Migrations applied successfully:
 - `20261207221000_commission_adjustment_no_self_approval`
 - `20261207222000_snapshot_deposit_waiver_amount`
 - `20261207223000_classify_broadcasts_as_marketing`
+- `20261207224000_cap_fixed_commission_at_net_basis`
 
 Read-only verification confirmed:
 - All five new financial/consent tables have RLS enabled.
