@@ -25,10 +25,11 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const [{ data, error }, { data: branches, error: branchError }, { data: staffRows, error: staffError }, { data: memberships, error: membershipError }] = await Promise.all([
     query,
     db.from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name'),
-    db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds)
+    db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds),
+    db.from('salon_memberships').select('user_id').eq('salon_id',s.salonId).eq('role','staff').eq('active',true)
   ]);
-  if (error || branchError || staffError) {
-    console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message);
+  if (error || branchError || staffError || membershipError) {
+    console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message,membershipError?.message);
     return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
   }
   const activeStaffIds=new Set((memberships??[]).map((row:any)=>row.user_id));
