@@ -17,7 +17,7 @@ function Links({ role, items, unread, collapsed, onNavigate }: { role: string; i
   const [expandedSections, setExpandedSections] = useState<NavSection[]>(() => activeSection ? [activeSection] : ['Overview']);
 
   useEffect(() => {
-    if (activeSection) setExpandedSections(current => current.includes(activeSection) ? current : [...current, activeSection]);
+    setExpandedSections(activeSection ? [activeSection] : []);
   }, [activeSection]);
 
   function toggleSection(section: NavSection) {
