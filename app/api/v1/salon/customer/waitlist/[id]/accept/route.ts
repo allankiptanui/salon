@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 
@@ -13,16 +12,13 @@ export async function POST(_req:Request,ctx:{params:Promise<{id:string}>}){
   await db.from('customer_waitlist').update({status:'expired',updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
   return fail(410,'offer_expired','This waitlist offer has expired. Join the waitlist again for another opening.');
  }
- const {data:appointmentId,error:bookingError}=await db.rpc('book_appointment_for_salon',{
-  p_salon:g.s.salonId,p_branch:item.branch_id,p_customer:g.s.userId,p_service:item.service_id,
-  p_staff:item.offered_staff_id,p_start:item.offered_start,p_notes:'Accepted from salon waitlist offer',p_key:'waitlist-'+id+'-'+randomUUID()
- });
+ const {data:appointmentId,error:bookingError}=await db.rpc('accept_waitlist_offer_for_salon',{p_customer:g.s.userId,p_salon:g.s.salonId,p_waitlist:id});
  if(bookingError){
-  await db.from('customer_waitlist').update({status:'waiting',offered_start:null,offered_end:null,offered_staff_id:null,offer_expires_at:null,updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
-  await db.from('notifications').insert({user_id:g.s.userId,salon_id:g.s.salonId,title:'Waitlist slot was taken',body:'That opening is no longer available. Your waitlist request is active again and the salon can offer another time.'});
-  return dbFail(bookingError);
+  const message=String(bookingError.message??'');
+  const expired=message.includes('offer_expired');
+  await db.from('customer_waitlist').update(expired?{status:'expired',updated_at:new Date().toISOString()}:{status:'waiting',offered_start:null,offered_end:null,offered_staff_id:null,offer_expires_at:null,updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
+  await db.from('notifications').insert({user_id:g.s.userId,salon_id:g.s.salonId,title:expired?'Waitlist offer expired':'Waitlist slot was taken',body:expired?'This waitlist offer expired. Join the waitlist again for another opening.':'That opening is no longer available. Your waitlist request is active again and the salon can offer another time.'});
+  return fail(expired?410:409,expired?'offer_expired':'slot_unavailable',expired?'This waitlist offer has expired.':'That slot is no longer available. Your waitlist request is active again.');
  }
- const {error:updateError}=await db.from('customer_waitlist').update({status:'booked',appointment_id:appointmentId,updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
- if(updateError)return dbFail(updateError);
  return ok({appointmentId,status:'booked_pending_deposit'});
 }
