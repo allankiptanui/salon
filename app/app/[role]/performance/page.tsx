@@ -19,8 +19,8 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const db=admin();
   const [{data:branches},{data:services},{data:staffRows,error:staffError},{data:links,error:linksError}] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name'),
-    db.from('salon_services').select('id,name').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name'),
-    (s.role==='staff'?db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('user_id',s.userId):db.from('staff_profiles').select('user_id,branch_id,profiles(full_name)').eq('salon_id',s.salonId).in('branch_id',branchId?[branchId]:s.branchIds)),
+    db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name'),
+    (s.role==='staff'?db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('user_id',s.userId):db.from('staff_profiles').select('user_id,branch_id,undefined').eq('salon_id',s.salonId).in('branch_id',branchId?[branchId]:s.branchIds)),
     db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId)
   ]);
   if(staffError||linksError) return <><PageHeader title="Performance" /><p className="card text-sm text-danger">Performance data could not be loaded.</p></>;
@@ -65,7 +65,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     <PageHeader title={s.role==='staff'?'My performance':'Team performance'} description="Current month · Nairobi time. Metrics use recorded appointment and time-entry data; duration averages include only completed services with both actual timestamps." />
     {s.role!=='staff' && <form method="get" className="card mb-5 flex flex-wrap items-end gap-3">
       <label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All authorised branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      <label className="text-sm">Service<select name="service" className="field mt-1" defaultValue={serviceId}><option value="">All services</option>{(services??[]).filter((x:any)=>!branchId||true).map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <label className="text-sm">Service<select name="service" className="field mt-1" defaultValue={serviceId}><option value="">All services</option>{(services??[]).filter((x:any)=>!branchId||x.branch_id===branchId).map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <button className="btn-ghost">Apply filters</button>
     </form>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
