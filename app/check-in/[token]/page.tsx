@@ -32,16 +32,15 @@ export default async function PublicCheckInPage({ params }: { params: Promise<{ 
         <h1 className="mt-2 font-display text-3xl font-semibold">Your salon visit starts here</h1>
         <p className="mt-2 text-sm text-muted">Join the queue or continue to an appointment.</p>
       </header>
-      <PublicCheckInForm token={token} branchName={(qr.salon_branches as any)?.name ?? 'Salon'} services={services ?? []} />
-      <div className="card space-y-2">
-        <h2 className="font-semibold">Already have an account?</h2>
-        <p className="text-sm text-muted">Sign in to manage your bookings, or browse the salon's appointment options.</p>
+      <section className="card space-y-3">
+        <div><h2 className="font-semibold">Want to book a specific time instead?</h2><p className="mt-1 text-sm text-muted">Choose a scheduled appointment if you already know when you want to visit. Sign in or create a customer account, then select the service, stylist and time. Your branch selection will be retained.</p></div>
         <div className="flex flex-wrap gap-2">
-          <Link className="btn" href={`/login?next=${encodeURIComponent(`/app/customer/book?branch=${qr.branch_id}`)}`}>Book at this branch</Link>
-          <Link className="btn-ghost" href="/login?next=%2Fapp%2Fcustomer%2Fbook">Sign in</Link>
-          <Link className="btn-ghost" href="/signup?next=%2Fapp%2Fcustomer%2Fbook">Create account</Link>
+          <Link className="btn" href={`/login?next=${encodeURIComponent(`/app/customer/book?branch=${qr.branch_id}`)}`}>Book an appointment</Link>
+          <Link className="btn-ghost" href={`/signup?next=${encodeURIComponent(`/app/customer/book?branch=${qr.branch_id}`)}`}>Create customer account</Link>
         </div>
-      </div>
+        <p className="text-xs text-muted">Otherwise, use the walk-in check-in form below. You do not need an account to join the queue.</p>
+      </section>
+      <PublicCheckInForm token={token} branchName={(qr.salon_branches as any)?.name ?? 'Salon'} services={services ?? []} />
     </main>
   );
 }
