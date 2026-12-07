@@ -31,6 +31,11 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   const [slotsError, setSlotsError] = useState('');
   const [slot, setSlot] = useState('');
   const [notes, setNotes] = useState('');
+  const [recipientAge, setRecipientAge] = useState('18');
+  const [quotedPrice, setQuotedPrice] = useState<number | null>(null);
+  const [priceCategory, setPriceCategory] = useState('');
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -69,6 +74,30 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
     return () => controller.abort();
   }, [branchId]);
 
+  useEffect(() => {
+    if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); return; }
+    const age = Number(recipientAge);
+    if (!Number.isInteger(age) || age < 0 || age > 120) {
+      setQuotedPrice(null); setQuoteError('Enter a valid age between 0 and 120.'); return;
+    }
+    const controller = new AbortController();
+    setQuoteLoading(true); setQuoteError(''); setQuotedPrice(null);
+    fetch(`/api/v1/salon/pricing/quote?branch=${branchId}&service=${service.id}&age=${age}`, { signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error?.message ?? 'Age-based price could not be calculated.');
+        if (!controller.signal.aborted) {
+          setQuotedPrice(result.data.price);
+          setPriceCategory(result.data.categoryLabel);
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setQuoteError(error instanceof Error ? error.message : 'Age-based price could not be calculated.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setQuoteLoading(false); });
+    return () => controller.abort();
+  }, [service, branchId, recipientAge]);
+
   const loadSlots = useCallback(async (svc: string, st: string, d: string) => {
     setSlots(null); setSlot(''); setSlotsError('');
     try {
@@ -95,11 +124,11 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   }
 
   async function confirm() {
-    if (!service || !staffId || !slot) return;
+    if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, notes: notes || undefined })
+      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: me?.name?.trim() || 'Customer', notes: notes || undefined })
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -163,7 +192,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
         <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br/><span className="text-xs font-normal text-muted">Expected finish {fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())}</span></dd></div>
-        <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{kes(service.price)}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{quotedPrice === null ? '—' : kes(quotedPrice)}</dd></div>\n        <div className="flex justify-between gap-4"><dt className="text-muted">Recipient</dt><dd className="font-medium">Age {recipientAge} · {priceCategory}</dd></div>
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
         <Link href="/app/customer/appointments" className="btn">Pay deposit / view appointment</Link>
@@ -192,6 +221,11 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
       {step === 0 && (
         <section>
           <h2 ref={head} tabIndex={-1} className="mb-5 font-display text-3xl font-semibold outline-none">Choose a service</h2>
+          <div className="mb-5 max-w-xs">
+            <label className="label" htmlFor="recipient-age">Age of the person receiving the service</label>
+            <input id="recipient-age" className="field" type="number" min="0" max="120" step="1" value={recipientAge} onChange={(event) => setRecipientAge(event.target.value)} />
+            <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>
+          </div>
           <ul className="grid gap-4 sm:grid-cols-2">
             {services.map((s) => (
               <li key={s.id}>
@@ -199,7 +233,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
                   className={`card card-hover group flex h-full w-full flex-col overflow-hidden !p-0 text-left ${service?.id === s.id ? '!border-brand ring-2 ring-brand/30' : ''}`}>
                   {s.image && <div className="relative aspect-[16/9] w-full bg-champagne"><Image src={s.image} alt="" fill sizes="(min-width:640px) 45vw, 100vw" className="object-cover" /></div>}
                   <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-start justify-between gap-3"><span className="font-display text-xl font-semibold">{s.name}</span><span className="shrink-0 text-sm font-medium text-brand">{kes(s.price)}</span></div>
+                    <div className="flex items-start justify-between gap-3"><span className="font-display text-xl font-semibold">{s.name}</span><span className="shrink-0 text-xs font-medium text-brand">Age-based price</span></div>
                     {s.description && <p className="mt-1 text-sm text-muted">{s.description}</p>}
                     <p className="mt-auto pt-3 text-xs text-muted">Standard booking time: {duration(s.duration_min)}{s.avg_duration_min!==null&&s.duration_sample_size>=3?` · Recent average: ${duration(s.avg_duration_min)} (n=${s.duration_sample_size})`:''}{s.staff.length === 0 && ' · currently unavailable'}</p>
                   </div>
@@ -237,7 +271,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
       {step === 2 && service && staffId && (
         <section>
           <h2 ref={head} tabIndex={-1} className="mb-1 font-display text-3xl font-semibold outline-none">Pick a date and time</h2>
-          <p className="mb-5 text-sm text-muted">{service.name} with {stylist?.name} · {duration(service.duration_min)}</p>
+          <p className="mb-2 text-sm text-muted">{service.name} with {stylist?.name} · {duration(service.duration_min)}</p>\n          <p className="mb-5 text-sm font-medium">{quoteLoading ? 'Calculating age-based price…' : quoteError ? quoteError : quotedPrice !== null ? `${priceCategory} price: ${kes(quotedPrice)} for age ${recipientAge}` : 'Age-based price is not available.'}</p>
           <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_1fr]">
             <DatePicker value={date} min={today} max={addDays(today, 30)} onChange={setDate} />
             <div>
@@ -261,7 +295,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
                   </div>
                 )}
               {slot&&<p className="mt-3 rounded-xl bg-champagne/60 p-3 text-sm">Expected finish: <strong>{fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())}</strong> based on the standard booking duration. {service.avg_duration_min!==null&&service.duration_sample_size>=3&&<span className="block text-xs text-muted">Recent actual average for this service: {duration(service.avg_duration_min)} from {service.duration_sample_size} completed appointments.</span>}</p>}
-              <button type="button" className="btn mt-6 w-full sm:w-auto" disabled={!slot} onClick={() => { setError(''); setStep(3); }}>Continue</button>
+              <button type="button" className="btn mt-6 w-full sm:w-auto" disabled={!slot || quoteLoading || quotedPrice === null || !!quoteError} onClick={() => { setError(''); setStep(3); }}>Continue</button>
             </div>
           </div>
         </section>
@@ -277,7 +311,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
               <div className="flex justify-between gap-4"><dt className="text-muted">Service</dt><dd className="font-medium">{service.name}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br/><span className="text-xs font-normal text-muted">Expected finish {fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())} · {duration(service.duration_min)}</span></dd></div>
-              <div className="flex justify-between gap-4 border-t border-line pt-2"><dt className="text-muted">Price</dt><dd className="font-display text-xl font-semibold text-brand">{kes(service.price)}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-muted">Recipient</dt><dd className="font-medium">Age {recipientAge} · {priceCategory}</dd></div>\n              <div className="flex justify-between gap-4 border-t border-line pt-2"><dt className="text-muted">Price</dt><dd className="font-display text-xl font-semibold text-brand">{quotedPrice === null ? '—' : kes(quotedPrice)}</dd></div>
             </dl>
             {me && (
               <div className="rounded-2xl bg-champagne/50 p-4 text-sm">
@@ -288,8 +322,8 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
             )}
             <div><label className="label" htmlFor="notes">Anything we should know? (optional)</label>
               <textarea id="notes" className="field !min-h-20" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
-            <button type="button" onClick={confirm} disabled={busy} className="btn w-full">{busy ? 'Booking…' : 'Confirm booking'}</button>
+            {quoteError && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{quoteError}</p>}\n            {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+            <button type="button" onClick={confirm} disabled={busy || quoteLoading || quotedPrice === null || !!quoteError} className="btn w-full">{busy ? 'Booking…' : 'Confirm booking'}</button>
             <p className="text-center text-xs text-muted">A {depositPercent}% deposit is required within {paymentHoldMinutes} minutes to hold this time. Free cancellation is available up to {cancelHours} hour{cancelHours === 1 ? '' : 's'} before.</p>
           </div>
         </section>
