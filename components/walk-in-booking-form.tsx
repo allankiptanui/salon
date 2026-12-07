@@ -68,7 +68,7 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
         body:JSON.stringify({branchId,customerName:name,recipientName:recipientName.trim(),recipientAge:age,phone,serviceId,staffId,startsAt:new Date(startsAt).toISOString(),notes})
       });
       const body=await response.json().catch(()=>({}));
-      if(!response.ok){setMessage(body.error?.message??'Could not create walk-in booking.');return;}
+      if(!response.ok){setKey('');setMessage(body.error?.message??'Could not create walk-in booking. Correct the details and submit again.');return;}
       setKey('');
       setMessage(`Walk-in booking created at KES ${quotedPrice.toLocaleString()} (${priceCategory}). Collect the required deposit from the booking record to secure the slot.`);
       router.push(`/app/${role}/bookings?walkin=${body.data.appointmentId}`);
