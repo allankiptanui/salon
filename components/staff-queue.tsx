@@ -8,6 +8,7 @@ type Entry = {
   id: string; branchId: string; branch: string; queueNumber: string; customerName: string; recipientName: string;
   phone: string; serviceId: string; service: string; age: number; price: number; currency: string;
   status: string; checkedInAt: string; position: number;
+  offer: { staffName: string; startsAt: string; endsAt: string; expiresAt: string } | null;
 };
 
 function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
@@ -88,6 +89,11 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
             <p className="mt-2 text-sm font-semibold">{entry.currency} {entry.price.toLocaleString()}</p>
           </div>
         </div>
+        {entry.status === 'offered' && entry.offer && <div className="rounded-xl border border-line bg-surface p-3">
+          <p className="text-sm font-medium">Appointment offer awaiting customer acceptance</p>
+          <p className="mt-1 text-sm">{entry.offer.staffName} · {new Date(entry.offer.startsAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}</p>
+          <p className="mt-1 text-xs text-muted">Slot held until {new Date(entry.offer.expiresAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})}. If the customer does not accept before expiry, the queue entry returns to waiting.</p>
+        </div>}
         {["waiting","called"].includes(entry.status) && <OfferForm entry={entry} stylists={stylists} />} 
         <div className="flex flex-wrap gap-2">
           {entry.status === 'waiting' && <button className="btn" disabled={!!busy} onClick={() => action(entry.id,'call')}>{busy===entry.id?'Saving…':'Call customer'}</button>}
