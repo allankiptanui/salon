@@ -56,3 +56,19 @@ export async function GET(){
   if(error)return dbFail(error);
   return ok((data??[]).filter((r:any)=>!r.branch_id||s.branchIds.includes(r.branch_id)));
 }
+
+export async function PATCH(req:Request){
+  const g=await guard('policy:manage',{limit:10});
+  if('res' in g)return g.res;
+  if(g.s.role!=='admin')return fail(403,'admin_required','Only an administrator can change discount rule status.');
+  const parsed=z.object({ruleId:z.string().uuid(),active:z.boolean()}).safeParse(await req.json().catch(()=>null));
+  if(!parsed.success)return fail(400,'invalid','Provide a valid discount rule and status.');
+  const db=admin();
+  const {data:rule,error:loadError}=await db.from('discount_rules').select('id,branch_id,active').eq('id',parsed.data.ruleId).eq('salon_id',g.s.salonId).maybeSingle();
+  if(loadError)return dbFail(loadError);if(!rule)return fail(404,'not_found','Discount rule not found.');
+  const {data:updated,error}=await db.from('discount_rules').update({active:parsed.data.active}).eq('id',rule.id).eq('salon_id',g.s.salonId).select('id').maybeSingle();
+  if(error)return dbFail(error);if(!updated)return fail(409,'concurrent_update','The rule changed before it could be updated.');
+  const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:parsed.data.active?'discount.rule.activated':'discount.rule.deactivated',entity:'discount_rule',entity_id:rule.id,meta:{branch_id:rule.branch_id,previous_active:rule.active,active:parsed.data.active}});
+  if(auditError)return fail(500,'audit_failed','The rule status changed but the audit record failed.');
+  return ok({id:rule.id,active:parsed.data.active});
+}
