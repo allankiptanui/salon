@@ -23,6 +23,13 @@
 - Updated the hours page to pass the active shift start and break totals to shared clock controls.
 - Admin dashboard overtime counts now include both `pending` and `needs_admin_approval`; manager counts remain limited to requests awaiting manager action.
 
+## Transactional audit migration
+
+- Source: `supabase/migrations/20261207241000_atomic_manager_request_audit.sql`
+- Manager request submission and admin triage now call transactional RPCs that write the request state and audit record in one transaction; notifications are part of that transaction.
+- Admin updates include an expected `updated_at` token. A stale concurrent edit returns HTTP 409 instead of overwriting a newer decision.
+- This migration has not yet been verified in the live database. Until applied through the approved database workflow, the API returns HTTP 503 for request creation/updates rather than performing a non-atomic write.
+
 ## Database verification
 
 The incident-detail migration is present in the live project and recorded as `20261207171533` with ledger name `phase_g_incident_escalation_details`. Read-only catalog checks confirm the five incident columns exist on `manager_requests`, RLS is enabled, direct SELECT is denied to `anon` and `authenticated`, and `service_role` SELECT is allowed. The assistant did not apply the migration.
