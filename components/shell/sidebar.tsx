@@ -20,7 +20,7 @@ function sectionFor(role: string, path: string) {
     if (path === '/performance') return 'Performance';
     return 'Account';
   }
-  if (['/calendar','/bookings','/walk-ins','/discounts','/cash','/waitlist','/followups','/requests','/approvals'].includes(path)) return 'Operations';
+  if (['/calendar','/bookings','/walk-ins','/queue','/discounts','/cash','/waitlist','/followups','/requests','/approvals'].includes(path)) return 'Operations';
   if (['/services','/team','/gallery','/customers','/workforce','/commissions','/reviews','/rewards'].includes(path)) return 'People & services';
   if (['/reports','/performance'].includes(path)) return 'Insights';
   if (['/settings','/users','/branches','/audit','/customer-feed','/policies'].includes(path)) return 'Administration';
