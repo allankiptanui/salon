@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, guard, dbFail } from '@/lib/api';
+import { getSession } from '@/lib/session';
 
 const schema=z.object({
   branchId:z.string().uuid().nullable().optional(),
@@ -46,7 +47,6 @@ export async function POST(req:Request){
 }
 
 export async function GET(){
-  const {getSession}=await import('@/lib/session');
   const s=await getSession();
   if(!s)return fail(401,'unauthorized','Please sign in.');
   if(!['manager','admin'].includes(s.role))return fail(403,'forbidden','Only managers and administrators can view discount rules.');
