@@ -112,7 +112,21 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Legal policy wording: the policy centre is versioned and operational, but actual legal text must be reviewed by qualified Kenyan legal/tax advisers before publication.
 
 
-## J. Discount authorization
+## J. Customer family profiles and dependent booking
+
+- Sign in as a customer and create a child profile with a valid date of birth and explicit guardian consent.
+- Create a dependent profile without a date of birth; verify the profile can be saved and later requires a manually entered age during booking.
+- Edit a profile and verify the updated name, relationship and date of birth are displayed.
+- Try a future or malformed date of birth; the API must reject it.
+- Try to fetch, update or deactivate a family profile belonging to another customer or another salon; the API must return no record and must not reveal whether that profile exists.
+- Remove a profile; verify it disappears from the active list while historical appointments remain unchanged.
+- Start a booking and select a saved profile with a date of birth. Verify recipient name and age are filled from the saved profile and the price quote reflects age on the appointment date.
+- Change the appointment date across the recipient's birthday; verify the displayed age and quote update.
+- Tamper with the client request's recipient name or age while supplying a saved family-member ID; verify the booking API uses the stored name and recalculated age.
+- Supply a family-member ID owned by another customer; verify booking is rejected.
+- Confirm the resulting appointment snapshots recipient name, age, age category and resolved price independently of later family-profile edits/deactivation.
+
+## K. Discount authorization
 
 - As admin, create a percentage rule scoped to a branch and service with a cap and future expiry. Verify it appears only in authorized scope.
 - Deactivate and reactivate the rule; verify managers cannot configure rules.
