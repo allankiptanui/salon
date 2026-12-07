@@ -14,6 +14,7 @@ import { RefreshAppointments } from '@/components/refresh-appointments';
 import { CustomerCashTipForm } from '@/components/customer-cash-tip-form';
 import { ReviewForm } from '@/components/review-form';
 import { CustomerReschedule } from '@/components/customer-reschedule';
+import { PaymentHistory } from '@/components/payment-history';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 10;
@@ -79,6 +80,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
                 />
               )}
               {tab === 'upcoming' && a.status !== 'in_service' && <CustomerReschedule appointmentId={a.id} />}
+              <PaymentHistory appointmentId={a.id} />
             </li>
           ))}
         </ul>
