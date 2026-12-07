@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     if (expiryError) return dbFail(expiryError);
   }
   let query = db.from('walk_in_queue_entries')
-    .select('id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', g.s.salonId)
     .in('status', ['waiting','called','offered'])
     .order('checked_in_at', { ascending: true }).limit(200);
@@ -29,12 +29,18 @@ export async function GET(req: Request) {
   else if (g.s.role !== 'admin') query = query.in('branch_id', g.s.branchIds);
   const { data, error } = await query;
   if (error) return dbFail(error);
-  return ok((data ?? []).map((entry: any, index: number) => ({
+  const positionByBranchDay = new Map<string, number>();
+  return ok((data ?? []).map((entry: any) => {
+    const key = `${entry.branch_id}:${entry.queue_date}`;
+    const position = (positionByBranchDay.get(key) ?? 0) + 1;
+    positionByBranchDay.set(key, position);
+    return ({
     id: entry.id,
     branchId: entry.branch_id,
     branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3, '0')}`,
     customerName: entry.customer_name,
+    recipientName: entry.recipient_name,
     phone: entry.phone_e164,
     email: entry.email,
     service: entry.salon_services?.name ?? 'Service',
@@ -44,8 +50,9 @@ export async function GET(req: Request) {
     status: entry.status,
     checkedInAt: entry.checked_in_at,
     appointmentId: entry.appointment_id,
-    position: index + 1
-  })));
+    position
+    });
+  }));
 }
 
 export async function PATCH(req: Request) {
