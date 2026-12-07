@@ -24,6 +24,7 @@ const management: NavItem[] = [
   item('/commissions', 'Commissions', 'chart', 'Finance'),
   item('/services', 'Services & pricing', 'scissors', 'Business setup'),
   item('/team', 'Team', 'users', 'People'),
+  item('/staff-transfers', 'Staff transfers', 'users', 'People'),
   item('/workforce', 'Availability & hours', 'clock', 'People'),
   item('/performance', 'Staff performance', 'chart', 'Insights'),
   item('/reports', 'Business reports', 'chart', 'Insights')
