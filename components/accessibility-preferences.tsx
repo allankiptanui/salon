@@ -66,7 +66,17 @@ export function AccessibilityPreferences({userId,role}:{userId:string;role:strin
     } catch(error) { setMessage(error instanceof Error?error.message:'Could not save preferences. Please retry.'); }
     finally {setSaving(false);}
   }
-  async function reset(){ for(const key of Object.keys(defaults) as (keyof Preferences)[]) await update(key,defaults[key]); }
+  async function reset(){
+    setPreferences(defaults); applyPreferences(defaults); setSaving(true); setMessage('Saving default preferences…');
+    try {
+      const response=await fetch('/api/v1/me/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferences:defaults})});
+      const json=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(json.error?.message??'Could not reset preferences.');
+      try{localStorage.setItem(storageKey,JSON.stringify(defaults));}catch{}
+      setMessage('Default preferences saved to your account.');
+    } catch(error) { setMessage(error instanceof Error?error.message:'Could not reset preferences. Please retry.'); }
+    finally {setSaving(false);}
+  }
   return <section id="accessibility" className="card mt-6" aria-labelledby="accessibility-heading">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">Personal settings</p><h2 id="accessibility-heading" className="mt-1 text-xl font-semibold">Display and accessibility</h2><p className="mt-1 max-w-2xl text-sm text-muted">Personalise the {role} workspace. Preferences are stored against your account and restored after signing in on another device.</p></div><span className="badge bg-champagne text-brand">Account synced</span></div>
     <div className="mt-5 grid gap-5 sm:grid-cols-2">
