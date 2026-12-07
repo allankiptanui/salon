@@ -24,3 +24,16 @@ export function calculateCommissionAmount(netBasis:number,calculation:'fixed'|'p
   const amount=calculation==='fixed'?Math.round(rate):Math.round(netBasis*rate/100);
   return Math.max(0,Math.min(netBasis,amount));
 }
+
+export function allocateDiscountAcrossServices(grossAmounts:number[],totalDiscount:number):number[]{
+  const totalGross=grossAmounts.reduce((sum,value)=>sum+(Number.isFinite(value)&&value>0?value:0),0);
+  if(totalGross<=0||!Number.isFinite(totalDiscount)||totalDiscount<=0)return grossAmounts.map(()=>0);
+  let allocated=0;
+  return grossAmounts.map((raw,index)=>{
+    const gross=Number.isFinite(raw)&&raw>0?raw:0;
+    const share=index===grossAmounts.length-1?Math.max(0,totalDiscount-allocated):Math.floor(totalDiscount*gross/totalGross);
+    const amount=Math.max(0,Math.min(gross,share));
+    allocated+=amount;
+    return amount;
+  });
+}
