@@ -13,7 +13,7 @@ export function AcceptWalkinInvite({ token }: { token: string }) {
       const response = await fetch(`/api/v1/public/booking-invites/${encodeURIComponent(token)}/accept`, { method: 'POST' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) { setError(result.error?.message ?? 'Could not accept this invitation.'); return; }
-      router.replace(`/app/customer/appointments?booking=${result.data.appointmentId}`);
+      router.replace(`/app/customer/appointments?booked=1`);
       router.refresh();
     } catch {
       setError('Connection interrupted. Please retry.');
