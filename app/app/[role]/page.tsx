@@ -28,14 +28,14 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
   if (s.role === 'customer') {
     const nowIso = new Date().toISOString();
     const { data: next, error: nextError } = await db.from('appointments')
-      .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+      .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))')
       .eq('salon_id', s.salonId).eq('customer_id', s.userId).in('status', ['pending', 'confirmed']).gte('starts_at', nowIso)
       .order('starts_at').limit(1);
     if (nextError) console.error('[customer-dashboard] next appointment query failed:', nextError.message);
     const [{data:favourites,error:favouriteError},{data:feed,error:feedError},{data:stylists,error:stylistError},{data:reviews,error:reviewsError}] = await Promise.all([
       db.from('customer_favorite_stylists').select('staff_id').eq('salon_id',s.salonId).eq('customer_id',s.userId),
       db.from('customer_feed_items').select('id,title,body,category,starts_at,ends_at').eq('salon_id',s.salonId).eq('active',true).lte('starts_at',nowIso).or(`ends_at.is.null,ends_at.gt.${nowIso}`).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).order('starts_at',{ascending:false}).limit(5),
-      db.from('staff_profiles').select('user_id,bio,profiles(full_name)').eq('salon_id',s.salonId).eq('active',true).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).limit(8),
+      db.from('staff_profiles').select('user_id,bio,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).or(`branch_id.is.null,branch_id.eq.${s.branchId}`).limit(8),
       db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').gte('created_at',new Date(Date.now()-180*86400000).toISOString()).limit(2000)
     ]);
     if(favouriteError||feedError||stylistError||reviewsError) console.error('[customer-dashboard] engagement data failed:',favouriteError?.message,feedError?.message,stylistError?.message,reviewsError?.message);
@@ -87,7 +87,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
 
   if (s.role === 'manager' || s.role === 'admin') {
     const [opsStart, opsEnd] = dayRange(nairobiToday());
-    let recentQuery = db.from('appointments').select('id,starts_at,status,branch_id,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+    let recentQuery = db.from('appointments').select('id,starts_at,status,branch_id,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))')
       .eq('salon_id', s.salonId);
     let operationsQuery = db.from('appointments').select('branch_id,status,payment_status')
       .eq('salon_id', s.salonId).gte('starts_at', opsStart).lt('starts_at', opsEnd);
