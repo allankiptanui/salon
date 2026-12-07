@@ -38,7 +38,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,starts_at,ends_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,starts_at,ends_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -53,7 +53,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
   const [{ data: bookingRows, count, error: bookingError }, { data: stylistRows, error: staffError }, { data: serviceRows, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
+    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)).eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
