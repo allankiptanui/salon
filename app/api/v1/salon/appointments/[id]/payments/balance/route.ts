@@ -12,8 +12,8 @@ const bodySchema = z.object({
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return fail(401, 'unauthorized', 'Please sign in.');
-  if (session.role !== 'admin' && session.role !== 'manager') {
-    return fail(403, 'forbidden', 'Only salon managers can record the balance payment.');
+  if (!['receptionist', 'admin', 'manager'].includes(session.role)) {
+    return fail(403, 'forbidden', 'Only authorized reception and management staff can record balance payments.');
   }
   if (!(await rateLimit(`${session.userId}:balance-payment`, 20, 60_000))) {
     return fail(429, 'rate_limited', 'Too many payment updates. Try again shortly.');
@@ -27,6 +27,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400, 'invalid', 'Choose a valid payment method.');
+  // Receptionists may record a card settlement at the desk. M-Pesa balance
+  // recording stays restricted to management while provider acceptance is held.
+  if (session.role === 'receptionist' && parsed.data.method !== 'card') {
+    return fail(403, 'payment_method_restricted', 'Reception can record card balances here. Escalate other non-cash settlements to a manager.');
+  }
   if (parsed.data.method === 'mpesa' && (parsed.data.reference?.length ?? 0) < 5) {
     return fail(400, 'mpesa_receipt_required', 'Enter the M-Pesa receipt number.');
   }
@@ -36,7 +41,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     .select('branch_id').eq('id',id).eq('salon_id',session.salonId).maybeSingle();
   if (appointmentError) return fail(500, 'server_error', 'Could not verify appointment access.');
   if (!appointment) return fail(404, 'not_found', 'Appointment not found.');
-  if (session.role === 'manager' && !session.branchIds.includes(appointment.branch_id)) {
+  if (!session.branchIds.includes(appointment.branch_id)) {
     return fail(403, 'branch_forbidden', 'You cannot record balance payments outside your assigned branches.');
   }
 
