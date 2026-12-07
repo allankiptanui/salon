@@ -62,16 +62,18 @@ Implemented:
 - Commission ledger rows now preserve service id, gross basis, discount allocation, net basis and an immutable snapshot of the applied rule.
 - Rule precedence is branch+service, service-only, branch-only, then salon-wide; within the same scope, the latest effective rule wins.
 - Commission percentage calculations use the net service basis after discounts; fixed commissions are capped at that net basis.
+- Payouts and recoveries are separately recorded with method/reference and appear in custom financial exports.
 - Service-level attribution records support multiple service/stylist allocations within one appointment. The completion trigger requires allocations to total the appointment gross value when split attribution is present.
 - Discount allocation is prorated across attributed services.
 - Commission accrual is protected by unique attribution keys and remains separate from adjustment/reversal entries.
 - Manager/admin users can record a service split before completion; active staff and staff-service eligibility are validated server-side.
 - Managers can request adjustments and reversals in assigned branches; a different manager or administrator must approve/reject, and no requester can self-approve.
-- Admins can approve/reject and mark approved adjustments paid.
+- Admins can approve/reject and mark approved adjustments paid with a required method and payout reference.
+- A dedicated payout/recovery ledger stores staff, branch, appointment/service, amount, direction, method, reference, actor, timestamp and idempotency key. Cash payouts/recoveries also create a branch cash-drawer movement and require an open drawer; bank/other payouts remain separate from drawer cash.
 - Reversals are negative, idempotent and cannot exceed the remaining original accrued commission.
 - Adjustment actions create audit entries and notify the affected stylist.
 
-No commission rates were invented or changed. The existing configured rule is retained.
+No commission rates were invented or changed. The existing configured rule is retained. M-Pesa is intentionally not offered as a payout method in this pre-M-Pesa stage.
 
 ## 5. Database and security verification
 
@@ -112,5 +114,12 @@ Read-only verification confirmed:
 - Split-service discount apportionment uses largest-remainder rounding, so the sum of allocated discounts exactly equals the appointment discount even when there are three or more service/stylist splits.
 - A requester cannot approve or reject their own commission adjustment; an independent manager/admin reviewer is required. Admin payout remains a separate step.
 - Added pure unit tests for fixed-commission caps and exact split allocation.
-- Additional migration applied: `20261207225000_exact_split_commission_discount_allocation`.
+- Additional migrations applied: `20261207225000_exact_split_commission_discount_allocation`, `20261207230000_commission_payout_reconciliation_ledger` and `20261207231000_cash_commission_payout_drawer_entries`.
 - Read-only database verification confirms the active trigger includes exact split allocation and fixed commission cap; zero existing commission rows violate the gross/discount/net invariant.
+
+### Commission payout reconciliation — 2026-12-07
+- Added an RLS-protected payout ledger for approved commission and adjustment amounts, with payout/recovery direction, cash/bank/other method, external reference, actor, timestamp and idempotency key.
+- Original commission and adjustment rows now link to the payout record and preserve who marked them paid.
+- Cash payouts/recoveries require an open branch drawer and create an idempotent cash-drawer expense/adjustment movement. Bank/other settlements remain separate from drawer cash.
+- M-Pesa payout method is intentionally unavailable until the final M-Pesa stage.
+- Read-only verification confirmed payout table RLS, no direct anon/authenticated table privileges and service-role-only payout RPC execution.
