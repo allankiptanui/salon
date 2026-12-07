@@ -125,7 +125,8 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   }
 
   async function confirm() {
-    if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;\n    if ((recipientName.trim() || me?.name?.trim() || 'Customer').length < 2) { setError('Enter the name of the person receiving the service.'); return; }
+    if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;
+    if ((recipientName.trim() || me?.name?.trim() || 'Customer').length < 2) { setError('Enter the name of the person receiving the service.'); return; }
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
@@ -226,7 +227,9 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
           <div className="mb-5 max-w-xs">
             <label className="label" htmlFor="recipient-age">Age of the person receiving the service</label>
             <input id="recipient-age" className="field" type="number" min="0" max="120" step="1" value={recipientAge} onChange={(event) => setRecipientAge(event.target.value)} />
-            <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>\n            <label className="label mt-3" htmlFor="recipient-name">Name of the person receiving the service</label>\n            <input id="recipient-name" className="field" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
+            <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>
+            <label className="label mt-3" htmlFor="recipient-name">Name of the person receiving the service</label>
+            <input id="recipient-name" className="field" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
           </div>
           <ul className="grid gap-4 sm:grid-cols-2">
             {services.map((s) => (
