@@ -1,0 +1,44 @@
+import { requireRole } from '@/lib/session';
+import { admin } from '@/lib/supabase/admin';
+import { PageHeader } from '@/components/ui/page-header';
+import { StaffQueue } from '@/components/staff-queue';
+
+export const dynamic = 'force-dynamic';
+
+export default async function QueuePage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
+  const s = await requireRole(['receptionist','manager','admin']);
+  const sp = await searchParams;
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : null;
+  let query = admin().from('walk_in_queue_entries')
+    .select('id,branch_id,queue_number,customer_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .eq('salon_id', s.salonId).in('status', ['waiting','called','offered'])
+    .order('checked_in_at', { ascending: true }).limit(200);
+  if (branchId) query = query.eq('branch_id', branchId);
+  else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
+  const [{ data, error }, { data: branches, error: branchError }] = await Promise.all([
+    query,
+    admin().from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name')
+  ]);
+  if (error || branchError) {
+    console.error('[queue-page] query failed:', error?.message, branchError?.message);
+    return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
+  }
+  const entries = (data ?? []).map((entry: any, index: number) => ({
+    id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
+    queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
+    customerName: entry.customer_name, phone: entry.phone_e164,
+    service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
+    price: entry.price_snapshot, currency: entry.currency, status: entry.status,
+    checkedInAt: entry.checked_in_at, position: index + 1
+  }));
+  return <>
+    <PageHeader title="Walk-in queue" description="Live QR arrivals for your authorized branches. Refresh to load the latest queue."/>
+    {(branches ?? []).length > 1 && <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+      <label className="text-sm">Branch<select className="field mt-1" name="branch" defaultValue={branchId ?? ''}>
+        <option value="">All authorized branches</option>{(branches ?? []).map((branch: any)=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
+      </select></label>
+      <button className="btn-ghost">Apply</button>
+    </form>}
+    <StaffQueue entries={entries}/>
+  </>;
+}
