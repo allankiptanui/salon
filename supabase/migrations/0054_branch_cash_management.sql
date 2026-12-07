@@ -214,7 +214,7 @@ begin
    where salon_id=p_salon and appointment_id=a.id and status='succeeded';
   if a.payment_status='paid' or v_paid>=a.price then raise exception 'already_paid'; end if;
   v_deposit_due:=case when a.deposit_waived_at is not null then 0 else greatest(1,ceil(a.price*v_percent/100.0)::integer) end;
-  if a.payment_status='unpaid' and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now() then
+  if a.payment_status='unpaid' and a.status in ('pending','confirmed') and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now() then
     raise exception 'appointment_hold_expired';
   end if;
   if a.payment_status='unpaid' and a.status not in ('pending','confirmed','arrived','waiting') then raise exception 'appointment_not_payable'; end if;
