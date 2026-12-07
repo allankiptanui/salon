@@ -14,7 +14,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
   const db = admin();
   const serviceScope = 'branch_id.is.null,branch_id.eq.' + branchId;
   const [{ data: staff, error: staffError }, { data: services, error: servicesError }, { data: hours, error: hoursError }, { data: branches }] = await Promise.all([
-    db.from('staff_profiles').select('user_id,active,bio,photo_path,branch_id,profiles(full_name,email)')
+    db.from('staff_profiles').select('user_id,active,bio,photo_path,branch_id,profiles!staff_profiles_user_id_fkey(full_name,email)')
       .eq('salon_id', s.salonId).eq('branch_id', branchId),
     db.from('salon_services').select('id,name,duration_min').eq('salon_id', s.salonId).is('deleted_at', null)
       .or(serviceScope).order('name'),
