@@ -50,12 +50,14 @@ export async function POST(req: Request) {
     categories.push(candidate);
     const errors = validateAgeCategories(categories);
     if (errors.length) return fail(409, 'overlapping_age_categories', errors[0]);
+    const priorCategory = existing?.find((row: any) => row.category_key === input.key);
+    const categoryId = input.id ?? priorCategory?.id;
     const values = {
       salon_id: g.s.salonId, category_key: input.key, label: input.label,
       min_age: input.minAge, max_age: input.maxAge, active: input.active, updated_at: new Date().toISOString()
     };
-    const write = input.id
-      ? await db.from('salon_age_categories').update(values).eq('salon_id',g.s.salonId).eq('id',input.id).select('id').maybeSingle()
+    const write = categoryId
+      ? await db.from('salon_age_categories').update(values).eq('salon_id',g.s.salonId).eq('id',categoryId).select('id').maybeSingle()
       : await db.from('salon_age_categories').insert(values).select('id').single();
     if (write.error) return dbFail(write.error);
     if (!write.data) return fail(404, 'category_not_found', 'Age category not found.');
