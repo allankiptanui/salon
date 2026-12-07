@@ -148,7 +148,16 @@ export async function GET(
     return fail(400, 'invalid', 'Invalid appointment ID.');
   }
 
-  let query = admin().from('salon_payments')
+  const db = admin();
+  if (session.role === 'manager' || session.role === 'receptionist') {
+    const { data: appointment, error: appointmentError } = await db.from('appointments')
+      .select('branch_id').eq('id',id).eq('salon_id',session.salonId).maybeSingle();
+    if (appointmentError) return fail(500, 'server_error', 'Could not verify appointment access.');
+    if (!appointment) return fail(404, 'not_found', 'Appointment not found.');
+    if (!session.branchIds.includes(appointment.branch_id)) return fail(403, 'branch_forbidden', 'You cannot view payment records outside your assigned branches.');
+  }
+
+  let query = db.from('salon_payments')
     .select('id,amount,currency,status,provider,mpesa_receipt_number,created_at,completed_at,receipt_number,amount_received,change_due')
     .eq('salon_id', session.salonId)
     .eq('appointment_id', id)
