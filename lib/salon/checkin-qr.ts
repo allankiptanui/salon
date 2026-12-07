@@ -1,4 +1,15 @@
-import { qrcode } from 'qrcode-generator/dist/qrcode.mjs';
+import * as qrcodeModule from 'qrcode-generator';
+
+type QrCode = {
+  addData(data: string, mode?: 'Numeric' | 'Alphanumeric' | 'Byte' | 'Kanji'): void;
+  make(): void;
+  createSvgTag(options?: { cellSize?: number; margin?: number; scalable?: boolean }): string;
+};
+
+// The ESM entry exports a named qrcode; the package declaration describes only its CommonJS export assignment.
+const qrcode = (qrcodeModule as unknown as {
+  qrcode: (typeNumber: number, errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H') => QrCode;
+}).qrcode;
 
 /**
  * Build a standards-compliant QR code SVG locally. The payload is only encoded
