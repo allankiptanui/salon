@@ -53,3 +53,35 @@ export async function POST(req: Request) {
   if(auditError)console.error('[reception-handover] audit insert failed:',auditError.message);
   return ok(data,201);
 }
+
+
+const acknowledgeSchema = z.object({ id: z.string().uuid() });
+
+export async function PATCH(req: Request) {
+  const g = await authed(10);
+  if ('res' in g) return g.res;
+  if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Reception handovers are limited to reception and management.');
+  const parsed=acknowledgeSchema.safeParse(await req.json().catch(()=>null));
+  if(!parsed.success)return fail(400,'invalid_handover','Choose a valid handover to acknowledge.');
+  const db=admin();
+  const {data:handover,error:lookupError}=await db.from('reception_shift_handovers')
+    .select('id,branch_id,created_by,acknowledged_at').eq('id',parsed.data.id).eq('salon_id',g.s.salonId).maybeSingle();
+  if(lookupError)return dbFail(lookupError);
+  if(!handover)return fail(404,'handover_not_found','Handover record not found.');
+  if(!g.s.branchIds.includes(handover.branch_id))return fail(403,'branch_forbidden','You cannot acknowledge this branch handover.');
+  if(handover.created_by===g.s.userId)return fail(409,'self_acknowledgement','A different team member must acknowledge the handover.');
+  if(handover.acknowledged_at)return fail(409,'already_acknowledged','This handover has already been acknowledged.');
+  const now=new Date().toISOString();
+  const {data,error}=await db.from('reception_shift_handovers')
+    .update({acknowledged_by:g.s.userId,acknowledged_at:now})
+    .eq('id',handover.id).eq('salon_id',g.s.salonId).is('acknowledged_at',null)
+    .select('id,acknowledged_by,acknowledged_at').maybeSingle();
+  if(error)return dbFail(error);
+  if(!data)return fail(409,'already_acknowledged','Another team member has already acknowledged this handover.');
+  const {error:auditError}=await db.from('audit_logs').insert({
+    actor_id:g.s.userId,salon_id:g.s.salonId,action:'reception.shift_handover_acknowledged',
+    entity:'reception_shift_handover',entity_id:handover.id,meta:{branch_id:handover.branch_id,created_by:handover.created_by}
+  });
+  if(auditError)console.error('[reception-handover] acknowledgement audit insert failed:',auditError.message);
+  return ok(data);
+}
