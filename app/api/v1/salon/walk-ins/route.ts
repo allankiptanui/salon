@@ -47,6 +47,7 @@ export async function POST(req: Request) {
   const { data: profiles, error: profileError } = await db.from('profiles').select('id,role')
     .in('phone',candidates).is('deleted_at',null).limit(5);
   if (profileError) return fail(500, 'customer_lookup_failed', 'Could not look up the walk-in customer.');
+  if ((profiles ?? []).length > 1) return fail(409, 'duplicate_customer_phone', 'More than one customer profile uses this phone number. Ask an administrator to resolve the duplicate before creating the walk-in.');
   let customerId = profiles?.[0]?.id as string | undefined;
   let createdGuest = false;
 
@@ -91,7 +92,10 @@ export async function POST(req: Request) {
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: session.userId, p_salon: session.salonId
   });
-  if (expiryError) return fail(500, 'booking_failed', 'Could not validate temporary booking holds.');
+  if (expiryError) {
+    if (createdGuest) await db.auth.admin.deleteUser(customerId);
+    return fail(500, 'booking_failed', 'Could not validate temporary booking holds.');
+  }
 
   const { data: appointmentId, error: bookingError } = await db.rpc('book_walk_in_appointment_for_salon', {
     p_actor: session.userId, p_salon: session.salonId, p_branch: input.branchId,
