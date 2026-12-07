@@ -136,14 +136,16 @@ Validated:
 - Branch authorization test verified the Main Branch manager cannot rotate a QR credential for unassigned Rongai; no data was changed.
 - Pricing test verified a child gets the KES 450 branch override over the KES 500 salon price, while an adult without a specific variant falls back to the KES 500 base service price; all fixtures were rolled back.
 - Reception-created walk-in booking RPC test verified a child recipient receives the configured KES 450 branch price and the appointment stores recipient name, age, category, price source and pending/unpaid state; the appointment was rolled back.
+- Manual receptionist walk-in idempotency test verified a repeated request returns the same appointment and changing the recipient age with the same key is rejected; all fixtures were rolled back.
+- Consent validation tests verified a child without a configured child price is blocked, an SMS choice without transactional consent is rejected, and email cannot be selected without an email address; all fixtures were rolled back.
 - Supabase performance advisor now reports no unindexed foreign keys on the new QR/queue/age-pricing tables after adding covering indexes.
 - Function ACL verification confirmed all QR/queue/booking/guest-dispatch RPCs are executable by `service_role` only; `anon` and `authenticated` cannot execute them. New tables have RLS enabled and no browser table grants.
 - Transactional call to the normal age-priced booking RPC verified a KES 450 appointment price, recipient name/age, branch price source and immutable age-category label snapshot; the test appointment was rolled back.
 - Guest outbox claim function was exercised with a temporary encrypted-payload fixture; the claimed job and all fixtures were rolled back.
-- GitHub CI on commit `4ced13b5aea93983540ef9b8eca930010a6e1b1a`: dependency audit, TypeScript, lint, unit tests and production build passed.
+- GitHub CI on commit `3e956827350a61e85c1c1b94de484f50797185b0`: dependency audit, TypeScript, lint, unit tests and production build passed.
 
 Not yet accepted end-to-end:
-- The three additive QR/queue/age-pricing migrations are applied to the existing Supabase project. No second database was created.
+- The additive QR/queue/age-pricing migrations are applied to the existing Supabase project. No second database was created.
 - Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted; current connector access has no Auth Admin create/delete action.
 - SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities, callback URLs, `GUEST_NOTIFICATION_ENCRYPTION_KEY` and a scheduled dispatcher must be configured before real delivery. The guest outbox does not report delivery before provider callbacks.
 - The QR manager opens a printable QR image through a third-party QR-image service. Physical print/scan acceptance and a branded first-party print layout remain outstanding; the QR service receives the public check-in URL.
@@ -162,7 +164,7 @@ Not yet accepted end-to-end:
 - [ ] Stylist eligibility and slot availability are enforced server-side.
 - [ ] Slot hold prevents competing bookings and expires cleanly.
 - [ ] Customer can sign up/sign in and claim the invitation exactly once.
-- [ ] Child and adult prices are correct in both normal and QR booking flows.
+- [ ] Child and adult prices are correct in normal, QR and receptionist-created walk-in booking flows.
 - [ ] Appointment retains the selected price snapshot after admin changes pricing.
 - [ ] Deposit failure/expiry does not confirm the appointment.
 - [ ] Consented guest notifications are sent through the selected channel and provider callbacks update status.
