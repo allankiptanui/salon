@@ -196,9 +196,9 @@ begin
   if not public.cash_actor_can_access_branch(p_actor,p_salon,a.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
   if a.status not in ('pending','confirmed','arrived','waiting','in_service','completed') then raise exception 'appointment_not_payable'; end if;
   select * into v_existing from public.salon_payments
-   where salon_id=p_salon and appointment_id=a.id and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
+   where salon_id=p_salon and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.provider<>'cash' or coalesce(v_existing.amount_received,v_existing.amount)<>p_amount_received then raise exception 'idempotency_key_conflict'; end if;
+    if v_existing.appointment_id<>a.id or v_existing.provider<>'cash' or coalesce(v_existing.amount_received,v_existing.amount)<>p_amount_received then raise exception 'idempotency_key_conflict'; end if;
     return query select v_existing.id,v_existing.amount,coalesce(v_existing.amount_received,v_existing.amount),
       v_existing.change_due,v_existing.receipt_number,a.payment_status,a.status;
     return;
