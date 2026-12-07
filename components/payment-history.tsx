@@ -77,7 +77,7 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
         ? await fetch('/api/v1/salon/cash', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'refund', paymentId: refundPaymentId, sessionId: cashSessionId, reason, reference: refundReference || undefined, cashReturned })
+            body: JSON.stringify({ action: 'refund', paymentId: refundPaymentId, sessionId: cashSessionId ?? undefined, reason, reference: refundReference || undefined, cashReturned })
           })
         : await fetch(`/api/v1/salon/payments/${refundPaymentId}/refund`, {
             method: 'POST',
