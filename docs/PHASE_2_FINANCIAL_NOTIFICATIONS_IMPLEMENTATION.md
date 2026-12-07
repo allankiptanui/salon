@@ -93,7 +93,7 @@ Read-only verification confirmed:
 
 ## 6. Verification still required
 
-- GitHub Actions CI passed typecheck, lint, unit tests and production build on the latest verified application-code commit; re-run after subsequent commission hardening commits.
+- GitHub Actions CI run 1518 passed on application commit 8d6370d84dd16a9ba37f8c76a7a5a936892b7a54: dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build all succeeded. The audit still reports five moderate ESLint dependency-chain advisories; no high-severity audit gate failed.
 - Execute authenticated API/UI tests for manager branch boundaries, admin scope, discount rejection cases, idempotency, commission split allocation, reversals, payout transitions and report filters.
 - Run a rollback-only DB acceptance test for the new discount, attribution, commission adjustment and notification queue functions. This was not executed in this pass.
 - Configure test provider credentials and a trusted scheduler; verify email/SMS/WhatsApp with consenting test recipients and confirm provider callbacks.
