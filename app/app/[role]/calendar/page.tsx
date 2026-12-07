@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { StatusActions } from '@/components/status-actions';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryErrorState } from '@/components/ui/query-error-state';
 
 export const dynamic = 'force-dynamic';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,7 +80,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title="Calendar" description={s.role === 'receptionist' ? 'Read-only appointment calendar for your assigned branches.' : all ? 'Every stylist, every booking.' : 'Your bookings.'} actions={<RefreshAppointments />} />
-      {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
+      {errorMessage && <div className="mb-4"><QueryErrorState title="Calendar unavailable" message={errorMessage} /></div>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link href={href(view, stepDate(view, date, -1))} aria-label="Previous" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card hover:bg-champagne"><ChevronLeft size={18} aria-hidden /></Link>
