@@ -285,3 +285,10 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 - Verified no public SECURITY DEFINER function is executable by anon/authenticated after the change.
 - A rollback-only notification insert successfully invoked the trigger after revocation; follow-up counts confirmed no test notification or delivery job persisted.
 - The security advisor no longer reports anon/authenticated SECURITY DEFINER RPC exposure. Other advisor findings (RLS-enabled/no-policy informational findings, `btree_gist` in public, leaked-password protection disabled and performance warnings) remain open for deliberate review.
+
+
+### Resend delivery callback — implementation added; live verification pending
+- Added a signed Resend webhook route for delivered, delayed, bounced, complained and failed email events.
+- Signature validation uses the exact raw body, Svix headers, constant-time HMAC comparison and a five-minute replay window.
+- Hard bounces and complaints suppress both transactional and marketing email preferences for the affected user.
+- Unit tests added. Live provider callbacks remain unverified until Resend is configured.
