@@ -309,6 +309,9 @@ begin
    if p.amount>v_limit then
      insert into public.cash_refund_requests(salon_id,branch_id,payment_id,amount,reason,requested_by)
      values(p_salon,p.branch_id,p.id,p.amount,trim(p_reason),p_actor) returning id,status,amount into request_id,status,amount;
+     insert into public.notifications(user_id,salon_id,title,body)
+       select m.user_id,p_salon,'Cash refund approval required','A manager requested approval for a cash refund of KES '||p.amount::text||'. Review the branch cash dashboard.'
+       from public.salon_memberships m where m.salon_id=p_salon and m.active and m.role in ('owner','admin');
      insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
      values(p_actor,p_salon,'cash.refund.requested','cash_refund_request',request_id::text,
        jsonb_build_object('payment_id',p.id,'amount',p.amount,'branch_id',p.branch_id));
