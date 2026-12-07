@@ -21,21 +21,28 @@ export async function POST(req:Request){
  if(typeof emailId!=='string'||typeof eventType!=='string')return fail(400,'invalid_payload','Missing email event reference.');
  const db=admin();
  if(eventType==='email.delivery_delayed'){
-  const {error}=await db.from('notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()})
-   .eq('provider_reference',emailId).eq('channel','email').eq('status','sent');
-  if(error)return fail(500,'webhook_update_failed','Could not record the provider delay.');
+  const [{error},{error:guestError}]=await Promise.all([
+   db.from('notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').eq('status','sent'),
+   db.from('guest_notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').eq('status','sent')
+  ]);
+  if(error||guestError)return fail(500,'webhook_update_failed','Could not record the provider delay.');
   return ok({received:true,event:eventType});
  }
  if(eventType==='email.delivered'){
-  const {error}=await db.from('notification_delivery_jobs').update({status:'delivered',delivered_at:new Date().toISOString(),last_error:null,locked_at:null,updated_at:new Date().toISOString()})
-   .eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed']);
-  if(error)return fail(500,'webhook_update_failed','Could not record email delivery.');
+  const patch={status:'delivered',delivered_at:new Date().toISOString(),last_error:null,locked_at:null,updated_at:new Date().toISOString()};
+  const [{error},{error:guestError}]=await Promise.all([
+   db.from('notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed']),
+   db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed'])
+  ]);
+  if(error||guestError)return fail(500,'webhook_update_failed','Could not record email delivery.');
   return ok({received:true,event:eventType});
  }
  if(['email.bounced','email.complained','email.failed'].includes(eventType)){
-  const {data:job,error}=await db.from('notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()})
-   .eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing']).select('salon_id,user_id').maybeSingle();
-  if(error)return fail(500,'webhook_update_failed','Could not record email failure.');
+  const [{data:job,error},{error:guestError}]=await Promise.all([
+   db.from('notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing']).select('salon_id,user_id').maybeSingle(),
+   db.from('guest_notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing'])
+  ]);
+  if(error||guestError)return fail(500,'webhook_update_failed','Could not record email failure.');
   if(job&&(eventType==='email.bounced'||eventType==='email.complained')){
    const {error:preferenceError}=await db.from('notification_channel_preferences').update({
     transactional_opt_in:false,marketing_opt_in:false,opted_out_at:new Date().toISOString(),updated_at:new Date().toISOString()
