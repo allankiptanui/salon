@@ -115,7 +115,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
         <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{visibleServices.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-        <div><label className="label">Customer or booking search</label><input name="q" className="field" maxLength={80} placeholder="Name, phone, booking ID or note" defaultValue={search} /></div>
+        <div><label className="label">Customer or booking search</label><input name="q" className="field" maxLength={80} placeholder="Customer name, phone, full booking ID or note" defaultValue={search} /></div>
         <div><label className="label">From</label><input type="date" name="from" className="field" defaultValue={from} /></div>
         <div><label className="label">To</label><input type="date" name="to" className="field" defaultValue={to} /></div>
         <div className="flex items-end gap-2"><button className="btn !min-h-11">Filter</button><Link href={`/app/${role}/bookings`} className="btn-ghost">Clear</Link></div>
