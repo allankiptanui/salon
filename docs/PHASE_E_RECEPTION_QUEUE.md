@@ -3,7 +3,7 @@
 **Target branch:** `phase-2-payment-completion`  
 **Scope:** Reception walk-in creation, QR queue, appointment offers and queue-state integrity  
 **Deployment:** No manual deployment, promotion or merge  
-**Database:** Existing Supabase project only; no migration applied by this phase
+**Database:** Existing Supabase project only; no migration applied by this assistant
 
 ## Verified in source
 
@@ -34,7 +34,7 @@ The source change to `PATCH /api/v1/salon/queue` depends on:
 
 This migration has now been applied to the existing Supabase project. Read-only verification confirmed the RPC exists, is executable by `service_role`, and is not executable by `anon` or `authenticated`.
 
-A fresh read-only snapshot found 70 migration records, with latest version `20261207165212`. The four latest recorded versions (`20261207164951`, `20261207164957`, `20261207165049`, `20261207165212`) do not have matching SQL source files in the current Git branch. QR/queue tables and several later functions/triggers are present in the live schema, so the database is not simply missing all later work. This is migration-source/history drift: reconcile and restore the exact SQL source for those recorded versions before replaying or applying further migrations. Do not blindly run the pending migration set.
+A fresh read-only snapshot found 74 migration records, with latest version `20261207170808`. The eight latest recorded versions (`20261207164951`, `20261207164957`, `20261207165049`, `20261207165212`, `20261207170629`, `20261207170745`, `20261207170754`, `20261207170808`) do not have matching SQL source filenames in the current Git branch. QR/queue and workforce functions are present in the live schema, so the database is not simply missing all later work. This is migration-source/history drift: map the applied SQL to its exact version IDs and restore the source-controlled migration history before future migration replay. Do not blindly run the pending migration set.
 
 The Phase E queue transition RPC is now present in the live database and the queue PATCH route can use it. End-to-end branch permission and concurrent-transition acceptance tests are still outstanding.
 
