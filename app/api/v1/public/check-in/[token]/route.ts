@@ -56,7 +56,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     p_service_id: body.data.serviceId,
     p_recipient_age: body.data.recipientAge,
     p_access_token_hash: sha256(accessToken),
-    p_idempotency_key: idempotencyKey
+    p_idempotency_key: idempotencyKey,
+    p_request_fingerprint: sha256(JSON.stringify({ qr: sha256(token), name: body.data.customerName.trim(), phone, email: body.data.email?.trim().toLowerCase() || null, serviceId: body.data.serviceId, recipientAge: body.data.recipientAge }))
   });
   if (error) {
     const message = String(error.message ?? '');
@@ -64,6 +65,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     if (message.includes('service_unavailable')) return fail(400, 'service_unavailable', 'That service is not available at this branch.');
     if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous')) return fail(409, 'age_pricing_not_configured', 'The salon has not configured a valid age category for this age. Please ask reception for assistance.');
     if (message.includes('child_service_price_not_configured')) return fail(409, 'child_price_not_configured', 'A child price has not been configured for this service. Please ask reception for assistance.');
+    if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This check-in request key was already used with different details. Refresh the page to start a new check-in.');
     if (message.includes('invalid_checkin_details')) return fail(400, 'invalid_checkin', 'Check your name, phone number and age.');
     return dbFail(error);
   }
