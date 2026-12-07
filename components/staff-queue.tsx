@@ -7,11 +7,12 @@ type Stylist = { id: string; name: string; branchId: string; serviceIds: string[
 type Entry = {
   id: string; branchId: string; branch: string; queueNumber: string; customerName: string; recipientName: string;
   phone: string; serviceId: string; service: string; age: number; price: number; currency: string;
-  status: string; checkedInAt: string; position: number;
+  status: string; checkedInAt: string; position: number | null;
   offer: { staffName: string; startsAt: string; endsAt: string; expiresAt: string } | null;
 };
 
 function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
+  const router = useRouter();
   const [startsAt, setStartsAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -30,6 +31,7 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
       if (!response.ok) { setError(result.error?.message ?? 'Could not create appointment offer.'); return; }
       setInvitationUrl(result.data.invitationUrl);
       setNotificationQueued(Boolean(result.data.notificationQueued));
+      router.refresh();
     } catch { setError('Network error. Please retry.'); }
     finally { setBusy(false); }
   }
@@ -45,7 +47,7 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
       {invitationUrl && <div className="rounded-lg bg-surface p-3">
         <p className="text-xs font-medium">Secure customer invitation</p>
         <p className="mt-1 break-all text-xs text-muted">{invitationUrl}</p>
-        <button type="button" className="btn-ghost btn-sm mt-2" onClick={()=>void navigator.clipboard.writeText(invitationUrl)}>Copy invitation link</button>
+        <button type="button" className="btn-ghost btn-sm mt-2" onClick={async()=>{try{await navigator.clipboard.writeText(invitationUrl);}catch{setError('Copy was blocked by the browser. Select and copy the invitation link above.');}}}>Copy invitation link</button>
         <p className="mt-2 text-xs text-muted">{notificationQueued ? 'A consented notification has been queued. It will be sent when the configured notification dispatcher runs.' : 'No automatic notification was queued. Copy and share this invitation with the customer, or confirm their preferred contact channel and consent.'}</p>
       </div>}
     </>}
@@ -112,7 +114,7 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
       <article key={entry.id} className="card space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs text-muted">{entry.branch} · {entry.queueNumber} · Position {entry.position}</p>
+            <p className="text-xs text-muted">{entry.branch} · {entry.queueNumber}{entry.position!==null?` · Position ${entry.position}`:''}</p>
             <h2 className="mt-1 font-semibold">{entry.recipientName}</h2>
             <p className="text-sm text-muted">Booked by {entry.customerName} · {entry.phone}</p>
             <p className="text-sm text-muted">{entry.service}</p>
