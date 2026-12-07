@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
-import { fail, ok, getSession as unused } from '@/lib/api';
+import { fail, ok } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 
