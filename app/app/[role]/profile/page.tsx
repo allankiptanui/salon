@@ -15,8 +15,8 @@ export default async function Profile() {
       <div className="grid max-w-xl gap-6">
         <ProfileForm fullName={data?.full_name ?? ''} phone={data?.phone ?? ''} email={data?.email ?? ''} />
         <PasswordForm />
-        <AccessibilityPreferences userId={s.userId} role={s.role} />
       </div>
+      <AccessibilityPreferences userId={s.userId} role={s.role} />
     </>
   );
 }
