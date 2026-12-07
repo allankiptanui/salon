@@ -10,7 +10,8 @@ const createBody = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().min(1).max(5000),
   incidentCategory: z.enum(incidentCategories).optional(),
-  incidentOccurredAt: z.string().datetime({ offset: true }).optional()
+  incidentOccurredAt: z.string().datetime({ offset: true }).optional(),
+  idempotencyKey: z.string().uuid()
 }).refine(v => v.requestType !== 'incident_escalation' || Boolean(v.incidentCategory), {
   message: 'Select an incident category.', path: ['incidentCategory']
 });
@@ -51,11 +52,14 @@ export async function POST(req: Request) {
     p_title: parsed.data.title,
     p_description: parsed.data.description,
     p_incident_category: parsed.data.requestType === 'incident_escalation' ? parsed.data.incidentCategory ?? null : null,
-    p_incident_occurred_at: parsed.data.requestType === 'incident_escalation' ? parsed.data.incidentOccurredAt ?? null : null
+    p_incident_occurred_at: parsed.data.requestType === 'incident_escalation' ? parsed.data.incidentOccurredAt ?? null : null,
+    p_idempotency_key: parsed.data.idempotencyKey
   });
   if (error) {
     const message=String(error.message??'');
     if(message.includes('submit_manager_request_for_salon'))return fail(503,'request_submission_unavailable','The transactional request workflow is awaiting its database update. Contact an administrator before retrying.');
+    if(message.includes('idempotency_key_reused'))return fail(409,'idempotency_key_reused','This submission key was already used for different request details. Start a new submission.');
+    if(message.includes('idempotency_key_required'))return fail(400,'idempotency_key_required','Refresh the form and submit again.');
     if(message.includes('forbidden')||message.includes('branch_forbidden'))return fail(403,'branch_forbidden','You can only submit requests for an assigned branch.');
     if(message.includes('invalid_branch'))return fail(400,'invalid_branch','Choose an active branch.');
     if(message.includes('incident_category_required'))return fail(400,'incident_category_required','Select an incident category.');
