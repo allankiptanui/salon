@@ -321,7 +321,7 @@ $$;
 create or replace function public.complete_cash_refund_for_salon(
  p_actor uuid,p_salon uuid,p_payment uuid,p_reason text,p_session uuid,p_reference text default null
 ) returns void language plpgsql security definer set search_path=public as $$
-declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer;
+declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer; v_paid integer; v_deposit_due integer;
 begin
  select * into p from public.salon_payments where id=p_payment and salon_id=p_salon for update;
  if not found then raise exception 'not_found'; end if;
@@ -342,10 +342,10 @@ begin
  insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,payment_id,reference,note,created_by)
  values(p_salon,p.branch_id,d.id,'refund','out',p.amount,p.id,
    coalesce(nullif(trim(p_reference),''),'CASH-REFUND-'||p.id::text),trim(p_reason),p_actor);
- update public.appointments set payment_status=case
-   when (select coalesce(sum(amount),0) from public.salon_payments where appointment_id=p.appointment_id and status='succeeded')>=price then 'paid'
-   when (select coalesce(sum(amount),0) from public.salon_payments where appointment_id=p.appointment_id and status='succeeded')>0 then 'deposit_paid'
-   else 'refunded' end,updated_at=now()
+ select coalesce(sum(amount),0)::integer into v_paid from public.salon_payments where salon_id=p_salon and appointment_id=p.appointment_id and status='succeeded';
+ select greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer)
+   into v_deposit_due from public.appointments where id=p.appointment_id and salon_id=p_salon;
+ update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>=v_deposit_due then 'deposit_paid' when v_paid>0 then 'unpaid' else 'refunded' end,updated_at=now()
  where id=p.appointment_id and salon_id=p_salon;
  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
  values(p_actor,p_salon,'cash.refund.completed','payment',p.id::text,
@@ -513,7 +513,7 @@ grant execute on function public.expire_unpaid_appointment_holds(uuid,uuid) to s
 create or replace function public.record_salon_payment_refund(
  p_actor uuid,p_salon uuid,p_payment_id uuid,p_reason text,p_refund_reference text
 ) returns void language plpgsql security definer set search_path=public as $function$
-declare v_payment public.salon_payments%rowtype; v_role text; v_limit integer; v_paid integer; v_refunded boolean;
+declare v_payment public.salon_payments%rowtype; v_role text; v_limit integer; v_paid integer; v_refunded boolean; v_deposit_due integer;
 begin
  select role into v_role from public.salon_memberships where salon_id=p_salon and user_id=p_actor and active;
  if coalesce(v_role,'') not in ('owner','admin','manager') then raise exception 'forbidden'; end if;
@@ -535,7 +535,9 @@ begin
  select coalesce(sum(sp.amount),0)::integer into v_paid from public.salon_payments sp
  where sp.salon_id=p_salon and sp.appointment_id=v_payment.appointment_id and sp.status='succeeded';
  select exists(select 1 from public.salon_payments where salon_id=p_salon and appointment_id=v_payment.appointment_id and status='refunded') into v_refunded;
- update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>0 then 'deposit_paid' when v_refunded then 'refunded' else 'unpaid' end,
+ select greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer)
+   into v_deposit_due from public.appointments where id=v_payment.appointment_id and salon_id=p_salon;
+ update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>=v_deposit_due then 'deposit_paid' when v_paid>0 then 'unpaid' when v_refunded then 'refunded' else 'unpaid' end,
    updated_at=now() where id=v_payment.appointment_id and salon_id=p_salon;
  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
  values(p_actor,p_salon,'payment.refund.recorded','payment',v_payment.id::text,
