@@ -152,10 +152,6 @@ begin
   end if;
   insert into public.cash_drawer_sessions(salon_id,branch_id,opened_by,opening_float)
   values(p_salon,p_branch,p_actor,p_opening_float) returning id into v_id;
-  insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,category,note,created_by)
-  values(p_salon,p_branch,v_id,'adjustment','in',greatest(p_opening_float,1),'opening_float',
-    case when p_opening_float=0 then 'Opening float set to zero' else 'Opening cash float' end,p_actor)
-  on conflict do nothing;
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
   values(p_actor,p_salon,'cash.drawer.opened','cash_drawer_session',v_id::text,
     jsonb_build_object('branch_id',p_branch,'opening_float',p_opening_float));
@@ -413,6 +409,99 @@ begin
  return next;
 end;
 $$;
+
+
+-- Receptionists receive one active primary-branch assignment by default. They do not
+-- receive manager permissions; all cash functions enforce their own role and branch scope.
+create or replace function public.set_salon_member_role(
+  p_actor uuid,p_salon uuid,p_user uuid,p_role text
+) returns void language plpgsql security definer set search_path=public as $fn$
+declare v_old text; v_actor_role text; v_branch uuid; v_other_memberships integer;
+begin
+  select role into v_actor_role from public.salon_memberships
+  where user_id=p_actor and salon_id=p_salon and active;
+  if coalesce(v_actor_role,'') not in ('owner','admin') then raise exception 'forbidden'; end if;
+  if p_actor=p_user then raise exception 'cannot_change_self'; end if;
+  if p_role not in ('customer','staff','receptionist','manager','admin') then raise exception 'invalid_role'; end if;
+  if not exists(select 1 from public.profiles where id=p_user and deleted_at is null) then raise exception 'not_found'; end if;
+  select role into v_old from public.salon_memberships where salon_id=p_salon and user_id=p_user for update;
+  if not found and not exists(select 1 from public.salon_customers where salon_id=p_salon and customer_id=p_user) then raise exception 'not_found'; end if;
+  if v_actor_role='admin' and v_old in ('owner','admin') then raise exception 'authority_required'; end if;
+  if v_actor_role='admin' and p_role='admin' then raise exception 'authority_required'; end if;
+  if v_old in ('owner','admin') and p_role not in ('admin') and
+    (select count(*) from public.salon_memberships where salon_id=p_salon and role in ('owner','admin') and active and user_id<>p_user)<1
+    then raise exception 'last_admin'; end if;
+
+  if p_role='customer' then
+    delete from public.salon_memberships where salon_id=p_salon and user_id=p_user;
+    delete from public.salon_branch_assignments where salon_id=p_salon and user_id=p_user;
+    insert into public.salon_customers(salon_id,customer_id,active) values(p_salon,p_user,true)
+      on conflict(salon_id,customer_id) do update set active=true;
+    update public.staff_profiles set active=false where salon_id=p_salon and user_id=p_user;
+  else
+    delete from public.salon_customers where salon_id=p_salon and customer_id=p_user;
+    insert into public.salon_memberships(salon_id,user_id,role,active) values(p_salon,p_user,p_role,true)
+      on conflict(salon_id,user_id) do update set role=excluded.role,active=true;
+    if p_role='staff' then
+      select id into v_branch from public.salon_branches where salon_id=p_salon and is_primary and active;
+      if exists(select 1 from public.staff_profiles where user_id=p_user and salon_id<>p_salon) then raise exception 'staff_identity_already_assigned'; end if;
+      insert into public.staff_profiles(user_id,salon_id,branch_id,active) values(p_user,p_salon,v_branch,true)
+        on conflict(user_id) do update set salon_id=excluded.salon_id,branch_id=excluded.branch_id,active=true;
+      delete from public.salon_branch_assignments where salon_id=p_salon and user_id=p_user;
+    elsif p_role='receptionist' then
+      select id into v_branch from public.salon_branches where salon_id=p_salon and is_primary and active;
+      if v_branch is null then raise exception 'branch_required'; end if;
+      insert into public.salon_branch_assignments(salon_id,branch_id,user_id,assigned_by,active)
+        values(p_salon,v_branch,p_user,p_actor,true)
+        on conflict(salon_id,branch_id,user_id) do update set active=true,assigned_by=p_actor;
+      update public.staff_profiles set active=false where salon_id=p_salon and user_id=p_user;
+    elsif v_old='staff' then
+      update public.staff_profiles set active=false where salon_id=p_salon and user_id=p_user;
+    end if;
+  end if;
+  select count(*) into v_other_memberships from public.salon_memberships where user_id=p_user and active and salon_id<>p_salon;
+  if v_other_memberships=0 then update public.profiles set role=p_role where id=p_user; end if;
+  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+  values(p_actor,p_salon,'membership.role','membership',p_user::text,jsonb_build_object('from',v_old,'to',p_role));
+end;
+$fn$;
+revoke all on function public.set_salon_member_role(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.set_salon_member_role(uuid,uuid,uuid,text) to service_role;
+
+-- A partially paid cash deposit is not a secured booking. Its temporary slot hold
+-- still expires when the configured deadline passes and no provider payment is pending.
+create or replace function public.expire_unpaid_appointment_holds(p_actor uuid,p_salon uuid)
+returns integer language plpgsql security definer set search_path=public as $fn$
+declare v_count integer:=0; v_expired record; v_hold_minutes integer; v_deposit_percent integer;
+begin
+  if not exists(select 1 from public.profiles where id=p_actor and suspended_at is null and deleted_at is null)
+    or not (
+      exists(select 1 from public.salon_customers where salon_id=p_salon and customer_id=p_actor and active)
+      or public.has_salon_membership(p_actor,p_salon,array['owner','admin','manager','receptionist','staff'])
+    ) then raise exception 'forbidden'; end if;
+  v_hold_minutes:=greatest(1,least(60,public.setting_int_for_salon(p_salon,'payment_hold_minutes',10)));
+  v_deposit_percent:=greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)));
+  for v_expired in
+    update public.appointments a set status='cancelled',updated_at=now()
+    where a.salon_id=p_salon and a.status='pending' and a.payment_status='unpaid'
+      and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now()
+      and not exists(select 1 from public.salon_payments p where p.salon_id=a.salon_id
+        and p.appointment_id=a.id and p.status in ('initiating','pending'))
+    returning a.id,a.customer_id
+  loop
+    v_count:=v_count+1;
+    insert into public.notifications(user_id,salon_id,title,body)
+    values(v_expired.customer_id,p_salon,'Booking hold expired',
+      'Your booking was released because the '||v_deposit_percent::text
+      ||'% deposit was not received within '||v_hold_minutes::text||' minutes.');
+    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id)
+    values(p_actor,p_salon,'appointment.payment_hold_expired','appointment',v_expired.id::text);
+  end loop;
+  return v_count;
+end;
+$fn$;
+revoke all on function public.expire_unpaid_appointment_holds(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.expire_unpaid_appointment_holds(uuid,uuid) to service_role;
 
 create sequence if not exists public.cash_receipt_seq;
 revoke all on sequence public.cash_receipt_seq from public,anon,authenticated;
