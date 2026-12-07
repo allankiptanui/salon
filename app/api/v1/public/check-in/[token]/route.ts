@@ -16,7 +16,7 @@ const schema = z.object({
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 function normalizeKenyanPhone(raw: string) {
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (digits.startsWith('254') && digits.length === 12) return `+${digits}`;
   if (digits.startsWith('0') && digits.length === 10) return `+254${digits.slice(1)}`;
   if ((digits.startsWith('7') || digits.startsWith('1')) && digits.length === 9) return `+254${digits}`;
@@ -35,7 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   if (!body.success) return fail(400, 'invalid_checkin', 'Enter your name, a valid Kenyan phone number, service and recipient age.');
   const phone = normalizeKenyanPhone(body.data.phone);
   if (!phone) return fail(400, 'invalid_phone', 'Enter a valid Kenyan mobile number, for example 0712345678 or +254712345678.');
-  if (body.data.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(body.data.email)) {
+  if (body.data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.data.email)) {
     return fail(400, 'invalid_email', 'Enter a valid email address or leave it blank.');
   }
   if (!(await rateLimit(`public-checkin-phone:${sha256(phone)}`, 3, 60_000))) {
