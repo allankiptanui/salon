@@ -6,70 +6,32 @@ import { Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { NavGlyph } from './icons';
-import { isActive, type NavItem } from '@/lib/nav';
+import { isActive, type NavItem, type NavSection } from '@/lib/nav';
 
-function sectionFor(role: string, path: string) {
-  if (path === '' || path === '/notifications' || path === '/profile') return path === '' ? 'Overview' : 'Account';
-  if (role === 'customer') {
-    if (['/book','/appointments','/calendar-settings'].includes(path)) return 'Appointments';
-    if (['/reports','/policies','/waitlist','/rewards'].includes(path)) return 'Your salon';
-    return 'Account';
-  }
-  if (role === 'staff') {
-    if (['/schedule','/calendar','/calendar-settings','/bookings','/history','/hours'].includes(path)) return 'My work';
-    if (path === '/performance') return 'Performance';
-    return 'Account';
-  }
-  if (role === 'receptionist') {
-    if (['/calendar','/bookings','/walk-ins','/queue'].includes(path)) return 'Operations';
-    if (path === '/customers') return 'Customers';
-    if (path === '/cash') return 'Cash desk';
-    return 'Account';
-  }
-  if (['/calendar','/bookings','/walk-ins','/queue','/waitlist','/followups'].includes(path)) return 'Operations';
-  if (['/customers','/reviews','/rewards','/gallery','/customer-feed'].includes(path)) return 'Customers';
-  if (path === '/cash') return 'Cash desk';
-  if (['/team','/workforce'].includes(path)) return 'Workforce';
-  if (['/discounts','/commissions'].includes(path)) return 'Finance';
-  if (['/reports','/performance'].includes(path)) return 'Insights';
-  if (['/services','/age-pricing','/users','/branches','/settings','/audit','/policies','/requests','/approvals'].includes(path)) return 'Administration';
-  return 'Account';
-}
+const SECTION_ORDER: NavSection[] = ['Overview', 'Appointments', 'Operations', 'Customers', 'Cash desk', 'Workforce', 'My work', 'Performance', 'Insights', 'Your salon', 'Business setup', 'Account'];
 
 function Links({ role, items, unread, collapsed, onNavigate }: { role: string; items: NavItem[]; unread: number; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const sectionOrder = role === 'customer'
-    ? ['Overview', 'Appointments', 'Your salon', 'Account']
-    : role === 'staff'
-      ? ['Overview', 'My work', 'Performance', 'Account']
-      : ['Overview', 'Operations', 'Customers', 'Cash desk', 'Workforce', 'Finance', 'Insights', 'Administration', 'Account'];
-  const orderedItems = [...items].sort((a, b) => sectionOrder.indexOf(sectionFor(role, a.path)) - sectionOrder.indexOf(sectionFor(role, b.path)));
+  const grouped = SECTION_ORDER.map((section) => ({ section, items: items.filter((navItem) => (navItem.section ?? 'Account') === section) })).filter((group) => group.items.length > 0);
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {orderedItems.map((it, index) => {
-        const active = isActive(pathname, role, it);
-        const section = sectionFor(role, it.path);
-        const previous = orderedItems[index - 1];
-        const showSection = !previous || sectionFor(role, previous.path) !== section;
-        return (
-          <div key={it.path}>
-            {showSection && !collapsed && <p className="mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/75 first:mt-1">{section}</p>}
-            {showSection && collapsed && <span aria-hidden className="my-2 block border-t border-line" />}
-            <Link href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined}
-              aria-current={active ? 'page' : undefined}
-              className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg shadow-sm' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
-              {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-gold" />}
-              <NavGlyph name={it.icon} />
-              <span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
-              {it.path === '/notifications' && unread > 0 && (
-                <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>
-                  {unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span>
-                </span>
-              )}
-            </Link>
-          </div>
-        );
-      })}
+      {grouped.map(({ section, items: sectionItems }) => (
+        <section key={section} aria-label={collapsed ? undefined : section} className="mb-1">
+          {!collapsed && <p className="mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/75 first:mt-1">{section}</p>}
+          {collapsed && <span aria-hidden className="my-2 block border-t border-line" />}
+          {sectionItems.map((it) => {
+            const active = isActive(pathname, role, it);
+            return (
+              <Link key={it.path} href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-current={active ? 'page' : undefined}
+                className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg shadow-sm' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
+                {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-brand" />}
+                <NavGlyph name={it.icon} /><span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
+                {it.path === '/notifications' && unread > 0 && <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>{unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span></span>}
+              </Link>
+            );
+          })}
+        </section>
+      ))}
     </nav>
   );
 }
