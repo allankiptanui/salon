@@ -46,10 +46,10 @@ describe('request validation', () => {
   const id = '3f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f60';
   const branchId = '8a1f3e5d-7c9b-4a2d-8e6f-1b3c5d7e9f20';
   it('accepts a valid booking and rejects bad ones', () => {
-    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00+03:00' }).success).toBe(true);
-    expect(bookBody.safeParse({ branchId, serviceId: 'x', staffId: id, startsAt: '2026-12-10T09:00:00+03:00' }).success).toBe(false);
-    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: 'tomorrow' }).success).toBe(false);
-    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00Z', notes: 'x'.repeat(501) }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00+03:00', recipientAge: 18, recipientName: 'Adult Customer' }).success).toBe(true);
+    expect(bookBody.safeParse({ branchId, serviceId: 'x', staffId: id, startsAt: '2026-12-10T09:00:00+03:00', recipientAge: 18, recipientName: 'Adult Customer' }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: 'tomorrow', recipientAge: 18, recipientName: 'Adult Customer' }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00Z', recipientAge: 18, recipientName: 'Adult Customer', notes: 'x'.repeat(501) }).success).toBe(false);
   });
   it('validates slot queries, statuses and paging', () => {
     expect(slotsQuery.safeParse({ branch: branchId, service: id, staff: id, date: '2026-12-10' }).success).toBe(true);
