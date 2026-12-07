@@ -7,8 +7,7 @@ const schema = z.object({
   handoverTo: z.string().trim().max(100).optional().default(''),
   notes: z.string().trim().min(10).max(2000),
   openQueueCount: z.number().int().min(0).max(10000),
-  pendingAppointmentCount: z.number().int().min(0).max(10000),
-  cashVariance: z.number().finite().min(-10000000).max(10000000).default(0)
+  pendingAppointmentCount: z.number().int().min(0).max(10000)
 });
 
 export async function GET(req: Request) {
@@ -37,16 +36,25 @@ export async function POST(req: Request) {
     .eq('id',input.branchId).eq('salon_id',g.s.salonId).eq('active',true).maybeSingle();
   if(branchError)return dbFail(branchError);
   if(!branch)return fail(404,'branch_not_found','Branch not found.');
+
+  // Never accept a cashier-entered variance as the financial source of truth.
+  // Carry the latest closed till's server-recorded variance into the handover.
+  const {data:closedDrawer,error:drawerError}=await db.from('cash_drawer_sessions')
+    .select('variance,closed_at').eq('salon_id',g.s.salonId).eq('branch_id',input.branchId)
+    .not('closed_at','is',null).order('closed_at',{ascending:false}).limit(1).maybeSingle();
+  if(drawerError)return dbFail(drawerError);
+  const cashVariance=Number(closedDrawer?.variance??0);
+  if(!Number.isFinite(cashVariance))return fail(500,'cash_variance_unavailable','The latest closed cash shift could not be reconciled.');
+
   const {data,error}=await db.from('reception_shift_handovers').insert({
     salon_id:g.s.salonId,branch_id:input.branchId,created_by:g.s.userId,
     handover_to:input.handoverTo||null,notes:input.notes,
     open_queue_count:input.openQueueCount,pending_appointment_count:input.pendingAppointmentCount,
-    cash_variance:input.cashVariance
+    cash_variance:cashVariance
   }).select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at,acknowledged_by,acknowledged_at').single();
   if(error)return dbFail(error);
   return ok(data,201);
 }
-
 
 const acknowledgeSchema = z.object({ id: z.string().uuid() });
 
