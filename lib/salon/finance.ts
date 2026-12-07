@@ -26,14 +26,14 @@ export function calculateCommissionAmount(netBasis:number,calculation:'fixed'|'p
 }
 
 export function allocateDiscountAcrossServices(grossAmounts:number[],totalDiscount:number):number[]{
-  const totalGross=grossAmounts.reduce((sum,value)=>sum+(Number.isFinite(value)&&value>0?value:0),0);
-  if(totalGross<=0||!Number.isFinite(totalDiscount)||totalDiscount<=0)return grossAmounts.map(()=>0);
-  let allocated=0;
-  return grossAmounts.map((raw,index)=>{
-    const gross=Number.isFinite(raw)&&raw>0?raw:0;
-    const share=index===grossAmounts.length-1?Math.max(0,totalDiscount-allocated):Math.floor(totalDiscount*gross/totalGross);
-    const amount=Math.max(0,Math.min(gross,share));
-    allocated+=amount;
-    return amount;
-  });
+  const safeGross=grossAmounts.map(value=>Number.isFinite(value)&&value>0?value:0);
+  const totalGross=safeGross.reduce((sum,value)=>sum+value,0);
+  if(totalGross<=0||!Number.isFinite(totalDiscount)||totalDiscount<=0)return safeGross.map(()=>0);
+  const raw=safeGross.map(value=>totalDiscount*value/totalGross);
+  const allocations=raw.map(value=>Math.floor(value));
+  let remainder=Math.max(0,Math.round(totalDiscount)-allocations.reduce((sum,value)=>sum+value,0));
+  const order=raw.map((value,index)=>({index,fraction:value-Math.floor(value),gross:safeGross[index]}))
+    .filter(x=>x.gross>0).sort((a,b)=>b.fraction-a.fraction||b.gross-a.gross||a.index-b.index);
+  for(const item of order){if(remainder<=0)break;allocations[item.index]+=1;remainder--;}
+  return allocations.map((value,index)=>Math.min(safeGross[index],value));
 }
