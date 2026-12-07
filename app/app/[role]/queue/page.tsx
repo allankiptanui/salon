@@ -10,8 +10,11 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : null;
   const db = admin();
-  const { error: expiryError } = await db.rpc('expire_walkin_appointment_offers', { p_salon: s.salonId, p_branch: branchId });
-  if (expiryError) console.error('[queue-page] offer expiry failed:', expiryError.message);
+  const expiryBranches: (string | null)[] = branchId ? [branchId] : s.role === 'admin' ? [null] : s.branchIds;
+  for (const expiryBranch of expiryBranches) {
+    const { error: expiryError } = await db.rpc('expire_walkin_appointment_offers', { p_salon: s.salonId, p_branch: expiryBranch });
+    if (expiryError) console.error('[queue-page] offer expiry failed:', expiryError.message);
+  }
   let query = db.from('walk_in_queue_entries')
     .select('id,branch_id,queue_number,customer_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', s.salonId).in('status', ['waiting','called','offered'])
