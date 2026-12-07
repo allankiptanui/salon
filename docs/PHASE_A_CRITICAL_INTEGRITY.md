@@ -19,6 +19,8 @@
   These are filename corrections only. No migration was applied and no database schema or migration history was changed.
 - Added payment-channel release tests.
 - Expanded navigation tests to include receptionist and assert its current navigation contract.
+- Added server-side email/password registration using the existing Supabase Auth Admin API. New users are auto-confirmed without sending confirmation email/SMS, linked to the single active Lilland salon, rate-limited and then signed in through the normal password flow. Server-side confirmation-password validation is covered by unit tests.
+- Added a cash-collection guard that blocks a new cash payment while a legacy M-Pesa attempt for the same appointment is still `initiating` or `pending`, preventing a late callback from creating a double collection.
 - Updated the existing auth validation regression expectation to include the required confirm-password field.
 
 ## Existing database controls rechecked read-only
@@ -47,7 +49,7 @@ A reusable read-only SQL verification script is stored at `supabase/verification
 - Full authenticated browser/API tests for customer, staff, receptionist, manager and admin, including inactive/unassigned branch denial.
 - Reconciliation of actual cash drawers and daily reconciliations against source records; the read-only anomaly checks above are not a substitute for full transaction-by-transaction reconciliation.
 - Local browser test of cash-at-reception instructions and partial-deposit behaviour.
-- Supabase Auth confirmation configuration remains external. The application source still uses Supabase Auth `signUp`; when the existing project requires email confirmation, the provider may withhold a session. This phase does not change Supabase Auth settings. Email verification, SMS OTP and external notification delivery remain on hold.
+- Temporary signup deliberately auto-confirms email addresses without proving email ownership, as requested while domain/DNS and sender setup are on hold. This is a temporary trust trade-off: do not treat an unverified email as a verified contact, and restore email verification before production launch. SMS OTP and external notification delivery remain on hold.
 - GitHub CI must pass on the latest branch head. A Vercel status of `Deployment rate limited` is an external build quota condition, not an application test result.
 - No local browser session or local filesystem execution was available in this implementation session.
 
