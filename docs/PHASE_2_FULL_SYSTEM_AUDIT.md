@@ -235,8 +235,8 @@ This update supersedes earlier gap descriptions where implementation has since b
 - Remaining: reconcile exported totals to source ledgers under authenticated manager/admin roles and verify branch isolation and edge cases.
 
 ### Per-service commissions — implementation added; acceptance pending
-- Added gross/net basis and rule snapshots, service id, branch+service precedence, prorated discount allocation, service/stylist split attribution and completion-time allocation-total validation.
-- Added idempotent adjustment/reversal ledger with manager review, admin payout, no self-approval and reversal cap against accrued commission.
+- Added gross/net basis and rule snapshots, service id, branch+service precedence, prorated discount allocation, service/stylist split attribution and completion-time allocation-total validation. Fixed commissions are capped at the discounted net service basis.
+- Added idempotent adjustment/reversal ledger with independent manager/admin review, admin payout, no self-approval and reversal cap against accrued commission.
 - Remaining: verify fixed/percentage rules, effective-date edge cases, split service/stylist allocation, discounts/refunds, duplicate completion, manager branch scope and payout reconciliation.
 
 ### Database changes and verification
@@ -246,6 +246,7 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207221000_commission_adjustment_no_self_approval
   - 20261207222000_snapshot_deposit_waiver_amount
   - 20261207223000_classify_broadcasts_as_marketing
+  - 20261207224000_cap_fixed_commission_at_net_basis
 - Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
 - No rollback-only end-to-end DB test was run; it remains an explicit acceptance task.
@@ -257,3 +258,10 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 - Step 8 (M-Pesa) remains deliberately not started.
 - Step 9 (final end-to-end verification) remains not passed.
 - No deployment, merge to main or production promotion has occurred.
+
+
+### CI result after the financial workflow implementation
+- GitHub Actions CI run 1424 completed successfully on application commit `836cb31c0f4ca7541db2e9e287a66db9526a1b4e`: dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build all passed.
+- A type mismatch in the discount preview was caught by an earlier run and corrected before the successful run.
+- Further commission hardening (fixed-commission cap and independent self-review) was committed after run 1424; a fresh CI run on the latest code is still required.
+- Vercel status remains blocked by the account build-rate-limit/upgrade response; no deployment was attempted.
