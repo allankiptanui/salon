@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 
 const schema = z.object({
   customerName: z.string().trim().min(2).max(80),
+  recipientName: z.string().trim().min(2).max(80),
   phone: z.string().trim().min(9).max(24),
   email: z.string().trim().email().max(254).optional().or(z.literal('')),
   serviceId: z.string().uuid(),
@@ -51,13 +52,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   const { data, error } = await db.rpc('create_public_walkin_checkin', {
     p_qr_token_hash: sha256(token),
     p_customer_name: body.data.customerName,
+    p_recipient_name: body.data.recipientName,
     p_phone_e164: phone,
     p_email: body.data.email || null,
     p_service_id: body.data.serviceId,
     p_recipient_age: body.data.recipientAge,
     p_access_token_hash: sha256(accessToken),
     p_idempotency_key: idempotencyKey,
-    p_request_fingerprint: sha256(JSON.stringify({ qr: sha256(token), name: body.data.customerName.trim(), phone, email: body.data.email?.trim().toLowerCase() || null, serviceId: body.data.serviceId, recipientAge: body.data.recipientAge }))
+    p_request_fingerprint: sha256(JSON.stringify({ qr: sha256(token), name: body.data.customerName.trim(), recipientName: body.data.recipientName.trim(), phone, email: body.data.email?.trim().toLowerCase() || null, serviceId: body.data.serviceId, recipientAge: body.data.recipientAge }))
   });
   if (error) {
     const message = String(error.message ?? '');
