@@ -40,8 +40,9 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 - **Evidence:** `GET /api/v1/salon/appointments` used the shared `appointment:read_all` permission to bypass filtering. Managers have that permission, but their session contains only assigned `branchIds`; the route did not apply those IDs.
 - **Risk:** A manager could receive appointment records from another branch in the same salon through the API.
 - **Remediation:** Updated the route so every role with `appointment:read_all` is constrained by server-resolved `session.branchIds`. Admin sessions resolve all active salon branches; manager sessions resolve only assigned branches.
-- **Verification required:** Add/execute regression tests with two branches and prove manager A cannot list branch B appointments while admin can list both. CI/build and authenticated HTTP testing remain pending.
-- **Status:** Source remediation committed; regression verification pending.
+- **Verification required:** Execute the new unit regression test and authenticated HTTP tests with two branches; prove manager A cannot list branch B appointments while admin can list both. CI/build and authenticated HTTP testing remain pending.
+- **Regression coverage:** Added `appointmentReadBranchScope` and tests for manager, admin, staff, customer, receptionist and empty branch scopes in `tests/permissions.test.ts`.
+- **Status:** Source remediation and regression test committed; test execution pending.
 
 ### SEC-003 — Phase 2 branch is not protected by GitHub branch rules
 
