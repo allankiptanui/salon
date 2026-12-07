@@ -33,7 +33,9 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (role !== s.role) notFound();
   const sp = await searchParams;
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' || s.role === 'receptionist' ? s.branchId : '');
-  const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
+  const status = ['completed,no_show'].includes(sp.status ?? '') ? sp.status! : STATUSES.includes(sp.status ?? '') ? sp.status! : '';
+  const statusValues = status ? status.split(',') : [];
+  const upcomingOnly = sp.upcoming === '1';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const service = UUID.test(sp.service ?? '') ? sp.service! : '';
   const search = normalizeBookingSearch(sp.q ?? '');
@@ -53,7 +55,9 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
-  if (status) q = q.eq('status', status);
+  if (statusValues.length === 1) q = q.eq('status', statusValues[0]);
+  else if (statusValues.length > 1) q = q.in('status', statusValues);
+  if (upcomingOnly) q = q.gte('starts_at', new Date().toISOString());
   if (staff) q = q.eq('staff_id', staff);
   if (service) q = q.eq('service_id', service);
   if (search) {
@@ -100,7 +104,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => {
-    const u = new URLSearchParams(); if (branchId) u.set('branch', branchId); if (status) u.set('status', status); if (staff) u.set('staff', staff);
+    const u = new URLSearchParams(); if (branchId) u.set('branch', branchId); if (status) u.set('status', status); if (upcomingOnly) u.set('upcoming','1'); if (staff) u.set('staff', staff);
     if (service) u.set('service', service); if (search) u.set('q', search);
     if (from) u.set('from', from); if (to) u.set('to', to); u.set('page', String(p));
     return `/app/${role}/bookings?${u}`;
@@ -112,7 +116,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
       {errorMessage && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{errorMessage}</p>}
       <form className="card grid gap-3 sm:grid-cols-6" method="get">
         {s.role !== 'staff' && (branches ?? []).length > 1 && <div><label className="label">Branch</label><select name="branch" className="field" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
-        <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
+        <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}<option value="completed,no_show">Completed + no-show</option></select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
         <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{visibleServices.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
         <div><label className="label">Customer or booking search</label><input name="q" className="field" maxLength={80} placeholder="Customer name, phone, full booking ID or note" defaultValue={search} /></div>
