@@ -18,6 +18,7 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
   await db.from('notifications').insert({user_id:item.customer_id,salon_id:g.s.salonId,title:'Waitlist request closed',body:'The salon has closed your waitlist request. You can submit another request at any time.'});
   return ok({id,status:'cancelled'});
  }
+ if(item.status!=='waiting')return fail(409,'invalid_transition','Only waiting requests can receive a new offer.');
  if(!b.data.startsAt)return fail(400,'invalid','Choose an offered date and time.');
  const staffId=b.data.staffId??item.preferred_staff_id;
  if(!staffId)return fail(400,'stylist_required','Choose a qualified stylist for this offer.');
@@ -26,7 +27,7 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
  const date=(new Date(b.data.startsAt).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'}));
  const {data:slots,error:slotError}=await db.rpc('get_slots_for_salon',{p_salon:g.s.salonId,p_branch:item.branch_id,p_service:item.service_id,p_staff:staffId,p_date:date});
  if(slotError)return dbFail(slotError);
- if(!(slots??[]).some((x:any)=>x.slot===b.data.startsAt))return fail(409,'slot_unavailable','That stylist and time are no longer available.');
+ if(!(slots??[]).some((x:any)=>new Date(x.slot).getTime()===new Date(b.data.startsAt!).getTime()))return fail(409,'slot_unavailable','That stylist and time are no longer available.');
  const end=new Date(new Date(b.data.startsAt).getTime()+service.duration_min*60000).toISOString();
  const expires=new Date(Date.now()+30*60000).toISOString();
  const {error:updateError}=await db.from('customer_waitlist').update({status:'offered',offered_start:b.data.startsAt,offered_end:end,offered_staff_id:staffId,offer_expires_at:expires,updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
