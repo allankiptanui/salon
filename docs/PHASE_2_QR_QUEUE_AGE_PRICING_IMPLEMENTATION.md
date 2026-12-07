@@ -52,6 +52,7 @@ Migrations applied to the existing Supabase project:
 - `20261207123500_fix_guest_notification_claim_ambiguity.sql`
 - `20261207124000_qr_queue_foreign_key_indexes.sql`
 - `20261207125000_sync_walkin_queue_appointment_status.sql`
+- `20261207130000_serialize_walkin_slot_reservations.sql`
 
 Tables:
 - `branch_checkin_qr`
@@ -116,6 +117,7 @@ Validated:
 - Offer-expiry test verified the expired hold becomes `expired`, the invite expires, and the queue entry returns to `waiting`; all fixtures were rolled back.
 - Appointment lifecycle test verified a converted queue entry changes to `in_service` when the appointment starts and `completed` with a completion timestamp when the appointment is completed; all fixtures were rolled back.
 - Slot exclusivity test verified a normal booking cannot take a stylist/time held for a walk-in offer; all fixtures were rolled back.
+- Offer creation and the ordinary-booking hold trigger now acquire the same per-stylist transaction advisory lock. Function-definition verification confirmed both paths use the same lock key, closing the concurrent check-then-insert race.
 - Branch authorization test verified the Main Branch manager cannot rotate a QR credential for unassigned Rongai; no data was changed.
 - Pricing test verified a child gets the KES 450 branch override over the KES 500 salon price, while an adult without a specific variant falls back to the KES 500 base service price; all fixtures were rolled back.
 - Supabase performance advisor now reports no unindexed foreign keys on the new QR/queue/age-pricing tables after adding covering indexes.
