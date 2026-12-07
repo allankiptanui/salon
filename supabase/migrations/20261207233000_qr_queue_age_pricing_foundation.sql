@@ -728,7 +728,8 @@ as $function$
 declare
   v_service public.salon_services%rowtype;
   v_category record;
-  v_variant record;
+  v_variant_id uuid;
+  v_variant_branch uuid;
   v_price integer;
   v_source text;
   v_appointment uuid;
@@ -766,7 +767,7 @@ begin
     raise exception 'age_category_ambiguous';
   end if;
 
-  select p.id,p.price,p.branch_id into v_variant
+  select p.id,p.price,p.branch_id into v_variant_id,v_price,v_variant_branch
   from public.service_price_variants p
   where p.salon_id=p_salon and p.service_id=p_service and p.age_category_id=v_category.id
     and p.active and p.effective_from<=current_date
@@ -774,11 +775,10 @@ begin
     and (p.branch_id is null or p.branch_id=p_branch)
   order by (p.branch_id is not null) desc,p.effective_from desc,p.created_at desc limit 1;
   if found then
-    v_price:=v_variant.price;
-    v_source:=case when v_variant.branch_id is null then 'salon_variant' else 'branch_variant' end;
+    v_source:=case when v_variant_branch is null then 'salon_variant' else 'branch_variant' end;
   elsif v_category.category_key='adult' then
     v_price:=v_service.price;
-    v_variant.id:=null;
+    v_variant_id:=null;
     v_source:='adult_base';
   else
     raise exception 'child_service_price_not_configured';
@@ -790,7 +790,7 @@ begin
   update public.appointments set
     price=v_price,gross_price=v_price,recipient_name=trim(p_recipient_name),
     recipient_age=p_recipient_age,age_category_id=v_category.id,
-    price_variant_id=v_variant.id,price_source=v_source,updated_at=now()
+    price_variant_id=v_variant_id,price_source=v_source,updated_at=now()
   where id=v_appointment and salon_id=p_salon and customer_id=p_customer
     and status='pending' and payment_status='unpaid' and discount_amount=0;
   if not found then raise exception 'booking_price_snapshot_conflict'; end if;
@@ -798,7 +798,7 @@ begin
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
   values(p_customer,p_salon,'booking.age_price_applied','appointment',v_appointment::text,
     jsonb_build_object('recipient_age',p_recipient_age,'age_category_id',v_category.id,
-      'price_variant_id',v_variant.id,'price',v_price,'price_source',v_source));
+      'price_variant_id',v_variant_id,'price',v_price,'price_source',v_source));
   return v_appointment;
 end;
 $function$;
