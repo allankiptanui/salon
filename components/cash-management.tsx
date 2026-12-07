@@ -10,7 +10,7 @@ type Refund = { id: string; payment_id: string; amount: number; reason: string; 
 type Reconciliation = { id: string; business_date: string; opening_float: number; collections: number; expenses: number; refunds: number; expected_closing: number; counted_closing: number; variance: number };
 type Shift = { id: string; opened_at: string; closed_at: string | null; opening_float: number; expected_closing: number | null; counted_closing: number | null; variance: number | null };
 
-export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, shiftHistory, businessDate }: {
+export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, shiftHistory, managerRefundLimit, businessDate }: {
   role: 'receptionist' | 'manager' | 'admin';
   branch: Branch;
   branches: Branch[];
@@ -19,6 +19,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   pendingRefunds: Refund[];
   reconciliations: Reconciliation[];
   shiftHistory: Shift[];
+  managerRefundLimit: number;
   businessDate: string;
 }) {
   const router = useRouter();
