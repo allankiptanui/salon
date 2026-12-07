@@ -11,19 +11,21 @@ export function CustomerWaitlist({branches,services,stylists,links}:{branches:Br
  const router=useRouter();const {toast}=useToast();
  const serviceOptions=useMemo(()=>services.filter(x=>!x.branch_id||x.branch_id===branch),[services,branch]);
  const staffOptions=useMemo(()=>stylists.filter(x=>x.branch_id===branch&&links.some(l=>l.staff_id===x.id&&l.service_id===service)),[stylists,links,branch,service]);
- async function load(){const r=await fetch('/api/v1/salon/customer/waitlist');const j=await r.json().catch(()=>({}));if(r.ok)setItems(j.data??[]);setLoading(false);}
+ async function load(){try{const r=await fetch('/api/v1/salon/customer/waitlist',{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error?.message??'Could not load waitlist requests.','error');return;}setItems(j.data??[]);}catch{toast('Network error. Waitlist requests could not be loaded.','error');}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
  async function join(){
-  setBusy(true);const r=await fetch('/api/v1/salon/customer/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({branchId:branch,serviceId:service,preferredStaffId:staff||undefined,desiredDate:date||undefined,timePreference:time,note})});
-  const j=await r.json().catch(()=>({}));setBusy(false);
-  if(!r.ok){toast(j.error?.message??'Could not join the waitlist.','error');return;}
+  if(busy||!branch||!service)return;setBusy(true);
+  try{const r=await fetch('/api/v1/salon/customer/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({branchId:branch,serviceId:service,preferredStaffId:staff||undefined,desiredDate:date||undefined,timePreference:time,note:note.trim()})});
+  const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error?.message??'Could not join the waitlist.','error');return;}
   toast('You joined the waitlist. We will notify you when a matching slot opens.');setService('');setStaff('');setDate('');setNote('');await load();router.refresh();
+  }catch{toast('Network error. Your waitlist request was not submitted.','error');}finally{setBusy(false);}
  }
- async function cancel(id:string){setBusy(true);const r=await fetch('/api/v1/salon/customer/waitlist',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});const j=await r.json().catch(()=>({}));setBusy(false);if(!r.ok){toast(j.error?.message??'Could not cancel request.','error');return;}toast('Waitlist request cancelled.');await load();}
+ async function cancel(id:string){if(busy)return;setBusy(true);try{const r=await fetch('/api/v1/salon/customer/waitlist',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error?.message??'Could not cancel request.','error');return;}toast('Waitlist request cancelled.');await load();}catch{toast('Network error. The waitlist request was not cancelled.','error');}finally{setBusy(false);}}
  async function accept(id:string){
-  setBusy(true);const r=await fetch('/api/v1/salon/customer/waitlist/'+id+'/accept',{method:'POST'});const j=await r.json().catch(()=>({}));setBusy(false);
+  if(busy)return;setBusy(true);try{const r=await fetch('/api/v1/salon/customer/waitlist/'+id+'/accept',{method:'POST'});const j=await r.json().catch(()=>({}));
   if(!r.ok){toast(j.error?.message??'That offer is no longer available.','error');await load();return;}
   toast('Booking created. Complete the deposit step to secure it.');router.push('/app/customer/appointments');router.refresh();
+  }catch{toast('Network error. The offer could not be accepted. Please check your appointments before retrying.','error');}finally{setBusy(false);}
  }
  return <div className="space-y-6">
   <section className="card space-y-3"><h2 className="font-semibold">Join the last-minute opening list</h2><p className="text-sm text-muted">Tell us which service and branch suit you. An offered slot is not reserved until you accept and complete the normal booking/deposit steps.</p>
