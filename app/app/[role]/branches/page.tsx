@@ -3,6 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { BranchManager } from '@/components/branch-manager';
 import { BranchAssignments } from '@/components/branch-assignments';
+import { BranchCheckinQrManager } from '@/components/branch-checkin-qr-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export default async function Branches() {
   }
   return <>
     <PageHeader title="Branches" description="Create and manage salon locations. Changes apply only to this salon." />
-    <div className="space-y-6"><BranchManager branches={branches ?? []} authority={session.authority === 'owner' ? 'owner' : 'admin'}/>
+    <div className="space-y-6"><BranchManager branches={branches ?? []} authority={session.authority === 'owner' ? 'owner' : 'admin'}/><BranchCheckinQrManager branches={branches ?? []}/>
       <BranchAssignments managers={(managers ?? []) as any[]} branches={(branches ?? []).filter(b=>b.active)} assignments={assignments ?? []}/>
     </div>
   </>;
