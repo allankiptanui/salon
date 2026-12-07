@@ -170,3 +170,21 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - The rollback-only database test and authenticated local browser/API tests above pass.
 - External provider credentials and scheduler are configured and real test deliveries are evidenced.
 - The full seven-step Phase 2 acceptance is signed off. M-Pesa remains the final integration stage.
+
+
+## QR walk-in, booking invitation and age pricing
+
+1. Generate a branch QR link as admin; confirm manager can rotate only assigned branch links and receptionist cannot rotate them.
+2. Scan the public branch link. Check that the correct branch and only active services for that branch are shown.
+3. Check in a child with consented SMS/WhatsApp/email and a valid configured child price. Verify the queue entry stores the contact name, recipient name, age, category, price variant, consent and channel.
+4. Repeat the same check-in request with the same idempotency key and payload; it must return the same queue entry. Reuse the key with different details; it must fail.
+5. Check in an adult and verify adult price fallback/variant. Check an age outside all configured ranges and confirm a safe error.
+6. Open the queue link in another browser; verify it cannot access the first customer's queue. Confirm automatic status refresh and branch-local position.
+7. Confirm receptionist and manager queue access is limited to active branch assignments; admin can view all branches.
+8. Call a customer, offer an eligible stylist/time, verify the 10-minute hold, and attempt a competing normal booking. The competing booking must be rejected while the hold is active.
+9. Let the invitation expire. Verify the hold is released and the customer can return to waiting.
+10. Accept an invitation after email sign-up and after existing-account sign-in. Verify the invitation is single-use and the booking carries forward recipient name, age, category and exact price snapshot.
+11. Verify the booking remains pending deposit until successful payment; failed or expired deposit does not confirm it.
+12. Verify consented guest messages are queued encrypted, dispatched through the selected provider, and callbacks update sent/delivered/failed. No-consent check-ins must not create guest message jobs.
+13. Verify child/adult price snapshots and receipts remain unchanged after a later price edit.
+14. Remove disposable accounts and fixtures; confirm no test data remains.

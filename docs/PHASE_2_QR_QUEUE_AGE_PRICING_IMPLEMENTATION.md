@@ -1,0 +1,134 @@
+# QR Walk-In, Customer Journey and Age-Based Pricing — Phase 2 Specification
+
+## Scope and operating rules
+
+All work belongs to `phase-2-payment-completion`. Do not merge to `main`, deploy/promote production, configure live M-Pesa, or create a second database as part of this work. Reuse the current Supabase project.
+
+The customer journey is designed to avoid requiring an account at the entrance. The customer can scan a branch QR, check in, join a private queue, and create an account only after accepting an appointment offer. Reception-assisted service remains available for customers without smartphones.
+
+## Customer journey
+
+1. Scan the QR code assigned to the branch.
+2. The public page identifies the branch from a hashed, revocable QR token.
+3. Enter the booking contact/guardian name, service-recipient name, Kenyan mobile number, requested service and recipient age.
+4. Choose SMS, WhatsApp, email or no digital messages. Consent to transactional booking messages is separate from marketing consent.
+5. Join the branch queue without creating an account. The server calculates the configured child/adult price and stores a price snapshot.
+6. The customer sees a private queue number and status. The page refreshes automatically; no other customer's name or contact information is exposed.
+7. Reception calls the customer and selects an eligible stylist and available appointment time.
+8. The server creates a temporary slot hold and a single-use invitation. A ten-minute hold is the default.
+9. If transactional-message consent was granted, an encrypted guest notification job is queued for the selected channel. The staff screen also exposes the secure link as a manual fallback.
+10. The customer signs in or creates an account. Email-confirmation redirects preserve the invitation URL.
+11. The authenticated customer accepts the invitation. The server links the guest check-in to the account and creates a normal pending appointment with the age-based price snapshot.
+12. The existing deposit/payment workflow remains authoritative. The appointment is not confirmed until the required deposit is successfully recorded. Existing payment hold expiry rules apply.
+
+If an invitation expires or the customer declines it, the hold is released and the queue entry can return to waiting. A customer can also request normal advance booking from the QR landing page.
+
+## Staff workflow and access
+
+- Receptionist: view and operate queue entries only in assigned branches; call, return to queue, mark left, cancel, and offer an appointment.
+- Manager: same queue controls within assigned branches.
+- Admin: all branches and branch QR rotation.
+- Stylists: do not receive queue-management privileges by default.
+- Queue entries are scoped by branch and local queue date. Queue number and position are not a substitute for a confirmed appointment.
+- Every staff action and appointment offer is audit logged.
+- Public queue links are unguessable, time-limited access tokens; only their SHA-256 hashes are stored in the queue table.
+
+## Age-based service pricing
+
+Age category types are Child and Adult; their age boundaries are configured by the administrator and are not hard-coded. Categories must not overlap. Each service can have:
+- A salon-wide price for an age category.
+- A branch-specific override for an age category.
+- An effective-from and optional effective-to date.
+
+A branch-specific price takes precedence over a salon-wide price. Adult base service price is used only when no explicit adult variant is configured. A child service is blocked if no child price is configured; the system must never silently charge the adult base price to a child.
+
+The resolved price, recipient name, recipient age, category, variant and source are snapshotted on the appointment. Later price changes do not rewrite historical bookings or receipts. The same pricing resolver is used for QR walk-ins and the normal appointment-booking flow.
+
+## Data model and endpoints
+
+New migration: `supabase/migrations/20261207233000_qr_queue_age_pricing_foundation.sql`
+
+Tables:
+- `branch_checkin_qr`
+- `salon_age_categories`
+- `service_price_variants`
+- `customer_family_members` (schema foundation; family-management UI is not yet complete)
+- `walk_in_queue_counters`
+- `walk_in_queue_entries`
+- `appointment_slot_holds`
+- `walk_in_booking_invites`
+- `guest_notification_delivery_jobs`
+
+Appointment snapshots add recipient name/age, age category, selected price variant and price source.
+
+Public endpoints:
+- `POST /api/v1/public/check-in/[token]`
+- `GET /api/v1/public/queue/[accessToken]`
+- `POST /api/v1/public/booking-invites/[token]/accept`
+
+Staff/admin endpoints:
+- `GET/PATCH /api/v1/salon/queue`
+- `POST /api/v1/salon/queue/offer`
+- `GET/POST /api/v1/salon/branches/[id]/checkin-qr`
+- `GET /api/v1/salon/pricing/quote`
+- `POST /api/v1/admin/age-pricing`
+
+Guest notification payloads are encrypted at rest using AES-256-GCM. The dispatcher processes guest outbox jobs through the existing Resend/Twilio adapters. Provider acceptance is recorded as sent; delivery callbacks update the status to delivered/failed. If a provider is not configured, the job remains queued for retry rather than being reported as delivered.
+
+## Security and reliability requirements
+
+- QR tokens and booking invitation tokens are random, hashed at rest and revocable/single-use.
+- Public check-in is rate-limited by source IP and phone hash.
+- Public queue pages return only the caller's own queue details.
+- Staff queue reads and mutations are checked against active branch assignments.
+- Booking slot holds are protected by a database trigger so ordinary booking inserts cannot take an active walk-in hold.
+- Queue and booking operations use idempotency keys.
+- A guest message is queued only when the customer has explicitly consented to transactional messages and has supplied the destination for the selected channel.
+- Transactional consent does not imply marketing consent.
+- Payment confirmation remains separate from invitation acceptance and appointment creation.
+- Do not expose service-role credentials or raw invitation tokens in logs.
+
+## Implementation and verification status
+
+Implemented in source on `phase-2-payment-completion`:
+- Public QR check-in and private queue status pages.
+- Branch QR token generation/rotation UI (currently generates the branch URL; QR image rendering/print layout remains to be completed).
+- Staff queue view and queue actions.
+- Temporary slot holds and single-use appointment invitations.
+- Customer account continuation and invitation claim.
+- Age-based pricing for QR and normal bookings.
+- Admin age-category and price configuration.
+- Encrypted guest notification outbox and dispatch integration.
+
+Validated:
+- Migration DDL/function compilation inside a transaction that was rolled back.
+- Transactional database exercise for child QR check-in, duplicate idempotent retry, appointment offer and queue hold; all fixtures were rolled back.
+- Transactional call to the normal age-priced booking RPC; the test appointment was rolled back.
+- GitHub CI on commit `4ced13b5aea93983540ef9b8eca930010a6e1b1a`: dependency audit, TypeScript, lint, unit tests and production build passed.
+
+Not yet accepted end-to-end:
+- The migration has not been applied to the shared Supabase project.
+- Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted.
+- SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities and a scheduled dispatcher must be configured before real delivery.
+- The QR manager currently produces a URL; generating the actual printable QR graphic remains outstanding.
+- Phone OTP login and customer family-member management remain outstanding. Current customer sign-up/sign-in continues to use the existing email/password and email-verification flow.
+- Full staff/customer UI walkthrough, physical queue operation and payment/receipt reconciliation remain outstanding.
+
+## Acceptance checklist
+
+- [ ] Admin configures non-overlapping Child and Adult age bands.
+- [ ] Admin configures prices for each active service and relevant branch.
+- [ ] QR token is generated, printed as a QR code, scanned and revoked successfully.
+- [ ] Guest check-in validates branch, service, phone, age, consent and rate limits.
+- [ ] Duplicate submissions return the same queue entry.
+- [ ] Customer sees only their queue number/status.
+- [ ] Reception and manager can only view and operate assigned branch queues.
+- [ ] Stylist eligibility and slot availability are enforced server-side.
+- [ ] Slot hold prevents competing bookings and expires cleanly.
+- [ ] Customer can sign up/sign in and claim the invitation exactly once.
+- [ ] Child and adult prices are correct in both normal and QR booking flows.
+- [ ] Appointment retains the selected price snapshot after admin changes pricing.
+- [ ] Deposit failure/expiry does not confirm the appointment.
+- [ ] Consented guest notifications are sent through the selected channel and provider callbacks update status.
+- [ ] All disposable accounts and fixtures are removed after testing.
+- [ ] No production deployment or merge to `main` occurs before explicit approval.

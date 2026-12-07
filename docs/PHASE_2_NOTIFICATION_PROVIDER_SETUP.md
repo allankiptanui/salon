@@ -49,3 +49,10 @@ Configure a Resend webhook endpoint at `https://<your-domain>/api/v1/notificatio
 Store the endpoint's signing secret as server-only `RESEND_WEBHOOK_SECRET`. The route verifies the exact raw request body with the Svix `svix-id`, `svix-timestamp` and `svix-signature` headers, accepts the active v1 signature, and rejects timestamps outside a five-minute replay window. A delivered event marks the job delivered. Bounce and complaint events mark the job failed and turn off both transactional and marketing email preferences for that user. A delayed event leaves the job sent while recording the delay; Resend handles its own delivery retries.
 
 Do not use the dispatch worker to resend an email after Resend has accepted it; Resend's delivery lifecycle is handled by its webhook. If a webhook is unavailable, the job remains `sent` rather than being incorrectly marked delivered.
+
+
+## Guest QR booking invitations
+
+QR walk-in check-ins can opt into one transactional channel (SMS, WhatsApp or email). This consent is stored separately from marketing preferences. When reception creates an appointment offer, the application writes an encrypted payload to `guest_notification_delivery_jobs`; raw invitation links are not stored in plaintext in the outbox. The existing notification dispatcher claims these jobs and sends through the configured Twilio/Resend adapters. Provider acceptance is marked `sent`; Twilio and Resend callbacks update delivery status. If a provider is not configured, the job remains queued for retry. A scheduled dispatcher is required for automatic delivery; until it is configured, staff can copy the one-time invitation link and share it manually.
+
+Guest payload encryption currently derives its AES-256-GCM key from `SUPABASE_SERVICE_ROLE_KEY`. Rotating that key while encrypted guest jobs are queued will make those payloads undecryptable; drain or expire queued guest jobs before rotating the service-role key. Do not log payloads or invitation URLs.
