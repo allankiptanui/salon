@@ -16,6 +16,7 @@ export async function POST(req: Request) {
   let recipientAge = body.data.recipientAge;
   let recipientName = body.data.recipientName;
   if (body.data.familyMemberId) {
+    if (g.s.role !== 'customer') return fail(403, 'forbidden', 'Only the signed-in customer can book using their saved family profiles.');
     const { data: familyMember, error: familyError } = await db.from('customer_family_members')
       .select('id,display_name,date_of_birth')
       .eq('id', body.data.familyMemberId)
