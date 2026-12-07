@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const branchId = new URL(req.url).searchParams.get('branch');
   if (!branchId || !g.s.branchIds.includes(branchId)) return fail(403,'branch_forbidden','Select a branch you are authorized to access.');
   const {data,error}=await admin().from('reception_shift_handovers')
-    .select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at')
+    .select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at,acknowledged_by,acknowledged_at')
     .eq('salon_id',g.s.salonId).eq('branch_id',branchId).order('created_at',{ascending:false}).limit(15);
   if(error)return dbFail(error);
   return ok(data??[]);
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     handover_to:input.handoverTo||null,notes:input.notes,
     open_queue_count:input.openQueueCount,pending_appointment_count:input.pendingAppointmentCount,
     cash_variance:input.cashVariance
-  }).select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at').single();
+  }).select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at,acknowledged_by,acknowledged_at').single();
   if(error)return dbFail(error);
   const {error:auditError}=await db.from('audit_logs').insert({
     actor_id:g.s.userId,salon_id:g.s.salonId,action:'reception.shift_handover_recorded',
