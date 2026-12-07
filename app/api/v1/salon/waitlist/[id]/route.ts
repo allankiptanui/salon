@@ -9,7 +9,7 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
  const {id}=await ctx.params;const b=schema.safeParse(await req.json().catch(()=>null));
  if(!b.success)return fail(400,'invalid','Invalid waitlist action.');
  const db=admin();
- const {data:item,error}=await db.from('customer_waitlist').select('id,branch_id,customer_id,service_id,preferred_staff_id,status').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
+ const {data:item,error}=await db.from('customer_waitlist').select('id,branch_id,customer_id,service_id,preferred_staff_id,desired_date,time_preference,status').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
  if(error)return dbFail(error);if(!item)return fail(404,'not_found','Waitlist request not found.');
  if(g.s.role==='manager'&&!g.s.branchIds.includes(item.branch_id))return fail(403,'branch_forbidden','This request belongs to another branch.');
  if(b.data.action==='cancel'){
@@ -20,6 +20,12 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
  }
  if(item.status!=='waiting')return fail(409,'invalid_transition','Only waiting requests can receive a new offer.');
  if(!b.data.startsAt)return fail(400,'invalid','Choose an offered date and time.');
+ const localDate=new Date(b.data.startsAt).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});
+ const localHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',hourCycle:'h23'}).format(new Date(b.data.startsAt)));
+ if(item.desired_date&&localDate!==item.desired_date)return fail(409,'date_preference_mismatch','The customer requested a different date.');
+ if(item.time_preference==='morning'&&(localHour<6||localHour>=12))return fail(409,'time_preference_mismatch','Offer a morning slot between 6 AM and noon.');
+ if(item.time_preference==='afternoon'&&(localHour<12||localHour>=17))return fail(409,'time_preference_mismatch','Offer an afternoon slot between noon and 5 PM.');
+ if(item.time_preference==='evening'&&(localHour<17||localHour>=22))return fail(409,'time_preference_mismatch','Offer an evening slot between 5 PM and 10 PM.');
  const staffId=b.data.staffId??item.preferred_staff_id;
  if(!staffId)return fail(400,'stylist_required','Choose a qualified stylist for this offer.');
  const {data:service,error:serviceError}=await db.from('salon_services').select('duration_min,name').eq('salon_id',g.s.salonId).eq('id',item.service_id).maybeSingle();
