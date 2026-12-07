@@ -50,6 +50,7 @@ Migrations applied to the existing Supabase project:
 - `20261207122000_qr_queue_age_pricing_foundation.sql`
 - `20261207123000_suppress_expired_guest_notifications.sql`
 - `20261207123500_fix_guest_notification_claim_ambiguity.sql`
+- `20261207124000_qr_queue_foreign_key_indexes.sql`
 
 Tables:
 - `branch_checkin_qr`
@@ -111,6 +112,11 @@ Validated:
 - End-to-end database conversion test verified the invitation was claimed once, the queue entry became `converted`, the hold became `claimed`, and a pending/unpaid appointment retained the child recipient's name, age and KES 450 price snapshot; all fixtures were rolled back.
 - QR rotation RPC was tested with a manager assigned to the target branch; temporary QR and audit rows were rolled back.
 - Guest notification outbox test claimed a valid invitation job and suppressed an expired invitation job; both jobs and all fixtures were rolled back.
+- Offer-expiry test verified the expired hold becomes `expired`, the invite expires, and the queue entry returns to `waiting`; all fixtures were rolled back.
+- Slot exclusivity test verified a normal booking cannot take a stylist/time held for a walk-in offer; all fixtures were rolled back.
+- Branch authorization test verified the Main Branch manager cannot rotate a QR credential for unassigned Rongai; no data was changed.
+- Pricing test verified a child gets the KES 450 branch override over the KES 500 salon price, while an adult without a specific variant falls back to the KES 500 base service price; all fixtures were rolled back.
+- Supabase performance advisor now reports no unindexed foreign keys on the new QR/queue/age-pricing tables after adding covering indexes.
 - Function ACL verification confirmed all QR/queue/booking/guest-dispatch RPCs are executable by `service_role` only; `anon` and `authenticated` cannot execute them. New tables have RLS enabled and no browser table grants.
 - Transactional call to the normal age-priced booking RPC verified a KES 450 appointment price, recipient name/age, branch price source and immutable age-category label snapshot; the test appointment was rolled back.
 - Guest outbox claim function was exercised with a temporary encrypted-payload fixture; the claimed job and all fixtures were rolled back.
