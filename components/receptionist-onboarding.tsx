@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -75,7 +76,7 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     <div className="border-t border-line pt-3 text-sm text-muted">
       <p className="font-medium text-fg">Need a new staff account?</p>
-      <p>Create the person’s account through the salon’s existing email-and-password sign-up flow first, then refresh this page and select that account here. This workflow does not send invitation emails or create passwords, because salon email-domain delivery is not configured yet.</p>
+      <p>Create the person’s account through the salon’s existing email-and-password sign-up flow first, then refresh this page and select that account here. <Link href="/signup" className="underline">Open account registration</Link>. This workflow does not send invitation emails or create passwords, because salon email-domain delivery is not configured yet.</p>
     </div>
   </section>;
 }
