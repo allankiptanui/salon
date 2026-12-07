@@ -187,7 +187,7 @@ begin
   select * into v_existing from public.salon_payments
    where salon_id=p_salon and appointment_id=a.id and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.provider<>'cash' then raise exception 'idempotency_key_conflict'; end if;
+    if v_existing.provider<>'cash' or coalesce(v_existing.amount_received,v_existing.amount)<>p_amount_received then raise exception 'idempotency_key_conflict'; end if;
     return query select v_existing.id,v_existing.amount,coalesce(v_existing.amount_received,v_existing.amount),
       v_existing.change_due,v_existing.receipt_number,a.payment_status,a.status;
     return;
@@ -232,6 +232,8 @@ begin
   values(a.customer_id,p_salon,'Cash payment received',
     'We received KES '||v_apply::text||' in cash. Receipt: '||v_receipt||
     case when v_change>0 then '. Change returned: KES '||v_change::text else '' end);
+  insert into public.notifications(user_id,salon_id,title,body)
+  values(a.staff_id,p_salon,'Booking deposit received','Cash payment has been recorded for an appointment assigned to you.');
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
   values(p_actor,p_salon,'payment.cash.received','payment',payment_id::text,
     jsonb_build_object('appointment_id',a.id,'branch_id',a.branch_id,'amount_applied',v_apply,
