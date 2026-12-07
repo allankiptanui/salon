@@ -12,6 +12,8 @@ export const bookBody = z.object({
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startsAt: z.string().datetime({ offset: true }),
+  recipientAge: z.number().int().min(0).max(120),
+  recipientName: z.string().trim().min(2).max(80),
   notes: z.string().trim().max(500).optional()
 });
 
