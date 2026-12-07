@@ -54,8 +54,8 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const positionByBranchDay = new Map<string, number>();
   const entries = (data ?? []).map((entry: any) => {
     const positionKey = `${entry.branch_id}:${entry.queue_date}`;
-    const position = (positionByBranchDay.get(positionKey) ?? 0) + 1;
-    positionByBranchDay.set(positionKey, position);
+    const position = entry.status === 'waiting' ? (positionByBranchDay.get(positionKey) ?? 0) + 1 : null;
+    if (position !== null) positionByBranchDay.set(positionKey, position);
     return ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
@@ -73,6 +73,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       </select></label>
       <button className="btn-ghost">Apply</button>
     </form>}
+    {serviceLinkError&&<p role="alert" className="mb-3 rounded-xl border border-danger/30 p-3 text-sm text-danger">Stylist service assignments could not be loaded. Appointment offers are disabled until the service data is available.</p>}
     <StaffQueue entries={entries} stylists={stylists}/>
   </>;
 }
