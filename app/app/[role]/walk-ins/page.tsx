@@ -21,9 +21,12 @@ export default async function WalkInsPage({ searchParams }: { searchParams: Prom
   }
   const [{data:services,error:serviceError},{data:staffRows,error:staffError},{data:memberships,error:membershipError}] = await Promise.all([
     db.from('salon_services').select('id,name,duration_min,price').eq('salon_id',s.salonId).or(`branch_id.is.null,branch_id.eq.${branchId}`).eq('active',true).is('deleted_at',null).order('name'),
-    db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true)
+    db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true),
+    db.from('salon_memberships').select('user_id').eq('salon_id',s.salonId).eq('role','staff').eq('active',true)
   ]);
-  const staffIds=(staff??[]).map((x:any)=>x.user_id);
+  const activeStaffIds=new Set((memberships??[]).map((x:any)=>x.user_id));
+  const staff=(staffRows??[]).filter((x:any)=>activeStaffIds.has(x.user_id));
+  const staffIds=staff.map((x:any)=>x.user_id);
   const {data:links,error:linksError}=staffIds.length
     ? await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds)
     : {data:[] as any[],error:null};
