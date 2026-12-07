@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   const db = admin();
 
   if (body.action === 'open') {
+    if (!['manager','receptionist'].includes(session.role)) return fail(403, 'cashier_role_required', 'Only receptionists and managers can open a cash drawer.');
     if (!session.branchIds.includes(body.branchId)) return fail(403, 'branch_forbidden', 'You cannot open a drawer outside your assigned branches.');
     const { data, error } = await db.rpc('open_cash_drawer_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_branch: body.branchId, p_opening_float: body.openingFloat
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === 'close') {
+    if (!['manager','receptionist'].includes(session.role)) return fail(403, 'cashier_role_required', 'Only receptionists and managers can close a cash drawer.');
     const { data, error } = await db.rpc('close_cash_drawer_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_session: body.sessionId,
       p_counted: body.counted, p_note: body.note ?? null
