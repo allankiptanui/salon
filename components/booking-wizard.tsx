@@ -110,10 +110,27 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
 
   function downloadIcs() {
     if (!service || !slot) return;
-    const ics = makeIcs({ uid: key.current, title: `${service.name} at ${salonName}`, startIso: slot, durationMin: service.duration_min, location: selectedBranch?.address || address || undefined, description: `With ${stylist?.name ?? 'your stylist'}` });
+    const ics = makeIcs({ uid: key.current, title: service.name + ' at ' + salonName, startIso: slot, durationMin: service.duration_min, location: selectedBranch?.address || address || undefined, description: 'With ' + (stylist?.name ?? 'your stylist') });
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'appointment.ics'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.href = url; a.download = 'lilland-salon-appointment.ics'; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
+  function googleCalendarHref() {
+    if (!service || !slot) return '#';
+    const start = new Date(slot);
+    const end = new Date(start.getTime() + service.duration_min * 60_000);
+    const stamp = (value: Date) => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: service.name + ' at ' + salonName,
+      dates: stamp(start) + '/' + stamp(end),
+      details: 'Appointment with ' + (stylist?.name ?? 'your stylist'),
+      location: selectedBranch?.address || address || ''
+    });
+    return 'https://calendar.google.com/calendar/render?' + params.toString();
   }
 
   if (!branches.length) return <p role="alert" className="card text-sm text-danger">No active branches are available. Please contact the salon.</p>;
@@ -150,7 +167,8 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
         <Link href="/app/customer/appointments" className="btn">Pay deposit / view appointment</Link>
-        <button type="button" className="btn-ghost" onClick={downloadIcs}><CalendarPlus size={16} aria-hidden /> Add to calendar</button>
+        <button type="button" className="btn-ghost" onClick={downloadIcs}><CalendarPlus size={16} aria-hidden /> Download calendar file</button>
+        <a className="btn-ghost" href={googleCalendarHref()} target="_blank" rel="noopener noreferrer"><CalendarPlus size={16} aria-hidden /> Google Calendar</a>
       </div>
     </div>
   );
