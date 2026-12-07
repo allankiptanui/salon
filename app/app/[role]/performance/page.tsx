@@ -14,7 +14,7 @@ const minutes = (a: any) => a.service_started_at && a.service_ended_at
 export default async function Performance({ searchParams }: { searchParams: Promise<{ branch?: string; service?: string }> }) {
   const s = await requireRole(['staff','manager','admin']);
   const sp = await searchParams;
-  const branchId = s.role==='staff' ? s.branchId : (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : s.role==='manager' ? s.branchId : '');
+  const branchId = s.role==='staff' ? s.branchId : (sp.branch!==undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : s.role==='manager' ? s.branchId : '');
   const serviceId = sp.service ?? '';
   const db=admin();
   const [{data:branches},{data:services},{data:staffRows,error:staffError},{data:links,error:linksError}] = await Promise.all([
