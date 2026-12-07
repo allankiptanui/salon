@@ -1,0 +1,49 @@
+import { z } from 'zod';
+import { admin } from '@/lib/supabase/admin';
+import { fail, ok, getSession as unused } from '@/lib/api';
+import { getSession } from '@/lib/session';
+import { rateLimit } from '@/lib/rate-limit';
+
+const createSchema=z.object({ledgerId:z.string().uuid(),amount:z.number().int().refine(x=>x!==0),type:z.enum(['adjustment','reversal']),reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().min(8).max(100)});
+const decisionSchema=z.object({adjustmentId:z.string().uuid(),decision:z.enum(['approved','rejected','paid']),note:z.string().trim().max(500).optional()});
+
+export async function POST(req:Request){
+ const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
+ if(!['manager','admin'].includes(s.role))return fail(403,'forbidden','Only managers and administrators can request commission adjustments.');
+ if(!(await rateLimit(`${s.userId}:commission-adjustment`,15,60_000)))return fail(429,'rate_limited','Too many adjustment requests.');
+ const p=createSchema.safeParse(await req.json().catch(()=>null));if(!p.success)return fail(400,'invalid','Check the adjustment details.');
+ if(p.data.type==='reversal'&&p.data.amount>=0)return fail(400,'invalid_reversal','A reversal must be a negative amount.');
+ const {data,error}=await admin().rpc('record_staff_commission_adjustment_for_salon',{
+  p_actor:s.userId,p_salon:s.salonId,p_ledger:p.data.ledgerId,p_amount:p.data.amount,
+  p_type:p.data.type,p_reason:p.data.reason,p_idempotency_key:p.data.idempotencyKey
+ });
+ if(error){
+  const m=error.message??'';
+  if(m.includes('forbidden'))return fail(403,'branch_forbidden','You cannot adjust commissions for this branch.');
+  if(m.includes('not_found'))return fail(404,'not_found','Commission entry not found.');
+  if(m.includes('commission_reversal_exceeds_accrual'))return fail(409,'reversal_exceeds_accrual','The reversal exceeds the remaining accrued commission.');
+  if(m.includes('invalid_commission_adjustment'))return fail(400,'invalid_adjustment','Provide a valid amount, type and reason.');
+  return fail(500,'adjustment_failed','Could not record the adjustment.');
+ }
+ return ok({adjustmentId:data,status:'pending'},201);
+}
+
+export async function PATCH(req:Request){
+ const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
+ if(s.role!=='admin')return fail(403,'admin_required','Only an administrator can approve or pay commission adjustments.');
+ const p=decisionSchema.safeParse(await req.json().catch(()=>null));if(!p.success)return fail(400,'invalid','Check the adjustment decision.');
+ const db=admin();
+ const {data:entry,error:loadError}=await db.from('staff_commission_adjustments').select('id,branch_id,staff_id,status,adjustment_amount').eq('id',p.data.adjustmentId).eq('salon_id',s.salonId).maybeSingle();
+ if(loadError)return fail(500,'adjustment_unavailable','Could not load the adjustment.');
+ if(!entry)return fail(404,'not_found','Adjustment not found.');
+ const expected=p.data.decision==='paid'?'approved':'pending';
+ if(entry.status!==expected)return fail(409,'invalid_transition','The adjustment is not in the expected state.');
+ const patch=p.data.decision==='rejected'?{status:'rejected'}:p.data.decision==='approved'?{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()}:{status:'paid'};
+ const {data:updated,error:updateError}=await db.from('staff_commission_adjustments').update(patch).eq('id',entry.id).eq('salon_id',s.salonId).eq('status',expected).select('id').maybeSingle();
+ if(updateError)return fail(500,'adjustment_update_failed','Could not update the adjustment.');
+ if(!updated)return fail(409,'concurrent_update','The adjustment was changed by another administrator.');
+ await db.from('notifications').insert({user_id:entry.staff_id,salon_id:s.salonId,title:'Commission adjustment updated',body:`A commission adjustment of KES ${entry.adjustment_amount} is now ${p.data.decision}.`});
+ const {error:auditError}=await db.from('audit_logs').insert({actor_id:s.userId,salon_id:s.salonId,action:`commission.adjustment.${p.data.decision}`,entity:'staff_commission_adjustment',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id,amount:entry.adjustment_amount,note:p.data.note??null}});
+ if(auditError)return fail(500,'audit_failed','The adjustment changed but its audit record failed. Contact an administrator.');
+ return ok({id:entry.id,status:p.data.decision});
+}
