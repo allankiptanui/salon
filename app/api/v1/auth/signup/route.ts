@@ -10,10 +10,19 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
   const email = input.email.toLowerCase();
-  const forwardedIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  const rateKey = createHash('sha256').update(`${email}:${forwardedIp}`).digest('hex');
-  if (!(await rateLimit(`customer-signup:${rateKey}`, 5, 60 * 60_000))) {
+  const emailRateKey = createHash('sha256').update(email).digest('hex');
+  if (!(await rateLimit(`customer-signup:email:${emailRateKey}`, 5, 60 * 60_000))) {
     return fail(429, 'rate_limited', 'Too many account creation attempts. Try again later.');
+  }
+
+  const clientIp = request.headers.get('x-real-ip')
+    ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    ?? '';
+  if (clientIp) {
+    const ipRateKey = createHash('sha256').update(clientIp).digest('hex');
+    if (!(await rateLimit(`customer-signup:ip:${ipRateKey}`, 20, 60 * 60_000))) {
+      return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
+    }
   }
 
   const db = admin();
