@@ -823,7 +823,7 @@ begin
   if not found then raise exception 'service_unavailable'; end if;
   if v_service.branch_id is not null and v_service.branch_id<>p_branch then raise exception 'service_unavailable'; end if;
 
-  select c.id,c.category_key into v_category
+  select c.id,c.category_key,c.label into v_category
   from public.salon_age_categories c
   where c.salon_id=p_salon and c.active
     and p_recipient_age>=c.min_age and (c.max_age is null or p_recipient_age<=c.max_age)
