@@ -120,7 +120,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 const paid = paidByAppointment.get(a.id) ?? 0;
                 const depositDue = Math.ceil(a.price * depositPercent / 100);
                 const amountDue = Math.max(0,(a.payment_status === 'unpaid' ? depositDue : a.price)-paid);
-                return amountDue > 0 ? <RecordCashPayment appointmentId={a.id} amountDue={amountDue} paymentStatus={a.payment_status} drawerSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} /> : null;
+                return amountDue > 0 ? <RecordCashPayment appointmentId={a.id} amountDue={amountDue} paymentStatus={a.payment_status} drawerSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} role={role} /> : null;
               })()}
               {(s.role === 'admin' || s.role === 'manager') && a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} role={role} cashSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
