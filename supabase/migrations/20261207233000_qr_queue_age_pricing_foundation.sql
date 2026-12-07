@@ -113,6 +113,7 @@ create table if not exists public.walk_in_queue_entries (
   queue_number integer not null check (queue_number > 0),
   customer_id uuid references public.profiles(id) on delete set null,
   customer_name text not null check (length(trim(customer_name)) between 2 and 80),
+  recipient_name text not null check (length(trim(recipient_name)) between 2 and 80),
   phone_e164 text not null check (left(phone_e164,1)='+' and substring(phone_e164 from 2) ~ '^[1-9][0-9]{7,14}$'),
   email text,
   service_id uuid not null,
@@ -209,6 +210,7 @@ grant all on public.branch_checkin_qr, public.salon_age_categories, public.servi
 create or replace function public.create_public_walkin_checkin(
   p_qr_token_hash text,
   p_customer_name text,
+  p_recipient_name text,
   p_phone_e164 text,
   p_email text,
   p_service_id uuid,
@@ -241,6 +243,7 @@ begin
     raise exception 'invalid_checkin_token';
   end if;
   if length(trim(coalesce(p_customer_name,''))) not between 2 and 80
+     or length(trim(coalesce(p_recipient_name,''))) not between 2 and 80
      or left(coalesce(p_phone_e164,''),1)<>'+'
      or substring(coalesce(p_phone_e164,'') from 2) !~ '^[1-9][0-9]{7,14}$'
      or p_recipient_age not between 0 and 120 then
@@ -330,12 +333,12 @@ begin
   returning last_number into v_number;
 
   insert into public.walk_in_queue_entries(
-    salon_id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,
+    salon_id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,
     service_id,age_category_id,recipient_age,price_snapshot,price_variant_id,price_source,access_token_hash,idempotency_key,request_fingerprint
   ) values(
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
-    v_number,trim(p_customer_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
+    v_number,trim(p_customer_name),trim(p_recipient_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
     p_service_id,v_category.id,p_recipient_age,v_price,v_price_variant,v_price_source,
     p_access_token_hash,p_idempotency_key,p_request_fingerprint
   ) returning id into v_entry;
@@ -366,8 +369,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text,text) from public, anon, authenticated;
-grant execute on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text,text) to service_role;
+revoke all on function public.create_public_walkin_checkin(text,text,text,text,text,uuid,integer,text,text,text) from public, anon, authenticated;
+grant execute on function public.create_public_walkin_checkin(text,text,text,text,text,uuid,integer,text,text,text) to service_role;
 
 
 -- Reception offer: serialize holds per stylist/start time, validate eligibility and
@@ -595,7 +598,7 @@ begin
       p_customer,p_staff,v_entry.service_id,p_start,v_hold.ends_at,
       v_entry.price_snapshot,v_entry.price_snapshot,0,'Walk-in QR booking',
       'walkin:'||v_entry.id::text,p_salon,v_entry.branch_id,v_expiry,
-      v_service.duration_min,v_entry.customer_name,v_entry.recipient_age,
+      v_service.duration_min,v_entry.recipient_name,v_entry.recipient_age,
       v_entry.age_category_id,v_entry.price_variant_id,v_entry.price_source
     )
     on conflict(customer_id,idempotency_key) where idempotency_key is not null
