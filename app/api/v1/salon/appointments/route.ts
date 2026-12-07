@@ -16,6 +16,9 @@ export async function POST(req: Request) {
   const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', body.data.branchId).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
   if (branchError) return dbFail(branchError);
   if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
+  const { data: service, error: serviceError } = await db.from('salon_services').select('id').eq('id', body.data.serviceId).eq('salon_id', g.s.salonId).eq('branch_id', body.data.branchId).eq('active', true).is('deleted_at', null).maybeSingle();
+  if (serviceError) return dbFail(serviceError);
+  if (!service) return fail(404, 'service_not_available', 'That service is not offered at the selected branch.');
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: g.s.userId, p_salon: g.s.salonId
   });
