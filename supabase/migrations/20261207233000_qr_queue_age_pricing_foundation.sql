@@ -230,10 +230,15 @@ security definer
 set search_path=public
 as $function$
 begin
+  update public.guest_notification_delivery_jobs
+  set status=case when attempts>=max_attempts then 'failed' else 'queued' end,
+      locked_at=null,next_attempt_at=now(),last_error='dispatch_lease_expired',updated_at=now()
+  where status='processing' and locked_at<now()-interval '10 minutes';
+
   return query
   with picked as (
     select j.id from public.guest_notification_delivery_jobs j
-    where j.status='queued' and j.next_attempt_at<=now()
+    where j.status='queued' and j.next_attempt_at<=now() and j.attempts<j.max_attempts
     order by j.next_attempt_at,j.created_at
     for update skip locked limit greatest(1,least(coalesce(p_limit,25),100))
   )
