@@ -73,6 +73,7 @@ create table if not exists public.cash_drawer_entries (
   direction text not null check (direction in ('in','out')),
   amount integer not null check (amount > 0),
   payment_id uuid references public.salon_payments(id) on delete restrict,
+  idempotency_key text,
   reference text,
   category text,
   note text,
@@ -85,6 +86,8 @@ create index if not exists cash_drawer_entries_session_date
   on public.cash_drawer_entries(session_id,created_at);
 create unique index if not exists cash_drawer_entry_payment_uq
   on public.cash_drawer_entries(payment_id) where payment_id is not null and entry_type='payment';
+create unique index if not exists cash_drawer_entry_idempotency_uq
+  on public.cash_drawer_entries(session_id,idempotency_key) where idempotency_key is not null;
 
 create table if not exists public.cash_refund_requests (
   id uuid primary key default gen_random_uuid(),
@@ -254,20 +257,26 @@ end;
 $$;
 
 create or replace function public.add_cash_expense_for_salon(
- p_actor uuid,p_salon uuid,p_session uuid,p_amount integer,p_category text,p_note text
+ p_actor uuid,p_salon uuid,p_session uuid,p_amount integer,p_category text,p_note text,p_idempotency_key text
 ) returns uuid language plpgsql security definer set search_path=public as $$
-declare d public.cash_drawer_sessions%rowtype; v_id uuid; v_balance integer;
+declare d public.cash_drawer_sessions%rowtype; v_id uuid; v_balance integer; v_existing public.cash_drawer_entries%rowtype;
 begin
  if p_amount is null or p_amount<1 or p_amount>1000000 or length(trim(coalesce(p_category,'')))<2
-   or length(p_category)>80 or length(trim(coalesce(p_note,'')))<3 or length(p_note)>500 then raise exception 'invalid_expense'; end if;
+   or length(p_category)>80 or length(trim(coalesce(p_note,'')))<3 or length(p_note)>500
+   or length(coalesce(p_idempotency_key,''))<8 or length(p_idempotency_key)>100 then raise exception 'invalid_expense'; end if;
  select * into d from public.cash_drawer_sessions where id=p_session and salon_id=p_salon and closed_at is null for update;
  if not found then raise exception 'drawer_required'; end if;
  if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
+ select * into v_existing from public.cash_drawer_entries where session_id=d.id and idempotency_key=p_idempotency_key;
+ if found then
+   if v_existing.amount<>p_amount or v_existing.category<>trim(p_category) or v_existing.note<>trim(p_note) or v_existing.entry_type<>'expense' then raise exception 'idempotency_key_conflict'; end if;
+   return v_existing.id;
+ end if;
  select d.opening_float+coalesce(sum(amount) filter(where direction='in'),0)-coalesce(sum(amount) filter(where direction='out'),0)
    into v_balance from public.cash_drawer_entries where session_id=d.id;
  if p_amount>v_balance then raise exception 'insufficient_drawer_cash'; end if;
- insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,category,note,created_by)
- values(p_salon,d.branch_id,d.id,'expense','out',p_amount,trim(p_category),trim(p_note),p_actor) returning id into v_id;
+ insert into public.cash_drawer_entries(salon_id,branch_id,session_id,entry_type,direction,amount,category,note,created_by,idempotency_key)
+ values(p_salon,d.branch_id,d.id,'expense','out',p_amount,trim(p_category),trim(p_note),p_actor,p_idempotency_key) returning id into v_id;
  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
  values(p_actor,p_salon,'cash.expense.recorded','cash_drawer_entry',v_id::text,
   jsonb_build_object('branch_id',d.branch_id,'amount',p_amount,'category',p_category));
@@ -1301,7 +1310,7 @@ grant usage,select on sequence public.cash_receipt_seq to service_role;
 revoke all on function public.cash_actor_can_access_branch(uuid,uuid,uuid,text[]) from public,anon,authenticated;
 revoke all on function public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer) from public,anon,authenticated;
 revoke all on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text,boolean) from public,anon,authenticated;
-revoke all on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) from public,anon,authenticated;
+revoke all on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text,text) from public,anon,authenticated;
 revoke all on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) from public,anon,authenticated;
 revoke all on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) from public,anon,authenticated;
 revoke all on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text,boolean) from public,anon,authenticated;
@@ -1310,7 +1319,7 @@ revoke all on function public.reconcile_branch_cash_day_for_salon(uuid,uuid,uuid
 grant execute on function public.cash_actor_can_access_branch(uuid,uuid,uuid,text[]) to service_role;
 grant execute on function public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer) to service_role;
 grant execute on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text,boolean) to service_role;
-grant execute on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) to service_role;
+grant execute on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text,text) to service_role;
 grant execute on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) to service_role;
 grant execute on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) to service_role;
 grant execute on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text,boolean) to service_role;
