@@ -20,7 +20,7 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 
 - Sign in as customer, staff, receptionist, manager and admin using disposable role-specific test accounts.
 - Verify each portal exposes only its role-authorised navigation and actions.
-- Verify manager and receptionist data is limited to actively assigned branches in both API responses and direct authenticated table reads (RLS); an inactive or unassigned branch must return no appointments.
+- Verify manager and receptionist API responses are limited to actively assigned branches; an inactive or unassigned branch must return no appointments. Confirm direct authenticated SELECT on server-only appointment tables remains denied unless explicitly required and separately secured.
 - Verify staff can read only their own assigned appointments and customers can read only their own appointments.
 - As admin, select one branch and verify dashboard KPIs, calendar, bookings, team, reports and workforce views are restricted to that branch.
 - Select a service and verify the stylist filter contains only active qualified stylists for the selected branch.
