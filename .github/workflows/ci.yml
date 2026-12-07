@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion]
   pull_request:
-    branches: [main, phase-1-foundation-hardening]
+    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion]
 
 jobs:
   verify:
