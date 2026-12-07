@@ -248,6 +248,7 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207223000_classify_broadcasts_as_marketing
   - 20261207224000_cap_fixed_commission_at_net_basis
   - 20261207225000_exact_split_commission_discount_allocation
+  - 20261207225000_exact_split_commission_discount_allocation
 - Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
 - No rollback-only end-to-end DB test was run; it remains an explicit acceptance task.
@@ -264,5 +265,5 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 ### CI result after the financial workflow implementation
 - GitHub Actions CI run 1424 completed successfully on application commit `836cb31c0f4ca7541db2e9e287a66db9526a1b4e`: dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build all passed.
 - A type mismatch in the discount preview was caught by an earlier run and corrected before the successful run.
-- Further commission hardening (fixed-commission cap and independent self-review) was committed after run 1424; a fresh CI run on the latest code is still required.
+- Further commission hardening (fixed-commission cap, independent self-review and exact largest-remainder discount allocation across service splits) was committed after run 1424; a fresh CI run on the latest code is still required.
 - Vercel status remains blocked by the account build-rate-limit/upgrade response; no deployment was attempted.
