@@ -13,6 +13,30 @@ export async function POST(req: Request) {
   const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
 
   const db = admin();
+  let recipientAge = body.data.recipientAge;
+  let recipientName = body.data.recipientName;
+  if (body.data.familyMemberId) {
+    const { data: familyMember, error: familyError } = await db.from('customer_family_members')
+      .select('id,display_name,date_of_birth')
+      .eq('id', body.data.familyMemberId)
+      .eq('salon_id', g.s.salonId)
+      .eq('guardian_user_id', g.s.userId)
+      .eq('active', true)
+      .maybeSingle();
+    if (familyError) return dbFail(familyError);
+    if (!familyMember) return fail(404, 'family_member_not_found', 'That family profile is unavailable. Refresh your family profiles and try again.');
+    recipientName = familyMember.display_name;
+    if (familyMember.date_of_birth) {
+      const birth = new Date(`${familyMember.date_of_birth}T00:00:00.000Z`);
+      const appointment = new Date(`${body.data.startsAt.slice(0, 10)}T00:00:00.000Z`);
+      if (Number.isNaN(birth.getTime()) || birth > appointment) return fail(400, 'invalid_family_date_of_birth', 'The family profile date of birth is invalid for this appointment date.');
+      recipientAge = appointment.getUTCFullYear() - birth.getUTCFullYear();
+      const birthdayPending = appointment.getUTCMonth() < birth.getUTCMonth()
+        || (appointment.getUTCMonth() === birth.getUTCMonth() && appointment.getUTCDate() < birth.getUTCDate());
+      if (birthdayPending) recipientAge -= 1;
+      if (recipientAge < 0 || recipientAge > 120) return fail(400, 'invalid_family_age', 'The calculated age is outside the supported range. Update the family profile date of birth.');
+    }
+  }
   const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', body.data.branchId).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
   if (branchError) return dbFail(branchError);
   if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
@@ -26,7 +50,7 @@ export async function POST(req: Request) {
   const { data, error } = await db.rpc('book_appointment_for_salon_with_age', {
     p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,
-    p_recipient_age: body.data.recipientAge, p_recipient_name: body.data.recipientName
+    p_recipient_age: recipientAge, p_recipient_name: recipientName
   });
   if (error) {
     const message = String(error.message ?? '');
