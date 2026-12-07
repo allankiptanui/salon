@@ -266,3 +266,39 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify reduced-motion settings suppress transitions and animations.
 - Verify loading, empty, error and success states on the major data-dependent pages.
 - Verify mobile navigation and dense tables remain usable at 320px viewport width.
+
+
+## N. Phase D customer experience acceptance
+
+- Select a saved family profile with a date of birth and verify age is calculated for the appointment date.
+- Verify age immediately before, on and after the recipient's birthday.
+- Switch from a DOB profile to a profile without DOB; verify the age is cleared and must be entered manually.
+- Switch from a dependent to "Myself"; verify the account holder's default age is restored and the dependent's age is not reused.
+- Switch between two no-DOB family profiles; verify recipient age remains blank until entered.
+- Rapidly change branch, stylist and date while availability is loading; verify only the latest response is rendered.
+- Verify an old slot is cleared as soon as the selected date changes.
+- Simulate an availability network failure; verify the error is actionable and retry works.
+- Simulate a booking network interruption; retry the same intended booking and verify idempotency prevents a duplicate appointment.
+- Verify family-member IDs are checked against the authenticated guardian and active salon before booking.
+- Verify customer cancellation/reschedule rules, completed-appointment review eligibility and duplicate-review rejection.
+- Verify waitlist offers do not reserve a slot until accepted and expire without creating an appointment.
+
+## O. Phase E reception and queue acceptance
+
+- Verify reception walk-in service selection includes salon-wide services and branch-specific services.
+- Verify the eligible stylist list excludes inactive memberships, inactive staff profiles, other branches and stylists not assigned to the selected service.
+- Verify a staff/admin profile cannot be reused as a walk-in customer contact.
+- Verify a valid Kenyan phone number matches an existing customer regardless of local or +254 format; duplicate profiles are surfaced for manual resolution.
+- Verify a guest walk-in creates one customer profile, one salon customer association and one pending/unpaid appointment.
+- Verify repeated walk-in submission with the same idempotency key returns the same appointment; changed recipient/service/staff/time with the same key is rejected.
+- Verify queue position is calculated separately for each branch and queue date and counts only waiting entries.
+- Verify called and offered entries do not inflate waiting positions in staff or public queue views.
+- Verify a called customer is prompted to return to reception rather than shown a misleading waiting position.
+- Verify a stale public queue token, revoked QR token and expired access token do not reveal queue data.
+- Verify two reception users attempting conflicting queue transitions receive one success and one conflict response.
+- Verify returning an offered entry to waiting, marking it left or cancelling it atomically releases the active hold and invalidates unconsumed invitation links.
+- Verify a held stylist/time cannot be booked by a competing appointment.
+- Verify expired offers release their holds and restore the queue entry to waiting.
+- Verify queue actions create actor/branch/status audit entries.
+- Verify a customer receives an in-app status notice and the queue screen does not promise an unsupported wait-time estimate.
+- Before testing the new atomic queue transition endpoint, reconcile the existing Supabase migration ledger against live functions/triggers and apply `20261207234000_atomic_walkin_queue_transitions.sql` only through the approved non-production workflow. Do not replay migrations blindly or deploy production.
