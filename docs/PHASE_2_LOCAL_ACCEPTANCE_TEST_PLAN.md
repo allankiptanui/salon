@@ -234,3 +234,20 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify M-Pesa initiation POST returns `payment_method_unavailable` while the feature release control is disabled; no STK prompt or new M-Pesa payment row is created.
 - Verify the customer appointment page shows cash-at-reception instructions and does not offer an M-Pesa phone field or initiation button.
 - Verify the read-only SQL checks in `supabase/verification/phase_a_critical_integrity.sql` return PASS for all controls. Do not apply migrations or change grants while running this script.
+
+
+## L. Phase B navigation and receptionist acceptance
+
+- Sign in as receptionist and verify Calendar and Customers appear in navigation and dashboard shortcuts.
+- Open the calendar and verify it is read-only: no status mutation controls are displayed.
+- Change the calendar branch filter and verify only branches assigned to the receptionist are selectable.
+- Attempt to open the manager calendar URL as receptionist; verify the request is rejected/not found.
+- Verify calendar appointments show customer and stylist labels, date, time and status for assigned branches only.
+- Search bookings by customer full name and partial phone number.
+- Search using Kenyan local phone format (07...) and +254 format; verify both find the same customer.
+- Search by full appointment UUID and booking note.
+- Verify the receptionist customer directory only shows customers with history in assigned branches.
+- Verify receptionist list/detail views show name and phone but not email, total spend, appointment price or private notes.
+- Attempt to open another role's customer detail URL; verify access is denied.
+- Verify manager/admin customer directory still shows its authorised email and financial fields.
+- Verify sidebar grouping: Operations, Customers, Cash desk, Workforce, Finance, Insights and Administration.
