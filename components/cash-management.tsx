@@ -109,24 +109,24 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <div className="card"><p className="text-xs text-muted">Expected drawer balance</p><p className="mt-1 text-xl font-semibold">{kes(expected)}</p></div>
       </section>
 
-      {!drawer ? <section className="card">
+      {!drawer ? (role !== 'admin' ? <section className="card">
         <h2 className="font-semibold">Open a cash drawer</h2>
         <p className="mt-1 text-sm text-muted">Open one branch till for this shift. Only one drawer can be open per branch at a time.</p>
         <form onSubmit={openDrawer} className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-sm">Opening float (KES)<input className="field mt-1 max-w-44" type="number" min="0" step="1" value={openingFloat} onChange={(e)=>setOpeningFloat(e.target.value)} required /></label>
           <button className="btn" disabled={busy}>Open drawer</button>
         </form>
-      </section> : <>
+      </section> : <section className="card"><p className="text-sm text-muted">No open drawer. A receptionist or manager must open the branch till before cash can be collected or expenses recorded.</p></section>) : <>
         <section className="card">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Active branch drawer</h2><p className="mt-1 text-xs text-muted">Opened {new Date(drawer.opened_at).toLocaleString('en-KE')}</p></div><span className="rounded-full bg-ok/10 px-3 py-1 text-xs text-ok">Open</span></div>
-          <form onSubmit={addExpense} className="mt-4 grid gap-2 sm:grid-cols-4">
+          {role !== 'admin' && <form onSubmit={addExpense} className="mt-4 grid gap-2 sm:grid-cols-4">
             <label className="text-sm">Expense amount<input className="field mt-1" type="number" min="1" step="1" value={expenseAmount} onChange={(e)=>setExpenseAmount(e.target.value)} required /></label>
             <label className="text-sm">Category<select className="field mt-1" value={expenseCategory} onChange={(e)=>setExpenseCategory(e.target.value)}><option>Supplies</option><option>Transport</option><option>Utilities</option><option>Maintenance</option><option>Petty cash</option><option>Other</option></select></label>
             <label className="text-sm sm:col-span-2">Description<input className="field mt-1" value={expenseNote} onChange={(e)=>setExpenseNote(e.target.value)} minLength={3} maxLength={500} required /></label>
             <div className="sm:col-span-4"><button className="btn" disabled={busy}>Record cash expense</button></div>
-          </form>
+          </form>}
         </section>
-        <section className="card">
+        {role !== 'admin' && <section className="card">
           <h2 className="font-semibold">Close this shift</h2>
           <p className="mt-1 text-sm text-muted">Count the physical cash in the till. The system compares it with opening float + collections − expenses − refunds.</p>
           <form onSubmit={closeDrawer} className="mt-3 flex flex-wrap items-end gap-2">
@@ -134,7 +134,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
             <label className="min-w-48 flex-1 text-sm">Closing note (optional)<input className="field mt-1" value={note} onChange={(e)=>setNote(e.target.value)} maxLength={500} /></label>
             <button className="btn" disabled={busy}>Close shift and reconcile</button>
           </form>
-        </section>
+        </section>}
       </>}
 
       {['manager','admin'].includes(role) && !drawer && <section className="card">
