@@ -10,6 +10,7 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
+  const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [serviceId, setServiceId] = useState(services[0]?.id ?? '');
@@ -41,6 +42,7 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
         },
         body: JSON.stringify({
           customerName: name,
+          recipientName,
           phone,
           email: email || undefined,
           serviceId,
@@ -68,7 +70,7 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
         <p className="mt-1 text-sm text-muted">No account is needed to join the walk-in queue. You can create one later if you accept an appointment offer.</p>
       </div>
       {!services.length ? <p className="rounded-xl border border-line p-3 text-sm text-muted">Online check-in is not available because this branch has no active services. Please ask reception for help.</p> : <>
-        <label className="block text-sm">Your name<input className="field mt-1" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="block text-sm">Your name / parent or guardian<input className="field mt-1" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => { setName(event.target.value); if (!recipientName) setRecipientName(event.target.value); }} /></label>\n        <label className="block text-sm">Name of the person receiving the service<input className="field mt-1" required minLength={2} maxLength={80} value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></label>
         <label className="block text-sm">Mobile number<input className="field mt-1" autoComplete="tel" inputMode="tel" placeholder="0712 345 678" required value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
         <label className="block text-sm">Email (optional)<input className="field mt-1" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <label className="block text-sm">Service<select className="field mt-1" required value={serviceId} onChange={(event) => setServiceId(event.target.value)}>{services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.duration_min} min</option>)}</select></label>
