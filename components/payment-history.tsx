@@ -50,21 +50,6 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
     if (next && payments.length === 0) await load();
   }
 
-  async function checkProviderStatus(paymentId: string) {
-    setLoading(true);
-    setMessage('');
-    try {
-      const response = await fetch(`/api/v1/salon/payments/${paymentId}/reconcile`, { method: 'POST' });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error?.message ?? 'Could not query Safaricom.');
-      setMessage(body.data?.message ?? 'Safaricom status checked. The payment ledger still awaits its verified callback.');
-      await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not query Safaricom.');
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function recordRefund(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +107,7 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
                   <p>Applied: {kes(payment.amount)}{payment.amount_received != null ? ` · Received: ${kes(payment.amount_received)}` : ''}{payment.change_due ? ` · Change: ${kes(payment.change_due)}` : ''}</p>
                   <Link className="mt-1 inline-block font-medium underline" href={`/app/${role}/receipts/${payment.id}`} target="_blank">View / print receipt</Link>
                 </div>}
-                {canReconcile && payment.provider === 'mpesa' && payment.status === 'pending' && <button type="button" className="mt-2 text-xs font-medium underline" disabled={loading} onClick={() => checkProviderStatus(payment.id)}>Check Safaricom status</button>}
+                {canReconcile && payment.provider === 'mpesa' && payment.status === 'pending' && <p className="mt-2 text-xs text-muted">M-Pesa reconciliation is paused while the integration is on hold. Do not submit another payment attempt.</p>}
                 <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
                 {payment.refund_request_status === 'pending' && <p className="mt-2 text-xs font-medium text-muted">Cash refund awaiting admin approval. Do not hand cash back yet.</p>}
                 {canRefund && payment.status === 'succeeded' && payment.refund_request_status !== 'pending' && (
