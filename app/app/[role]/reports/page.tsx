@@ -7,6 +7,7 @@ import { kes } from '@/lib/salon/format';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { ReportExportActions } from '@/components/report-export-actions';
+import { FinancialReportFilters } from '@/components/financial-report-filters';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +106,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const payments = (paymentsResult.data ?? []) as PaymentRow[];
   const refunds = (refundsResult.data ?? []) as RefundRow[];
   const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
+  const [{data:staffOptions},{data:serviceOptions}] = await Promise.all([
+    db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',branchFilter).order('user_id'),
+    db.from('salon_services').select('id,name').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')
+  ]);
   const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error || branchError;
   const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
   const refunded = sum(refunds);
@@ -170,6 +175,14 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         ]}
         rows={dailyRows.slice(0,20).map(([day,values])=>({label:day,value:'Gross '+kes(values.gross)+' · Refunds '+kes(values.refunds)+' · Net '+kes(values.gross-values.refunds)}))} />
       {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
+      <FinancialReportFilters
+        branches={(branches??[]).map((b:any)=>({id:b.id,name:b.name}))}
+        stylists={(staffOptions??[]).map((x:any)=>({id:x.user_id,name:x.profiles?.full_name??'Stylist'}))}
+        services={(serviceOptions??[]).map((x:any)=>({id:x.id,name:x.name}))}
+        selectedBranch={branchId}
+        defaultFrom={start}
+        defaultTo={today}
+      />
       {m && d && rev && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Appointment revenue" value={kes(m.month.revenue)} trend={rev} hint="vs last month" />
