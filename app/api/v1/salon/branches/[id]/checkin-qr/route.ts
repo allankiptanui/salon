@@ -29,19 +29,17 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   if (branchError) return dbFail(branchError);
   if (!branch) return fail(404, 'branch_not_found', 'Branch not found.');
   const token = randomBytes(32).toString('base64url');
-  const now = new Date().toISOString();
-  const { error: revokeError } = await db.from('branch_checkin_qr')
-    .update({ active: false, revoked_at: now }).eq('salon_id', g.s.salonId).eq('branch_id', id).eq('active', true);
-  if (revokeError) return dbFail(revokeError);
-  const { error: insertError } = await db.from('branch_checkin_qr').insert({
-    salon_id: g.s.salonId, branch_id: id, token_hash: sha256(token), active: true, created_by: g.s.userId
+  const { data: createdAt, error: rotateError } = await db.rpc('rotate_branch_checkin_qr', {
+    p_actor: g.s.userId,
+    p_salon: g.s.salonId,
+    p_branch: id,
+    p_token_hash: sha256(token)
   });
-  if (insertError) return dbFail(insertError);
+  if (rotateError) {
+    if (String(rotateError.message ?? '').includes('forbidden')) return fail(403, 'branch_forbidden', 'You cannot manage this branch.');
+    return dbFail(rotateError);
+  }
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(_req.url).origin;
   const checkInUrl = new URL(`/check-in/${token}`, baseUrl).toString();
-  await db.from('audit_logs').insert({
-    actor_id: g.s.userId, salon_id: g.s.salonId, action: 'branch.checkin_qr_rotated',
-    entity: 'branch_checkin_qr', meta: { branch_id: id }
-  });
-  return ok({ checkInUrl, tokenCreatedAt: now }, 201);
+  return ok({ checkInUrl, tokenCreatedAt: createdAt }, 201);
 }
