@@ -20,7 +20,7 @@ describe('workforce net shift calculation', () => {
     expect(calculateNetShiftMinutes(start, end, [
       { started_at: '2026-12-07T10:00:00.000Z', ended_at: '2026-12-07T10:30:00.000Z' },
       { started_at: '2026-12-07T10:15:00.000Z', ended_at: '2026-12-07T10:45:00.000Z' }
-    ])).toBe(510);
+    ])).toBe(495);
   });
 
   it('clips breaks to the shift and never returns negative time', () => {
