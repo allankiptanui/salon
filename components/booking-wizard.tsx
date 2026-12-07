@@ -288,7 +288,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
         <section>
           <h2 ref={head} tabIndex={-1} className="mb-1 font-display text-3xl font-semibold outline-none">Choose your stylist</h2>
           <p className="mb-5 text-sm text-muted">For {service.name}</p>
-          {service.staff.length === 0 ? <p className="card text-sm text-muted">No stylist offers this service right now. Please choose another service.</p> : (
+          {service.staff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No active stylist is currently listed for this service at the selected branch. You can join the waitlist and receive an in-app offer when a suitable opening becomes available.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {service.staff.map((st) => (
                 <li key={st.id}>
