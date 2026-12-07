@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount} from '../lib/salon/finance';
+import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount,allocateDiscountAcrossServices} from '../lib/salon/finance';
 
 describe('discount calculations',()=>{
  it('calculates percentage discounts with whole-KES rounding',()=>expect(calculateDiscountAmount(600,{discount_type:'percentage',discount_value:10,max_discount_amount:null})).toBe(60));
@@ -28,4 +28,17 @@ describe('commission amount calculations',()=>{
  it('caps fixed commissions at the net service value',()=>expect(calculateCommissionAmount(40,'fixed',100)).toBe(40));
  it('calculates percentage commissions on the net basis',()=>expect(calculateCommissionAmount(540,'percentage',7.66)).toBe(41));
  it('returns zero for an invalid basis or rate',()=>expect(calculateCommissionAmount(0,'fixed',100)).toBe(0));
+});
+
+describe('exact split discount allocation',()=>{
+ it('allocates rounding remainder so service discounts sum exactly to the appointment discount',()=>{
+  const allocations=allocateDiscountAcrossServices([333,333,334],100);
+  expect(allocations).toEqual([33,33,34]);
+  expect(allocations.reduce((sum,value)=>sum+value,0)).toBe(100);
+ });
+ it('does not assign discount to zero-value service rows',()=>{
+  const allocations=allocateDiscountAcrossServices([0,1,1],1);
+  expect(allocations[0]).toBe(0);
+  expect(allocations.reduce((sum,value)=>sum+value,0)).toBe(1);
+ });
 });
