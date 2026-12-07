@@ -3,6 +3,8 @@ import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { StaffClockControls } from '@/components/staff-clock-controls';
 import { AttendanceCorrectionForm } from '@/components/attendance-correction-form';
+import { TimeOffRequestForm } from '@/components/time-off-request-form';
+import { TimeOffReviewActions } from '@/components/time-off-review-actions';
 import { OvertimeReviewActions } from '@/components/overtime-review-actions';
 import { WorkforceLedgerAction } from '@/components/workforce-ledger-action';
 import { CommissionAdjustmentForm } from '@/components/commission-adjustment-form';
@@ -17,15 +19,17 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const sp=await searchParams;
   const branchId=s.role==='staff'?s.branchId:(sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:s.role==='manager'?s.branchId:'');
   const db=admin();
-  const [{data:branches},{data:entries},{data:overtime},{data:tips},{data:commissions},{data:adjustments}] = await Promise.all([
+  const [{data:branches},{data:entries},{data:overtime},{data:tips},{data:commissions},{data:adjustments},{data:timeOff}] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name'),
     db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,correction_reason,staff_profiles:staff_profiles!staff_time_entries_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).gte('clock_in_at',new Date(Date.now()-31*86400000).toISOString()).order('clock_in_at',{ascending:false}).limit(500),
     db.from('staff_overtime_requests').select('id,staff_id,branch_id,requested_minutes,actual_minutes,reason,status,created_at,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
     db.from('appointment_tips').select('id,staff_id,branch_id,amount,status,method,created_at,staff_profiles!appointment_tips_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
     db.from('staff_commission_ledger').select('id,staff_id,branch_id,commission_amount,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_ledger_payout_id_fkey(reference,method),staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
-    db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500)
+    db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
+    db.from('staff_time_off_requests').select('id,staff_id,branch_id,start_at,end_at,reason,status,review_note,created_at,staff_profiles!staff_time_off_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(300)
   ]);
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
+  const visibleTimeOff=visible(timeOff??[]);
   const visibleEntries=visible(entries??[]);
   const visibleEntryIds=visibleEntries.map((x:any)=>x.id);
   const {data:breakRows,error:breakRowsError}=visibleEntryIds.length
@@ -49,6 +53,18 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       <div className="card"><p className="label">Commission ledger</p><p className="text-xl font-semibold">{kes(visibleCommissions.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.commission_amount,0))}</p></div>
     </div>
     {s.role==='staff'&&<StaffClockControls openShiftId={openHours.find((x:any)=>x.staff_id===s.userId)?.id??null} breakStartedAt={openHours.find((x:any)=>x.staff_id===s.userId)?.break_started_at??null}/>}
+    <section className="mt-8 space-y-3"><h2 className="label">Time-off management</h2>
+      {s.role==='staff'&&<TimeOffRequestForm/>}
+      {!visibleTimeOff.length?<p className="card text-sm text-muted">No time-off requests recorded.</p>:<div className="space-y-2">{visibleTimeOff.map((x:any)=><article key={x.id} className="card">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div>
+          <p className="font-medium">{x.staff_profiles?.profiles?.full_name??'Staff member'} · {new Date(x.start_at).toLocaleDateString('en-KE')} – {new Date(new Date(x.end_at).getTime()-86400000).toLocaleDateString('en-KE')}</p>
+          <p className="mt-1 text-sm text-muted">{x.reason}</p>
+          <p className="mt-1 text-xs text-muted">Submitted {new Date(x.created_at).toLocaleString('en-KE')} · {x.status.replaceAll('_',' ')}</p>
+          {x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}
+        </div></div>
+        {s.role!=='staff'&&x.status==='pending'&&<TimeOffReviewActions id={x.id}/>}
+      </article>)}</div>}
+    </section>
     <section className="mt-8"><h2 className="label mb-3">Overtime requests</h2>{!visibleOvertime.length?<p className="card text-sm text-muted">No overtime requests recorded.</p>:<div className="space-y-2">{visibleOvertime.map((x:any)=><article key={x.id} className="card flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{x.staff_profiles?.profiles?.full_name??'Staff member'} · {x.requested_minutes} minutes</p><p className="text-sm text-muted">{x.reason}</p><p className="text-xs text-muted">{new Date(x.created_at).toLocaleString('en-KE')} · {x.actual_minutes===null?'Awaiting clock-out':'Actual '+x.actual_minutes+' min'} · {x.status.replaceAll('_',' ')}</p></div>{(s.role!=='staff'&&(x.status==='pending'||(s.role==='admin'&&x.status==='needs_admin_approval')))&&<OvertimeReviewActions id={x.id} />}</article>)}</div>}</section>
     <section className="mt-8"><h2 className="label mb-3">Recent time entries</h2>{!visibleEntries.length?<p className="card text-sm text-muted">No time entries recorded in the last 31 days.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Staff</th><th>Clock in</th><th>Clock out</th><th>Break detail</th><th>Net hours</th>{s.role!=='staff'&&<th>Correction</th>}</tr></thead><tbody>{visibleEntries.map((x:any)=>{const rowBreaks=(breakRows??[]).filter((b:any)=>b.time_entry_id===x.id);return <tr key={x.id} className="border-b border-line align-top last:border-0"><td className="py-2">{x.staff_profiles?.profiles?.full_name??x.staff_id.slice(0,8)}{x.correction_reason&&<p className="mt-1 text-xs text-muted">Corrected: {x.correction_reason}</p>}</td><td>{new Date(x.clock_in_at).toLocaleString('en-KE')}</td><td>{x.clock_out_at?new Date(x.clock_out_at).toLocaleString('en-KE'):'Open'}</td><td><p>{x.break_minutes} min total</p>{rowBreaks.map((b:any)=><p key={b.id} className="mt-1 text-xs text-muted">{new Date(b.started_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}–{b.ended_at?new Date(b.ended_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'}):'In progress'}</p>)}{breakRowsError&&<p className="text-xs text-danger">Break details unavailable</p>}</td><td>{x.clock_out_at?Math.max(0,(new Date(x.clock_out_at).getTime()-new Date(x.clock_in_at).getTime())/3600000-x.break_minutes/60).toFixed(2):'—'}</td>{s.role!=='staff'&&<td><AttendanceCorrectionForm entryId={x.id} clockInAt={x.clock_in_at} clockOutAt={x.clock_out_at}/></td>}</tr>})}</tbody></table></div>}</section>
     <section className="mt-8"><h2 className="label mb-3">Tips ledger</h2>{!visibleTips.length?<p className="card text-sm text-muted">No tips recorded yet.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Stylist</th><th>Amount</th><th>Method</th><th>Status</th><th>Recorded</th><th>Action</th></tr></thead><tbody>{visibleTips.map((x:any)=><tr key={x.id} className="border-b border-line last:border-0"><td className="py-2">{x.staff_profiles?.profiles?.full_name??x.staff_id.slice(0,8)}</td><td>{kes(x.amount)}</td><td>{x.method}</td><td>{x.status.replaceAll('_',' ')}</td><td>{new Date(x.created_at).toLocaleDateString('en-KE')}</td><td>{s.role!=='staff'&&x.status==='pending'&&<WorkforceLedgerAction id={x.id} kind="tip" action="reconcile"/>}{s.role==='admin'&&x.status==='reconciled'&&<WorkforceLedgerAction id={x.id} kind="tip" action="payout"/>}</td></tr>)}</tbody></table></div>}</section>
