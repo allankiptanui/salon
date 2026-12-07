@@ -383,3 +383,10 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify transfer approval changes the staff profile branch and weekly hours once, preserves historical appointments and ledger branch IDs, and creates audit/notification records.
 - Verify target-branch service assignments are valid after transfer and reassign any branch-specific services that are not offered at the target.
 - Verify a stylist's new branch visibility and old branch access after transfer.
+
+- Verify incident submission requires a category and stores the optional occurrence timestamp.
+- Verify admin triage lists incident category, branch, priority, status, assigned admin, occurrence time and resolution details.
+- Verify only active admin/owner memberships can be assigned to incidents.
+- Verify an incident cannot be closed with a missing/blank resolution summary.
+- Verify closure records `resolved_at` and `closed_by`, and reopening clears both.
+- Verify two admins editing the same incident cannot overwrite each other's updates; the stale update returns HTTP 409.
