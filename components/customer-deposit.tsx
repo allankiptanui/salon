@@ -49,7 +49,6 @@ export function CustomerDeposit({
         setAmount(latest.amount);
         setReceipt(latest.mpesa_receipt_number);
         setPaymentMethod(latest.provider ?? null);
-        setPaymentMethod(latest.provider ?? null);
       })
       .catch(() => undefined);
     return () => { alive = false; };
@@ -67,6 +66,7 @@ export function CustomerDeposit({
         setStatus(latest.status);
         setAmount(latest.amount);
         setReceipt(latest.mpesa_receipt_number);
+        setPaymentMethod(latest.provider ?? null);
         if (latest.status === 'succeeded') {
           setMessage('Your deposit has been received. Your appointment is confirmed.');
           router.refresh();
