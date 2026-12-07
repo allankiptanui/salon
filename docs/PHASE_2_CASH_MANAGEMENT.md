@@ -61,30 +61,29 @@ Receptionists, managers and administrators can create a walk-in from `/app/:role
 
 ## Database migration and verification
 
-Migrations applied to the existing shared Supabase project in order: `0053_atomic_appointment_cancellation_reason.sql`, then `0054_branch_cash_management.sql`.
+Migrations applied to the existing shared Supabase project in order: `0053_atomic_appointment_cancellation_reason.sql`, `0054_branch_cash_management.sql`, and `20261207033046_cash_refund_request_status_qualification.sql`.
 
 Read-only verification: `supabase/verification/phase_2_cash_management_verification.sql`.
 
 The verification script checks cash tables, RLS, grants, receipt sequence, indexes, receptionist role constraints, active appointment overlap protection, payment ledger columns and privileged RPC permissions. It completed successfully against the connected project.
 
-Database transaction tests were run using a nested rollback block and a controlled existing pending appointment. They verified: opening a manager drawer; a partial deposit remaining pending/unpaid; duplicate idempotency-key retry returning the same payment; crossing the deposit threshold confirming the appointment and clearing its hold; overpayment change calculation; and closing the drawer with a zero variance. The nested test transaction rolled back. Follow-up queries confirmed zero cash test rows and that the original appointment status and hold timestamp were unchanged.
+Database transaction tests were run using nested rollback blocks and controlled existing pending appointments. They verified: manager drawer opening; partial deposits remaining pending/unpaid; duplicate payment idempotency; deposit-threshold confirmation and hold clearing; overpayment change calculation; expense recording and idempotency; insufficient-funds rejection; shift closing; zero-variance branch-day reconciliation; duplicate reconciliation rejection; manager cash refunds below the approval limit; above-limit refund requests; owner/admin approval and cash payout; and the physical-cash confirmation guard. All test blocks rolled back. Follow-up queries confirmed zero persisted cash test rows and unchanged original appointment states/hold timestamps.
+
+A refund acceptance test exposed an ambiguous PL/pgSQL reference in the refund-request function. It was corrected in migration `20261207033046_cash_refund_request_status_qualification.sql`, applied to the connected project, and the refund test then passed.
 
 Remaining acceptance tests:
-1. Expense entry, insufficient-funds rejection and expense idempotency.
-2. Branch-day reconciliation and duplicate reconciliation rejection.
-3. Manager cash refunds below/above the configured limit, administrator approval/rejection, insufficient drawer cash and physical-cash confirmation.
-4. Walk-in customer matching, new guest creation, service eligibility, off-shift rejection and slot conflicts.
-5. Authenticated HTTP/UI tests against a Preview deployment after the user authorizes deployment. Deployment remains on hold.
+1. Walk-in customer matching, new guest creation, service eligibility, off-shift rejection and slot conflicts.
+2. Authenticated HTTP/UI tests against a Preview deployment after the user authorizes deployment. Deployment remains on hold.
 
 ## Current status
 
 - Cash workflow migration, API routes, cashier form, receipt page, walk-in path and branch cash dashboard are present on the Phase 2 branch.
 - Receptionist cash collection was explicitly restricted; the latest role correction is committed.
 - A read-only cash workflow verification script and this handover document have been added to the branch.
-- Migrations 0053 and 0054 are applied to the existing shared Supabase project and recorded in migration history.
+- Migrations 0053, 0054 and the cash-refund qualification fix are applied to the existing shared Supabase project and recorded in migration history.
 - The read-only verification script passed. RLS is enabled on all four cash tables; direct browser-role table access and privileged RPC execution are denied; service-role RPC execution is granted.
-- Transactional tests passed for partial deposits, deposit-threshold confirmation, idempotent retry, overpayment/change, drawer opening and zero-variance shift close. All test data was rolled back.
-- No cash drawers, cash entries, cash receipts or refund requests were left behind; existing appointment state was preserved.
+- Transactional tests passed for partial deposits, deposit-threshold confirmation, idempotent retry, overpayment/change, expenses, insufficient drawer cash, shift closing, daily reconciliation, refund limits, owner/admin refund approval and physical-cash confirmation. All test data was rolled back.
+- No cash drawers, cash entries, cash receipts, refund requests or reconciliation records were left behind; existing appointment state was preserved.
 - GitHub CI for the Phase 2 branch passed dependency audit, type check, lint, unit tests and production build.
 - Supabase security warnings remain for leaked-password protection being disabled and `btree_gist` being installed in `public`; these were pre-existing project-level findings and are not migration failures. Existing RLS performance warnings also remain.
 - Vercel deployment, merge to `main`, and M-Pesa testing remain on hold. Database-level acceptance has passed for the tested paths; remaining expense, refund, reconciliation, walk-in and authenticated UI/HTTP tests are outstanding.
