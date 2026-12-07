@@ -5,7 +5,7 @@ import { dayRange } from '@/lib/salon/staff';
 import { toCsv } from '@/lib/salon/csv';
 
 const MAX_ROWS=10000;
-type Row={date:string;type:string;reference:string;branch:string;appointment:string;staff:string;gross:number;discount:number;net:number;cashIn:number;cashOut:number;status:string;detail:string};
+type Row={date:string;type:string;reference:string;branch:string;appointment:string;staff:string;gross:number;discount:number;net:number;collections:number;cashIn:number;cashOut:number;refundAmount:number;status:string;detail:string};
 
 export async function GET(req:Request){
   const g=await guard('reports:view',{limit:8});
@@ -52,6 +52,9 @@ export async function GET(req:Request){
     let q=db.from('cash_drawer_entries').select('id,branch_id,entry_type,direction,amount,reference,note,created_at').eq('salon_id',g.s.salonId).in('branch_id',branches).neq('entry_type','payment').gte('created_at',from).lt('created_at',to);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'cash',...x})));
   }
+    let reconciliation=db.from('cash_day_reconciliations').select('id,branch_id,business_date,opening_float,collections,expenses,refunds,expected_closing,counted_closing,variance,note').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('business_date',parsed.data.from).lte('business_date',parsed.data.to);
+    queries.push(reconciliation.order('business_date').limit(MAX_ROWS).then((x:any)=>({key:'cash_reconciliations',...x})));
+  }
   if(should('tips')){
     let q=db.from('appointment_tips').select('id,branch_id,appointment_id,staff_id,amount,method,status,created_at').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
     if(staff)q=q.eq('staff_id',staff);if(scopedAppointmentIds)q=q.in('appointment_id',scopedAppointmentIds);
@@ -78,20 +81,21 @@ export async function GET(req:Request){
   for(const [key,value] of datasets)if((value as any[]).length>=MAX_ROWS)return fail(413,'report_too_large',`The ${key} ledger reached the export row limit. Narrow the date range.`);
   const rows:Row[]=[];
   const push=(r:Row)=>rows.push(r);
-  for(const a of (datasets.get('appointments')??[]) as any[])push({date:a.starts_at,type:'appointment',reference:a.id,branch:a.branch_id,appointment:a.id,staff:a.staff_id??'',gross:a.gross_price??a.price,discount:a.discount_amount??0,net:a.price,cashIn:0,cashOut:0,status:a.status,detail:`payment=${a.payment_status}`});
-  for(const p of (datasets.get('payments')??[]) as any[])push({date:p.created_at,type:'payment',reference:p.receipt_number??p.id,branch:p.branch_id,appointment:p.appointment_id,staff:'',gross:p.amount,discount:0,net:p.amount,cashIn:['succeeded','refunded'].includes(p.status)?p.amount:0,cashOut:0,status:p.status,detail:`${p.provider} ${p.currency} refund=${p.refund_reference??''}`});
-  for(const x of (datasets.get('cash')??[]) as any[])push({date:x.created_at,type:`cash_${x.entry_type}`,reference:x.reference??x.id,branch:x.branch_id,appointment:'',staff:'',gross:0,discount:0,net:x.amount,cashIn:x.direction==='in'?x.amount:0,cashOut:x.direction==='out'?x.amount:0,status:'recorded',detail:x.note??''});
-  for(const x of (datasets.get('tips')??[]) as any[])push({date:x.created_at,type:'tip',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.amount,discount:0,net:x.amount,cashIn:0,cashOut:0,status:x.status,detail:x.method});
-  for(const x of (datasets.get('commissions')??[]) as any[])push({date:x.created_at,type:'commission',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.basis_amount,discount:0,net:x.commission_amount,cashIn:0,cashOut:x.status==='paid'?x.commission_amount:0,status:x.status,detail:JSON.stringify(x.rule_snapshot??{})});
-  for(const x of (datasets.get('commission_adjustments')??[]) as any[])push({date:x.created_at,type:`commission_${x.adjustment_type}`,reference:x.id,branch:x.branch_id,appointment:'',staff:x.staff_id,gross:0,discount:0,net:x.adjustment_amount,cashIn:0,cashOut:x.status==='paid'?Math.max(0,x.adjustment_amount):0,status:x.status,detail:x.reason});
-  for(const x of (datasets.get('discounts')??[]) as any[])push({date:x.created_at,type:'discount',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:'',gross:x.gross_price,discount:x.discount_amount,net:x.net_price,cashIn:0,cashOut:0,status:'applied',detail:x.reason});
+  for(const a of (datasets.get('appointments')??[]) as any[])push({date:a.starts_at,type:'appointment',reference:a.id,branch:a.branch_id,appointment:a.id,staff:a.staff_id??'',gross:a.gross_price??a.price,discount:a.discount_amount??0,net:a.price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:a.status,detail:`payment=${a.payment_status}`});
+  for(const p of (datasets.get('payments')??[]) as any[])push({date:p.created_at,type:'payment',reference:p.receipt_number??p.id,branch:p.branch_id,appointment:p.appointment_id,staff:'',gross:p.amount,discount:0,net:p.amount,collections:['succeeded','refunded'].includes(p.status)?p.amount:0,cashIn:p.provider==='cash'&&['succeeded','refunded'].includes(p.status)?p.amount:0,cashOut:0,refundAmount:p.status==='refunded'?p.amount:0,status:p.status,detail:`${p.provider} ${p.currency} refund=${p.refund_reference??''}`});
+  for(const x of (datasets.get('cash')??[]) as any[])push({date:x.created_at,type:`cash_${x.entry_type}`,reference:x.reference??x.id,branch:x.branch_id,appointment:'',staff:'',gross:0,discount:0,net:x.amount,collections:0,cashIn:x.direction==='in'?x.amount:0,cashOut:x.direction==='out'?x.amount:0,refundAmount:0,status:'recorded',detail:x.note??''});
+  for(const x of (datasets.get('cash_reconciliations')??[]) as any[])push({date:x.business_date+'T23:59:59',type:'cash_day_reconciliation',reference:x.id,branch:x.branch_id,appointment:'',staff:'',gross:x.collections,discount:0,net:x.expected_closing,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.variance===0?'balanced':'variance',detail:`opening=${x.opening_float}; expenses=${x.expenses}; refunds=${x.refunds}; counted=${x.counted_closing}; variance=${x.variance}; ${x.note??''}`});
+  for(const x of (datasets.get('tips')??[]) as any[])push({date:x.created_at,type:'tip',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.method});
+  for(const x of (datasets.get('commissions')??[]) as any[])push({date:x.created_at,type:'commission',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.gross_basis_amount??x.basis_amount,discount:x.discount_amount??0,net:x.commission_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:JSON.stringify(x.rule_snapshot??{})});
+  for(const x of (datasets.get('commission_adjustments')??[]) as any[])push({date:x.created_at,type:`commission_${x.adjustment_type}`,reference:x.id,branch:x.branch_id,appointment:'',staff:x.staff_id,gross:0,discount:0,net:x.adjustment_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.reason});
+  for(const x of (datasets.get('discounts')??[]) as any[])push({date:x.created_at,type:'discount',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:'',gross:x.gross_price,discount:x.discount_amount,net:x.net_price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'applied',detail:x.reason});
   rows.sort((a,b)=>a.date.localeCompare(b.date));
-  const csv=toCsv(['date','transaction_type','reference','branch_id','appointment_id','staff_id','gross_kes','discount_kes','net_kes','cash_in_kes','cash_out_kes','status','detail'],rows.map(x=>[new Date(x.date).toLocaleString('sv-SE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.branch,x.appointment,x.staff,x.gross,x.discount,x.net,x.cashIn,x.cashOut,x.status,x.detail]));
+  const csv=toCsv(['date','transaction_type','reference','branch_id','appointment_id','staff_id','gross_kes','discount_kes','net_kes','collections_kes','cash_drawer_in_kes','cash_drawer_out_kes','refunds_kes','status','detail'],rows.map(x=>[new Date(x.date).toLocaleString('sv-SE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.branch,x.appointment,x.staff,x.gross,x.discount,x.net,x.collections,x.cashIn,x.cashOut,x.refundAmount,x.status,x.detail]));
   const summary={from:parsed.data.from,to:parsed.data.to,branch:branch||'all_authorized',staff:staff||'all',service:service||'all',provider:provider||'all',status:status||'all',type,rows:rows.length,
     bookedGross:rows.filter(x=>x.type==='appointment').reduce((n,x)=>n+x.gross,0),
     discounts:rows.filter(x=>x.type==='discount').reduce((n,x)=>n+x.discount,0),
-    successfulPayments:rows.filter(x=>x.type==='payment'&&['succeeded','refunded'].includes(x.status)).reduce((n,x)=>n+x.net,0),
-    cashMovementsIn:rows.reduce((n,x)=>n+x.cashIn,0),cashMovementsOut:rows.reduce((n,x)=>n+x.cashOut,0)};
+    successfulPayments:rows.reduce((n,x)=>n+x.collections,0),refunds:rows.reduce((n,x)=>n+x.refundAmount,0),
+    cashDrawerIn:rows.reduce((n,x)=>n+x.cashIn,0),cashDrawerOut:rows.reduce((n,x)=>n+x.cashOut,0)};
   const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'report.financial.export',entity:'financial_ledger',meta:summary});
   if(auditError){console.error('[financial-report] audit failed:',auditError.message);return fail(500,'audit_failed','The report could not be exported because its audit record failed.');}
   return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="financial-ledger-${parsed.data.from}_${parsed.data.to}.csv"`,'Cache-Control':'no-store'}});
