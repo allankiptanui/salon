@@ -46,7 +46,7 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
       .in('id', s.branchIds).order('name'),
     (() => {
       let query = db.from('appointments')
-        .select('id,branch_id,starts_at,status,profiles!customer_id(full_name,phone),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)')
+        .select('id,branch_id,starts_at,status,profiles!customer_id(full_name,phone),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
         .eq('salon_id', s.salonId).gte('starts_at', start).lt('starts_at', end)
         .in('status', ['pending', 'confirmed', 'arrived', 'waiting', 'in_service'])
         .order('starts_at').limit(100);
@@ -56,7 +56,7 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
     })(),
     (() => {
       let query = db.from('walk_in_queue_entries')
-        .select('id,branch_id,queue_number,recipient_name,customer_name,phone_e164,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+        .select('id,branch_id,queue_number,recipient_name,customer_name,phone_e164,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)', { count: 'exact' })
         .eq('salon_id', s.salonId).eq('queue_date', today)
         .in('status', ['waiting', 'called', 'offered']).order('queue_number').limit(100);
       if (branchId) query = query.eq('branch_id', branchId);
@@ -69,7 +69,11 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
   const appointments = (appointmentsResult.data ?? []) as unknown as AppointmentArrival[];
   const queue = (queueResult.data ?? []) as unknown as QueueArrival[];
   const branches = (branchResult.data ?? []) as BranchOption[];
-  const appointmentHref = `/app/${s.role}/bookings?from=${today}&to=${today}`;
+  const appointmentParams = new URLSearchParams({ from: today, to: today });
+  if (branchId) appointmentParams.set('branch', branchId);
+  const appointmentHref = `/app/${s.role}/bookings?${appointmentParams.toString()}`;
+const appointmentCount = appointmentsResult.count ?? appointments.length;
+  const queueCount = queueResult.count ?? queue.length;
   const queueHref = `/app/${s.role}/queue${branchId ? `?branch=${encodeURIComponent(branchId)}` : ''}`;
 
   return (
@@ -90,12 +94,12 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <Link href={appointmentHref} className="card block hover:border-brand/40">
           <p className="text-xs text-muted">Scheduled appointments</p>
-          <p className="mt-1 text-2xl font-semibold">{appointments.length}</p>
+          <p className="mt-1 text-2xl font-semibold">{appointmentCount}</p>
           <p className="mt-1 text-xs text-muted">Open appointment records and arrival actions</p>
         </Link>
         <Link href={queueHref} className="card block hover:border-brand/40">
           <p className="text-xs text-muted">Active QR walk-ins</p>
-          <p className="mt-1 text-2xl font-semibold">{queue.length}</p>
+          <p className="mt-1 text-2xl font-semibold">{queueCount}</p>
           <p className="mt-1 text-xs text-muted">Call customers, offer appointment slots and manage queue status</p>
         </Link>
       </div>
