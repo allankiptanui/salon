@@ -8,7 +8,7 @@ type RequestRow = {
   title: string; description: string; status: string; response: string | null;
   assigned_admin_id?: string | null; incident_category?: string | null;
   incident_occurred_at?: string | null; resolution_summary?: string | null;
-  resolved_at?: string | null; created_at: string;
+  resolved_at?: string | null; created_at: string; updated_at: string;
   salon_branches?: { name?: string; code?: string } | null;
 };
 type Branch = { id: string; name: string; code: string };
@@ -109,7 +109,7 @@ export function ManagerRequests({ requests, branches, admins = [], canManage }: 
             const response=(document.getElementById('response-'+r.id) as HTMLInputElement)?.value;
             const assignedAdminId=(document.getElementById('assignee-'+r.id) as HTMLSelectElement)?.value || null;
             const resolutionSummary=r.request_type === 'incident_escalation' ? (document.getElementById('resolution-'+r.id) as HTMLTextAreaElement)?.value || null : undefined;
-            void send({id:r.id,status,response,assignedAdminId,...(r.request_type === 'incident_escalation' ? {resolutionSummary} : {})},'PATCH');
+            void send({id:r.id,status,response,assignedAdminId,expectedUpdatedAt:r.updated_at,...(r.request_type === 'incident_escalation' ? {resolutionSummary} : {})},'PATCH');
           }}>Save update</button></div>
         </div>}
       </li>)}</ul>}
