@@ -48,10 +48,9 @@ export async function GET(req:Request){
     if(provider)q=q.eq('provider',provider);if(status)q=q.eq('status',status);if(scopedAppointmentIds)q=q.in('appointment_id',scopedAppointmentIds);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'payments',...x})));
   }
-  if(should('cash')){
+  if(should('cash')&&!staff&&!service){
     let q=db.from('cash_drawer_entries').select('id,branch_id,entry_type,direction,amount,reference,note,created_at').eq('salon_id',g.s.salonId).in('branch_id',branches).neq('entry_type','payment').gte('created_at',from).lt('created_at',to);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'cash',...x})));
-  }
     let reconciliation=db.from('cash_day_reconciliations').select('id,branch_id,business_date,opening_float,collections,expenses,refunds,expected_closing,counted_closing,variance,note').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('business_date',parsed.data.from).lte('business_date',parsed.data.to);
     queries.push(reconciliation.order('business_date').limit(MAX_ROWS).then((x:any)=>({key:'cash_reconciliations',...x})));
   }
@@ -61,7 +60,7 @@ export async function GET(req:Request){
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'tips',...x})));
   }
   if(should('commissions')){
-    let q=db.from('staff_commission_ledger').select('id,branch_id,appointment_id,staff_id,service_id,basis_amount,commission_amount,status,created_at,rule_snapshot').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
+    let q=db.from('staff_commission_ledger').select('id,branch_id,appointment_id,staff_id,service_id,basis_amount,gross_basis_amount,discount_amount,commission_amount,status,created_at,rule_snapshot').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
     if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('service_id',service);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'commissions',...x})));
   }
@@ -78,11 +77,25 @@ export async function GET(req:Request){
   const results=await Promise.all(queries);
   for(const result of results)if(result.error)return fail(500,'report_failed',`Could not load the ${result.key} ledger.`);
   const datasets=new Map(results.map((r:any)=>[r.key,r.data??[]]));
+  const appointmentRows=(datasets.get('appointments')??[]) as any[];
+  if(appointmentRows.length){
+    const ids=appointmentRows.map(a=>a.id);
+    const {data:paidRows,error:paidError}=await db.from('salon_payments').select('appointment_id,amount')
+      .eq('salon_id',g.s.salonId).in('appointment_id',ids).eq('status','succeeded').limit(MAX_ROWS);
+    if(paidError)return fail(500,'report_failed','Could not reconcile outstanding appointment balances.');
+    const paidByAppointment=new Map<string,number>();
+    for(const p of paidRows??[])paidByAppointment.set(p.appointment_id,(paidByAppointment.get(p.appointment_id)??0)+p.amount);
+    for(const a of appointmentRows){
+      const due=Math.max(0,a.price-(paidByAppointment.get(a.id)??0));
+      if(due>0)datasets.set('outstanding_balances',[...(datasets.get('outstanding_balances')??[]),{appointment_id:a.id,branch_id:a.branch_id,staff_id:a.staff_id,starts_at:a.starts_at,amount:due,status:a.payment_status}]);
+    }
+  }
   for(const [key,value] of datasets)if((value as any[]).length>=MAX_ROWS)return fail(413,'report_too_large',`The ${key} ledger reached the export row limit. Narrow the date range.`);
   const rows:Row[]=[];
   const push=(r:Row)=>rows.push(r);
   for(const a of (datasets.get('appointments')??[]) as any[])push({date:a.starts_at,type:'appointment',reference:a.id,branch:a.branch_id,appointment:a.id,staff:a.staff_id??'',gross:a.gross_price??a.price,discount:a.discount_amount??0,net:a.price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:a.status,detail:`payment=${a.payment_status}`});
   for(const p of (datasets.get('payments')??[]) as any[])push({date:p.created_at,type:'payment',reference:p.receipt_number??p.id,branch:p.branch_id,appointment:p.appointment_id,staff:'',gross:p.amount,discount:0,net:p.amount,collections:['succeeded','refunded'].includes(p.status)?p.amount:0,cashIn:p.provider==='cash'&&['succeeded','refunded'].includes(p.status)?p.amount:0,cashOut:0,refundAmount:p.status==='refunded'?p.amount:0,status:p.status,detail:`${p.provider} ${p.currency} refund=${p.refund_reference??''}`});
+  for(const x of (datasets.get('outstanding_balances')??[]) as any[])push({date:x.starts_at,type:'outstanding_balance',reference:x.appointment_id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id??'',gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:'Outstanding balance at report generation'});
   for(const x of (datasets.get('cash')??[]) as any[])push({date:x.created_at,type:`cash_${x.entry_type}`,reference:x.reference??x.id,branch:x.branch_id,appointment:'',staff:'',gross:0,discount:0,net:x.amount,collections:0,cashIn:x.direction==='in'?x.amount:0,cashOut:x.direction==='out'?x.amount:0,refundAmount:0,status:'recorded',detail:x.note??''});
   for(const x of (datasets.get('cash_reconciliations')??[]) as any[])push({date:x.business_date+'T23:59:59',type:'cash_day_reconciliation',reference:x.id,branch:x.branch_id,appointment:'',staff:'',gross:x.collections,discount:0,net:x.expected_closing,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.variance===0?'balanced':'variance',detail:`opening=${x.opening_float}; expenses=${x.expenses}; refunds=${x.refunds}; counted=${x.counted_closing}; variance=${x.variance}; ${x.note??''}`});
   for(const x of (datasets.get('tips')??[]) as any[])push({date:x.created_at,type:'tip',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.method});
