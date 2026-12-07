@@ -297,6 +297,7 @@ language plpgsql security definer set search_path=public as $$
 declare p public.salon_payments%rowtype; v_role text; v_limit integer; v_existing uuid;
 begin
  if length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500 then raise exception 'invalid_refund_reason'; end if;
+ if p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  select * into p from public.salon_payments where id=p_payment and salon_id=p_salon for update;
  if not found then raise exception 'not_found'; end if;
  if p.provider<>'cash' or p.status<>'succeeded' then raise exception 'cash_payment_not_refundable'; end if;
@@ -320,7 +321,7 @@ end;
 $$;
 
 create or replace function public.complete_cash_refund_for_salon(
- p_actor uuid,p_salon uuid,p_payment uuid,p_reason text,p_session uuid,p_reference text default null
+ p_actor uuid,p_salon uuid,p_payment uuid,p_reason text,p_session uuid,p_reference text,p_cash_returned boolean
 ) returns void language plpgsql security definer set search_path=public as $$
 declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer; v_paid integer; v_deposit_due integer;
 begin
@@ -355,7 +356,7 @@ end;
 $$;
 
 create or replace function public.approve_cash_refund_for_salon(
- p_actor uuid,p_salon uuid,p_request uuid,p_session uuid,p_approved boolean,p_note text default null
+ p_actor uuid,p_salon uuid,p_request uuid,p_session uuid,p_approved boolean,p_note text,p_cash_returned boolean
 ) returns void language plpgsql security definer set search_path=public as $$
 declare r public.cash_refund_requests%rowtype;
 begin
@@ -363,13 +364,14 @@ begin
  select * into r from public.cash_refund_requests where id=p_request and salon_id=p_salon for update;
  if not found then raise exception 'not_found'; end if;
  if r.status<>'pending' then raise exception 'refund_not_pending'; end if;
+ if p_approved and p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  if not p_approved then
    update public.cash_refund_requests set status='rejected',decided_by=p_actor,decided_at=now(),decision_note=left(coalesce(p_note,'Rejected by admin'),500) where id=r.id;
    insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
    values(p_actor,p_salon,'cash.refund.rejected','cash_refund_request',r.id::text,jsonb_build_object('payment_id',r.payment_id,'note',p_note));
    return;
  end if;
- perform public.complete_cash_refund_for_salon(p_actor,p_salon,r.payment_id,r.reason,p_session,null);
+ perform public.complete_cash_refund_for_salon(p_actor,p_salon,r.payment_id,r.reason,p_session,null,p_cash_returned);
  update public.cash_refund_requests set status='approved',decided_by=p_actor,decided_at=now(),
    decision_note=left(coalesce(p_note,'Approved and paid from branch cash drawer'),500),
    refund_reference='CASH-REFUND-'||r.payment_id::text where id=r.id;
@@ -637,8 +639,8 @@ revoke all on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,
 revoke all on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) from public,anon,authenticated;
 revoke all on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) from public,anon,authenticated;
 revoke all on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) from public,anon,authenticated;
-revoke all on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text) from public,anon,authenticated;
-revoke all on function public.approve_cash_refund_for_salon(uuid,uuid,uuid,uuid,boolean,text) from public,anon,authenticated;
+revoke all on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text,boolean) from public,anon,authenticated;
+revoke all on function public.approve_cash_refund_for_salon(uuid,uuid,uuid,uuid,boolean,text,boolean) from public,anon,authenticated;
 revoke all on function public.reconcile_branch_cash_day_for_salon(uuid,uuid,uuid,date,integer,text) from public,anon,authenticated;
 grant execute on function public.cash_actor_can_access_branch(uuid,uuid,uuid,text[]) to service_role;
 grant execute on function public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer) to service_role;
@@ -646,8 +648,8 @@ grant execute on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uu
 grant execute on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) to service_role;
 grant execute on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) to service_role;
 grant execute on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) to service_role;
-grant execute on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text) to service_role;
-grant execute on function public.approve_cash_refund_for_salon(uuid,uuid,uuid,uuid,boolean,text) to service_role;
+grant execute on function public.complete_cash_refund_for_salon(uuid,uuid,uuid,text,uuid,text,boolean) to service_role;
+grant execute on function public.approve_cash_refund_for_salon(uuid,uuid,uuid,uuid,boolean,text,boolean) to service_role;
 grant execute on function public.reconcile_branch_cash_day_for_salon(uuid,uuid,uuid,date,integer,text) to service_role;
 
 commit;
