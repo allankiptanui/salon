@@ -19,15 +19,28 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const sp=await searchParams;
   const branchId=s.role==='staff'?s.branchId:(sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:s.role==='manager'?s.branchId:'');
   const db=admin();
-  const [{data:branches},{data:entries},{data:overtime},{data:tips},{data:commissions},{data:adjustments},{data:timeOff}] = await Promise.all([
+  const scopeWorkforceQuery=(query:any)=>s.role==='staff'
+    ? query.eq('staff_id',s.userId)
+    : query.in('branch_id',branchId?[branchId]:s.branchIds);
+  const [
+    {data:branches,error:branchesError},
+    {data:entries,error:entriesError},
+    {data:overtime,error:overtimeError},
+    {data:tips,error:tipsError},
+    {data:commissions,error:commissionsError},
+    {data:adjustments,error:adjustmentsError},
+    {data:timeOff,error:timeOffError}
+  ] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name'),
-    db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,correction_reason,staff_profiles:staff_profiles!staff_time_entries_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).gte('clock_in_at',new Date(Date.now()-31*86400000).toISOString()).order('clock_in_at',{ascending:false}).limit(500),
-    db.from('staff_overtime_requests').select('id,staff_id,branch_id,requested_minutes,actual_minutes,reason,status,created_at,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
-    db.from('appointment_tips').select('id,staff_id,branch_id,amount,status,method,created_at,staff_profiles!appointment_tips_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
-    db.from('staff_commission_ledger').select('id,staff_id,branch_id,commission_amount,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_ledger_payout_id_fkey(reference,method),staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
-    db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(500),
-    db.from('staff_time_off_requests').select('id,staff_id,branch_id,start_at,end_at,reason,status,review_note,created_at,staff_profiles!staff_time_off_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(300)
+    scopeWorkforceQuery(db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,correction_reason,staff_profiles:staff_profiles!staff_time_entries_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).gte('clock_in_at',new Date(Date.now()-31*86400000).toISOString())).order('clock_in_at',{ascending:false}).limit(500),
+    scopeWorkforceQuery(db.from('staff_overtime_requests').select('id,staff_id,branch_id,requested_minutes,actual_minutes,reason,status,created_at,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
+    scopeWorkforceQuery(db.from('appointment_tips').select('id,staff_id,branch_id,amount,status,method,created_at,staff_profiles!appointment_tips_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
+    scopeWorkforceQuery(db.from('staff_commission_ledger').select('id,staff_id,branch_id,commission_amount,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_ledger_payout_id_fkey(reference,method),staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
+    scopeWorkforceQuery(db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
+    scopeWorkforceQuery(db.from('staff_time_off_requests').select('id,staff_id,branch_id,start_at,end_at,reason,status,review_note,created_at,staff_profiles!staff_time_off_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
   ]);
+  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError].filter(Boolean);
+  if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
   const visibleTimeOff=visible(timeOff??[]);
   const visibleEntries=visible(entries??[]);
@@ -45,6 +58,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const pending=visibleOvertime.filter((x:any)=>x.status==='pending'||x.status==='needs_admin_approval');
   return <>
     <PageHeader title={s.role==='staff'?'My work records':'Workforce operations'} description="Attendance, overtime, tips and commission records. These are operational records, not payroll advice." />
+    {!!workforceErrors.length&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">Some workforce records could not be loaded. Empty sections may be incomplete; refresh or contact an administrator.</p>}
     {s.role!=='staff'&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All authorised branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply</button></form>}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <div className="card"><p className="label">Open shifts</p><p className="text-xl font-semibold">{openHours.length}</p></div>
