@@ -18,3 +18,9 @@ export function commissionRuleSpecificity(branchScoped:boolean,serviceScoped:boo
   if(branchScoped)return 2;
   return 1;
 }
+
+export function calculateCommissionAmount(netBasis:number,calculation:'fixed'|'percentage',rate:number):number{
+  if(!Number.isFinite(netBasis)||netBasis<=0||!Number.isFinite(rate)||rate<=0)return 0;
+  const amount=calculation==='fixed'?Math.round(rate):Math.round(netBasis*rate/100);
+  return Math.max(0,Math.min(netBasis,amount));
+}
