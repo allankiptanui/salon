@@ -25,6 +25,7 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
   const [reason, setReason] = useState('');
   const [refundReference, setRefundReference] = useState('');
   const [refundPaymentId, setRefundPaymentId] = useState('');
+  const [cashReturned, setCashReturned] = useState(false);
   const [message, setMessage] = useState('');
 
   async function load() {
@@ -71,24 +72,25 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
     setMessage('');
     try {
       const selectedPayment = payments.find((payment) => payment.id === refundPaymentId);
+      if (selectedPayment?.provider === 'cash' && !cashSessionId) throw new Error('Open the original branch cash drawer before issuing a cash refund.');
       const response = selectedPayment?.provider === 'cash'
         ? await fetch('/api/v1/salon/cash', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'refund', paymentId: refundPaymentId, sessionId: cashSessionId, reason, reference: refundReference || undefined })
+            body: JSON.stringify({ action: 'refund', paymentId: refundPaymentId, sessionId: cashSessionId, reason, reference: refundReference || undefined, cashReturned })
           })
         : await fetch(`/api/v1/salon/payments/${refundPaymentId}/refund`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ reason, refundReference })
           });
-      if (selectedPayment?.provider === 'cash' && !cashSessionId) throw new Error('Open the original branch cash drawer before issuing a cash refund.');
       const body = await response.json();
       if (!response.ok) throw new Error(body.error?.message ?? 'Could not record refund.');
       setMessage(body.data?.requestSubmitted || body.data?.status === 'pending' ? 'Refund request submitted for admin approval. Do not hand cash back until the approval is completed.' : 'Refund recorded in the payment ledger and branch cash drawer.');
       setReason('');
       setRefundReference('');
       setRefundPaymentId('');
+      setCashReturned(false);
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not record refund.');
@@ -133,7 +135,11 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
                       ? 'Cash refunds are paid from the original branch drawer. Managers can refund within their configured limit; larger refunds go to the admin approval queue.'
                       : refundRole === 'manager' ? 'Refunds within your configured limit must be completed with the provider first and include its reference. If the amount is above your limit, leave the reference blank to request admin approval; do not initiate the external refund until approved.' : 'First complete the refund with Safaricom or the original payment provider. This form only records that completed refund.'}</p>
                     <input className="field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Refund reason" minLength={5} maxLength={500} required />
-                    <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required={refundRole === 'admin'} />
+                    {payment.provider !== 'cash' && <input className="field" value={refundReference} onChange={(event) => setRefundReference(event.target.value)} placeholder="External refund / reversal reference" minLength={3} maxLength={100} required={refundRole === 'admin'} />}
+                    {payment.provider === 'cash' && <label className="flex items-start gap-2 text-xs text-muted">
+                      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={cashReturned} onChange={(e)=>setCashReturned(e.target.checked)} disabled={loading} />
+                      I confirm the physical cash refund has been handed to the customer. If this exceeds the manager limit, leave unchecked and wait for admin approval.
+                    </label>}
                     <div className="flex gap-2">
                       <button className="btn" type="submit" disabled={loading}>Record refund</button>
                       <button className="btn-ghost" type="button" onClick={() => setRefundPaymentId('')}>Cancel</button>
