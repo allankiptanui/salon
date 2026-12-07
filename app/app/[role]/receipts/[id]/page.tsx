@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function CashReceiptPage({ params }: { params: Promise<{ role: string; id: string }> }) {
   const { role, id } = await params;
   const session = await requireRole(['customer','receptionist','manager','admin']);
+  if (role !== session.role) notFound();
   const db = admin();
   const { data: payment, error } = await db.from('salon_payments')
     .select('id,salon_id,branch_id,appointment_id,customer_id,provider,status,amount,amount_received,change_due,receipt_number,created_at,completed_at,collected_by')
