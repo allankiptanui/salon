@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarPlus, Check } from 'lucide-react';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
 import { groupSlots } from '@/lib/salon/calendar';
+import { calculateAgeOnDate } from '@/lib/salon/family';
 import { duration, initials, kes } from '@/lib/salon/format';
 import { makeIcs } from '@/lib/salon/ics';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -50,13 +51,10 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const selectedBranch = branches.find((branch) => branch.id === branchId);
   const selectedFamilyMember = familyMembers.find((member) => member.id === familyMemberId);
   useEffect(() => {
-    if (!selectedFamilyMember?.date_of_birth) return;
-    const birth = new Date(selectedFamilyMember.date_of_birth + 'T00:00:00.000Z');
-    const appointment = new Date(date + 'T00:00:00.000Z');
-    let age = appointment.getUTCFullYear() - birth.getUTCFullYear();
-    if (appointment.getUTCMonth() < birth.getUTCMonth() || (appointment.getUTCMonth() === birth.getUTCMonth() && appointment.getUTCDate() < birth.getUTCDate())) age -= 1;
-    if (age >= 0 && age <= 120) setRecipientAge(String(age));
-  }, [date, selectedFamilyMember?.date_of_birth]);
+    if (!familyMemberId || !selectedFamilyMember?.date_of_birth) return;
+    const age = calculateAgeOnDate(selectedFamilyMember.date_of_birth, date);
+    if (age !== null) setRecipientAge(String(age));
+  }, [date, familyMemberId, selectedFamilyMember?.date_of_birth]);
   function changeBranch(nextBranchId: string) {
     setBranchId(nextBranchId); setStep(0); setService(null); setStaffId(''); setSlot(''); setError('');
     setSlots(null); key.current = crypto.randomUUID();
@@ -87,10 +85,10 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   }, [branchId]);
 
   useEffect(() => {
-    if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); return; }
+    if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); setQuoteLoading(false); return; }
     const age = recipientAge.trim() === '' ? Number.NaN : Number(recipientAge);
     if (!Number.isInteger(age) || age < 0 || age > 120) {
-      setQuotedPrice(null); setQuoteError('Enter a valid age between 0 and 120.'); return;
+      setQuotedPrice(null); setQuoteError('Enter a valid age between 0 and 120.'); setQuoteLoading(false); return;
     }
     const controller = new AbortController();
     setQuoteLoading(true); setQuoteError(''); setQuotedPrice(null);
@@ -110,11 +108,12 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     return () => controller.abort();
   }, [service, branchId, recipientAge]);
 
-  const loadSlots = useCallback(async (svc: string, st: string, d: string) => {
+  const loadSlots = useCallback(async (svc: string, st: string, d: string, signal: AbortSignal) => {
     setSlots(null); setSlot(''); setSlotsError('');
     try {
-      const r = await fetch(`/api/v1/salon/slots?branch=${branchId}&service=${svc}&staff=${st}&date=${d}`);
+      const r = await fetch(`/api/v1/salon/slots?branch=${branchId}&service=${svc}&staff=${st}&date=${d}`, { signal });
       const j = await r.json().catch(() => ({}));
+      if (signal.aborted) return;
       if (!r.ok) {
         setSlots([]);
         setSlotsError(j.error?.message ?? 'Availability could not be loaded. Please try again.');
@@ -122,11 +121,17 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
       }
       setSlots(Array.isArray(j.data) ? j.data : []);
     } catch {
+      if (signal.aborted) return;
       setSlots([]);
       setSlotsError('A network error prevented availability from loading. Please try again.');
     }
   }, [branchId]);
-  useEffect(() => { if (service && staffId && step === 2) loadSlots(service.id, staffId, date); }, [service, staffId, date, step, loadSlots]);
+  useEffect(() => {
+    if (!service || !staffId || step !== 2) return;
+    const controller = new AbortController();
+    loadSlots(service.id, staffId, date, controller.signal);
+    return () => controller.abort();
+  }, [service, staffId, date, step, loadSlots]);
   // move focus to the step heading so keyboard and screen-reader users land in the right place
   useEffect(() => { head.current?.focus(); }, [step, done]);
 
@@ -247,7 +252,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
                 const id = event.target.value;
                 const member = familyMembers.find((item) => item.id === id);
                 setFamilyMemberId(id);
-                if (member) setRecipientName(member.display_name); else setRecipientName(me?.name ?? '');
+                if (member) { setRecipientName(member.display_name); if (!member.date_of_birth) setRecipientAge(''); } else { setRecipientName(me?.name ?? ''); setRecipientAge('18'); }
               }}>
                 <option value="">Myself / enter someone else</option>
                 {familyMembers.map((member) => <option key={member.id} value={member.id}>{member.display_name} · {member.relationship === "child" ? "Child" : member.relationship === "dependent" ? "Dependent" : "Other"}</option>)}
