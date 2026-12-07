@@ -22,7 +22,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   }
   const [{ data: entries, error: entriesError }, { data: pendingRefunds, error: refundsError }] = await Promise.all([
     drawer ? db.from('cash_drawer_entries').select('id,entry_type,direction,amount,category,note,reference,created_at')
-      .eq('salon_id',s.salonId).eq('session_id',drawer.id).order('created_at',{ascending:false}).limit(100)
+      .eq('salon_id',s.salonId).eq('session_id',drawer.id).order('created_at',{ascending:false}).limit(1000)
       : Promise.resolve({data:[] as any[],error:null}),
     s.role==='admin' ? db.from('cash_refund_requests')
       .select('id,payment_id,amount,reason,branch_id,created_at,salon_branches!cash_refund_branch_fk(name)')
