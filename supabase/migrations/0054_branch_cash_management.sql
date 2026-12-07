@@ -274,7 +274,7 @@ begin
  counted_closing:=p_counted;
  variance:=p_counted-expected_closing;
  closed_at:=now();
- update public.cash_drawer_sessions set closed_by=p_actor,closed_at=closed_at,
+ update public.cash_drawer_sessions set closed_by=p_actor,closed_at=close_cash_drawer_for_salon.closed_at,
   expected_closing=close_cash_drawer_for_salon.expected_closing,counted_closing=close_cash_drawer_for_salon.counted_closing,
   variance=close_cash_drawer_for_salon.variance,closing_note=nullif(trim(p_note),'')
  where id=d.id;
