@@ -51,6 +51,7 @@ Migrations applied to the existing Supabase project:
 - `20261207123000_suppress_expired_guest_notifications.sql`
 - `20261207123500_fix_guest_notification_claim_ambiguity.sql`
 - `20261207124000_qr_queue_foreign_key_indexes.sql`
+- `20261207125000_sync_walkin_queue_appointment_status.sql`
 
 Tables:
 - `branch_checkin_qr`
@@ -77,7 +78,7 @@ Staff/admin endpoints:
 - `GET /api/v1/salon/pricing/quote`
 - `POST /api/v1/admin/age-pricing`
 
-Guest notification payloads are encrypted at rest using AES-256-GCM. The dispatcher processes guest outbox jobs through the existing Resend/Twilio adapters. Provider acceptance is recorded as sent; delivery callbacks update the status to delivered/failed. If a provider is not configured, the job remains queued for retry rather than being reported as delivered.
+Guest notification payloads are encrypted at rest using AES-256-GCM with a dedicated stable `GUEST_NOTIFICATION_ENCRYPTION_KEY` (minimum 32 characters). The dispatcher processes guest outbox jobs through the existing Resend/Twilio adapters. Provider acceptance is recorded as sent; delivery callbacks update the status to delivered/failed. If a provider is not configured, the job remains queued for retry rather than being reported as delivered.
 
 ## Security and reliability requirements
 
@@ -113,6 +114,7 @@ Validated:
 - QR rotation RPC was tested with a manager assigned to the target branch; temporary QR and audit rows were rolled back.
 - Guest notification outbox test claimed a valid invitation job and suppressed an expired invitation job; both jobs and all fixtures were rolled back.
 - Offer-expiry test verified the expired hold becomes `expired`, the invite expires, and the queue entry returns to `waiting`; all fixtures were rolled back.
+- Appointment lifecycle test verified a converted queue entry changes to `in_service` when the appointment starts and `completed` with a completion timestamp when the appointment is completed; all fixtures were rolled back.
 - Slot exclusivity test verified a normal booking cannot take a stylist/time held for a walk-in offer; all fixtures were rolled back.
 - Branch authorization test verified the Main Branch manager cannot rotate a QR credential for unassigned Rongai; no data was changed.
 - Pricing test verified a child gets the KES 450 branch override over the KES 500 salon price, while an adult without a specific variant falls back to the KES 500 base service price; all fixtures were rolled back.
@@ -125,7 +127,7 @@ Validated:
 Not yet accepted end-to-end:
 - The three additive QR/queue/age-pricing migrations are applied to the existing Supabase project. No second database was created.
 - Authenticated browser/API tests with disposable accounts are pending. No test accounts or appointment fixtures were persisted; current connector access has no Auth Admin create/delete action.
-- SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities, callback URLs and a scheduled dispatcher must be configured before real delivery. The guest outbox does not report delivery before provider callbacks.
+- SMS/WhatsApp/email delivery has not been live-tested. Provider credentials, sender identities, callback URLs, `GUEST_NOTIFICATION_ENCRYPTION_KEY` and a scheduled dispatcher must be configured before real delivery. The guest outbox does not report delivery before provider callbacks.
 - The QR manager opens a printable QR image through a third-party QR-image service. Physical print/scan acceptance and a branded first-party print layout remain outstanding; the QR service receives the public check-in URL.
 - Existing customer sign-up/sign-in, email confirmation, sign-out and password reset remain the authentication path. Phone OTP login and customer family-member management remain outstanding.
 - Full staff/customer UI walkthrough, physical queue operation and payment/receipt reconciliation remain outstanding.
