@@ -116,7 +116,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
               <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.deposit_waived_at ? 'Deposit waived · balance outstanding' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
-              {['receptionist','manager','admin'].includes(s.role) && ['unpaid','deposit_paid'].includes(a.payment_status) && a.status !== 'cancelled' && a.status !== 'no_show' && (() => {
+              {['receptionist','manager'].includes(s.role) && ['unpaid','deposit_paid'].includes(a.payment_status) && a.status !== 'cancelled' && a.status !== 'no_show' && (() => {
                 const paid = paidByAppointment.get(a.id) ?? 0;
                 const depositDue = Math.ceil(a.price * depositPercent / 100);
                 const amountDue = Math.max(0,(a.payment_status === 'unpaid' ? depositDue : a.price)-paid);
