@@ -1,5 +1,5 @@
 'use client';
-import { useEffect,useMemo,useState } from 'react';
+import { useCallback,useEffect,useMemo,useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fmtTime } from '@/lib/salon/dates';
 import { useToast } from '@/components/ui/toast';
@@ -11,8 +11,8 @@ export function CustomerWaitlist({branches,services,stylists,links}:{branches:Br
  const router=useRouter();const {toast}=useToast();
  const serviceOptions=useMemo(()=>services.filter(x=>!x.branch_id||x.branch_id===branch),[services,branch]);
  const staffOptions=useMemo(()=>stylists.filter(x=>x.branch_id===branch&&links.some(l=>l.staff_id===x.id&&l.service_id===service)),[stylists,links,branch,service]);
- async function load(){try{const r=await fetch('/api/v1/salon/customer/waitlist',{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error?.message??'Could not load waitlist requests.','error');return;}setItems(j.data??[]);}catch{toast('Network error. Waitlist requests could not be loaded.','error');}finally{setLoading(false);}}
- useEffect(()=>{void load();},[]);
+ const load=useCallback(async()=>{try{const r=await fetch('/api/v1/salon/customer/waitlist',{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error?.message??'Could not load waitlist requests.','error');return;}setItems(j.data??[]);}catch{toast('Network error. Waitlist requests could not be loaded.','error');}finally{setLoading(false);}},[toast]);
+ useEffect(()=>{void load();},[load]);
  async function join(){
   if(busy||!branch||!service)return;setBusy(true);
   try{const r=await fetch('/api/v1/salon/customer/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({branchId:branch,serviceId:service,preferredStaffId:staff||undefined,desiredDate:date||undefined,timePreference:time,note:note.trim()})});
