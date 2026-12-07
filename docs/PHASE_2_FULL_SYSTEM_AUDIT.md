@@ -274,6 +274,6 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 - Payout ledger verification: RLS enabled, no direct browser-role table privileges, and payout RPC execute permission limited to service_role. Cash payouts require an open branch drawer; M-Pesa is not offered as a payout method before the final M-Pesa stage.
 
 ### Latest CI verification — 2026-12-07
-- CI run 1518 on application commit 8d6370d84dd16a9ba37f8c76a7a5a936892b7a54 passed dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build.
+- CI run 1536 on application commit c1c2917b132b6d35f0a155f55f7b9b923348205a passed dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build.
 - The npm audit report still lists five moderate advisories in the ESLint/file-entry-cache/flat-cache/glob/rimraf development dependency chain. The workflow's high-severity gate passed; the advisories remain tracked.
 - An earlier run caught a syntax error in the custom report payout query. The query scope was corrected, and the later CI run passed.
