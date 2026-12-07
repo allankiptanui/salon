@@ -73,7 +73,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
         <p className="font-semibold">Digital receipt · {receipt.number}</p>
         <p>Applied to appointment: {kes(receipt.applied)}</p>
         <p>Change to return: {kes(receipt.change)}</p>
-        <a className="mt-2 inline-block font-medium underline" href={`/app/receptionist/receipts/${receipt.number}`} target="_blank" rel="noreferrer">Open printable receipt</a>
+        <a className="mt-2 inline-block font-medium underline" href={`/app/receptionist/receipts/${body.data.paymentId}`} target="_blank" rel="noreferrer">Open printable receipt</a>
       </div>}
     </form>
   );
