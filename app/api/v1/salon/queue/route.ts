@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     if (expiryError) return dbFail(expiryError);
   }
   let query = db.from('walk_in_queue_entries')
-    .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', g.s.salonId)
     .in('status', ['waiting','called','offered'])
     .order('queue_date', { ascending: true }).order('queue_number', { ascending: true }).limit(200);
@@ -41,7 +41,6 @@ export async function GET(req: Request) {
     customerName: entry.customer_name,
     recipientName: entry.recipient_name,
     phone: entry.phone_e164,
-    email: entry.email,
     service: entry.salon_services?.name ?? 'Service',
     age: entry.recipient_age,
     price: entry.price_snapshot,
