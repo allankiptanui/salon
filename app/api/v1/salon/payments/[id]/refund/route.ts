@@ -58,6 +58,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return ok({paymentId:id,requestSubmitted:true,requestId:request.id},202);
     }
     if (message.includes('not_found')) return fail(404, 'not_found', 'Payment not found.');
+    if (message.includes('cash_refund_requires_drawer')) return fail(409, 'cash_refund_requires_drawer', 'Cash refunds must be processed through the original branch cash drawer.');
     if (message.includes('payment_not_refundable')) return fail(409, 'payment_not_refundable', 'Only a successful payment can be refunded.');
     if (message.includes('forbidden')) return fail(403, 'forbidden', 'You cannot record refunds for this salon or branch.');
     if (message.includes('invalid_refund_details')) return fail(400, 'invalid', 'Check the refund reason and external reference.');
