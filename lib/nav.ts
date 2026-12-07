@@ -1,30 +1,30 @@
 import type { Role } from '@/lib/permissions';
 
 export type NavIcon = 'home' | 'book' | 'calendar' | 'bell' | 'user' | 'users' | 'scissors' | 'clipboard' | 'chart' | 'settings' | 'scroll' | 'image' | 'clock' | 'history' | 'building' | 'inbox';
-export type NavSection = 'Overview' | 'Appointments' | 'Operations' | 'Customers' | 'Cash desk' | 'Workforce' | 'Insights' | 'Business setup' | 'Account' | 'Your salon' | 'My work' | 'Performance';
+export type NavSection = 'Overview' | 'Appointments' | 'Daily operations' | 'Customer experience' | 'Finance' | 'People' | 'Insights' | 'Business setup' | 'Account' | 'Your salon' | 'My work' | 'Performance';
 export type NavItem = { path: string; label: string; icon: NavIcon; section?: NavSection };
 const item = (path: string, label: string, icon: NavIcon, section: NavSection): NavItem => ({ path, label, icon, section });
 const home = (label = 'Dashboard'): NavItem => item('', label, 'home', 'Overview');
 const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account')];
-const cash = item('/cash', 'Cash desk', 'history', 'Cash desk');
+const cash = item('/cash', 'Finance', 'history', 'Finance');
 
 const management: NavItem[] = [
-  item('/calendar', 'Calendar', 'calendar', 'Operations'),
-  item('/bookings', 'Appointments', 'clipboard', 'Operations'),
-  item('/walk-ins', 'Walk-in customers', 'users', 'Operations'),
-  item('/queue', 'Live queue', 'clock', 'Operations'),
-  item('/waitlist', 'Waiting list', 'clock', 'Operations'),
-  item('/followups', 'Follow-ups', 'inbox', 'Operations'),
-  item('/customers', 'Customer directory', 'user', 'Customers'),
-  item('/reviews', 'Reviews & feedback', 'chart', 'Customers'),
-  item('/rewards', 'Loyalty & rewards', 'history', 'Customers'),
-  item('/gallery', 'Gallery', 'image', 'Customers'),
+  item('/calendar', 'Calendar', 'calendar', 'Daily operations'),
+  item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
+  item('/walk-ins', 'Walk-in customers', 'users', 'Daily operations'),
+  item('/queue', 'Live queue', 'clock', 'Daily operations'),
+  item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
+  item('/followups', 'Follow-ups', 'inbox', 'Daily operations'),
+  item('/customers', 'Customer directory', 'user', 'Customer experience'),
+  item('/reviews', 'Reviews & feedback', 'chart', 'Customer experience'),
+  item('/rewards', 'Loyalty & rewards', 'history', 'Customer experience'),
+  item('/gallery', 'Gallery', 'image', 'Customer experience'),
   cash,
-  item('/discounts', 'Discounts', 'chart', 'Cash desk'),
-  item('/commissions', 'Commissions', 'chart', 'Cash desk'),
+  item('/discounts', 'Discounts', 'chart', 'Finance'),
+  item('/commissions', 'Commissions', 'chart', 'Finance'),
   item('/services', 'Services & pricing', 'scissors', 'Business setup'),
-  item('/team', 'Team', 'users', 'Workforce'),
-  item('/workforce', 'Availability & hours', 'clock', 'Workforce'),
+  item('/team', 'Team', 'users', 'People'),
+  item('/workforce', 'Availability & hours', 'clock', 'People'),
   item('/performance', 'Staff performance', 'chart', 'Insights'),
   item('/reports', 'Business reports', 'chart', 'Insights')
 ];
@@ -47,17 +47,18 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/bookings', 'Appointments', 'clipboard', 'My work'),
     item('/history', 'Service history', 'history', 'My work'),
     item('/hours', 'Working hours', 'clock', 'My work'),
+    item('/workforce', 'Attendance & overtime', 'clock', 'My work'),
     item('/performance', 'My performance', 'chart', 'Performance'),
     ...account
   ],
   receptionist: [
     home('Reception'),
-    item('/calendar', 'Appointment calendar', 'calendar', 'Operations'),
-    item('/bookings', 'Appointments', 'clipboard', 'Operations'),
-    item('/walk-ins', 'Walk-in customers', 'users', 'Operations'),
-    item('/queue', 'Live queue', 'clock', 'Operations'),
-    item('/waitlist', 'Waiting list', 'clock', 'Operations'),
-    item('/customers', 'Customer directory', 'user', 'Customers'),
+    item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
+    item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
+    item('/walk-ins', 'Walk-in customers', 'users', 'Daily operations'),
+    item('/queue', 'Live queue', 'clock', 'Daily operations'),
+    item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
+    item('/customers', 'Customer directory', 'user', 'Customer experience'),
     cash,
     ...account
   ],
@@ -79,7 +80,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/approvals', 'Approvals', 'inbox', 'Business setup'),
     item('/requests', 'Manager requests', 'inbox', 'Business setup'),
     item('/audit', 'Audit log', 'scroll', 'Business setup'),
-    item('/customer-feed', 'Customer engagement', 'image', 'Customers'),
+    item('/customer-feed', 'Customer engagement', 'image', 'Customer experience'),
     ...account
   ]
 };
