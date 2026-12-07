@@ -86,7 +86,7 @@ export const rangeQuery = z.object({
   .refine((r) => (Date.parse(r.to) - Date.parse(r.from)) / 86400000 <= 366, 'range too long');
 
 export const userPatch = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
+  role: z.enum(['customer', 'staff', 'receptionist', 'manager', 'admin']).optional(),
   suspended: z.boolean().optional()
 }).refine((b) => b.role !== undefined || b.suspended !== undefined, 'nothing to change');
 
