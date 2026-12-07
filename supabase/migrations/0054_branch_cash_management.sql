@@ -163,7 +163,7 @@ end;
 $$;
 
 create or replace function public.record_cash_payment_for_salon(
-  p_actor uuid,p_salon uuid,p_appointment uuid,p_session uuid,p_amount_received integer,p_idempotency_key text
+  p_actor uuid,p_salon uuid,p_appointment uuid,p_session uuid,p_amount_received integer,p_idempotency_key text,p_confirmed boolean
 ) returns table(payment_id uuid,amount_applied integer,amount_received integer,change_due integer,
   receipt_number text,payment_status text,appointment_status text)
 language plpgsql security definer set search_path=public as $$
@@ -178,6 +178,7 @@ declare
   v_receipt text;
   v_existing public.salon_payments%rowtype;
 begin
+  if p_confirmed is distinct from true then raise exception 'physical_cash_confirmation_required'; end if;
   if p_amount_received is null or p_amount_received<1 or p_amount_received>1000000 then raise exception 'invalid_cash_amount'; end if;
   if length(coalesce(p_idempotency_key,''))<8 or length(p_idempotency_key)>100 then raise exception 'invalid_idempotency_key'; end if;
   select * into a from public.appointments where id=p_appointment and salon_id=p_salon for update;
@@ -237,7 +238,7 @@ begin
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
   values(p_actor,p_salon,'payment.cash.received','payment',payment_id::text,
     jsonb_build_object('appointment_id',a.id,'branch_id',a.branch_id,'amount_applied',v_apply,
-      'amount_received',p_amount_received,'change_due',v_change,'receipt_number',v_receipt,'drawer_session_id',p_session));
+      'amount_received',p_amount_received,'change_due',v_change,'receipt_number',v_receipt,'drawer_session_id',p_session,'physical_cash_confirmed',true));
   return next;
 end;
 $$;
@@ -632,7 +633,7 @@ grant usage,select on sequence public.cash_receipt_seq to service_role;
 
 revoke all on function public.cash_actor_can_access_branch(uuid,uuid,uuid,text[]) from public,anon,authenticated;
 revoke all on function public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer) from public,anon,authenticated;
-revoke all on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text) from public,anon,authenticated;
+revoke all on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text,boolean) from public,anon,authenticated;
 revoke all on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) from public,anon,authenticated;
 revoke all on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) from public,anon,authenticated;
 revoke all on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) from public,anon,authenticated;
@@ -641,7 +642,7 @@ revoke all on function public.approve_cash_refund_for_salon(uuid,uuid,uuid,uuid,
 revoke all on function public.reconcile_branch_cash_day_for_salon(uuid,uuid,uuid,date,integer,text) from public,anon,authenticated;
 grant execute on function public.cash_actor_can_access_branch(uuid,uuid,uuid,text[]) to service_role;
 grant execute on function public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer) to service_role;
-grant execute on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text) to service_role;
+grant execute on function public.record_cash_payment_for_salon(uuid,uuid,uuid,uuid,integer,text,boolean) to service_role;
 grant execute on function public.add_cash_expense_for_salon(uuid,uuid,uuid,integer,text,text) to service_role;
 grant execute on function public.close_cash_drawer_for_salon(uuid,uuid,uuid,integer,text) to service_role;
 grant execute on function public.request_cash_refund_for_salon(uuid,uuid,uuid,text) to service_role;
