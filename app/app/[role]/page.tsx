@@ -9,6 +9,7 @@ import { dayRange, monthStart } from '@/lib/salon/staff';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryErrorState } from '@/components/ui/query-error-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
@@ -122,7 +123,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     ]);
     if (error || !raw) {
       console.error('[management-dashboard] metrics query failed:', error?.message);
-      return <p role="alert" className="card text-sm text-danger">{process.env.NODE_ENV === 'development' ? error?.message ?? 'Dashboard metrics returned no data.' : 'Could not load the dashboard. Please refresh or contact an administrator.'}</p>;
+      return <QueryErrorState title="Dashboard unavailable" message="The dashboard metrics could not be loaded. Retry, or contact an administrator if the problem continues." />;
     }
     if (recentError || branchError || operationError) console.error('[management-dashboard] operations query failed:', recentError?.message, branchError?.message, operationError?.message);
     const recentErrorMessage = recentError || branchError || operationError ? (process.env.NODE_ENV === 'development' ? recentError?.message ?? branchError?.message ?? operationError?.message : 'Operations data could not be loaded.') : '';
@@ -169,17 +170,24 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
-    const kpis: [string, string, string?][] = [
-      ['Completed service value', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`],
-      ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`],
-      ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`],
-      ['Today', String(m.today), 'active appointments'],
-      ['Awaiting confirmation', String(m.pending), 'future, pending'],
-      ['Avg completed ticket', kes(d.avgTicket), 'Completed service value / completed appointments'],
-      ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month`],
+    const metricToday = nairobiToday();
+    const metricMonthStart = monthStart(metricToday);
+    const bookingDrilldown = (filters: Record<string, string>) => {
+      const params = new URLSearchParams(filters);
+      if (branchId) params.set('branch', branchId);
+      return `/app/${s.role}/bookings?${params.toString()}`;
+    };
+    const kpis: [string, string, string?, string?][] = [
+      ['Completed service value', kes(m.month.revenue), `${rev.text} vs last month (${m.prev_month.revenue.toLocaleString()})`, bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
+      ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`, bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
+      ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`, bookingDrilldown({ from: metricMonthStart, to: metricToday })],
+      ['Today', String(m.today), 'active appointments', bookingDrilldown({ from: metricToday, to: metricToday })],
+      ['Awaiting confirmation', String(m.pending), 'future, pending', bookingDrilldown({ status: 'pending' })],
+      ['Avg completed ticket', kes(d.avgTicket), 'Completed service value ÷ completed appointments', bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
+      ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month · no-shows ÷ (completed + no-shows)`, bookingDrilldown({ status: 'no_show', from: metricMonthStart, to: metricToday })],
       ['Customers', String(m.customers.total), `${m.customers.new_month} new this month`],
-      ['Active (90 days)', String(m.customers.active_90d)],
-      ['Retention', `${d.retention}%`, `${m.customers.repeat} of ${m.customers.with_completed} came back`]
+      ['Active (90 days)', String(m.customers.active_90d), 'Customers with a booking in the last 90 days'],
+      ['Retention', `${d.retention}%`, `${m.customers.repeat} repeat customers ÷ ${m.customers.with_completed} customers with completed appointments`]
     ];
     const short = (day: string) => day.slice(8);
     return (
@@ -189,7 +197,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {kpis.map(([label, value, sub]) => <StatCard key={label} label={label} value={value} hint={sub} />)}
+          {kpis.map(([label, value, sub, href]) => href ? <Link key={label} href={href} aria-label={`View records for ${label}`} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><StatCard label={label} value={value} hint={sub} /><span className="-mt-2 block px-4 pb-3 text-xs font-medium text-brand">View records →</span></Link> : <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
         <section className="mt-8 grid gap-3 md:grid-cols-2">
           <Link href={`/app/${s.role}/requests`} className="card block hover:border-brand/40">
@@ -251,7 +259,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Recent appointments</h2><Link href={`/app/${s.role}/bookings`} className="btn-ghost btn-sm">View all bookings</Link></div>
-          {recentErrorMessage && <p role="alert" className="mb-3 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{recentErrorMessage}</p>}
+          {recentErrorMessage && <QueryErrorState title="Recent appointments unavailable" message="The recent appointment list could not be loaded. Retry the dashboard or open the appointments page." />}
           {!recentErrorMessage && !recent?.length ? <EmptyState title="No appointments yet" text="Customer bookings will appear here as soon as they are submitted." /> : (
             <ul className="space-y-2">{(recent ?? []).map((a: any) => <li key={a.id} className="card flex flex-wrap items-center justify-between gap-3 !py-3">
               <div><p className="font-medium">{a.salon_services?.name ?? 'Appointment'} · {a.profiles?.full_name ?? 'Customer'}</p>
@@ -264,7 +272,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
           <BarChart title="Completed service value per day (KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
         </div>
-        <p className="mt-4 text-xs text-muted">Metric definitions: completed service value is the catalogue price attributed to completed appointments, not cash collected. No-show rate = no-shows ÷ (completed + no-shows). Retention = repeat customers ÷ customers with completed appointments. All month metrics use Nairobi time.</p>
+        <p className="mt-4 text-xs text-muted">Metric definitions: completed service value is the catalogue value of completed appointments, not cash collected. Average completed ticket = completed service value ÷ completed appointments. No-show rate = no-shows ÷ (completed + no-shows). Retention = repeat customers ÷ customers with completed appointments. Month metrics use Africa/Nairobi dates.</p>
         <h2 className="label mt-10">Team this month</h2>
         {!m.staff.length ? <EmptyState title="No stylists yet" text="An admin adds stylists from Users, then you set their services and hours in Team." /> : (
           <div className="card overflow-x-auto !p-0">
