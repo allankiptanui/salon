@@ -32,7 +32,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
   if (body.data.status === 'cancelled') {
     const reason = (body.data.reason ?? '').trim() || null;
-    const { data: appointment } = await db.from('appointments').select('branch_id,customer_id,staff_id').eq('id',id).eq('salon_id',s.salonId).maybeSingle();
     await db.from('appointments').update({ cancellation_reason: reason }).eq('id',id).eq('salon_id',s.salonId);
     await db.from('appointment_followups').update({ reason }).eq('salon_id',s.salonId).eq('appointment_id',id).in('status',['open','awaiting_manager']);
     if (reason) {
@@ -42,7 +41,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     // transactionally. Do not send a second manager notification here: doing
     // so duplicated alerts and could notify branch-assignment rows that are
     // not active manager memberships.
-    void appointment;
   }
   return ok({ id, status: body.data.status });
 }
