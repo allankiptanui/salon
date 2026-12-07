@@ -116,6 +116,8 @@ create table if not exists public.walk_in_queue_entries (
   recipient_name text not null check (length(trim(recipient_name)) between 2 and 80),
   phone_e164 text not null check (left(phone_e164,1)='+' and substring(phone_e164 from 2) ~ '^[1-9][0-9]{7,14}$'),
   email text,
+  notification_channel text not null default 'none' check (notification_channel in ('sms','whatsapp','email','none')),
+  transactional_contact_consent boolean not null default false,
   service_id uuid not null,
   age_category_id uuid not null,
   recipient_age integer not null check (recipient_age between 0 and 120),
@@ -189,6 +191,60 @@ create table if not exists public.walk_in_booking_invites (
 create index if not exists walk_in_booking_invites_queue_idx
   on public.walk_in_booking_invites(salon_id, queue_entry_id, expires_at desc);
 
+
+create table if not exists public.guest_notification_delivery_jobs (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  queue_entry_id uuid not null references public.walk_in_queue_entries(id) on delete cascade,
+  invitation_id uuid not null references public.walk_in_booking_invites(id) on delete cascade,
+  channel text not null check (channel in ('sms','whatsapp','email')),
+  payload_ciphertext text not null,
+  payload_iv text not null,
+  payload_tag text not null,
+  status text not null default 'queued' check (status in ('queued','processing','sent','delivered','failed','suppressed')),
+  attempts integer not null default 0 check (attempts>=0),
+  max_attempts integer not null default 5 check (max_attempts between 1 and 10),
+  next_attempt_at timestamptz not null default now(),
+  locked_at timestamptz,
+  provider_reference text,
+  last_error text,
+  idempotency_key text not null unique,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  sent_at timestamptz,
+  delivered_at timestamptz
+);
+create index if not exists guest_notification_jobs_due_idx
+  on public.guest_notification_delivery_jobs(next_attempt_at,created_at)
+  where status='queued';
+alter table public.guest_notification_delivery_jobs enable row level security;
+revoke all on public.guest_notification_delivery_jobs from public,anon,authenticated;
+grant all on public.guest_notification_delivery_jobs to service_role;
+
+create or replace function public.claim_guest_notification_jobs(p_limit integer default 25)
+returns table(job_id uuid,channel text,payload_ciphertext text,payload_iv text,payload_tag text,attempts integer,max_attempts integer)
+language plpgsql
+security definer
+set search_path=public
+as $function$
+begin
+  return query
+  with picked as (
+    select j.id from public.guest_notification_delivery_jobs j
+    where j.status='queued' and j.next_attempt_at<=now()
+    order by j.next_attempt_at,j.created_at
+    for update skip locked limit greatest(1,least(coalesce(p_limit,25),100))
+  )
+  update public.guest_notification_delivery_jobs j
+  set status='processing',locked_at=now(),attempts=j.attempts+1,updated_at=now()
+  from picked
+  where j.id=picked.id
+  returning j.id,j.channel,j.payload_ciphertext,j.payload_iv,j.payload_tag,j.attempts,j.max_attempts;
+end;
+$function$;
+revoke all on function public.claim_guest_notification_jobs(integer) from public,anon,authenticated;
+grant execute on function public.claim_guest_notification_jobs(integer) to service_role;
+
 alter table public.branch_checkin_qr enable row level security;
 alter table public.salon_age_categories enable row level security;
 alter table public.service_price_variants enable row level security;
@@ -213,6 +269,8 @@ create or replace function public.create_public_walkin_checkin(
   p_recipient_name text,
   p_phone_e164 text,
   p_email text,
+  p_notification_channel text,
+  p_transactional_contact_consent boolean,
   p_service_id uuid,
   p_recipient_age integer,
   p_access_token_hash text,
@@ -246,7 +304,10 @@ begin
      or length(trim(coalesce(p_recipient_name,''))) not between 2 and 80
      or left(coalesce(p_phone_e164,''),1)<>'+'
      or substring(coalesce(p_phone_e164,'') from 2) !~ '^[1-9][0-9]{7,14}$'
-     or p_recipient_age not between 0 and 120 then
+     or p_recipient_age not between 0 and 120
+     or coalesce(p_notification_channel,'none') not in ('sms','whatsapp','email','none')
+     or (coalesce(p_notification_channel,'none')<>'none' and not coalesce(p_transactional_contact_consent,false))
+     or (p_notification_channel='email' and nullif(trim(coalesce(p_email,'')),'') is null) then
     raise exception 'invalid_checkin_details';
   end if;
 
@@ -333,12 +394,12 @@ begin
   returning last_number into v_number;
 
   insert into public.walk_in_queue_entries(
-    salon_id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,
+    salon_id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,notification_channel,transactional_contact_consent,
     service_id,age_category_id,recipient_age,price_snapshot,price_variant_id,price_source,access_token_hash,idempotency_key,request_fingerprint
   ) values(
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
-    v_number,trim(p_customer_name),trim(p_recipient_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
+    v_number,trim(p_customer_name),trim(p_recipient_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),coalesce(p_notification_channel,'none'),coalesce(p_transactional_contact_consent,false),
     p_service_id,v_category.id,p_recipient_age,v_price,v_price_variant,v_price_source,
     p_access_token_hash,p_idempotency_key,p_request_fingerprint
   ) returning id into v_entry;
@@ -369,8 +430,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_public_walkin_checkin(text,text,text,text,text,uuid,integer,text,text,text) from public, anon, authenticated;
-grant execute on function public.create_public_walkin_checkin(text,text,text,text,text,uuid,integer,text,text,text) to service_role;
+revoke all on function public.create_public_walkin_checkin(text,text,text,text,text,text,boolean,uuid,integer,text,text,text) from public, anon, authenticated;
+grant execute on function public.create_public_walkin_checkin(text,text,text,text,text,text,boolean,uuid,integer,text,text,text) to service_role;
 
 
 -- Reception offer: serialize holds per stylist/start time, validate eligibility and
