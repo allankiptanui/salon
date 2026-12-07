@@ -69,7 +69,7 @@ Implemented:
 - Manager/admin users can record a service split before completion; active staff and staff-service eligibility are validated server-side.
 - Managers can request adjustments and reversals in assigned branches; a different manager or administrator must approve/reject, and no requester can self-approve.
 - Admins can approve/reject and mark approved adjustments paid with a required method and payout reference.
-- A dedicated payout/recovery ledger stores staff, branch, appointment/service, amount, direction, method, reference, actor, timestamp and idempotency key. Repeated payout requests return the original payout only when the same key targets the same ledger item. Cash payouts/recoveries also create a branch cash-drawer movement and require an open drawer; bank/other payouts remain separate from drawer cash.
+- A dedicated payout/recovery ledger stores staff, branch, appointment/service, amount, direction, method, reference, actor, timestamp and idempotency key. Repeated payout requests return the original payout for the same ledger item even if a client retries with a new key; reusing one key for a different target is rejected. Cash payouts/recoveries also create a branch cash-drawer movement and require an open drawer; bank/other payouts remain separate from drawer cash.
 - Reversals are negative, idempotent and cannot exceed the remaining original accrued commission.
 - Adjustment actions create audit entries and notify the affected stylist.
 
@@ -114,7 +114,7 @@ Read-only verification confirmed:
 - Split-service discount apportionment uses largest-remainder rounding, so the sum of allocated discounts exactly equals the appointment discount even when there are three or more service/stylist splits.
 - A requester cannot approve or reject their own commission adjustment; an independent manager/admin reviewer is required. Admin payout remains a separate step.
 - Added pure unit tests for fixed-commission caps and exact split allocation.
-- Additional migrations applied: `20261207225000_exact_split_commission_discount_allocation`, `20261207230000_commission_payout_reconciliation_ledger` and `20261207231000_cash_commission_payout_drawer_entries` and `20261207232000_commission_payout_idempotency`.
+- Additional migrations applied: `20261207225000_exact_split_commission_discount_allocation`, `20261207230000_commission_payout_reconciliation_ledger` and `20261207231000_cash_commission_payout_drawer_entries` and `20261207232000_commission_payout_idempotency` and `20261207233000_commission_payout_target_idempotency`.
 - Read-only database verification confirms the active trigger includes exact split allocation and fixed commission cap; zero existing commission rows violate the gross/discount/net invariant.
 
 ### Commission payout reconciliation — 2026-12-07
