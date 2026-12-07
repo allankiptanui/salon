@@ -159,6 +159,7 @@ export async function POST(req: Request) {
   });
   if (error) {
     const message=String(error.message??'');
+    if(message.includes('review_staff_overtime_with_status_for_salon'))return fail(503,'overtime_review_unavailable','The overtime review update is pending. Please contact an administrator before retrying.');
     if(message.includes('not_found'))return fail(404,'not_found','Overtime request not found.');
     if(message.includes('invalid_decision'))return fail(409,'invalid_decision','This overtime request has already been reviewed or the decision is invalid.');
     if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
