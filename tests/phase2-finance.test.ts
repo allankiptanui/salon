@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity} from '../lib/salon/finance';
+import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount} from '../lib/salon/finance';
 
 describe('discount calculations',()=>{
  it('calculates percentage discounts with whole-KES rounding',()=>expect(calculateDiscountAmount(600,{discount_type:'percentage',discount_value:10,max_discount_amount:null})).toBe(60));
@@ -22,4 +22,10 @@ describe('commission rule precedence',()=>{
   expect(commissionRuleSpecificity(false,true)).toBeGreaterThan(commissionRuleSpecificity(true,false));
   expect(commissionRuleSpecificity(true,false)).toBeGreaterThan(commissionRuleSpecificity(false,false));
  });
+});
+
+describe('commission amount calculations',()=>{
+ it('caps fixed commissions at the net service value',()=>expect(calculateCommissionAmount(40,'fixed',100)).toBe(40));
+ it('calculates percentage commissions on the net basis',()=>expect(calculateCommissionAmount(540,'percentage',7.66)).toBe(41));
+ it('returns zero for an invalid basis or rate',()=>expect(calculateCommissionAmount(0,'fixed',100)).toBe(0));
 });
