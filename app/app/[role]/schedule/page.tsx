@@ -58,7 +58,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
                   <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {firstRelation(a.salon_services)?.name}</p>
                   <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()} · {firstRelation(a.salon_branches)?.name ?? 'Branch'}</p>
                   <p className="mt-1 text-sm">{firstRelation(a.profiles)?.full_name ?? 'Customer'}
-                    {firstRelation(a.profiles)?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
+                    {firstRelation(a.profiles)?.phone && <> · <a className="text-brand underline" href={`tel:+${firstRelation(a.profiles)?.phone}`}>+{firstRelation(a.profiles)?.phone}</a></>}</p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
                 </div>
                 <div className="text-right">
