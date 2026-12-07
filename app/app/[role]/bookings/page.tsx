@@ -19,6 +19,7 @@ import { CustomerReschedule } from '@/components/customer-reschedule';
 import { DepositWaiverAction } from '@/components/deposit-waiver-action';
 import { ManagerReactivateAppointment } from '@/components/manager-reactivate-appointment';
 import { DiscountApplyForm } from '@/components/discount-apply-form';
+import { CommissionAttributionForm } from '@/components/commission-attribution-form';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -42,7 +43,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,branch_id,service_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,branch_id,service_id,staff_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -57,7 +58,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
   const [{ data: bookingRows, count, error: bookingError }, { data: stylistRows, error: staffError }, { data: serviceRows, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
+    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id', s.salonId).eq('active',true).in('branch_id', branchId ? [branchId] : s.branchIds)),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
@@ -74,6 +75,13 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const paidByAppointment = new Map<string,number>();
   for (const payment of paymentRows ?? []) paidByAppointment.set(payment.appointment_id,(paidByAppointment.get(payment.appointment_id)??0)+payment.amount);
   const drawerByBranch = new Map((drawerRows ?? []).map((drawer:any)=>[drawer.branch_id,drawer.id]));
+  const {data:attributionRows,error:attributionError}=['manager','admin'].includes(s.role)&&appointmentIds.length
+    ? await db.from('appointment_service_attributions').select('id,appointment_id,service_id,staff_id,gross_amount').eq('salon_id',s.salonId).in('appointment_id',appointmentIds)
+    : {data:[] as any[],error:null};
+  if(attributionError)console.error('[bookings] commission attribution lookup failed:',attributionError.message);
+  const attributionByAppointment=new Map<string,any[]>();
+  for(const item of attributionRows??[])attributionByAppointment.set(item.appointment_id,[...(attributionByAppointment.get(item.appointment_id)??[]),item]);
+
   const visibleServices = (serviceRows ?? []).filter((x: any) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
   const { data: eligibleLinks, error: eligibleError } = service
     ? await db.from('staff_services').select('staff_id').eq('salon_id',s.salonId).eq('service_id',service)
@@ -132,6 +140,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
               <PaymentHistory appointmentId={a.id} role={role} cashSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&['pending','confirmed'].includes(a.status)&&<DepositWaiverAction appointmentId={a.id} />}
               {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&a.discount_amount===0&&['pending','confirmed'].includes(a.status)&&<DiscountApplyForm appointmentId={a.id} rules={(discountRules??[]).filter((r:any)=>(!r.branch_id||r.branch_id===a.branch_id)&&(!r.service_id||r.service_id===a.service_id))}/>}
+              {(s.role==='manager'||s.role==='admin')&&['pending','confirmed','arrived','waiting','in_service'].includes(a.status)&&<><CommissionAttributionForm appointmentId={a.id} services={visibleServices.map((x:any)=>({id:x.id,name:x.name}))} stylists={stylists.map((x:any)=>({id:x.user_id,name:x.profiles?.full_name??'Stylist'}))} defaultService={a.service_id} defaultStaff={a.staff_id} defaultAmount={a.gross_price??a.price}/>{(attributionByAppointment.get(a.id)??[]).length>0&&<p className="mt-1 text-xs text-muted">Recorded service splits: {(attributionByAppointment.get(a.id)??[]).map((x:any)=>`${visibleServices.find((v:any)=>v.id===x.service_id)?.name??'Service'} · ${kes(x.gross_amount)}`).join(' | ')}</p>}</>}
+
 
               {s.role !== 'receptionist' && <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>}
               {(s.role==='manager'||s.role==='admin')&&['pending','confirmed'].includes(a.status)&&<CustomerReschedule appointmentId={a.id} manager />}
