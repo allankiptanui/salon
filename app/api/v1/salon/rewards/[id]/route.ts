@@ -25,7 +25,7 @@ export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
   if(uError)return dbFail(uError);
   const {data:tx,error:txError}=await db.from('customer_loyalty_transactions').insert({salon_id:g.s.salonId,customer_id:r.customer_id,points:r.points_debited,source:'admin_adjustment',reference_id:r.id,description:'Points returned for rejected reward redemption'}).select('id').maybeSingle();
   if(txError)return dbFail(txError);
-  if(tx)await db.from('customer_loyalty_accounts').upsert({salon_id:g.s.salonId,customer_id:r.customer_id,points_balance:r.points_debited,updated_at:new Date().toISOString()},{onConflict:'salon_id,customer_id'});
+  if(tx){const {data:account}=await db.from('customer_loyalty_accounts').select('points_balance').eq('salon_id',g.s.salonId).eq('customer_id',r.customer_id).maybeSingle();if(account){await db.from('customer_loyalty_accounts').update({points_balance:account.points_balance+r.points_debited,updated_at:new Date().toISOString()}).eq('salon_id',g.s.salonId).eq('customer_id',r.customer_id);}else{await db.from('customer_loyalty_accounts').insert({salon_id:g.s.salonId,customer_id:r.customer_id,points_balance:r.points_debited,lifetime_points:0});}}
  }
  const status=b.data.action==='approve'?'approved':b.data.action==='redeem'?'redeemed':'rejected';
  await db.from('notifications').insert({user_id:r.customer_id,salon_id:g.s.salonId,title:'Reward redemption updated',body:status==='approved'?'Your reward request was approved. Present your code at the selected branch.':status==='redeemed'?'Your reward has been marked as collected.':'Your reward request was declined and points were returned.'});
