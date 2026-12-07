@@ -7,6 +7,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('attendance_correction_request'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('attendance_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('time_off_request'), startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('time_off_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
@@ -132,6 +134,44 @@ export async function POST(req: Request) {
       return dbFail(error);
     }
     return ok({id:data,status:body.data.decision});
+  }
+  if (body.data.action === 'attendance_correction_request') {
+    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only staff can request corrections to their own attendance.');
+    const {data,error}=await db.rpc('submit_staff_attendance_correction_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_entry:body.data.entryId,
+      p_clock_in_at:body.data.clockInAt,p_clock_out_at:body.data.clockOutAt,p_reason:body.data.reason
+    });
+    if(error){
+      const m=String(error.message??'');
+      if(m.includes('not_found'))return fail(404,'not_found','Attendance record not found.');
+      if(m.includes('request_pending'))return fail(409,'request_pending','A correction request is already awaiting review for this shift.');
+      if(m.includes('no_change_requested'))return fail(400,'no_change_requested','Change at least one punch time before submitting.');
+      if(m.includes('break_still_open'))return fail(409,'break_still_open','End the active break before requesting a correction.');
+      if(m.includes('invalid_time_range'))return fail(400,'invalid_time_range','Clock-out must be after clock-in and the shift cannot exceed 24 hours.');
+      if(m.includes('invalid_correction_reason'))return fail(400,'invalid_reason','Provide a reason of at least eight characters.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','You can request corrections only for your own active-branch attendance.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'pending'},201);
+  }
+  if (body.data.action === 'attendance_correction_review') {
+    if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can review attendance correction requests.');
+    if(body.data.decision==='rejected'&&body.data.note.trim().length<8)return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
+    const {data,error}=await db.rpc('review_staff_attendance_correction_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_request:body.data.requestId,
+      p_decision:body.data.decision,p_note:body.data.note
+    });
+    if(error){
+      const m=String(error.message??'');
+      if(m.includes('not_found'))return fail(404,'not_found','Correction request not found.');
+      if(m.includes('invalid_transition'))return fail(409,'invalid_transition','This request has already been reviewed.');
+      if(m.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot review your own attendance correction.');
+      if(m.includes('review_note_required'))return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review requests for this branch.');
+      if(m.includes('break_still_open')||m.includes('another_open_shift'))return fail(409,'attendance_conflict','Resolve the active break or conflicting open shift before approving.');
+      return dbFail(error);
+    }
+    return ok(data);
   }
   if (body.data.action === 'attendance_correction') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can correct attendance records.');
