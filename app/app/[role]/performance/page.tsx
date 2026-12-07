@@ -23,7 +23,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     (s.role==='staff'?db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('user_id',s.userId):db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).in('branch_id',branchId?[branchId]:s.branchIds)),
     db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId)
   ]);
-  if(staffError||linksError) return <><PageHeader title="Performance" /><p className="card text-sm text-danger">Performance data could not be loaded.</p></>;
+  if(staffError||linksError){ console.error('[performance] staff lookup failed:',staffError?.message,linksError?.message); return <><PageHeader title="Performance" /><p role="alert" className="card text-sm text-danger">Performance data could not be loaded. Refresh the page; if the problem continues, contact an administrator.</p></>; }
   const eligible = serviceId ? new Set((links??[]).filter((x:any)=>x.service_id===serviceId).map((x:any)=>x.staff_id)) : null;
   const visibleStaff=(staffRows??[]).filter((x:any)=>!eligible||eligible.has(x.user_id));
   const staffIds=visibleStaff.map((x:any)=>x.user_id);
