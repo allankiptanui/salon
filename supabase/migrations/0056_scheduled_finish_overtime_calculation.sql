@@ -123,7 +123,7 @@ create or replace function public.submit_staff_overtime_for_salon(
   p_actor uuid,p_salon uuid,p_branch uuid,p_minutes integer,p_reason text,p_time_entry uuid default null
 ) returns uuid
 language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_role text;
   v_entry public.staff_time_entries%rowtype;
@@ -158,7 +158,7 @@ begin
     from public.salon_branch_assignments m
    where m.salon_id=p_salon and m.branch_id=v_entry.branch_id and m.active and m.user_id<>p_actor;
   return v_id;
-end $;
+end $$;
 
 revoke all on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) from public,anon,authenticated;
 grant execute on function public.submit_staff_overtime_for_salon(uuid,uuid,uuid,integer,text,uuid) to service_role;
