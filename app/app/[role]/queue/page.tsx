@@ -34,14 +34,20 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const stylists=(staffRows??[]).map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
-  const positionByBranchDay = new Map<string, number>();\n  const entries = (data ?? []).map((entry: any) => {\n    const positionKey = `${entry.branch_id}:${entry.queue_date}`;\n    const position = (positionByBranchDay.get(positionKey) ?? 0) + 1;\n    positionByBranchDay.set(positionKey, position);\n    return ({
+  const positionByBranchDay = new Map<string, number>();
+  const entries = (data ?? []).map((entry: any) => {
+    const positionKey = `${entry.branch_id}:${entry.queue_date}`;
+    const position = (positionByBranchDay.get(positionKey) ?? 0) + 1;
+    positionByBranchDay.set(positionKey, position);
+    return ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
     customerName: entry.customer_name, recipientName: entry.recipient_name, phone: entry.phone_e164,
     service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
     price: entry.price_snapshot, currency: entry.currency, status: entry.status,
-    serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position: index + 1
-  }));
+    serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position
+    });
+  });
   return <>
     <PageHeader title="Walk-in queue" description="Live QR arrivals for your authorized branches. Refresh to load the latest queue."/>
     {(branches ?? []).length > 1 && <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
