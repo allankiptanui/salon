@@ -108,7 +108,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
   const [{data:staffOptions},{data:serviceOptions}] = await Promise.all([
     db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',branchFilter).order('user_id'),
-    db.from('salon_services').select('id,name').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')
+    db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')
   ]);
   const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error || branchError;
   const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
@@ -178,7 +178,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <FinancialReportFilters
         branches={(branches??[]).map((b:any)=>({id:b.id,name:b.name}))}
         stylists={(staffOptions??[]).map((x:any)=>({id:x.user_id,name:x.profiles?.full_name??'Stylist'}))}
-        services={(serviceOptions??[]).map((x:any)=>({id:x.id,name:x.name}))}
+        services={(serviceOptions??[]).filter((x:any)=>!x.branch_id||!branchId||x.branch_id===branchId).map((x:any)=>({id:x.id,name:x.name}))}
         selectedBranch={branchId}
         defaultFrom={start}
         defaultTo={today}
