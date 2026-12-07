@@ -10,10 +10,14 @@ import { RefreshAppointments } from '@/components/refresh-appointments';
 type StaffScheduleAppointment = {
   id: string; starts_at: string; ends_at: string; status: string; price: number; payment_status: string | null;
   notes: string | null; arrived_at: string | null; service_started_at: string | null; service_ended_at: string | null;
-  salon_services: { name: string; duration_min: number } | null;
-  profiles: { full_name: string | null; phone: string | null } | null;
-  salon_branches: { name: string } | null;
+  salon_services: { name: string; duration_min: number } | { name: string; duration_min: number }[] | null;
+  profiles: { full_name: string | null; phone: string | null } | { full_name: string | null; phone: string | null }[] | null;
+  salon_branches: { name: string } | { name: string }[] | null;
 };
+
+function firstRelation<T>(value: T | T[] | null | undefined): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
 
 export const dynamic = 'force-dynamic';
 const badge: Record<string, string> = {
@@ -50,10 +54,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
             <li key={a.id} className={`card ${a.status === 'cancelled' ? 'opacity-60' : ''}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {a.salon_services?.name}</p>
-                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()} · {a.salon_branches?.name ?? 'Branch'}</p>
-                  <p className="mt-1 text-sm">{a.profiles?.full_name ?? 'Customer'}
-                    {a.profiles?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
+                  <p className="font-medium">{fmtTime(a.starts_at)}–{fmtTime(a.ends_at)} · {firstRelation(a.salon_services)?.name}</p>
+                  <p className="mt-1 text-xs text-muted">Booking reference: #{a.id.slice(0, 8).toUpperCase()} · {firstRelation(a.salon_branches)?.name ?? 'Branch'}</p>
+                  <p className="mt-1 text-sm">{firstRelation(a.profiles)?.full_name ?? 'Customer'}
+                    {firstRelation(a.profiles)?.phone && <> · <a className="text-brand underline" href={`tel:+${a.profiles.phone}`}>+{a.profiles.phone}</a></>}</p>
                   {a.notes && <p className="mt-1 text-sm text-muted">Note: {a.notes}</p>}
                 </div>
                 <div className="text-right">
@@ -62,7 +66,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
                 </div>
               </div>
               {(a.arrived_at || a.service_started_at || a.service_ended_at) && <div className="mt-3 grid gap-1 text-xs text-muted sm:grid-cols-3">{a.arrived_at && <p>Arrived: {fmtTime(a.arrived_at)}</p>}{a.service_started_at && <p>Service started: {fmtTime(a.service_started_at)}</p>}{a.service_ended_at && <p>Service ended: {fmtTime(a.service_ended_at)}</p>}{a.service_started_at && a.service_ended_at && <p>Actual duration: {Math.max(0, Math.round((new Date(a.service_ended_at).getTime() - new Date(a.service_started_at).getTime()) / 60000))} min</p>}</div>}
-              <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
+              <div className="mt-4"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status ?? undefined} /></div>
             </li>
           ))}
         </ul>
