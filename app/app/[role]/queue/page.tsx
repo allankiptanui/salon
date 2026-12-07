@@ -75,7 +75,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       }));
       positionByEntry=new Map(fallback);
     }else{
-      positionByEntry=new Map((positionRows??[]).map((row:any)=>[row.queue_entry_id,Number(row.position)]));
+      positionByEntry=new Map((positionRows??[]).map((row:any)=>[row.queue_entry_id,Number(row.queue_position)]));
     }
   }
   const entries = (data ?? []).map((entry: any, index: number) => {
