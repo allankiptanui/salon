@@ -52,6 +52,40 @@ function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
   </div>;
 }
 
+function ReissueInviteButton({ queueEntryId }: { queueEntryId: string }) {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [url,setUrl]=useState('');
+  async function reissue() {
+    setBusy(true);setError('');setUrl('');
+    try {
+      const response=await fetch('/api/v1/salon/queue/offer/reissue',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({queueEntryId})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok){setError(result.error?.message??'Could not reissue the invitation.');return;}
+      setUrl(result.data.invitationUrl);
+    } catch {setError('Network error. Please retry.');}
+    finally {setBusy(false);}
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); }
+    catch { setError('Copy was blocked by the browser. Select and copy the invitation link above.'); }
+  }
+  return <div className="mt-3 space-y-2">
+    <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={reissue}>
+      {busy?'Creating secure link…':'Reissue invitation link'}
+    </button>
+    {url&&<div className="space-y-2 rounded-lg border border-line p-2">
+      <p className="break-all text-xs">{url}</p>
+      <button type="button" className="btn-ghost btn-sm" onClick={copy}>Copy new invitation link</button>
+      <p className="text-xs text-muted">The previous link is invalidated. The original slot expiry is unchanged; share this link with the customer promptly.</p>
+    </div>}
+    {error&&<p role="alert" className="text-xs text-danger">{error}</p>}
+  </div>;
+}
+
 export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: Stylist[] }) {
   const router = useRouter();
   useEffect(() => {
@@ -93,6 +127,7 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
           <p className="text-sm font-medium">Appointment offer awaiting customer acceptance</p>
           <p className="mt-1 text-sm">{entry.offer.staffName} · {new Date(entry.offer.startsAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}</p>
           <p className="mt-1 text-xs text-muted">Slot held until {new Date(entry.offer.expiresAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})}. If the customer does not accept before expiry, the queue entry returns to waiting.</p>
+          <ReissueInviteButton queueEntryId={entry.id}/>
         </div>}
         {["waiting","called"].includes(entry.status) && <OfferForm entry={entry} stylists={stylists} />} 
         <div className="flex flex-wrap gap-2">
