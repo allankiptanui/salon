@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { kes } from '@/lib/salon/format';
 
@@ -18,6 +18,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
   const [receipt, setReceipt] = useState<{ number: string; paymentId: string; applied: number; change: number } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [key, setKey] = useState('');
+  useEffect(() => { setReceived(String(amountDue)); }, [amountDue]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
