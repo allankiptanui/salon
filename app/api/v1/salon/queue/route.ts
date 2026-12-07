@@ -14,7 +14,10 @@ export async function GET(req: Request) {
   const requested = new URL(req.url).searchParams.get('branch');
   const branchId = requested && g.s.branchIds.includes(requested) ? requested : null;
   if (requested && !branchId) return fail(403, 'branch_forbidden', 'You cannot view this branch queue.');
-  let query = admin().from('walk_in_queue_entries')
+  const db = admin();
+  const { error: expiryError } = await db.rpc('expire_walkin_appointment_offers', { p_salon: g.s.salonId, p_branch: branchId });
+  if (expiryError) return dbFail(expiryError);
+  let query = db.from('walk_in_queue_entries')
     .select('id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', g.s.salonId)
     .in('status', ['waiting','called','offered'])
