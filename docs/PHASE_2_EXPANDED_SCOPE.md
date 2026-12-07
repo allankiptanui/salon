@@ -109,3 +109,42 @@
 9. **Final end-to-end verification:** customer/staff/manager/admin journeys, branch isolation, concurrency, notification delivery, exports, payment and recovery scenarios.
 
 A stream is not complete until its authorization checks, database constraints, UI states, audit records and automated tests have been reviewed. No deployment is authorized by this document.
+
+
+## 10. Additional approved decisions — December 2026
+
+### Staff commissions: `per_service`
+- Commission is attributed and calculated per eligible completed service, not as a blanket percentage of a staff member's total shift revenue.
+- Each service can have its own effective-dated commission rule; retain the existing fixed-KES or percentage calculation options and allow branch-specific overrides.
+- The ledger must preserve the exact service, appointment, staff member, branch, rule version, basis amount, calculation, accrued amount, approval and payout state.
+- Accrual is idempotent per appointment/staff attribution. Rule changes must not rewrite historical accruals. Reversals and adjustments are separate audited ledger entries.
+- The commission policy must explicitly define eligibility, discounts/refunds, split services and service reassignment before payroll acceptance. Do not invent commission rates.
+
+### Notifications: `all`
+- Support in-app, email, SMS and WhatsApp channels through channel adapters and a durable delivery queue.
+- Cover all approved operational events: booking created/confirmed/rescheduled/cancelled, deposit and balance status, cash receipt/refund, stylist decline/reassignment, follow-up, service assignment, shift/overtime, commission/tip, review, waitlist, reward/loyalty, policy and account/security events.
+- Store per-channel queued/sent/delivered/failed/suppressed status, provider reference, retry count, next attempt and safe failure reason. Use idempotency to prevent duplicate sends.
+- Add user channel preferences and consent/opt-out controls. Essential security and transactional notices remain distinct from optional marketing messages.
+- Do not claim delivery when only queued. Email/SMS/WhatsApp require configured provider credentials and verified sender identities; missing provider configuration must be visible and must not silently discard a notification.
+
+### Financial reports: `custom`
+- Provide user-selected start/end dates (not only fixed current-month summaries), branch, manager/team, stylist, service, payment method/status and transaction-type filters where the viewer is authorized.
+- Include appointments, gross collections, deposits, balances, cash drawer movements, expenses, refunds, discounts, waivers, tips, commissions, payouts, reconciliation variances and outstanding balances.
+- Reports must reconcile to the underlying appointment/payment/cash/tip/commission ledgers and distinguish booking revenue from cash received and refunds.
+- Support CSV/Excel-compatible exports and printable PDF/PNG summaries. Every export records actor, filters, range, row count and generation time; apply personal-data minimisation.
+- Manager reports are limited to assigned branches; admin may select any active branch in the salon. Customers continue to see only their own financial history.
+
+### Discount authorization: `manager_admin`
+- Managers and admins may authorize/apply discounts; staff, receptionists and customers may not grant or self-approve them.
+- Managers are limited to their assigned branches; admins may act across the salon's active branches.
+- Every discount requires a configured eligible rule, reason, amount/percentage, affected service/appointment, actor, branch, timestamp and before/after price snapshot.
+- Enforce discount limits and stacking rules on the server/database, not only in the form. Reject expired, inactive, out-of-scope or over-limit discounts and prevent repeated application.
+- Record discounts as distinct from deposits, deposit waivers, loyalty redemptions and refunds. Reports must show gross price, discount and net charge separately.
+
+### Full-system audit — mandatory Phase 2 workstream
+- Audit every requirement in this expanded scope and all existing customer, staff, receptionist, manager and admin workflows.
+- Inspect every route/page, role permission, branch/tenant boundary, database table/function/trigger/view, RLS policy and grant, migration, external integration, report/export and automated test.
+- Identify missing capabilities, broken transitions, inconsistent UI/API/database rules, data-quality anomalies, insecure grants, IDOR/BOLA risks, secrets exposure, weak authentication/session handling, rate-limit gaps, webhook risks, unsafe logging, dependency vulnerabilities and deployment/CI risks.
+- Maintain a finding register with severity, evidence, affected files/tables, remediation, regression test and verified status.
+- Read-only audit queries are the default. Preserve existing records; use rollback-only transactions for acceptance tests. Any live schema/security change must be represented by a migration committed to this branch and verified against the existing project.
+- No deployment, merge to `main`, production promotion, M-Pesa activation or destructive data operation is authorized by this audit.
