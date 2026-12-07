@@ -50,7 +50,7 @@ export function CustomerDeposit({
         <p className="font-medium">How to pay</p>
         <p className="mt-1 text-muted">Pay through {customerDepositMethodLabel().toLowerCase()} and request a receipt. Partial payments remain recorded, but the booking stays awaiting deposit until the required amount is received.</p>
       </div>
-      <p className="mt-3 text-xs text-muted">Your appointment is not confirmed until reception records the required deposit. If this booking has a temporary slot hold, complete the payment arrangement before that hold expires.</p>
+      <p className="mt-3 text-xs text-muted">Your appointment is not confirmed until reception records the required deposit. If payment history shows an older pending M-Pesa attempt, do not pay again until a manager reconciles it. If this booking has a temporary slot hold, complete the payment arrangement before that hold expires.</p>
     </div>
   );
 }
