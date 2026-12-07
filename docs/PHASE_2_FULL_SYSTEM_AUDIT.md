@@ -1,0 +1,186 @@
+# Phase 2 Full-System Audit Register
+
+**Repository:** `allankiptanui/salon`  
+**Audit branch:** `phase-2-payment-completion`  
+**Database:** Existing Supabase project `tqcrorcnawcdlvscztfr`  
+**Audit status:** In progress — first source/database/security pass recorded below  
+**Deployment:** No production deployment or promotion performed  
+**M-Pesa:** Deliberately not exercised; remains the final integration stream
+
+## Audit method and coverage
+
+The audit is being performed against the expanded Phase 2 scope and the existing system, not just the cash workflow. It covers:
+
+- Customer booking, appointment lifecycle, deposit/waiver/hold, cancellation, rescheduling, reactivation and waitlist.
+- Staff, receptionist, manager and admin portal visibility and authority.
+- Branch/service/stylist assignment, hours, availability, calendar and Google Calendar sync.
+- Cash drawers, deposits, balance payments, receipts, expenses, refunds and reconciliation.
+- Staff time, breaks, overtime, service delivery, tips, commissions and payout controls.
+- Reviews, follow-ups, customer feed, CRM, loyalty, referrals, rewards and customer preferences.
+- Notifications, settings, policies, reporting, exports and accessibility.
+- API authentication, role/branch/tenant authorization, RLS, grants, functions, triggers, migrations, data integrity, audit records, secrets, rate limits, CI and deployment boundaries.
+
+Initial inventory: 308 tracked files on the target branch, 46 public database tables, and the current migration history. The audit includes source inspection, read-only database queries and targeted rollback-safe checks. A requirement is not marked complete merely because a route, page or table exists; its complete UI/API/database journey and negative authorization cases must pass.
+
+## Findings register
+
+### SEC-001 — Browser roles had unnecessary TRUNCATE/TRIGGER/REFERENCES privileges
+
+- **Severity:** High
+- **Evidence:** Effective privilege checks found `anon` and `authenticated` had `TRUNCATE` on 14 public tables, including `profiles`, `salon_services`, `staff_profiles`, `staff_hours`, `staff_services`, `appointment_followups`, `appointment_tips`, `customer_favorite_stylists`, `customer_feed_items`, `salon_settings`, `staff_commission_rules`, `staff_overtime_requests` and `staff_time_entries`.
+- **Risk:** RLS does not protect against `TRUNCATE`; these grants were unnecessary for browser clients.
+- **Remediation:** Applied migration `20261207041726_revoke_unsafe_public_table_privileges` to revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` across public tables and from future tables created by the postgres role.
+- **Verification:** Effective privilege query now returns zero public tables with browser-role `TRUNCATE`, `TRIGGER` or `REFERENCES`. There are no browser-role INSERT/UPDATE/DELETE grants on public tables. Browser-role SELECT is limited to four relationship tables with RLS policies. All 46 public tables have RLS enabled.
+- **Data impact:** No application rows were updated or deleted by this permission-only migration.
+- **Status:** Remediated in the existing Supabase project; migration source committed to this branch.
+
+### SEC-002 — Manager appointment list was not branch-scoped
+
+- **Severity:** High
+- **Evidence:** `GET /api/v1/salon/appointments` used the shared `appointment:read_all` permission to bypass filtering. Managers have that permission, but their session contains only assigned `branchIds`; the route did not apply those IDs.
+- **Risk:** A manager could receive appointment records from another branch in the same salon through the API.
+- **Remediation:** Updated the route so every role with `appointment:read_all` is constrained by server-resolved `session.branchIds`. Admin sessions resolve all active salon branches; manager sessions resolve only assigned branches.
+- **Verification required:** Add/execute regression tests with two branches and prove manager A cannot list branch B appointments while admin can list both. CI/build and authenticated HTTP testing remain pending.
+- **Status:** Source remediation committed; regression verification pending.
+
+### SEC-003 — Phase 2 branch is not protected by GitHub branch rules
+
+- **Severity:** Medium
+- **Evidence:** GitHub branch metadata reports `protected: false` and required status-check enforcement off for `phase-2-payment-completion`.
+- **Risk:** Accidental direct pushes or unchecked changes can bypass review/CI expectations.
+- **Remediation:** Recommend enabling branch protection and requiring passing checks before merge. The connected GitHub integration cannot read the protected-branch endpoint or administer branch rules in this session.
+- **Status:** Open; no branch protection settings changed.
+
+### SEC-004 — Supabase leaked-password protection is disabled
+
+- **Severity:** Medium
+- **Evidence:** Supabase Auth security issue `auth_leaked_password_protection`.
+- **Risk:** Users can choose passwords known to have appeared in data breaches.
+- **Remediation:** Enable leaked-password protection in Supabase Auth settings after confirming the expected user sign-up/reset experience. This is an Auth project setting, not a source-code change.
+- **Status:** Open; not changed in this audit.
+
+### SEC-005 — btree_gist extension is installed in public
+
+- **Severity:** Medium
+- **Evidence:** Supabase security issue `extension_in_public` for `btree_gist`.
+- **Risk:** Extension objects share the exposed schema namespace.
+- **Remediation:** Inspect all exclusion constraints and dependent objects, then move the extension to a dedicated non-exposed schema using a tested migration. Do not move it blindly because booking overlap protection may depend on its operator classes.
+- **Status:** Open; dependency analysis required before change.
+
+### SEC-006 — The approved all-channel notification requirement is not implemented end to end
+
+- **Severity:** High (scope gap)
+- **Evidence:** Notification API and page currently read/mark only in-app `notifications`. The database has `notification_delivery_jobs`, but the current table contains zero jobs; the Supabase project has no deployed Edge Functions. The inspected notification UI does not include the receptionist role.
+- **Risk:** Email, SMS and WhatsApp delivery, retries, provider references, suppression/consent and channel-level delivery outcomes are not proven. A notification row is not proof of delivery.
+- **Required implementation:** Durable queue producer/worker, in-app/email/SMS/WhatsApp adapters, per-user preferences and consent, templates, retry/backoff/dead-letter visibility, idempotency, provider callback handling and delivery monitoring. Provider credentials/sender registration are required for real external delivery.
+- **Status:** Open; approved scope is `all` channels.
+
+### SEC-007 — Discount workflow is absent from the current schema/API inventory
+
+- **Severity:** High (scope gap)
+- **Evidence:** No discount/promotion tables or functions were found by the database inventory query, and no discount API route appears in the Phase 2 route tree.
+- **Risk:** There is no enforceable discount authorization workflow.
+- **Required implementation:** Add discount rules and immutable application records; permit managers and admins only; enforce manager branch assignment, rule dates/limits/stacking, mandatory reason, price snapshot and audit event server-side. Add tests for staff/receptionist/customer denial and cross-branch manager denial.
+- **Status:** Open; approved authorization is `manager_admin`.
+
+### FIN-008 — Current financial reports do not yet satisfy the custom-report scope
+
+- **Severity:** Medium (scope gap)
+- **Evidence:** Existing management dashboard defaults to the current month. Appointment and payment CSV endpoints accept custom Nairobi date ranges up to 366 days; printable PDF and summary PNG actions exist. The broader custom report builder and full financial ledger coverage are not yet present.
+- **Risk:** Users cannot yet build a complete, reconciled report across all required financial event types and filters.
+- **Required implementation:** Custom range and branch/team/staff/service/payment filters; cash drawer movements, expenses, refunds, discounts, waivers, tips, commissions, payouts and reconciliation variance; CSV/Excel-compatible output and print/PDF/PNG; reconciliation to source ledgers and audited exports.
+- **Status:** Partial; approved reporting mode is `custom`.
+
+### FIN-009 — Commission foundation exists, but the per-service policy needs completion and acceptance
+
+- **Severity:** Medium
+- **Evidence:** `staff_commission_rules` has nullable `service_id`, fixed/percentage calculations and effective dates; the completion trigger accrues once per appointment/staff attribution. Admins configure rules; managers can view them.
+- **Gap:** The rule selection, service/branch precedence, discount/refund treatment, split-service attribution, effective-date edge cases and full payout/adjustment journey have not passed end-to-end acceptance.
+- **Required implementation:** Treat the approved mode as per-service; explicitly define rule precedence and commission basis, preserve rule snapshots, prevent duplicate accrual, and support audited reversals/adjustments and payout reconciliation. Do not invent commission rates.
+- **Status:** Partial; approved mode is `per_service`.
+
+### DATA-010 — Targeted data-integrity checks returned no anomalies
+
+- **Evidence:** Read-only checks found zero appointment/service branch mismatches, zero appointments missing a branch or service, zero commission-ledger rows missing their appointment, zero duplicate appointment/staff commission pairs and zero payment rows with a missing linked appointment.
+- **Limit:** These are targeted checks, not proof that every table and business invariant is clean. Broader reconciliation and duplicate/orphan checks remain in the audit plan.
+- **Status:** Initial checks passed; broader checks pending.
+
+### DATA-011 — RLS coverage is enabled, with policy/performance work remaining
+
+- **Evidence:** RLS is enabled on all 46 public tables. Thirty-five have no table-specific policies; direct browser DML grants are absent, and the four public SELECT tables have RLS policies. Supabase reports 11 RLS initialization-plan performance warnings.
+- **Risk:** No-policy tables are deny-by-default under current grants, but each table's intended access contract must be documented and verified. The warning policies may become expensive at scale.
+- **Required implementation:** Maintain a table-by-table access matrix, test direct API access as anon/authenticated, keep privileged service-role access behind server authorization, and optimize RLS predicates using init-plan-safe expressions where appropriate.
+- **Status:** Initial grant audit passed after SEC-001; policy intent and regression tests pending.
+
+### DATA-012 — Notification delivery queue has no current records
+
+- **Evidence:** `notification_delivery_jobs` currently contains zero rows.
+- **Interpretation:** This does not prove that no in-app notifications exist; it shows no delivery-job activity was recorded in this queue at audit time.
+- **Status:** Requires notification producer/worker implementation and channel tests.
+
+### UX-013 — Accessibility preferences are browser-local
+
+- **Evidence:** Theme, text size, contrast, reduced motion and link underlining are stored in localStorage keyed by user ID.
+- **Impact:** Preferences persist in that browser but are not synchronized across devices or browsers.
+- **Decision:** Retain browser-local behavior unless cross-device synchronization is explicitly required; test keyboard focus, semantic controls, screen-reader announcements, contrast and reduced-motion behavior across all portals.
+- **Status:** Partial; accessibility conformance testing pending.
+
+### UX-014 — Receptionist notification visibility is inconsistent
+
+- **Evidence:** The notification page requires customer/staff/manager/admin roles but excludes receptionist, even though the system now has a receptionist role and cash operations can generate notifications.
+- **Required implementation:** Add receptionist notification access with own-user scoping, or explicitly document a restricted notification model and ensure cash receipts/shift events are visible through an authorized channel.
+- **Status:** Open.
+
+### CI-015 — Latest Vercel status is blocked by build-rate limit
+
+- **Evidence:** The latest checked commit status returned a Vercel failure linking to the account build-rate-limit/upgrade page. This is not evidence of a TypeScript, lint or application test failure.
+- **Risk:** Preview build verification cannot currently be relied upon until the Vercel build quota issue is resolved.
+- **Status:** Open; do not deploy or promote.
+
+## Expanded Phase 2 requirement-by-requirement audit matrix
+
+| Requirement area | Existing evidence | Audit status / remaining gate |
+|---|---|---|
+| Customer booking and booking visibility | Booking wizard, appointment API, role dashboards and DB booking RPCs exist | Verify every role's full list/calendar visibility, pending/confirmed/paid states and cross-branch denial |
+| Branch/service/stylist eligibility | Booking API validates active branch and branch-specific service; DB booking RPC validates slot/stylist | Verify all service assignment cases, branch switch refresh and concurrent booking race tests |
+| Deposit policy, partial payments and temporary holds | Existing hold migration, cash ledger and rollback-only DB tests | Verify customer-facing states, expiry scheduler/trigger path, partial deposit UX and receipt lifecycle |
+| Cash collection and branch management | Cash APIs, drawer tables, receipt and cash dashboard; transactional tests documented | New-guest walk-in and authenticated receptionist/manager/admin HTTP/UI tests remain outstanding |
+| Refunds and reconciliation | Cash refund requests, manager limits, admin decision, branch-day reconciliation | Verify full UI and API journey, original branch attribution, failed/retried requests and immutable history |
+| Staff portal and active staff assignments | Staff service, hours, workforce and appointment pages exist | Confirm services appear below hours; verify active staff only (Allan; do not activate/assign Daisy) |
+| Manager/admin appointment visibility | Shared appointment list and branch-aware report/dashboard paths | Manager branch filter defect patched; regression tests pending |
+| Calendar presentation and Add to Calendar | Calendar pages, ICS helper and Google Calendar routes/components exist | Verify day/week/month, mobile behavior, filters, ICS download, OAuth lifecycle and no duplicate Google events |
+| Staff attendance, breaks and overtime | Workforce APIs, tables and migrations exist | Verify time calculations, approvals/escalations, corrections, actual vs requested overtime and audit trail |
+| Staff commissions | Rules, ledger and completion trigger exist | Per-service policy accepted; precedence, adjustments, discounts/refunds and payout journey need tests |
+| Tips | Tip API/table, workforce report and cash tip handling exist | Verify method-specific collection, reconciliation, payout and separation from revenue/commission |
+| Performance metrics/recommendations | Metrics and report components exist | Verify formulas, branch filters, low-sample suppression, service-specific duration and no misleading rankings |
+| Reviews/follow-ups | Verified review and follow-up routes/pages exist | Verify completed-appointment gate, duplicate prevention, moderation and manager escalation |
+| Customer dashboard/CRM/feed | Customer history, feed, favorites, loyalty/referrals/rewards/waitlist exist | Verify all customer journeys, consent, branch targeting, duplicate prevention and error/empty states |
+| Loyalty/referrals/rewards/waitlist | Atomic database workflows and customer routes exist | Run full role-based positive/negative acceptance matrix |
+| Notifications | In-app page/API plus empty delivery queue | All channels are approved; email/SMS/WhatsApp adapters and delivery tests are missing |
+| Discounts | No current discount table/function/API found | Implement manager/admin-only policy, ledger, audit, limits and reporting |
+| Settings/accessibility/policies | Admin settings, policy centre and browser-local accessibility settings exist | Verify role scopes, persistence, published policy visibility and accessibility conformance |
+| Financial reports/exports | Monthly dashboard, custom-range CSV exports, PDF print and PNG summary | Build custom multi-ledger reports and reconcile every amount to source ledgers |
+| Security/tenant isolation | Server-side session, permissions, RLS and rate-limit infrastructure exist | Fixes and tests listed above; inspect every API route/RPC and direct table grant |
+| Data consistency | Initial targeted integrity checks clean | Broader reconciliation across appointment, payment, cash, tip, commission, loyalty and audit ledgers |
+| M-Pesa | Existing code/schema is present | Deliberately untouched; final Phase 2 stream after all other acceptance gates |
+| Deployment | Branch Vercel status is rate-limited; no promotion authorized | Remain on branch; local testing first; explicit approval required before preview/production rollout |
+
+## Constraints retained
+
+- All source changes stay on `phase-2-payment-completion`; never write to `main`.
+- Continue using the existing Supabase project and its current data.
+- Do not drop/recreate tables, replace payment history, replay migrations blindly or delete existing appointments.
+- Use rollback-only test transactions and read-only integrity checks where possible.
+- M-Pesa remains last.
+- No Vercel production deployment, promotion or merge is authorized until local acceptance is complete and the user explicitly approves it.
+
+## Next audit/remediation order
+
+1. Add regression coverage for manager branch-scoped appointment listing and verify the API route.
+2. Build the discount workflow with manager/admin server-side authorization.
+3. Complete the all-channel notification queue, adapters, consent/preferences and delivery observability.
+4. Build custom financial reports and ledger reconciliation.
+5. Complete per-service commission policy edge cases and payout/adjustment tests.
+6. Finish every expanded requirement's role-based UI/API/database acceptance matrix.
+7. Resolve Supabase Auth and extension warnings safely; optimize RLS performance and document every no-policy table's access model.
+8. Complete local tests, then request explicit deployment approval. M-Pesa testing remains the final stream.
