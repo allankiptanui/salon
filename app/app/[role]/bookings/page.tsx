@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { StatusActions } from '@/components/status-actions';
@@ -26,6 +27,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export default async function Bookings({ searchParams, params }: { searchParams: Promise<Record<string, string | undefined>>; params: Promise<{ role: string }> }) {
   const s = await requireRole(['staff', 'receptionist', 'manager', 'admin']);
   const { role } = await params;
+  if (role !== s.role) notFound();
   const sp = await searchParams;
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' || s.role === 'receptionist' ? s.branchId : '');
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
