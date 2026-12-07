@@ -29,7 +29,6 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [branchId, setBranchId] = useState(branch.id);
   const [branchFilter, setBranchFilter] = useState(branch.id);
 
   const inflow = entries.filter((e) => e.direction === 'in').reduce((n,e)=>n+e.amount,0);
@@ -51,7 +50,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   async function openDrawer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await post({ action: 'open', branchId, openingFloat: Number(openingFloat) });
+      await post({ action: 'open', branchId: branch.id, openingFloat: Number(openingFloat) });
       setMessage('Branch cash drawer opened. Record all cash collections and expenses against this shift.');
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open drawer.'); }
@@ -109,7 +108,6 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <h2 className="font-semibold">Open a cash drawer</h2>
         <p className="mt-1 text-sm text-muted">Open one branch till for this shift. Only one drawer can be open per branch at a time.</p>
         <form onSubmit={openDrawer} className="mt-3 flex flex-wrap items-end gap-2">
-          {branches.length > 1 && <label className="text-sm">Branch<select className="field mt-1" value={branchId} onChange={(e)=>setBranchId(e.target.value)}>{branches.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
           <label className="text-sm">Opening float (KES)<input className="field mt-1 max-w-44" type="number" min="0" step="1" value={openingFloat} onChange={(e)=>setOpeningFloat(e.target.value)} required /></label>
           <button className="btn" disabled={busy}>Open drawer</button>
         </form>
