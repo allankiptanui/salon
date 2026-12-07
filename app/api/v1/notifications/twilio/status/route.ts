@@ -20,10 +20,15 @@ export async function POST(req:Request){
   if(!sid||!status)return fail(400,'invalid_callback','Missing provider message status.');
   const normalized=status==='delivered'||status==='read'?'delivered':status==='failed'||status==='undelivered'?'failed':null;
   if(!normalized)return ok({ignored:true});
-  const {error}=await admin().from('notification_delivery_jobs').update({
+  const db=admin();
+  const patch={
     status:normalized,last_error:normalized==='failed'?'provider_delivery_failed':null,
     delivered_at:normalized==='delivered'?new Date().toISOString():null,locked_at:null,updated_at:new Date().toISOString()
-  }).eq('provider_reference',sid);
-  if(error)return fail(500,'callback_update_failed','Could not update delivery status.');
+  };
+  const [{error},{error:guestError}]=await Promise.all([
+    db.from('notification_delivery_jobs').update(patch).eq('provider_reference',sid),
+    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
+  ]);
+  if(error||guestError)return fail(500,'callback_update_failed','Could not update delivery status.');
   return ok({updated:true});
 }
