@@ -3,6 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { CustomerWaitlist } from '@/components/customer-waitlist';
 import { ManagerWaitlistOffer } from '@/components/manager-waitlist-offer';
+import { QueryErrorState } from '@/components/ui/query-error-state';
 
 export const dynamic='force-dynamic';
 export default async function WaitlistPage({searchParams}:{searchParams:Promise<{branch?:string}>}){
@@ -33,7 +34,7 @@ export default async function WaitlistPage({searchParams}:{searchParams:Promise<
   <PageHeader title="Branch waitlist" description="Offer a verified available slot to a customer. Offers expire after 30 minutes and do not reserve the slot until accepted."/>
   {(staffError||linksError)&&<p role="alert" className="card mb-4 text-sm text-danger">Qualified stylists could not be loaded. Check the staff profile and service-assignment data, then refresh. This is a data lookup error, not confirmation that no stylist is qualified.</p>}
   {s.role==='admin'&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply</button></form>}
-  {error?<p className="card text-sm text-danger">Waitlist queue could not be loaded.</p>:!items?.length?<p className="card text-sm text-muted">No active waitlist requests.</p>:<div className="space-y-3">{items.map((x:any)=>{
+  {error?<QueryErrorState title="Waitlist unavailable" message="The waitlist could not be loaded. Retry, or contact an administrator if the problem continues." />:!items?.length?<p className="card text-sm text-muted">No active waitlist requests.</p>:<div className="space-y-3">{items.map((x:any)=>{
    const eligible=(staff??[]).filter((st:any)=>st.branch_id===x.branch_id&&(links??[]).some((l:any)=>l.staff_id===st.user_id&&l.service_id===x.service_id)).map((st:any)=>({id:st.user_id,name:st.profiles?.full_name??'Stylist'}));
    return <article key={x.id} className="card"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{x.profiles?.full_name??'Customer'} · {x.salon_services?.name??'Service'}</p><p className="text-xs text-muted">{x.salon_branches?.name??'Branch'} · {x.desired_date??'Flexible date'} · {x.time_preference} · {x.status}</p>{x.status==='offered'&&<p className="mt-1 text-sm">Offer: {new Date(x.offered_start).toLocaleString('en-KE')} · expires {new Date(x.offer_expires_at).toLocaleTimeString('en-KE')}</p>}</div><span className="text-xs text-muted">{new Date(x.created_at).toLocaleString('en-KE')}</span></div>
    {x.status==='waiting'&&!staffError&&!linksError&&<ManagerWaitlistOffer id={x.id} staff={eligible} preferredStaffId={x.preferred_staff_id}/>} 
