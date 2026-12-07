@@ -2,7 +2,7 @@
 
 ## Scope and rollout boundary
 
-This workflow is implemented on `phase-2-payment-completion` only. It does not authorize a merge, Production deployment, Supabase migration against the shared hosted project, or M-Pesa rollout. Keep M-Pesa integration work last. The existing shared Supabase project is not an isolated staging database, so migration `0054_branch_cash_management.sql` must not be applied there during local implementation.
+This workflow is implemented on `phase-2-payment-completion` only. The user explicitly approved applying the required migrations to the existing shared Supabase project for database acceptance testing. This does not authorize a merge, Vercel deployment/promotion, or M-Pesa rollout. Keep M-Pesa integration work last.
 
 The cash workflow extends the existing appointment/payment ledger; it does not replace or recreate `appointments`, `salon_payments`, profiles, memberships, or existing payment records.
 
@@ -61,25 +61,30 @@ Receptionists, managers and administrators can create a walk-in from `/app/:role
 
 ## Database migration and verification
 
-Migration: `supabase/migrations/0054_branch_cash_management.sql`.
+Migrations applied to the existing shared Supabase project in order: `0053_atomic_appointment_cancellation_reason.sql`, then `0054_branch_cash_management.sql`.
 
 Read-only verification: `supabase/verification/phase_2_cash_management_verification.sql`.
 
-The verification script checks cash tables, RLS, grants, receipt sequence, indexes, receptionist role constraints, active appointment overlap protection, payment ledger columns and privileged RPC permissions. It is not a substitute for transactional acceptance tests.
+The verification script checks cash tables, RLS, grants, receipt sequence, indexes, receptionist role constraints, active appointment overlap protection, payment ledger columns and privileged RPC permissions. It completed successfully against the connected project.
 
-Before any hosted schema change:
-1. Run the migration and verification only in an isolated local/staging database with a copy of the current schema.
-2. Test partial deposits below and at the deposit threshold, duplicate idempotency keys, change calculation, expired holds, and concurrent booking/cash attempts.
-3. Test opening float, multiple shift sessions, expense limits, shift close variance, branch-day reconciliation and duplicate reconciliation.
-4. Test manager refunds below/above the configured limit, admin approval/rejection, insufficient drawer cash, and the physical-cash confirmation guard.
-5. Test walk-in customer matching, new guest creation, service eligibility, off-shift rejection and slot conflicts.
-6. Run `npm run typecheck`, `npm run lint`, `npm run test` and `npm run build`.
-7. Verify the preview branch end-to-end with controlled test appointments and confirm test artefacts are cleaned up.
+Database transaction tests were run using a nested rollback block and a controlled existing pending appointment. They verified: opening a manager drawer; a partial deposit remaining pending/unpaid; duplicate idempotency-key retry returning the same payment; crossing the deposit threshold confirming the appointment and clearing its hold; overpayment change calculation; and closing the drawer with a zero variance. The nested test transaction rolled back. Follow-up queries confirmed zero cash test rows and that the original appointment status and hold timestamp were unchanged.
+
+Remaining acceptance tests:
+1. Expense entry, insufficient-funds rejection and expense idempotency.
+2. Branch-day reconciliation and duplicate reconciliation rejection.
+3. Manager cash refunds below/above the configured limit, administrator approval/rejection, insufficient drawer cash and physical-cash confirmation.
+4. Walk-in customer matching, new guest creation, service eligibility, off-shift rejection and slot conflicts.
+5. Authenticated HTTP/UI tests against a Preview deployment after the user authorizes deployment. Deployment remains on hold.
 
 ## Current status
 
 - Cash workflow migration, API routes, cashier form, receipt page, walk-in path and branch cash dashboard are present on the Phase 2 branch.
 - Receptionist cash collection was explicitly restricted; the latest role correction is committed.
 - A read-only cash workflow verification script and this handover document have been added to the branch.
-- The verification script has not yet been run against an isolated database with migration 0054 applied.
-- Do not apply migration 0054 to the currently connected shared Supabase project, deploy/promote, merge to `main`, or begin M-Pesa acceptance until local testing and the remaining review are complete.
+- Migrations 0053 and 0054 are applied to the existing shared Supabase project and recorded in migration history.
+- The read-only verification script passed. RLS is enabled on all four cash tables; direct browser-role table access and privileged RPC execution are denied; service-role RPC execution is granted.
+- Transactional tests passed for partial deposits, deposit-threshold confirmation, idempotent retry, overpayment/change, drawer opening and zero-variance shift close. All test data was rolled back.
+- No cash drawers, cash entries, cash receipts or refund requests were left behind; existing appointment state was preserved.
+- GitHub CI for the Phase 2 branch passed dependency audit, type check, lint, unit tests and production build.
+- Supabase security warnings remain for leaked-password protection being disabled and `btree_gist` being installed in `public`; these were pre-existing project-level findings and are not migration failures. Existing RLS performance warnings also remain.
+- Vercel deployment, merge to `main`, and M-Pesa testing remain on hold. Database-level acceptance has passed for the tested paths; remaining expense, refund, reconciliation, walk-in and authenticated UI/HTTP tests are outstanding.
