@@ -6,7 +6,10 @@ const schema=z.object({branchId:z.string().uuid(),serviceId:z.string().uuid(),pr
 export async function GET(){
  const g=await authed();if('res' in g)return g.res;
  if(g.s.role!=='customer')return fail(403,'forbidden','Only customers can view their waitlist.');
- const {data,error}=await admin().from('customer_waitlist').select('id,branch_id,service_id,preferred_staff_id,desired_date,time_preference,status,offered_start,offered_end,offered_staff_id,offer_expires_at,created_at,salon_services!customer_waitlist_service_id_fkey(name),salon_branches!customer_waitlist_branch_id_fkey(name)').eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId).order('created_at',{ascending:false}).limit(50);
+ const db=admin();
+ const {data:expired}=await db.from('customer_waitlist').update({status:'expired',updated_at:new Date().toISOString()}).eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId).eq('status','offered').lte('offer_expires_at',new Date().toISOString()).select('id');
+ if(expired?.length)await db.from('notifications').insert({user_id:g.s.userId,salon_id:g.s.salonId,title:'Waitlist offer expired',body:'A waitlist offer expired. You can join the waitlist again for another opening.'});
+ const {data,error}=await db.from('customer_waitlist').select('id,branch_id,service_id,preferred_staff_id,desired_date,time_preference,status,offered_start,offered_end,offered_staff_id,offer_expires_at,created_at,salon_services!customer_waitlist_service_id_fkey(name),salon_branches!customer_waitlist_branch_id_fkey(name)').eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId).order('created_at',{ascending:false}).limit(50);
  if(error)return dbFail(error);return ok(data??[]);
 }
 export async function POST(req:Request){
