@@ -9,7 +9,10 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const s = await requireRole(['receptionist','manager','admin']);
   const sp = await searchParams;
   const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : null;
-  let query = admin().from('walk_in_queue_entries')
+  const db = admin();
+  const { error: expiryError } = await db.rpc('expire_walkin_appointment_offers', { p_salon: s.salonId, p_branch: branchId });
+  if (expiryError) console.error('[queue-page] offer expiry failed:', expiryError.message);
+  let query = db.from('walk_in_queue_entries')
     .select('id,branch_id,queue_number,customer_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', s.salonId).in('status', ['waiting','called','offered'])
     .order('checked_in_at', { ascending: true }).limit(200);
@@ -17,15 +20,15 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
   const [{ data, error }, { data: branches, error: branchError }, { data: staffRows, error: staffError }] = await Promise.all([
     query,
-    admin().from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name'),
-    admin().from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds)
+    db.from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name'),
+    db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds)
   ]);
   if (error || branchError || staffError) {
     console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message);
     return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
   }
   const staffIds=(staffRows??[]).map((row:any)=>row.user_id);
-  const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await admin().from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
+  const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const stylists=(staffRows??[]).map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
   const entries = (data ?? []).map((entry: any, index: number) => ({
