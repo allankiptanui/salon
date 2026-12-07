@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { can, homeFor, isRole, ROLES } from '../lib/permissions';
+import { appointmentReadBranchScope, can, homeFor, isRole, ROLES } from '../lib/permissions';
 import { bookBody, pageQuery, slotsQuery, statusBody } from '../lib/salon-schemas';
 
 describe('permissions', () => {
@@ -20,6 +20,16 @@ describe('permissions', () => {
     expect(can('manager', 'audit:view')).toBe(false);
     expect(can('admin', 'user:manage')).toBe(true);
     expect(can('admin', 'reports:view')).toBe(true);
+  });
+  it('scopes manager appointment reads to assigned branches and admin to active branches', () => {
+    const managerBranches = ['branch-a', 'branch-b'];
+    const adminBranches = ['branch-a', 'branch-b', 'branch-c'];
+    expect(appointmentReadBranchScope('manager', managerBranches)).toEqual(managerBranches);
+    expect(appointmentReadBranchScope('admin', adminBranches)).toEqual(adminBranches);
+    expect(appointmentReadBranchScope('staff', managerBranches)).toBeNull();
+    expect(appointmentReadBranchScope('customer', managerBranches)).toBeNull();
+    expect(appointmentReadBranchScope('receptionist', managerBranches)).toBeNull();
+    expect(appointmentReadBranchScope('manager', [])).toEqual([]);
   });
   it('rejects unknown or missing roles', () => {
     expect(can('superuser', 'user:manage')).toBe(false);
