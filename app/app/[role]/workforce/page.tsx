@@ -41,7 +41,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     scopeWorkforceQuery(db.from('staff_commission_ledger').select('id,staff_id,branch_id,commission_amount,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_ledger_payout_id_fkey(reference,method),staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
     scopeWorkforceQuery(db.from('staff_commission_adjustments').select('id,staff_id,branch_id,created_by,adjustment_amount,adjustment_type,reason,status,created_at,paid_at,paid_by,payout_id,staff_commission_payouts!staff_commission_adjustments_payout_id_fkey(reference,method),staff_profiles!staff_commission_adjustments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(500),
     scopeWorkforceQuery(db.from('staff_time_off_requests').select('id,staff_id,branch_id,start_at,end_at,reason,status,review_note,created_at,staff_profiles!staff_time_off_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
-    scopeWorkforceQuery(db.from('staff_attendance_correction_requests').select('id,staff_id,branch_id,time_entry_id,proposed_clock_in_at,proposed_clock_out_at,reason,status,review_note,created_at,reviewed_at,staff_profiles!staff_attendance_correction_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
+    scopeWorkforceQuery(db.from('staff_attendance_correction_requests').select('id,staff_id,branch_id,time_entry_id,proposed_clock_in_at,proposed_clock_out_at,reason,status,review_note,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
   ]);
   const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
@@ -75,7 +75,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     <section className="mt-8"><h2 className="label mb-3">Attendance correction requests</h2>
       {!visibleCorrectionRequests.length?<p className="card text-sm text-muted">No attendance correction requests recorded.</p>:<div className="space-y-2">{visibleCorrectionRequests.map((x:any)=><article key={x.id} className="card">
         <div className="flex flex-wrap items-start justify-between gap-3"><div>
-          <p className="font-medium">{x.staff_profiles?.profiles?.full_name??'Staff member'} · {x.status.replaceAll('_',' ')}</p>
+          <p className="font-medium">{x.staff_profiles?.profiles?.full_name??('Staff '+x.staff_id.slice(0,8))} · {x.status.replaceAll('_',' ')}</p>
           <p className="mt-1 text-sm">Proposed: {fmtDateTime(x.proposed_clock_in_at)} – {fmtDateTime(x.proposed_clock_out_at)}</p>
           <p className="mt-1 text-sm text-muted">{x.reason}</p><p className="mt-1 text-xs text-muted">Submitted {fmtDateTime(x.created_at)}</p>
           {x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}
