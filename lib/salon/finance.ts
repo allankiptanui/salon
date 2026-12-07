@@ -38,6 +38,13 @@ export function allocateDiscountAcrossServices(grossAmounts:number[],totalDiscou
   return allocations.map((value,index)=>Math.min(safeGross[index],value));
 }
 
+export function calculateOutstandingBalance(appointmentStatus:string,price:number,successfulPayments:number):number{
+  if(appointmentStatus==='cancelled'||appointmentStatus==='no_show')return 0;
+  const safePrice=Number.isFinite(price)&&price>0?price:0;
+  const safePaid=Number.isFinite(successfulPayments)&&successfulPayments>0?successfulPayments:0;
+  return Math.max(0,safePrice-safePaid);
+}
+
 export function classifyPaymentAmounts(status:string,provider:string,amount:number){
   const safeAmount=Number.isFinite(amount)&&amount>0?amount:0;
   const settled=status==='succeeded';
