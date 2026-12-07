@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 import { queuePositions } from '@/lib/salon/queue';
+import { nairobiToday } from '@/lib/salon/dates';
 
 const updateSchema = z.object({
   id: z.string().uuid(),
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
   let query = db.from('walk_in_queue_entries')
     .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', g.s.salonId)
+    .eq('queue_date', nairobiToday())
     .in('status', ['waiting','called','offered'])
     .order('queue_date', { ascending: true }).order('queue_number', { ascending: true }).limit(200);
   if (branchId) query = query.eq('branch_id', branchId);
