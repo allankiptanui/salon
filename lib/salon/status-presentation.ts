@@ -14,6 +14,7 @@ const PRESENTATION: Record<string, StatusPresentation> = {
   cancelled: { label: 'Cancelled', tone: 'danger' },
   no_show: { label: 'No-show', tone: 'danger' },
   paid: { label: 'Paid', tone: 'success' },
+  succeeded: { label: 'Succeeded', tone: 'success' },
   deposit_paid: { label: 'Deposit paid', tone: 'success' },
   unpaid: { label: 'Unpaid', tone: 'neutral' },
   partial: { label: 'Partially paid', tone: 'warning' },
