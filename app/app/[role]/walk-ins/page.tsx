@@ -19,16 +19,16 @@ export default async function WalkInsPage({ searchParams }: { searchParams: Prom
     console.error('[walk-ins] branch query failed:',branchError?.message,selectedBranchError?.message);
     return <><PageHeader title="Walk-in bookings"/><p role="alert" className="card text-sm text-danger">Could not load the selected branch.</p></>;
   }
-  const [{data:services,error:serviceError},{data:staff,error:staffError}] = await Promise.all([
-    db.from('salon_services').select('id,name,duration_min,price').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true).is('deleted_at',null).order('name'),
+  const [{data:services,error:serviceError},{data:staffRows,error:staffError},{data:memberships,error:membershipError}] = await Promise.all([
+    db.from('salon_services').select('id,name,duration_min,price').eq('salon_id',s.salonId).or(`branch_id.is.null,branch_id.eq.${branchId}`).eq('active',true).is('deleted_at',null).order('name'),
     db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true)
   ]);
   const staffIds=(staff??[]).map((x:any)=>x.user_id);
   const {data:links,error:linksError}=staffIds.length
     ? await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds)
     : {data:[] as any[],error:null};
-  if(serviceError||staffError||linksError){
-    console.error('[walk-ins] service/staff query failed:',serviceError?.message,staffError?.message,linksError?.message);
+  if(serviceError||staffError||membershipError||linksError){
+    console.error('[walk-ins] service/staff query failed:',serviceError?.message,staffError?.message,membershipError?.message,linksError?.message);
     return <><PageHeader title="Walk-in bookings"/><p role="alert" className="card text-sm text-danger">Could not load services and stylists for this branch.</p></>;
   }
   const settings=await getSettings(s.salonId);
