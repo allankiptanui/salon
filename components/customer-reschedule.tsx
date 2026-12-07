@@ -25,6 +25,6 @@ export function CustomerReschedule({appointmentId,manager=false}:{appointmentId:
  return <details className="mt-3 border-t border-line pt-3"><summary className="cursor-pointer text-sm font-medium">Change appointment time</summary>
   <div className="mt-3 space-y-2"><label className="block text-xs text-muted">New date<input type="date" className="field mt-1" min={minDate} value={date} onChange={e=>void load(e.target.value)}/></label>
   {loading?<p className="text-xs text-muted">Checking available times…</p>:date&&!slots.length?<p className="text-xs text-muted">No available times for this date. Try another day.</p>:slots.length>0&&<><label className="block text-xs text-muted">Available time<select className="field mt-1" value={slot} onChange={e=>setSlot(e.target.value)}><option value="">Choose a time</option>{slots.map(x=><option key={x} value={x}>{fmtTime(x)}</option>)}</select></label><button type="button" className="btn-ghost btn-sm" disabled={busy||!slot} onClick={save}>{busy?'Rescheduling…':'Confirm new time'}</button></>}
-  <p className="text-xs text-muted">Your current deposit and payment record are preserved. The new time is confirmed only if it is still available when saved. The salon's rescheduling policy applies.</p></div>
+  <p className="text-xs text-muted">Your current deposit and payment record are preserved. The new time is confirmed only if it is still available when saved. The salon&apos;s rescheduling policy applies.</p></div>
  </details>;
 }
