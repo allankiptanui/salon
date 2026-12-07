@@ -40,7 +40,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ rol
   ]);
   if (!c) notFound();
   const list = (appts ?? []) as any[];
-  const st = customerStats(list.map((a) => ({ status: a.status, price: a.price, starts_at: a.starts_at })));
+  const st = customerStats(list.map((a) => ({ status: a.status, price: a.price ?? 0, starts_at: a.starts_at })));
 
   return (
     <>
