@@ -4,7 +4,7 @@ import { authed, fail, ok, dbFail } from '@/lib/api';
 
 const memberInput = z.object({
   displayName: z.string().trim().min(2).max(80),
-  dateOfBirth: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable(),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   relationship: z.enum(['child', 'dependent', 'other']),
   guardianConsent: z.literal(true)
 });
