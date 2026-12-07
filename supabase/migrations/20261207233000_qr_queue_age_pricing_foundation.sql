@@ -485,6 +485,64 @@ grant execute on function public.create_walkin_appointment_offer(uuid,uuid,uuid,
 -- Customer claims the guest check-in after authenticating, then the existing
 -- authoritative booking RPC creates a normal pending appointment/deposit hold.
 
+
+create or replace function public.expire_walkin_appointment_offers(p_salon uuid, p_branch uuid default null)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_count integer;
+begin
+  update public.appointment_slot_holds h
+  set status='expired',updated_at=now()
+  where h.salon_id=p_salon and (p_branch is null or h.branch_id=p_branch)
+    and h.status='held' and h.expires_at<=now();
+
+  update public.walk_in_booking_invites i
+  set expires_at=least(i.expires_at,now())
+  where i.salon_id=p_salon and i.consumed_at is null and i.expires_at>now()
+    and exists(select 1 from public.appointment_slot_holds h
+      where h.id=i.slot_hold_id and h.status='expired');
+
+  update public.walk_in_queue_entries e
+  set status='waiting',updated_at=now()
+  where e.salon_id=p_salon and (p_branch is null or e.branch_id=p_branch)
+    and e.status='offered'
+    and not exists(select 1 from public.appointment_slot_holds h
+      where h.queue_entry_id=e.id and h.status='held' and h.expires_at>now());
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$function$;
+revoke all on function public.expire_walkin_appointment_offers(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.expire_walkin_appointment_offers(uuid,uuid) to service_role;
+
+-- Ordinary booking creation must respect active walk-in slot holds. The
+-- conversion RPC marks its own hold claimed inside the same transaction first.
+create or replace function public.prevent_booking_during_walkin_hold()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $function$
+begin
+  if exists(select 1 from public.appointment_slot_holds h
+    where h.salon_id=new.salon_id and h.branch_id=new.branch_id
+      and h.staff_id=new.staff_id and h.status='held' and h.expires_at>now()
+      and h.starts_at<new.ends_at and h.ends_at>new.starts_at) then
+    raise exception 'slot_held';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.prevent_booking_during_walkin_hold() from public,anon,authenticated;
+drop trigger if exists prevent_booking_during_walkin_hold on public.appointments;
+create trigger prevent_booking_during_walkin_hold
+before insert on public.appointments
+for each row execute function public.prevent_booking_during_walkin_hold();
+
 create or replace function public.book_walkin_appointment_from_queue(
   p_customer uuid,
   p_salon uuid,
@@ -531,6 +589,10 @@ begin
   v_deposit_percent:=greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)));
   v_expiry:=now()+make_interval(mins=>v_hold_minutes);
 
+  update public.appointment_slot_holds set status='claimed',updated_at=now()
+  where id=v_hold.id and salon_id=p_salon and status='held';
+  if not found then raise exception 'slot_hold_expired'; end if;
+
   begin
     insert into public.appointments(
       customer_id,staff_id,service_id,starts_at,ends_at,price,gross_price,discount_amount,
@@ -567,9 +629,6 @@ begin
   update public.walk_in_queue_entries set customer_id=p_customer,appointment_id=v_appointment,
     status='converted',converted_at=now(),updated_at=now()
   where id=v_entry.id and salon_id=p_salon;
-  update public.appointment_slot_holds set status='claimed',updated_at=now()
-  where id=v_hold.id and salon_id=p_salon;
-
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
   values(p_customer,p_salon,'walk_in_queue.appointment_created','appointment',v_appointment::text,
     jsonb_build_object('queue_entry_id',v_entry.id,'price_snapshot',v_entry.price_snapshot,
