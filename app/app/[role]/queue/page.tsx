@@ -34,6 +34,23 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const stylists=(staffRows??[]).map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
+  const queueEntryIds=(data??[]).map((entry:any)=>entry.id);
+  const {data:activeOffers,error:offerError}=queueEntryIds.length
+    ? await db.from('appointment_slot_holds')
+        .select('queue_entry_id,staff_id,starts_at,ends_at,expires_at')
+        .eq('salon_id',s.salonId).eq('status','held').gt('expires_at',new Date().toISOString())
+        .in('queue_entry_id',queueEntryIds)
+    : {data:[] as any[],error:null};
+  if(offerError)console.error('[queue-page] active offer lookup failed:',offerError.message);
+  const offerStaffIds=[...new Set((activeOffers??[]).map((offer:any)=>offer.staff_id))];
+  const {data:offerStaff,error:offerStaffError}=offerStaffIds.length
+    ? await db.from('profiles').select('id,full_name').in('id',offerStaffIds)
+    : {data:[] as any[],error:null};
+  if(offerStaffError)console.error('[queue-page] offer stylist lookup failed:',offerStaffError.message);
+  const offerByEntry=new Map((activeOffers??[]).map((offer:any)=>[offer.queue_entry_id,{
+    staffName:(offerStaff??[]).find((person:any)=>person.id===offer.staff_id)?.full_name??'Assigned stylist',
+    startsAt:offer.starts_at,endsAt:offer.ends_at,expiresAt:offer.expires_at
+  }]));
   const positionByBranchDay = new Map<string, number>();
   const entries = (data ?? []).map((entry: any) => {
     const positionKey = `${entry.branch_id}:${entry.queue_date}`;
@@ -45,7 +62,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     customerName: entry.customer_name, recipientName: entry.recipient_name, phone: entry.phone_e164,
     service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
     price: entry.price_snapshot, currency: entry.currency, status: entry.status,
-    serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position
+    serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position, offer: offerByEntry.get(entry.id) ?? null
     });
   });
   return <>
