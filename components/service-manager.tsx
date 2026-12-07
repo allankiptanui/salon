@@ -4,10 +4,11 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { ImageField } from '@/components/media/image-field';
 
-export type Svc = { id: string; name: string; description: string | null; duration_min: number; price: number; active: boolean; image_url?: string | null };
+export type Svc = { id: string; name: string; description: string | null; duration_min: number; price: number; active: boolean; branch_id: string | null; image_url?: string | null };
+type Branch = { id: string; name: string };
 const DURATIONS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15);
 
-function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
+function Row({ svc, branches, defaultBranchId, onDone }: { svc?: Svc; branches: Branch[]; defaultBranchId?: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
@@ -17,7 +18,7 @@ function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
     const f = new FormData(e.currentTarget);
     const body = {
       name: String(f.get('name') ?? ''), description: String(f.get('description') ?? ''),
-      durationMin: Number(f.get('duration')), price: Number(f.get('price')), active: f.get('active') === 'on'
+      durationMin: Number(f.get('duration')), price: Number(f.get('price')), active: f.get('active') === 'on', branchId: String(f.get('branchId') ?? '')
     };
     const r = await fetch(svc ? `/api/v1/salon/manage/services/${svc.id}` : '/api/v1/salon/manage/services', {
       method: svc ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -35,6 +36,7 @@ function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
 
   return (
     <form onSubmit={save} className="card grid gap-3 sm:grid-cols-12">
+      <div className="sm:col-span-4"><label className="label">Branch</label><select name="branchId" className="field" defaultValue={svc?.branch_id ?? defaultBranchId ?? ''} required><option value="" disabled>Select a branch</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
       <div className="sm:col-span-4"><label className="label">Name</label><input name="name" className="field" defaultValue={svc?.name} required maxLength={80} /></div>
       <div className="sm:col-span-3"><label className="label">Duration</label>
         <select name="duration" className="field" defaultValue={svc?.duration_min ?? 60}>{DURATIONS.map((d) => <option key={d} value={d}>{d} min</option>)}</select></div>
@@ -53,15 +55,15 @@ function Row({ svc, onDone }: { svc?: Svc; onDone: () => void }) {
   );
 }
 
-export function ServiceManager({ services }: { services: Svc[] }) {
+export function ServiceManager({ services, branches, defaultBranchId }: { services: Svc[]; branches: Branch[]; defaultBranchId?: string }) {
   const router = useRouter();
   const refresh = () => router.refresh();
   return (
     <div className="space-y-4">
-      <div><h2 className="label">Add a service</h2><Row onDone={refresh} /></div>
+      <div><h2 className="label">Add a service</h2><Row branches={branches} defaultBranchId={defaultBranchId} onDone={refresh} /></div>
       <h2 className="label !mt-8">Current services</h2>
       {services.length === 0 && <p className="card text-sm text-muted">No services yet.</p>}
-      {services.map((s) => <Row key={s.id + s.name + s.price + s.duration_min + s.active} svc={s} onDone={refresh} />)}
+      {services.map((s) => <Row key={s.id + s.name + s.price + s.duration_min + s.active + s.branch_id} svc={s} branches={branches} defaultBranchId={defaultBranchId} onDone={refresh} />)}
     </div>
   );
 }
