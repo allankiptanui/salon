@@ -53,7 +53,7 @@ export async function PATCH(req:Request){
   }
   return ok({id:entry.id,payoutId,status:'paid'});
  }
- const expected='pending';p.data.decision==='paid'?'approved':'pending';
+ const expected='pending';
  if(entry.status!==expected)return fail(409,'invalid_transition','The adjustment is not in the expected state.');
  const patch=p.data.decision==='rejected'?{status:'rejected'}:{status:'approved',approved_by:s.userId,approved_at:new Date().toISOString()};
  const {data:updated,error:updateError}=await db.from('staff_commission_adjustments').update(patch).eq('id',entry.id).eq('salon_id',s.salonId).eq('status',expected).select('id').maybeSingle();
