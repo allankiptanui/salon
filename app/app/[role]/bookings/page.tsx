@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { StatusActions } from '@/components/status-actions';
 import { RecordBalancePayment } from '@/components/record-balance-payment';
+import { RecordCashPayment } from '@/components/record-cash-payment';
 import { PaymentHistory } from '@/components/payment-history';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { dayRange } from '@/lib/salon/staff';
@@ -23,10 +24,10 @@ const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export default async function Bookings({ searchParams, params }: { searchParams: Promise<Record<string, string | undefined>>; params: Promise<{ role: string }> }) {
-  const s = await requireRole(['staff', 'manager', 'admin']);
+  const s = await requireRole(['staff', 'receptionist', 'manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
-  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
+  const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' || s.role === 'receptionist' ? s.branchId : '');
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const service = UUID.test(sp.service ?? '') ? sp.service! : '';
@@ -38,9 +39,9 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,starts_at,ends_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,branch_id,starts_at,ends_at,status,price,payment_status,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
-  if (s.role === 'manager') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
+  if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
@@ -57,6 +58,16 @@ export default async function Bookings({ searchParams, params }: { searchParams:
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
+  const appointmentIds = (bookingRows ?? []).map((row: any) => row.id);
+  const [{ data: paymentRows, error: paymentRowsError }, { data: drawerRows, error: drawerRowsError }] = await Promise.all([
+    appointmentIds.length ? db.from('salon_payments').select('appointment_id,amount').eq('salon_id',s.salonId).eq('status','succeeded').in('appointment_id',appointmentIds)
+      : Promise.resolve({ data: [] as any[], error: null }),
+    db.from('cash_drawer_sessions').select('id,branch_id').eq('salon_id',s.salonId).in('branch_id',s.branchIds).is('closed_at',null)
+  ]);
+  if (paymentRowsError || drawerRowsError) console.error('[bookings] cash balance lookup failed:',paymentRowsError?.message,drawerRowsError?.message);
+  const paidByAppointment = new Map<string,number>();
+  for (const payment of paymentRows ?? []) paidByAppointment.set(payment.appointment_id,(paidByAppointment.get(payment.appointment_id)??0)+payment.amount);
+  const drawerByBranch = new Map((drawerRows ?? []).map((drawer:any)=>[drawer.branch_id,drawer.id]));
   const visibleServices = (serviceRows ?? []).filter((x: any) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
   const { data: eligibleLinks, error: eligibleError } = service
     ? await db.from('staff_services').select('staff_id').eq('salon_id',s.salonId).eq('service_id',service)
@@ -105,8 +116,14 @@ export default async function Bookings({ searchParams, params }: { searchParams:
                 <div className="text-right"><StatusBadge status={a.status} /><p className="mt-1 text-sm">{kes(a.price)}</p></div>
               </div>
               <div className="mt-2 text-xs text-muted">Payment: {a.payment_status === 'paid' ? 'Paid in full' : a.payment_status === 'deposit_paid' ? `${depositPercent}% deposit received` : a.payment_status === 'refunded' ? 'Refund recorded' : 'Deposit outstanding'}</div>
+              {['receptionist','manager','admin'].includes(s.role) && ['unpaid','deposit_paid'].includes(a.payment_status) && a.status !== 'cancelled' && a.status !== 'no_show' && (() => {
+                const paid = paidByAppointment.get(a.id) ?? 0;
+                const depositDue = Math.ceil(a.price * depositPercent / 100);
+                const amountDue = Math.max(0,(a.payment_status === 'unpaid' ? depositDue : a.price)-paid);
+                return amountDue > 0 ? <RecordCashPayment appointmentId={a.id} amountDue={amountDue} paymentStatus={a.payment_status} drawerSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} /> : null;
+              })()}
               {(s.role === 'admin' || s.role === 'manager') && a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
-              <PaymentHistory appointmentId={a.id} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
+              <PaymentHistory appointmentId={a.id} role={role} cashSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&['pending','confirmed'].includes(a.status)&&<DepositWaiverAction appointmentId={a.id} />}
               <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
               {s.role!=='staff'&&['pending','confirmed'].includes(a.status)&&<CustomerReschedule appointmentId={a.id} manager />}
