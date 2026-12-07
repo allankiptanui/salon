@@ -15,7 +15,7 @@ Earlier CI failures were traced to the invalid `owner` session-role comparison i
 
 ## Read-only Supabase verification
 
-The existing project was queried without applying or altering database objects.
+The existing Supabase project received the approved Phase E/F/G migrations; schema, function privileges and migration ledger were then verified with read-only queries.
 
 Verified:
 
@@ -26,14 +26,14 @@ Verified:
 - Incident detail columns exist on `manager_requests`; RLS is enabled, browser-role SELECT is denied and service-role SELECT is allowed.
 - M-Pesa feature flag is `false`; the STK endpoint returns HTTP 503 before creating a payment or calling Safaricom.
 
-The migration ledger currently contains 75 records through `20261207171533`. Its `name` values map to source files in the branch, but several recorded version timestamps differ from source filename prefixes. The mapping is documented in `PHASE_2_DATABASE_MIGRATION_RECONCILIATION.md`. Do not rename or replay migrations to align timestamps without confirming the existing tooling's behavior.
+The migration ledger currently contains 76 records through `20261207172139`, including `atomic_manager_request_audit`. Several recorded version timestamps differ from source filename prefixes; the mapping is documented in `PHASE_2_DATABASE_MIGRATION_RECONCILIATION.md`. Do not rename or replay migrations to align timestamps without confirming the existing tooling's behavior.
 
 ## Scope and regression boundaries
 
 - Changes are confined to `phase-2-payment-completion`.
 - No merge was performed.
 - No production deployment or promotion was triggered.
-- No Supabase settings, credentials, secrets or production resources were changed by the assistant.
+- The existing Supabase database schema was changed only by the explicitly approved Phase E/F/G migrations; no Supabase settings, credentials or secrets were changed.
 - The existing Supabase project and free-tier resources are retained.
 - M-Pesa remains disabled; callback handling is retained only for safe reconciliation of legacy attempts.
 - Email ownership verification and SMS OTP are not active. Temporary email/password signup does not prove email ownership.
@@ -60,8 +60,8 @@ The repository and CI cannot prove actual browser usability or physical salon op
 ## Known remaining limitations
 
 - A staff-submitted missed-punch correction request workflow is not implemented; staff currently notify managers, who can make audited corrections.
-- Manager request submission and triage now use transactional RPCs for state and audit writes, but the new migration `20261207241000_atomic_manager_request_audit.sql` is pending live verification. Until it is applied, the API deliberately returns HTTP 503 rather than falling back to non-atomic writes.
-- Manager request submission does not yet include a client idempotency key; a retry after a lost response could create a duplicate request once the transactional RPC is installed.
+- Manager request submission and triage use transactional RPCs for state, audit and notification writes; the migration is applied and the RPC privileges were verified.
+- Manager request submission still lacks a client idempotency key; a retry after a lost response can create a duplicate request. Add idempotency before relying on repeated submission under unstable connectivity.
 - Some workforce ledger notifications/audit writes are best-effort after the primary status update.
 - Reports intentionally cap each dataset at 10,000 rows and suppress authoritative totals when truncated.
 - Visual and assistive-technology acceptance remains manual.
