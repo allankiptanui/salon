@@ -106,3 +106,11 @@ Read-only verification confirmed:
 - No Vercel deployment or production promotion was performed.
 - No M-Pesa sandbox or production integration was started.
 - No production appointment, payment or commission record was intentionally edited for testing.
+
+### Additional commission hardening — 2026-12-07
+- Fixed commission amounts are capped at the discounted net service basis.
+- Split-service discount apportionment uses largest-remainder rounding, so the sum of allocated discounts exactly equals the appointment discount even when there are three or more service/stylist splits.
+- A requester cannot approve or reject their own commission adjustment; an independent manager/admin reviewer is required. Admin payout remains a separate step.
+- Added pure unit tests for fixed-commission caps and exact split allocation.
+- Additional migration applied: `20261207225000_exact_split_commission_discount_allocation`.
+- Read-only database verification confirms the active trigger includes exact split allocation and fixed commission cap; zero existing commission rows violate the gross/discount/net invariant.
