@@ -5,7 +5,7 @@ import { getSession } from '@/lib/session';
 export const runtime='nodejs';
 export async function GET(){
  const s=await getSession();
- if(!s)return NextResponse.redirect(new URL('/login',process.env.NEXT_PUBLIC_SITE_URL??'http://localhost:3000'));
+ if(!s||!['customer','staff'].includes(s.role))return NextResponse.redirect(new URL('/login',process.env.NEXT_PUBLIC_SITE_URL??'http://localhost:3000'));
  const clientId=process.env.GOOGLE_CALENDAR_CLIENT_ID;
  const secret=process.env.GOOGLE_CALENDAR_STATE_SECRET;
  if(!clientId||!secret)return NextResponse.json({error:'Google Calendar OAuth is not configured.'},{status:503});
