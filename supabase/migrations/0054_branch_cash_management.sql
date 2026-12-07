@@ -297,7 +297,6 @@ language plpgsql security definer set search_path=public as $$
 declare p public.salon_payments%rowtype; v_role text; v_limit integer; v_existing uuid;
 begin
  if length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500 then raise exception 'invalid_refund_reason'; end if;
- if p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  select * into p from public.salon_payments where id=p_payment and salon_id=p_salon for update;
  if not found then raise exception 'not_found'; end if;
  if p.provider<>'cash' or p.status<>'succeeded' then raise exception 'cash_payment_not_refundable'; end if;
@@ -325,6 +324,7 @@ create or replace function public.complete_cash_refund_for_salon(
 ) returns void language plpgsql security definer set search_path=public as $$
 declare p public.salon_payments%rowtype; d public.cash_drawer_sessions%rowtype; v_role text; v_limit integer; v_paid integer; v_deposit_due integer;
 begin
+ if p_cash_returned is distinct from true then raise exception 'cash_return_confirmation_required'; end if;
  select * into p from public.salon_payments where id=p_payment and salon_id=p_salon for update;
  if not found then raise exception 'not_found'; end if;
  select role into v_role from public.salon_memberships where salon_id=p_salon and user_id=p_actor and active;
