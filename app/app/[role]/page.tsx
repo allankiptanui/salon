@@ -150,15 +150,21 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       .eq('salon_id',s.salonId).eq('request_type','incident_escalation')
       .in('status',['submitted','under_review','awaiting_information','in_progress'])
       .in('origin_branch_id',branchScope);
+    const activeShiftQuery = db.from('staff_time_entries').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('branch_id',branchScope).is('clock_out_at',null);
+    const activeBreakQuery = db.from('staff_time_breaks').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('branch_id',branchScope).is('ended_at',null);
     const [
       {count:requestCount,error:requestCountError},
       {count:approvalCount,error:approvalCountError},
       {count:overtimeCount,error:overtimeCountError},
       {count:timeOffCount,error:timeOffCountError},
-      {count:incidentCount,error:incidentCountError}
-    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery,incidentQuery]);
-    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError||incidentCountError) {
-      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message,incidentCountError?.message);
+      {count:incidentCount,error:incidentCountError},
+      {count:activeShiftCount,error:activeShiftError},
+      {count:activeBreakCount,error:activeBreakError}
+    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery,incidentQuery,activeShiftQuery,activeBreakQuery]);
+    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError||incidentCountError||activeShiftError||activeBreakError) {
+      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message,incidentCountError?.message,activeShiftError?.message,activeBreakError?.message);
     }
     const m = raw as Metrics;
     const d = derive(m);
@@ -219,6 +225,11 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
               <p className="text-2xl font-semibold">{incidentCount ?? 0}</p>
               <p className="text-sm font-medium">Open incident escalations</p>
               <p className="text-xs text-muted">Submitted, under review or in progress</p>
+            </Link>
+            <Link href={`/app/${s.role}/workforce`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{activeShiftCount ?? 0}</p>
+              <p className="text-sm font-medium">Staff clocked in</p>
+              <p className="text-xs text-muted">{activeBreakCount ?? 0} currently on a logged break</p>
             </Link>
           </div>
         </section>
