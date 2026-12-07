@@ -32,7 +32,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
       const response = await fetch(`/api/v1/salon/appointments/${appointmentId}/payments/cash`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestKey },
-        body: JSON.stringify({ amountReceived: amount })
+        body: JSON.stringify({ amountReceived: amount, confirmedCashReceived: true })
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
