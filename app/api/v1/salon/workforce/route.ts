@@ -7,7 +7,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
-  z.object({ action: z.enum(['commission_approve','commission_paid']), commissionId: z.string().uuid() })
+  z.object({ action: z.literal('commission_approve'), commissionId: z.string().uuid() }),
+  z.object({ action: z.literal('commission_paid'), commissionId: z.string().uuid(), payoutMethod:z.enum(['cash','bank','other']), payoutReference:z.string().trim().min(3).max(120), idempotencyKey:z.string().min(8).max(100) })
 ]);
 
 export async function POST(req: Request) {
@@ -49,20 +50,32 @@ export async function POST(req: Request) {
     await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'tip.'+body.data.action,entity:'appointment_tip',entity_id:tip.id,meta:{branch_id:tip.branch_id,staff_id:tip.staff_id}});
     return ok({id:tip.id,status:patch.status});
   }
-  if (body.data.action === 'commission_approve' || body.data.action === 'commission_paid') {
+  if (body.data.action === 'commission_paid') {
+    if (g.s.role !== 'admin') return fail(403,'forbidden','Only an admin can record commission payout.');
+    const {data,error}=await db.rpc('record_staff_commission_payout_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_ledger:body.data.commissionId,p_adjustment:null,
+      p_method:body.data.payoutMethod,p_reference:body.data.payoutReference,p_idempotency_key:body.data.idempotencyKey
+    });
+    if(error){
+      const m=error.message??'';
+      if(m.includes('not_found'))return fail(404,'not_found','Commission record not found.');
+      if(m.includes('invalid_payout_transition'))return fail(409,'invalid_transition','Commission must be approved before payout.');
+      if(m.includes('invalid_payout_details'))return fail(400,'invalid_payout','Provide a valid payout method and reference.');
+      return fail(500,'payout_failed','Could not record the commission payout.');
+    }
+    return ok({id:body.data.commissionId,payoutId:data,status:'paid'});
+  }
+  if (body.data.action === 'commission_approve') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can approve commission records.');
-    if (body.data.action === 'commission_paid' && g.s.role !== 'admin') return fail(403,'forbidden','Only an admin can record commission payout.');
     const {data:entry,error:entryError}=await db.from('staff_commission_ledger').select('id,branch_id,staff_id,status').eq('id',body.data.commissionId).eq('salon_id',g.s.salonId).maybeSingle();
     if(entryError)return dbFail(entryError);if(!entry)return fail(404,'not_found','Commission record not found.');
     if(g.s.role==='manager'&&!g.s.branchIds.includes(entry.branch_id))return fail(403,'branch_forbidden','This commission belongs to another branch.');
-    const expected=body.data.action==='commission_approve'?'accrued':'approved';
-    if(entry.status!==expected)return fail(409,'invalid_transition','Commission is not in the expected state.');
-    const patch=body.data.action==='commission_approve'?{status:'approved',approved_by:g.s.userId}:{status:'paid',paid_at:new Date().toISOString()};
-    const {error:updateError}=await db.from('staff_commission_ledger').update(patch).eq('id',entry.id).eq('salon_id',g.s.salonId);
-    if(updateError)return dbFail(updateError);
-    await db.from('notifications').insert({user_id:entry.staff_id,salon_id:g.s.salonId,title:'Commission record updated',body:body.data.action==='commission_approve'?'Your commission has been approved.':'Your approved commission has been marked as paid.'});
-    await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.'+body.data.action,entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
-    return ok({id:entry.id,status:patch.status});
+    if(entry.status!=='accrued')return fail(409,'invalid_transition','Commission is not awaiting approval.');
+    const {data:updated,error:updateError}=await db.from('staff_commission_ledger').update({status:'approved',approved_by:g.s.userId}).eq('id',entry.id).eq('salon_id',g.s.salonId).eq('status','accrued').select('id').maybeSingle();
+    if(updateError)return dbFail(updateError);if(!updated)return fail(409,'concurrent_update','Commission changed before approval.');
+    await db.from('notifications').insert({user_id:entry.staff_id,salon_id:g.s.salonId,title:'Commission approved',body:'Your commission has been approved and is awaiting payout.'});
+    await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.commission_approve',entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
+    return ok({id:entry.id,status:'approved'});
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
   if (!['manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only managers or admins can review overtime.');
