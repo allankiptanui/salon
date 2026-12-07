@@ -184,7 +184,7 @@ begin
   select * into a from public.appointments where id=p_appointment and salon_id=p_salon for update;
   if not found then raise exception 'not_found'; end if;
   if not public.cash_actor_can_access_branch(p_actor,p_salon,a.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
-  if a.status not in ('pending','confirmed','arrived','waiting','in_service') then raise exception 'appointment_not_payable'; end if;
+  if a.status not in ('pending','confirmed','arrived','waiting','in_service','completed') then raise exception 'appointment_not_payable'; end if;
   select * into v_existing from public.salon_payments
    where salon_id=p_salon and appointment_id=a.id and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
   if found then
