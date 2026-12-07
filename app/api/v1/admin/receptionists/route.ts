@@ -4,9 +4,9 @@ import { ok, fail, guard, dbFail } from '@/lib/api';
 
 const bodySchema = z.object({
   userId: z.string().uuid(),
-  branchIds: z.array(z.string().uuid()).min(1).max(20),
+  branchIds: z.array(z.string().uuid()).max(20).default([]),
   active: z.boolean().default(true)
-}).strict();
+}).strict().refine(value => !value.active || value.branchIds.length > 0, { message: 'Select at least one branch when access is active.' });
 
 export async function POST(req: Request) {
   const g = await guard('user:manage', { limit: 20 });
