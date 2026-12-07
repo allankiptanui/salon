@@ -26,7 +26,7 @@ export default async function Appointments({ searchParams }: { searchParams: Pro
   const { cancelHours, depositPercent } = await getSettings(s.salonId);
 
   let q = admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,payment_status,staff_id,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
+    .select('id,starts_at,ends_at,status,price,payment_status,staff_id,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('customer_id', s.userId);
   q = tab === 'upcoming'
     ? q.in('status', ['pending', 'confirmed']).gte('starts_at', nowIso).order('starts_at', { ascending: true })
