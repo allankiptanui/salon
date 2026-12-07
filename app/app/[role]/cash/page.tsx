@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { CashManagement } from '@/components/cash-management';
+import { getSettings } from '@/lib/settings';
 import { nairobiToday } from '@/lib/salon/dates';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : s.branchId;
   const db = admin();
+  const settings = await getSettings(s.salonId);
   const [{ data: branches, error: branchesError }, { data: drawer, error: drawerError }] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'),
     db.from('cash_drawer_sessions').select('id,opening_float,opened_at,opened_by')
