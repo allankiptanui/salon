@@ -197,7 +197,6 @@ begin
   select * into a from public.appointments where id=p_appointment and salon_id=p_salon for update;
   if not found then raise exception 'not_found'; end if;
   if not public.cash_actor_can_access_branch(p_actor,p_salon,a.branch_id,array['manager','receptionist']) then raise exception 'forbidden'; end if;
-  if a.status not in ('pending','confirmed','arrived','waiting','in_service','completed') then raise exception 'appointment_not_payable'; end if;
   select * into v_existing from public.salon_payments
    where salon_id=p_salon and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
   if found then
@@ -206,6 +205,7 @@ begin
       v_existing.change_due,v_existing.receipt_number,a.payment_status,a.status;
     return;
   end if;
+  if a.status not in ('pending','confirmed','arrived','waiting','in_service','completed') then raise exception 'appointment_not_payable'; end if;
   select * into v_drawer from public.cash_drawer_sessions
    where id=p_session and salon_id=p_salon and branch_id=a.branch_id and closed_at is null for update;
   if not found then raise exception 'drawer_required'; end if;
