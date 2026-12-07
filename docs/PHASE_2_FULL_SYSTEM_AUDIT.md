@@ -208,3 +208,52 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 - **Deployment:** Not authorized; no Vercel deployment, merge to `main`, or production promotion.
 - **Branch:** `phase-2-payment-completion` only.
 - **Database:** Existing Supabase project only; preserve existing data.
+
+
+## Implementation update — 2026-12-07
+
+This update supersedes earlier gap descriptions where implementation has since been added. It does **not** convert any Phase 2 step into accepted/completed until the corresponding role-based acceptance tests pass.
+
+### Discounts — implementation added; acceptance pending
+- Added rule configuration, activation/deactivation, manager/admin application, branch scope, service scope, percentage/fixed amounts, caps, effective dates, reason capture, no stacking, idempotency and immutable application snapshots.
+- The server refuses applications after successful payment and rejects expired, inactive, out-of-scope, duplicate or zero-net applications.
+- Appointment net payable price is updated while gross and discount values remain separately recorded.
+- New deposit waivers now snapshot the waived deposit amount. Historical waiver amounts are not guessed.
+- Remaining: role-based positive/negative API/UI tests, refund/waiver interaction tests and financial reconciliation.
+
+### Notifications — implementation added; provider operation pending
+- Added per-channel transactional/marketing consent for email, SMS and WhatsApp; in-app remains active.
+- Added queue producer, idempotent notification/channel records, row-locked worker claim, retry/backoff, safe error states, provider adapters, administrator retry and signed Twilio status callbacks.
+- Broadcasts are classified as marketing and external broadcast delivery requires marketing opt-in.
+- Receptionist notifications are now accessible.
+- Remaining: configure Resend/Twilio credentials and sender identities, configure trusted scheduler and callback URL, test consenting recipients, add Resend delivery webhook confirmation, and verify channel delivery end-to-end. No delivery is claimed in this audit until provider evidence exists.
+
+### Custom financial reports — implementation added; reconciliation pending
+- Added custom date range, branch, stylist, service, provider, payment status and transaction type filters.
+- Added appointment, payment, cash movement, cash-day reconciliation, tip, commission, adjustment, discount, deposit waiver and outstanding-balance rows.
+- Added CSV, printable Save-as-PDF and custom summary PNG export, with report generation audit.
+- Remaining: reconcile exported totals to source ledgers under authenticated manager/admin roles and verify branch isolation and edge cases.
+
+### Per-service commissions — implementation added; acceptance pending
+- Added gross/net basis and rule snapshots, service id, branch+service precedence, prorated discount allocation, service/stylist split attribution and completion-time allocation-total validation.
+- Added idempotent adjustment/reversal ledger with manager review, admin payout, no self-approval and reversal cap against accrued commission.
+- Remaining: verify fixed/percentage rules, effective-date edge cases, split service/stylist allocation, discounts/refunds, duplicate completion, manager branch scope and payout reconciliation.
+
+### Database changes and verification
+- New migrations applied successfully:
+  - 20261207210000_phase2_discounts_notifications_commission_reporting
+  - 20261207220000_fix_commission_attribution_staff_service_lookup
+  - 20261207221000_commission_adjustment_no_self_approval
+  - 20261207222000_snapshot_deposit_waiver_amount
+  - 20261207223000_classify_broadcasts_as_marketing
+- Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
+- Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
+- No rollback-only end-to-end DB test was run; it remains an explicit acceptance task.
+
+See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTIFICATIONS_IMPLEMENTATION.md) and [notification provider setup](./PHASE_2_NOTIFICATION_PROVIDER_SETUP.md).
+
+### Updated step status
+- Steps 1–7 remain **in progress / not accepted** until all role-based, security, reconciliation and local UI/API acceptance gates pass.
+- Step 8 (M-Pesa) remains deliberately not started.
+- Step 9 (final end-to-end verification) remains not passed.
+- No deployment, merge to main or production promotion has occurred.
