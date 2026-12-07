@@ -162,7 +162,7 @@ create or replace function public.open_cash_drawer_for_salon(
 declare v_id uuid;
 begin
   if p_opening_float is null or p_opening_float<0 then raise exception 'invalid_opening_float'; end if;
-  if not public.cash_actor_can_access_branch(p_actor,p_salon,p_branch,array['owner','admin','manager','receptionist']) then
+  if not public.cash_actor_can_access_branch(p_actor,p_salon,p_branch,array['manager','receptionist']) then
     raise exception 'forbidden';
   end if;
   insert into public.cash_drawer_sessions(salon_id,branch_id,opened_by,opening_float)
@@ -196,7 +196,7 @@ begin
   if length(coalesce(p_idempotency_key,''))<8 or length(p_idempotency_key)>100 then raise exception 'invalid_idempotency_key'; end if;
   select * into a from public.appointments where id=p_appointment and salon_id=p_salon for update;
   if not found then raise exception 'not_found'; end if;
-  if not public.cash_actor_can_access_branch(p_actor,p_salon,a.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
+  if not public.cash_actor_can_access_branch(p_actor,p_salon,a.branch_id,array['manager','receptionist']) then raise exception 'forbidden'; end if;
   if a.status not in ('pending','confirmed','arrived','waiting','in_service','completed') then raise exception 'appointment_not_payable'; end if;
   select * into v_existing from public.salon_payments
    where salon_id=p_salon and customer_id=a.customer_id and idempotency_key=p_idempotency_key;
@@ -266,7 +266,7 @@ begin
    or length(coalesce(p_idempotency_key,''))<8 or length(p_idempotency_key)>100 then raise exception 'invalid_expense'; end if;
  select * into d from public.cash_drawer_sessions where id=p_session and salon_id=p_salon and closed_at is null for update;
  if not found then raise exception 'drawer_required'; end if;
- if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
+ if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['manager','receptionist']) then raise exception 'forbidden'; end if;
  select * into v_existing from public.cash_drawer_entries where session_id=d.id and idempotency_key=p_idempotency_key;
  if found then
    if v_existing.amount<>p_amount or v_existing.category<>trim(p_category) or v_existing.note<>trim(p_note) or v_existing.entry_type<>'expense' then raise exception 'idempotency_key_conflict'; end if;
@@ -293,7 +293,7 @@ begin
  if p_counted is null or p_counted<0 or p_counted>10000000 or length(coalesce(p_note,''))>500 then raise exception 'invalid_cash_count'; end if;
  select * into d from public.cash_drawer_sessions where id=p_session and salon_id=p_salon for update;
  if not found or d.closed_at is not null then raise exception 'drawer_not_open'; end if;
- if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['owner','admin','manager','receptionist']) then raise exception 'forbidden'; end if;
+ if not public.cash_actor_can_access_branch(p_actor,p_salon,d.branch_id,array['manager','receptionist']) then raise exception 'forbidden'; end if;
  select coalesce(sum(amount) filter(where direction='in'),0)::integer,
         coalesce(sum(amount) filter(where direction='out'),0)::integer into v_in,v_out
  from public.cash_drawer_entries where session_id=d.id;
