@@ -16,7 +16,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     if (expiryError) console.error('[queue-page] offer expiry failed:', expiryError.message);
   }
   let query = db.from('walk_in_queue_entries')
-    .select('id,branch_id,queue_number,customer_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .select('id,branch_id,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', s.salonId).in('status', ['waiting','called','offered'])
     .order('checked_in_at', { ascending: true }).limit(200);
   if (branchId) query = query.eq('branch_id', branchId);
@@ -37,7 +37,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const entries = (data ?? []).map((entry: any, index: number) => ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
-    customerName: entry.customer_name, phone: entry.phone_e164,
+    customerName: entry.customer_name, recipientName: entry.recipient_name, phone: entry.phone_e164,
     service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
     price: entry.price_snapshot, currency: entry.currency, status: entry.status,
     serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position: index + 1
