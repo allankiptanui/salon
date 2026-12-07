@@ -52,7 +52,7 @@ The repository and CI cannot prove actual browser usability or physical salon op
 6. Complete manager branch operations, incident escalation, incident resolution, cash reconciliation and staff exceptions.
 7. Complete admin branch oversight, user/role controls, transfer approval, incident assignment, escalated overtime and reporting.
 8. Test concurrent actions from two browser sessions for booking, queue transitions, cash posting, refunds, overtime review and incident updates.
-9. Test network interruption during every money/state-changing workflow; retry must not create duplicate records.
+9. Test network interruption during every money/state-changing workflow; retry manager-request submission with the same key and confirm exactly one request, audit entry and notification set are created. Reuse a key with altered details and confirm HTTP 409.
 10. Complete keyboard-only and screen-reader checks for navigation, calendars, dialogs, forms, toasts, tables and charts.
 11. Verify external notifications only when providers and domains are intentionally configured.
 12. Keep M-Pesa provider acceptance as a separate final phase after the cash and booking lifecycle has passed.
@@ -60,8 +60,9 @@ The repository and CI cannot prove actual browser usability or physical salon op
 ## Known remaining limitations
 
 - A staff-submitted missed-punch correction request workflow is not implemented; staff currently notify managers, who can make audited corrections.
-- Manager request submission and triage use transactional RPCs for state, audit and notification writes; the migration is applied and the RPC privileges were verified.
-- Manager request submission still lacks a client idempotency key; a retry after a lost response can create a duplicate request. Add idempotency before relying on repeated submission under unstable connectivity.
+- Manager request submission and triage use transactional RPCs for state, audit and notification writes; migrations are applied and RPC privileges were verified.
+- Manager request submission now requires a client UUID idempotency key. The key is retained after a network failure and reused for retry; reusing the same key with different request details is rejected. A unique database constraint serializes simultaneous retries, and the stored request response is replayed without duplicate audit entries or notifications.
+- The `manager_request_idempotency` table has RLS enabled, no direct `anon`/`authenticated` access, and service-role-only access. Its RPC is also service-role-only.
 - Some workforce ledger notifications/audit writes are best-effort after the primary status update.
 - Reports intentionally cap each dataset at 10,000 rows and suppress authoritative totals when truncated.
 - Visual and assistive-technology acceptance remains manual.
