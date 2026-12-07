@@ -1,0 +1,43 @@
+import { requireRole } from '@/lib/session';
+import { admin } from '@/lib/supabase/admin';
+import { PageHeader } from '@/components/ui/page-header';
+import { CashManagement } from '@/components/cash-management';
+import { nairobiToday } from '@/lib/salon/dates';
+
+export const dynamic = 'force-dynamic';
+
+export default async function CashPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
+  const s = await requireRole(['receptionist','manager','admin']);
+  const sp = await searchParams;
+  const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : s.branchId;
+  const db = admin();
+  const [{ data: branches, error: branchesError }, { data: drawer, error: drawerError }] = await Promise.all([
+    db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'),
+    db.from('cash_drawer_sessions').select('id,opening_float,opened_at,opened_by')
+      .eq('salon_id',s.salonId).eq('branch_id',branchId).is('closed_at',null).maybeSingle()
+  ]);
+  if (branchesError || drawerError) {
+    console.error('[cash-dashboard] branch/drawer query failed:',branchesError?.message,drawerError?.message);
+    return <><PageHeader title="Branch cash management" /><p role="alert" className="card text-sm text-danger">Cash management data could not be loaded. Confirm that the local cash migration has been applied.</p></>;
+  }
+  const [{ data: entries, error: entriesError }, { data: pendingRefunds, error: refundsError }] = await Promise.all([
+    drawer ? db.from('cash_drawer_entries').select('id,entry_type,direction,amount,category,note,reference,created_at')
+      .eq('salon_id',s.salonId).eq('session_id',drawer.id).order('created_at',{ascending:false}).limit(100)
+      : Promise.resolve({data:[] as any[],error:null}),
+    s.role==='admin' ? db.from('cash_refund_requests')
+      .select('id,payment_id,amount,reason,branch_id,created_at,salon_branches!cash_refund_branch_fk(name)')
+      .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',s.branchIds).order('created_at',{ascending:true}).limit(100)
+      : Promise.resolve({data:[] as any[],error:null})
+  ]);
+  if (entriesError || refundsError) {
+    console.error('[cash-dashboard] cash ledger query failed:',entriesError?.message,refundsError?.message);
+    return <><PageHeader title="Branch cash management" /><p role="alert" className="card text-sm text-danger">Cash ledger data could not be loaded.</p></>;
+  }
+  const branch = (branches??[]).find((b:any)=>b.id===branchId);
+  if (!branch) return <><PageHeader title="Branch cash management" /><p className="card text-sm text-muted">No branch is assigned to your cash operations account.</p></>;
+  return <>
+    <PageHeader title="Branch cash management" description={`Till operations, shift close, expenses and daily reconciliation · ${branch.name}`} />
+    <CashManagement role={s.role as 'receptionist'|'manager'|'admin'} branch={branch}
+      branches={branches??[]} drawer={drawer} entries={entries??[]} pendingRefunds={pendingRefunds??[]} businessDate={nairobiToday()} />
+  </>;
+}
