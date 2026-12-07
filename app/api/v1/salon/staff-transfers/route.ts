@@ -66,6 +66,7 @@ export async function PATCH(req:Request){
   });
   if(error){
     const m=String(error.message??'');
+    if(m.includes('effective_date_not_reached'))return fail(409,'effective_date_not_reached','This transfer cannot take effect before its approved effective date. Review it again on or after that date.');
     if(m.includes('open_shift'))return fail(409,'open_shift','The stylist has an open shift. The shift must be closed before transfer approval.');
     if(m.includes('future_appointments_conflict'))return fail(409,'future_appointments_conflict','Reassign or reschedule all active appointments on or after the effective date before approving.');
     if(m.includes('future_time_off_conflict'))return fail(409,'future_time_off_conflict','Resolve pending or approved time off that extends beyond the effective date before approving.');
