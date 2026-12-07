@@ -1,7 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
-import { can } from '@/lib/permissions';
+import { appointmentReadBranchScope } from '@/lib/permissions';
 import { getSession } from '@/lib/session';
 
 // Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 }
 
 // List. Customers see their own; staff see assigned bookings; managers/admins
-// see only bookings within the branch IDs resolved by the server-side session.
+// see only branches resolved by the server-side session.
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
@@ -42,10 +42,10 @@ export async function GET(req: Request) {
   let query = admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services!appointments_service_id_fkey(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
-  if (can(s.role, 'appointment:read_all')) {
-    // Managers must never inherit salon-wide visibility from the shared read_all permission.
-    // Admin branchIds contain all active branches; manager branchIds contain assigned branches only.
-    query = query.in('branch_id', s.branchIds);
+  const branchScope = appointmentReadBranchScope(s.role, s.branchIds);
+  if (branchScope !== null) {
+    // Admin sessions resolve all active salon branches; manager sessions resolve assigned branches only.
+    query = query.in('branch_id', branchScope);
   } else if (s.role === 'staff') {
     query = query.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   } else {
