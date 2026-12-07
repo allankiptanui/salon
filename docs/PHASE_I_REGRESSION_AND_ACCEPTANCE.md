@@ -9,7 +9,7 @@
 
 The latest fully completed CI run on commit `e9fa1aad` passed the high-severity dependency audit, TypeScript, ESLint, unit tests and production build.
 
-The current code commit `d9a14884` has a successful pull-request CI run, including dependency audit, TypeScript, ESLint, unit tests and production build. Subsequent commits only update documentation; their push workflow checks are still completing.
+The branch commit `502c329b` passed CI, including the high-severity dependency audit, TypeScript, ESLint, unit tests and production build. The workforce integrity migration added after that run requires a fresh CI run on the new branch head.
 
 Earlier CI failures were traced to the invalid `owner` session-role comparison in the staff-transfer route and missing active-shift props on the hours page. Both were corrected. Do not disregard the failed historical runs; the current head must have its own successful workflow.
 
@@ -33,7 +33,7 @@ The migration ledger currently contains 76 records through `20261207172139`, inc
 - Changes are confined to `phase-2-payment-completion`.
 - No merge was performed.
 - No production deployment or promotion was triggered.
-- The existing Supabase database schema was changed only by the explicitly approved Phase E/F/G migrations; no Supabase settings, credentials or secrets were changed.
+- The existing Supabase database schema was changed by the approved workforce integrity migration in addition to the earlier Phase E/F/G migrations; no Supabase settings, credentials or secrets were changed.
 - The existing Supabase project and free-tier resources are retained.
 - M-Pesa remains disabled; callback handling is retained only for safe reconciliation of legacy attempts.
 - Email ownership verification and SMS OTP are not active. Temporary email/password signup does not prove email ownership.
@@ -61,6 +61,8 @@ The repository and CI cannot prove actual browser usability or physical salon op
 
 - Staff can submit attendance correction requests against an existing time entry; managers can approve or decline requests within their assigned branches. Approval updates the time entry and writes the audit record in the same database transaction; the staff member and relevant managers receive notifications. A pending request blocks duplicate requests for the same shift.
 - Missed clock-ins are handled through a separate request ledger. Staff can claim an actual start time and optional end time within the previous seven days, with a reason. A manager/admin must verify and approve; approval creates the attendance entry and audit record transactionally. Requests cannot overlap existing attendance, only one pending request per staff member is allowed, self-approval is blocked, and rejection requires a reason. Open-shift claims create an open attendance entry so the staff member can clock out normally after approval.
+- Attendance writes now pass through a database overlap guard. It serializes concurrent changes per staff member and rejects overlapping closed or open intervals, including manager corrections that previously could bypass the request-level overlap check.
+- Overtime actual minutes are reconciled automatically when an attendance interval or recorded break changes. The calculation uses the applicable `Africa/Nairobi` scheduled finish and subtracts only the portion of recorded breaks overlapping overtime. Open shifts retain `actual_minutes = null`; if corrected/recorded actual overtime exceeds the request, pending or approved requests are escalated to `needs_admin_approval` rather than remaining incorrectly approved.
 - Manager request submission and triage use transactional RPCs for state, audit and notification writes; migrations are applied and RPC privileges were verified.
 - Manager request submission now requires a client UUID idempotency key. The key is retained after a network failure and reused for retry; reusing the same key with different request details is rejected. A unique database constraint serializes simultaneous retries, and the stored request response is replayed without duplicate audit entries or notifications.
 - The `manager_request_idempotency` table has RLS enabled, no direct `anon`/`authenticated` access, and service-role-only access. Its RPC is also service-role-only.
@@ -71,4 +73,4 @@ The repository and CI cannot prove actual browser usability or physical salon op
 
 ## Release decision
 
-**Not ready for production release.** The code-level work is substantially advanced, but final CI on the latest branch head and manual local acceptance must pass first. M-Pesa, email verification, SMS OTP and deployment remain on hold.
+**Not ready for production release.** The previous branch head passed CI, but the latest workforce integrity commit still needs its own CI run and manual local acceptance must pass first. M-Pesa, email verification, SMS OTP and deployment remain on hold.
