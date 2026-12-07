@@ -32,6 +32,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
   const [slot, setSlot] = useState('');
   const [notes, setNotes] = useState('');
   const [recipientAge, setRecipientAge] = useState('18');
+  const [recipientName, setRecipientName] = useState(me?.name ?? '');
   const [quotedPrice, setQuotedPrice] = useState<number | null>(null);
   const [priceCategory, setPriceCategory] = useState('');
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -128,7 +129,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: me?.name?.trim() || 'Customer', notes: notes || undefined })
+      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', notes: notes || undefined })
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -193,7 +194,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
         <div className="flex justify-between gap-4"><dt className="text-muted">Stylist</dt><dd className="font-medium">{stylist?.name}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="text-right font-medium">{fmtDay(date)}, {fmtTime(slot)}<br/><span className="text-xs font-normal text-muted">Expected finish {fmtTime(new Date(new Date(slot).getTime()+service.duration_min*60000).toISOString())}</span></dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted">Price</dt><dd className="font-medium">{quotedPrice === null ? '—' : kes(quotedPrice)}</dd></div>
-        <div className="flex justify-between gap-4"><dt className="text-muted">Recipient</dt><dd className="font-medium">Age {recipientAge} · {priceCategory}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-muted">Recipient</dt><dd className="font-medium">{recipientName || me?.name || 'Customer'} · Age {recipientAge} · {priceCategory}</dd></div>
       </dl>
       <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
         <Link href="/app/customer/appointments" className="btn">Pay deposit / view appointment</Link>
@@ -225,7 +226,7 @@ export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, 
           <div className="mb-5 max-w-xs">
             <label className="label" htmlFor="recipient-age">Age of the person receiving the service</label>
             <input id="recipient-age" className="field" type="number" min="0" max="120" step="1" value={recipientAge} onChange={(event) => setRecipientAge(event.target.value)} />
-            <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>
+            <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>\n            <label className="label mt-3" htmlFor="recipient-name">Name of the person receiving the service</label>\n            <input id="recipient-name" className="field" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
           </div>
           <ul className="grid gap-4 sm:grid-cols-2">
             {services.map((s) => (
