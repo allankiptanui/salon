@@ -877,4 +877,54 @@ $function$;
 revoke all on function public.book_appointment_for_salon_with_age(uuid,uuid,uuid,uuid,uuid,timestamptz,text,text,integer,text) from public,anon,authenticated;
 grant execute on function public.book_appointment_for_salon_with_age(uuid,uuid,uuid,uuid,uuid,timestamptz,text,text,integer,text) to service_role;
 
+
+-- Rotate a branch QR atomically: if the new token cannot be stored, the old
+-- QR remains active. Only the authenticated server/service-role path can call it.
+create or replace function public.rotate_branch_checkin_qr(
+  p_actor uuid,
+  p_salon uuid,
+  p_branch uuid,
+  p_token_hash text
+) returns timestamptz
+language plpgsql
+security definer
+set search_path=public
+as $function$
+declare
+  v_created_at timestamptz := now();
+begin
+  if p_token_hash is null or length(p_token_hash)<>64 then
+    raise exception 'invalid_qr_token';
+  end if;
+  if not exists(select 1 from public.salon_memberships m
+    where m.salon_id=p_salon and m.user_id=p_actor and m.active
+      and m.role in ('manager','admin','owner')) then
+    raise exception 'forbidden';
+  end if;
+  if not exists(select 1 from public.salon_branches b
+    where b.id=p_branch and b.salon_id=p_salon and b.active) then
+    raise exception 'branch_not_found';
+  end if;
+  if not exists(select 1 from public.salon_memberships m
+    where m.salon_id=p_salon and m.user_id=p_actor and m.active and m.role in ('admin','owner'))
+    and not exists(select 1 from public.salon_branch_assignments a
+      where a.salon_id=p_salon and a.user_id=p_actor and a.branch_id=p_branch and a.active) then
+    raise exception 'forbidden';
+  end if;
+
+  perform 1 from public.salon_branches where id=p_branch and salon_id=p_salon for update;
+  update public.branch_checkin_qr
+  set active=false,revoked_at=v_created_at
+  where salon_id=p_salon and branch_id=p_branch and active and revoked_at is null;
+  insert into public.branch_checkin_qr(salon_id,branch_id,token_hash,active,created_by)
+  values(p_salon,p_branch,p_token_hash,true,p_actor);
+  insert into public.audit_logs(actor_id,salon_id,action,entity,meta)
+  values(p_actor,p_salon,'branch.checkin_qr_rotated','branch_checkin_qr',jsonb_build_object('branch_id',p_branch));
+  return v_created_at;
+end;
+$function$;
+revoke all on function public.rotate_branch_checkin_qr(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.rotate_branch_checkin_qr(uuid,uuid,uuid,text) to service_role;
+
+
 commit;
