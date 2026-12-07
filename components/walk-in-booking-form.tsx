@@ -12,7 +12,8 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
   const router = useRouter();
   const [name,setName]=useState('');
   const [phone,setPhone]=useState('');
-  const [serviceId,setServiceId]=useState(services[0]?.id??'');
+  const availableServices=useMemo(()=>services.filter((s)=>stylists.some((stylist)=>stylist.serviceIds.includes(s.id))),[services,stylists]);
+  const [serviceId,setServiceId]=useState(availableServices[0]?.id??'');
   const [staffId,setStaffId]=useState('');
   const [startsAt,setStartsAt]=useState('');
   const [notes,setNotes]=useState('');
@@ -43,12 +44,12 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
 
   return <form onSubmit={submit} className="card space-y-4">
     <div><h2 className="font-semibold">Create walk-in booking</h2><p className="mt-1 text-sm text-muted">{branchName} · Deposit policy applies: {depositPercent}% due within {holdMinutes} minutes.</p></div>
-    {!services.length||!eligible.length?<p className="rounded-xl border border-line p-3 text-sm text-muted">No active stylist is assigned to a service at this branch. Assign branch services and stylist eligibility first.</p>:<>
+    {!availableServices.length?<p className="rounded-xl border border-line p-3 text-sm text-muted">No active stylist is assigned to a service at this branch. Assign branch services and stylist eligibility first.</p>:<>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Customer name<input className="field mt-1" value={name} onChange={(e)=>setName(e.target.value)} minLength={2} maxLength={80} required /></label>
         <label className="text-sm">Customer phone<input className="field mt-1" type="tel" value={phone} onChange={(e)=>setPhone(e.target.value)} placeholder="0712345678 or +254712345678" minLength={9} maxLength={24} required /></label>
         <label className="text-sm">Service<select className="field mt-1" value={serviceId} onChange={(e)=>{setServiceId(e.target.value);setStaffId('');}} required>
-          {services.map((s)=><option key={s.id} value={s.id}>{s.name} · KES {s.price.toLocaleString()} · {s.duration_min} min</option>)}
+          {availableServices.map((s)=><option key={s.id} value={s.id}>{s.name} · KES {s.price.toLocaleString()} · {s.duration_min} min</option>)}
         </select></label>
         <label className="text-sm">Available stylist<select className="field mt-1" value={staffId} onChange={(e)=>setStaffId(e.target.value)} required>
           <option value="">Choose stylist</option>{eligible.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
