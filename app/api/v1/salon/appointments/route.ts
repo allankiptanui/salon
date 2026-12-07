@@ -31,7 +31,8 @@ export async function POST(req: Request) {
   return ok({ id: data }, 201);
 }
 
-// List. Customers see their own; staff their assigned; managers/admins everything. Paginated.
+// List. Customers see their own; staff see assigned bookings; managers/admins
+// see only bookings within the branch IDs resolved by the server-side session.
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
@@ -41,8 +42,14 @@ export async function GET(req: Request) {
   let query = admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services!appointments_service_id_fkey(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
-  if (!can(s.role, 'appointment:read_all')) {
-    query = s.role === 'staff' ? query.eq('staff_id', s.userId).eq('branch_id', s.branchId) : query.eq('customer_id', s.userId);
+  if (can(s.role, 'appointment:read_all')) {
+    // Managers must never inherit salon-wide visibility from the shared read_all permission.
+    // Admin branchIds contain all active branches; manager branchIds contain assigned branches only.
+    query = query.in('branch_id', s.branchIds);
+  } else if (s.role === 'staff') {
+    query = query.eq('staff_id', s.userId).eq('branch_id', s.branchId);
+  } else {
+    query = query.eq('customer_id', s.userId);
   }
   const { data, count, error } = await query;
   if (error) return dbFail(error);
