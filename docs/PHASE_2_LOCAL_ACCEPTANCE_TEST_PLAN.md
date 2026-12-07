@@ -306,3 +306,24 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify staff queue and queue API show only the current `Africa/Nairobi` queue date.
 - Verify a prior-day active public queue link displays an expired state and does not show a waiting position.
 - Verify reception queue API does not return guest email addresses when the UI only requires the phone contact.
+
+
+## P. Phase F staff scheduling and workforce acceptance
+
+- Verify staff schedule and calendar show only the signed-in stylist's appointments and branch.
+- Verify workforce queries are filtered by staff ID or authorised branch before applying limits.
+- Seed more than 500 recent records across branches and verify each branch/staff view still returns the correct scoped records.
+- Force one workforce query to fail and verify the page displays a data warning rather than claiming that the section is empty.
+- Verify clock-in is idempotently protected by the one-open-shift constraint; a second clock-in returns a conflict.
+- Verify clock-out is blocked while a break is open and break-end is blocked when no break exists.
+- Verify break start/end intervals, total break minutes and net worked hours agree.
+- Verify manager attendance correction requires a reason, is branch-scoped and records old/new values plus actor in audit history.
+- Verify time-off requests use inclusive end dates in the UI and correct exclusive end boundaries in storage.
+- Verify time-off approval is blocked when existing appointments conflict and prevents new bookings after approval.
+- Verify a manager approving overtime over 120 minutes produces `needs_admin_approval`, not a false `approved` response.
+- Verify the API, staff notification and manager/admin dashboard all display the actual overtime decision status.
+- Verify admin/owner can approve or reject escalated overtime and the decision is audited.
+- Verify simultaneous tip reconciliation/payout attempts cannot apply the same status transition twice.
+- Simulate network interruption during commission payout and adjustment; retry the same request and verify no duplicate payout or adjustment is created.
+- Verify staff, manager and admin role scopes for tips, commissions, adjustments and payout references.
+- Apply `20261207235000_return_overtime_review_status.sql` only through the approved non-production workflow after reconciling migration history; do not deploy or modify production resources.
