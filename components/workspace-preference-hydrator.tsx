@@ -29,6 +29,15 @@ function normalize(value: unknown): Preferences {
   };
 }
 
+function readLocalPreferences(userId: string): Preferences | null {
+  try {
+    const saved = localStorage.getItem(`lilland:display-preferences:${userId}`);
+    return saved ? normalize(JSON.parse(saved)) : null;
+  } catch {
+    return null;
+  }
+}
+
 function applyPreferences(preferences: Preferences) {
   const root = document.documentElement;
   if (preferences.theme === 'light' || preferences.theme === 'dark') root.dataset.theme = preferences.theme;
@@ -48,14 +57,9 @@ export function WorkspacePreferenceHydrator({ userId }: { userId: string }) {
         const response = await fetch('/api/v1/me/preferences', { cache: 'no-store' });
         if (!response.ok) throw new Error('Preference sync unavailable');
         const json = await response.json().catch(() => ({}));
-        preferences = json.data?.preferences ? normalize(json.data.preferences) : null;
+        preferences = json.data?.preferences ? normalize(json.data.preferences) : readLocalPreferences(userId);
       } catch {
-        try {
-          const saved = localStorage.getItem(`lilland:display-preferences:${userId}`);
-          preferences = saved ? normalize(JSON.parse(saved)) : null;
-        } catch {
-          preferences = null;
-        }
+        preferences = readLocalPreferences(userId);
       }
       if (active) applyPreferences(preferences ?? defaults);
     }
