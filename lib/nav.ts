@@ -6,7 +6,7 @@ export type NavItem = { path: string; label: string; icon: NavIcon; section?: Na
 const item = (path: string, label: string, icon: NavIcon, section: NavSection): NavItem => ({ path, label, icon, section });
 const home = (label = 'Dashboard'): NavItem => item('', label, 'home', 'Overview');
 const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account')];
-const cash = item('/cash', 'Finance', 'history', 'Finance');
+const cash = item('/cash', 'Cash desk', 'history', 'Finance');
 
 const management: NavItem[] = [
   item('/calendar', 'Calendar', 'calendar', 'Daily operations'),
