@@ -33,12 +33,12 @@ async function accessToken(refreshToken:string){
   return payload.access_token as string;
 }
 
-export async function syncAppointmentToGoogle(salonId:string,customerId:string,appointmentId:string,action:'upsert'|'delete'){
+export async function syncAppointmentToGoogle(salonId:string,userId:string,appointmentId:string,action:'upsert'|'delete'){
   const db=admin();
   const [{data:connection},{data:appointment},{data:link}] = await Promise.all([
-    db.from('google_calendar_connections').select('id,encrypted_refresh_token,calendar_id,sync_enabled').eq('salon_id',salonId).eq('user_id',customerId).maybeSingle(),
-    db.from('appointments').select('id,starts_at,ends_at,status,customer_id,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)').eq('salon_id',salonId).eq('id',appointmentId).eq('customer_id',customerId).maybeSingle(),
-    db.from('google_calendar_event_links').select('id,google_event_id').eq('salon_id',salonId).eq('user_id',customerId).eq('appointment_id',appointmentId).maybeSingle()
+    db.from('google_calendar_connections').select('id,encrypted_refresh_token,calendar_id,sync_enabled').eq('salon_id',salonId).eq('user_id',userId).maybeSingle(),
+    db.from('appointments').select('id,starts_at,ends_at,status,customer_id,staff_id,profiles!appointments_customer_id_fkey(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name)),salon_branches!appointments_branch_fk(name)').eq('salon_id',salonId).eq('id',appointmentId).or('customer_id.eq.'+userId+',staff_id.eq.'+userId).maybeSingle(),
+    db.from('google_calendar_event_links').select('id,google_event_id').eq('salon_id',salonId).eq('user_id',userId).eq('appointment_id',appointmentId).maybeSingle()
   ]);
   if(!connection?.sync_enabled||!appointment)return {synced:false,reason:'not_connected_or_missing'};
   const token=await accessToken(decryptCalendarToken(connection.encrypted_refresh_token));
@@ -56,7 +56,7 @@ export async function syncAppointmentToGoogle(salonId:string,customerId:string,a
   if(!['confirmed','arrived','waiting','in_service'].includes(appointment.status))return {synced:false,reason:'appointment_not_confirmed'};
   const event={
     summary:(appointment.salon_services as any)?.name??'Salon appointment',
-    description:'Salon appointment · Stylist: '+((appointment.staff_profiles as any)?.profiles?.full_name??'Assigned stylist')+' · Branch: '+((appointment.salon_branches as any)?.name??'Salon branch')+' · Booking reference: '+appointment.id.slice(0,8).toUpperCase(),
+    description:'Salon appointment · '+(appointment.customer_id===userId?'Stylist: '+((appointment.staff_profiles as any)?.profiles?.full_name??'Assigned stylist'):'Customer: '+((appointment.profiles as any)?.full_name??'Customer'))+' · Branch: '+((appointment.salon_branches as any)?.name??'Salon branch')+' · Booking reference: '+appointment.id.slice(0,8).toUpperCase(),
     start:{dateTime:appointment.starts_at},
     end:{dateTime:appointment.ends_at},
     reminders:{useDefault:false,overrides:[{method:'popup',minutes:1440},{method:'popup',minutes:120}]}
@@ -66,7 +66,7 @@ export async function syncAppointmentToGoogle(salonId:string,customerId:string,a
   });
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||!payload.id)throw new Error('Google Calendar event sync failed');
-  const values={salon_id:salonId,user_id:customerId,appointment_id:appointmentId,google_event_id:payload.id,sync_status:'synced',last_synced_at:new Date().toISOString(),last_error:null,updated_at:new Date().toISOString()};
+  const values={salon_id:salonId,user_id:userId,appointment_id:appointmentId,google_event_id:payload.id,sync_status:'synced',last_synced_at:new Date().toISOString(),last_error:null,updated_at:new Date().toISOString()};
   const {error}=await db.from('google_calendar_event_links').upsert(values,{onConflict:'salon_id,user_id,appointment_id'});
   if(error)throw new Error('Google Calendar sync record could not be saved');
   return {synced:true,eventId:payload.id};
