@@ -113,6 +113,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
   const paymentReportError = Boolean(paymentsResult.error || refundsResult.error || pendingResult.error || branchError);
   const paymentReportTruncated = paymentsResult.truncated || refundsResult.truncated || pendingResult.truncated;
+  const paymentDataReliable = !paymentReportError && !paymentReportTruncated;
   const [{data:staffOptions},{data:serviceOptions}] = await Promise.all([
     db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',branchFilter).order('user_id'),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')
@@ -185,9 +186,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           {label:'Completed appointments',value:m?String(m.month.completed):'Unavailable'},
           {label:'Average ticket',value:d?kes(d.avgTicket):'Unavailable'},
           {label:'No-show rate',value:d?String(d.noShowRate)+'%':'Unavailable'},
-          {label:'Net payment collections',value:kes(net)}
+          {label:'Net payment collections',value:paymentDataReliable?kes(net):'Unavailable'}
         ]}
-        rows={dailyRows.slice(0,20).map(([day,values])=>({label:day,value:'Gross '+kes(values.gross)+' · Refunds '+kes(values.refunds)+' · Net '+kes(values.gross-values.refunds)}))} />
+        rows={paymentDataReliable?dailyRows.slice(0,20).map(([day,values])=>({label:day,value:'Gross '+kes(values.gross)+' · Refunds '+kes(values.refunds)+' · Net '+kes(values.gross-values.refunds)})):[]} />
       {(branches ?? []).length > 1 && <form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
       <FinancialReportFilters
         branches={(branches??[]).map((b:any)=>({id:b.id,name:b.name}))}
@@ -238,7 +239,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
       <h2 className="label mt-10">Payments this month</h2>
       {paymentReportError ? (
-        <p role="status" className="card text-sm text-muted">Payment reporting is not available until the Phase 2 payment schema is fully applied and verified in this database.</p>
+        <p role="alert" className="card text-sm text-danger">Payment reporting could not be loaded. Refresh or contact an administrator before relying on these totals.</p>
+      ) : paymentReportTruncated ? (
+        <p role="alert" className="card text-sm text-danger">Payment activity exceeds the 10,000-row reporting limit. Narrow the branch or date filters before relying on these totals.</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
