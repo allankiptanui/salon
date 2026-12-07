@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useToast} from '@/components/ui/toast';
 import {calculateDiscountAmount} from '@/lib/salon/finance';
 import {kes} from '@/lib/salon/format';
-type Rule={id:string;name:string;discount_type:string;discount_value:number;max_discount_amount:number|null};
+type Rule={id:string;name:string;discount_type:'percentage'|'fixed';discount_value:number;max_discount_amount:number|null};
 export function DiscountApplyForm({appointmentId,rules,grossPrice}:{appointmentId:string;rules:Rule[];grossPrice:number}){
  const [ruleId,setRule]=useState(rules[0]?.id??'');const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);
  const router=useRouter();const {toast}=useToast();
