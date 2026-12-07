@@ -21,6 +21,10 @@ const chip: Record<string, string> = {
   cancelled: 'border-line bg-transparent text-muted line-through', no_show: 'border-danger/40 bg-danger/10 text-muted'
 };
 
+type BranchFilterRow = { id: string; name: string };
+type StaffFilterRow = { user_id: string; profiles: { full_name: string | null } | null };
+type ServiceFilterRow = { id: string; name: string; branch_id: string | null };
+type StaffServiceLinkRow = { staff_id: string };
 type Appt = { id: string; starts_at: string; ends_at: string; status: string; price: number; salon_services: { name: string; duration_min: number } | null; profiles: { full_name: string | null } | null; staff_profiles: { profiles: { full_name: string | null } | null } | null };
 
 export default async function CalendarPage({ params, searchParams }: { params: Promise<{ role: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -46,13 +50,13 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   else if (s.role === 'admin' && branchId) q = q.eq('branch_id',branchId);
   if (staffFilter) q = q.eq('staff_id', staffFilter);
   if (serviceFilter) q = q.eq('service_id', serviceFilter);
-  const [{ data, error: appointmentsError }, { data: stylistRows, error: stylistsError }, { data: branches, error: branchesError }, { data: serviceRows, error: servicesError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds) : Promise.resolve({ data: [] as any[], error: null }), db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'), db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')]);
-  const visibleServices = (serviceRows ?? []).filter((x: any) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
+  const [{ data, error: appointmentsError }, { data: stylistRows, error: stylistsError }, { data: branches, error: branchesError }, { data: serviceRows, error: servicesError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds) : Promise.resolve({ data: [] as StaffFilterRow[], error: null }), db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'), db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')]);
+  const visibleServices = ((serviceRows ?? []) as ServiceFilterRow[]).filter((x) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
   const { data: eligibleLinks, error: eligibleError } = serviceFilter
     ? await db.from('staff_services').select('staff_id').eq('salon_id',s.salonId).eq('service_id',serviceFilter)
     : { data: null, error: null };
-  const eligibleIds = eligibleLinks ? new Set(eligibleLinks.map((x: any) => x.staff_id)) : null;
-  const stylists = (stylistRows ?? []).filter((x: any) => !eligibleIds || eligibleIds.has(x.user_id));
+  const eligibleIds = eligibleLinks ? new Set((eligibleLinks as StaffServiceLinkRow[]).map((x) => x.staff_id)) : null;
+  const stylists = ((stylistRows ?? []) as StaffFilterRow[]).filter((x) => !eligibleIds || eligibleIds.has(x.user_id));
   if (appointmentsError) console.error('[calendar] appointment query failed:', appointmentsError.message);
   if (stylistsError) console.error('[calendar] stylist query failed:', stylistsError.message);
   if (servicesError || eligibleError) console.error('[calendar] filter options failed:', servicesError?.message, eligibleError?.message);
@@ -87,11 +91,11 @@ export default async function CalendarPage({ params, searchParams }: { params: P
           {all && (
             <form method="get" className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="view" value={view} /><input type="hidden" name="date" value={date} />
-              {(branches ?? []).length > 1 && <><label className="sr-only" htmlFor="cal-branch">Branch</label><select id="cal-branch" name="branch" defaultValue={branchId} className="field !min-h-10 !w-auto text-sm"><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branches ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
+              {(branches ?? []).length > 1 && <><label className="sr-only" htmlFor="cal-branch">Branch</label><select id="cal-branch" name="branch" defaultValue={branchId} className="field !min-h-10 !w-auto text-sm"><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{((branches ?? []) as BranchFilterRow[]).map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
               <label className="sr-only" htmlFor="cal-service">Service</label>
-              <select id="cal-service" name="service" defaultValue={serviceFilter} className="field !min-h-10 !w-auto text-sm"><option value="">All services</option>{visibleServices.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <select id="cal-service" name="service" defaultValue={serviceFilter} className="field !min-h-10 !w-auto text-sm"><option value="">All services</option>{visibleServices.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <label className="sr-only" htmlFor="cal-staff">Qualified stylist</label>
-              <select id="cal-staff" name="staff" defaultValue={staffFilter} className="field !min-h-10 !w-auto text-sm"><option value="">{serviceFilter ? 'All qualified stylists' : 'All stylists'}</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select>
+              <select id="cal-staff" name="staff" defaultValue={staffFilter} className="field !min-h-10 !w-auto text-sm"><option value="">{serviceFilter ? 'All qualified stylists' : 'All stylists'}</option>{stylists.map((x) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select>
               <button className="btn-ghost btn-sm">Apply</button>
             </form>
           )}
