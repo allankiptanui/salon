@@ -124,3 +124,14 @@ Read-only verification confirmed:
 - Cash payouts/recoveries require an open branch drawer and create an idempotent cash-drawer expense/adjustment movement. Bank/other settlements remain separate from drawer cash.
 - M-Pesa payout method is intentionally unavailable until the final M-Pesa stage.
 - Read-only verification confirmed payout table RLS, no direct anon/authenticated table privileges and service-role-only payout RPC execution.
+
+
+## Security follow-up — notification trigger RPC
+
+The Supabase security advisor identified that PostgreSQL's notification enqueue trigger function was still executable as a direct RPC by `anon` and `authenticated`. This was unnecessary because PostgreSQL invokes trigger functions through the trigger mechanism. Added and applied migration `20261207131500_revoke_notification_trigger_rpc` to revoke direct execution from `PUBLIC`, `anon` and `authenticated`.
+
+Verification:
+- No public-schema `SECURITY DEFINER` function remains executable by `anon` or `authenticated` in the privilege scan.
+- The notification trigger remains installed.
+- A rollback-only notification insert successfully invoked the trigger after the revoke.
+- Follow-up counts confirmed zero persisted test notifications and zero persisted delivery jobs.
