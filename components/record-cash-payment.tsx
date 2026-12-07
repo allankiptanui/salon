@@ -15,7 +15,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
   const [received, setReceived] = useState(String(amountDue));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [receipt, setReceipt] = useState<{ number: string; applied: number; change: number } | null>(null);
+  const [receipt, setReceipt] = useState<{ number: string; paymentId: string; applied: number; change: number } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [key, setKey] = useState('');
 
@@ -40,7 +40,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
         if (response.status === 409 && body.error?.code === 'idempotency_key_conflict') setKey('');
         return;
       }
-      setReceipt({ number: body.data.receiptNumber, applied: body.data.amountApplied, change: body.data.changeDue });
+      setReceipt({ number: body.data.receiptNumber, paymentId: body.data.paymentId, applied: body.data.amountApplied, change: body.data.changeDue });
       setMessage(body.data.paymentStatus === 'unpaid'
         ? 'Partial deposit recorded. The booking remains awaiting the required deposit.'
         : body.data.paymentStatus === 'deposit_paid'
@@ -74,7 +74,7 @@ export function RecordCashPayment({ appointmentId, amountDue, paymentStatus, dra
         <p className="font-semibold">Digital receipt · {receipt.number}</p>
         <p>Applied to appointment: {kes(receipt.applied)}</p>
         <p>Change to return: {kes(receipt.change)}</p>
-        <a className="mt-2 inline-block font-medium underline" href={`/app/${role}/receipts/${body.data.paymentId}`} target="_blank" rel="noreferrer">Open printable receipt</a>
+        <a className="mt-2 inline-block font-medium underline" href={`/app/${role}/receipts/${receipt.paymentId}`} target="_blank" rel="noreferrer">Open printable receipt</a>
       </div>}
     </form>
   );
