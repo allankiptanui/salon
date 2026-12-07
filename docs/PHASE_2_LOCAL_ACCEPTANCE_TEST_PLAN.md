@@ -202,3 +202,19 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 12. Verify consented guest messages are queued encrypted, dispatched through the selected provider, and callbacks update sent/delivered/failed. No-consent check-ins must not create guest message jobs.
 13. Verify child/adult price snapshots and receipts remain unchanged after a later price edit.
 14. Remove disposable accounts and fixtures; confirm no test data remains.
+
+
+## Reception-to-appointment conversion follow-through
+
+- Check in a guest using the branch QR and verify the entry appears in the reception queue with the correct queue number, recipient, service, age-based price and branch.
+- Call the customer and verify the customer queue page changes to the called state without exposing another customer's details.
+- Offer a slot only to a stylist who is active at that branch and qualified for the requested service. Try an inactive, unassigned or unqualified stylist; the server must reject the offer.
+- Verify the slot hold is created atomically, blocks overlapping ordinary bookings, and is visible in reception with the stylist, appointment time and expiry.
+- Refresh the reception queue while an offer is active; verify the offer details remain visible from persisted hold data and are not lost with the browser component state.
+- Accept the invitation as the intended customer. Verify the queue entry changes to converted and is linked to exactly one pending appointment.
+- Verify the appointment is visible in the customer, staff, receptionist and manager booking views according to their branch/ownership permissions.
+- Verify the appointment remains awaiting deposit and is not confirmed merely because the invitation was accepted. Record a permitted cash deposit and verify the existing cash reconciliation workflow controls confirmation.
+- Return an unaccepted offer to the queue; verify the held slot is released and the invitation can no longer be accepted.
+- Let an offer expire; verify the queue returns to waiting and the expired invitation cannot create an appointment.
+- Try accepting the same invitation twice, accepting it from a second customer account, and replaying the acceptance request after a network timeout; verify single-use/idempotent behavior and no duplicate appointments.
+- Verify the reception queue shows the current offer state, but never exposes the raw invitation token to other customers or unauthorised roles.
