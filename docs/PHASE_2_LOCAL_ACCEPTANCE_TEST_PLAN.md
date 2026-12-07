@@ -302,3 +302,7 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify queue actions create actor/branch/status audit entries.
 - Verify a customer receives an in-app status notice and the queue screen does not promise an unsupported wait-time estimate.
 - Before testing the new atomic queue transition endpoint, reconcile the existing Supabase migration ledger against live functions/triggers and apply `20261207234000_atomic_walkin_queue_transitions.sql` only through the approved non-production workflow. Do not replay migrations blindly or deploy production.
+
+- Verify staff queue and queue API show only the current `Africa/Nairobi` queue date.
+- Verify a prior-day active public queue link displays an expired state and does not show a waiting position.
+- Verify reception queue API does not return guest email addresses when the UI only requires the phone contact.
