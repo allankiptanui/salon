@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
+import { queuePositions } from '@/lib/salon/queue';
 
 const updateSchema = z.object({
   id: z.string().uuid(),
@@ -24,16 +25,14 @@ export async function GET(req: Request) {
     .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,email,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,appointment_id,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('salon_id', g.s.salonId)
     .in('status', ['waiting','called','offered'])
-    .order('checked_in_at', { ascending: true }).limit(200);
+    .order('queue_date', { ascending: true }).order('queue_number', { ascending: true }).limit(200);
   if (branchId) query = query.eq('branch_id', branchId);
   else if (g.s.role !== 'admin') query = query.in('branch_id', g.s.branchIds);
   const { data, error } = await query;
   if (error) return dbFail(error);
-  const positionByBranchDay = new Map<string, number>();
-  return ok((data ?? []).map((entry: any) => {
-    const key = `${entry.branch_id}:${entry.queue_date}`;
-    const position = (positionByBranchDay.get(key) ?? 0) + 1;
-    positionByBranchDay.set(key, position);
+  const positionValues = queuePositions((data ?? []) as any[]);
+  return ok((data ?? []).map((entry: any, index: number) => {
+    const position = positionValues[index];
     return ({
     id: entry.id,
     branchId: entry.branch_id,
