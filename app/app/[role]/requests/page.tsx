@@ -12,7 +12,7 @@ export default async function RequestsPage() {
     .eq('salon_id',s.salonId).eq('active',true);
   if (s.role === 'manager') branchQuery = branchQuery.in('id',s.branchIds);
   let requestQuery = db.from('manager_requests')
-    .select('id,origin_branch_id,request_type,priority,title,description,status,response,assigned_admin_id,incident_category,incident_occurred_at,resolution_summary,resolved_at,created_at,salon_branches!manager_requests_branch_fk(name,code)')
+    .select('id,origin_branch_id,request_type,priority,title,description,status,response,assigned_admin_id,incident_category,incident_occurred_at,resolution_summary,resolved_at,updated_at,created_at,salon_branches!manager_requests_branch_fk(name,code)')
     .eq('salon_id',s.salonId);
   if (s.role === 'manager') requestQuery = requestQuery.eq('submitted_by',s.userId).in('origin_branch_id',s.branchIds);
   const [{data:branches,error:branchError},{data:requests,error:requestError}] = await Promise.all([
