@@ -20,6 +20,7 @@ import { DepositWaiverAction } from '@/components/deposit-waiver-action';
 import { ManagerReactivateAppointment } from '@/components/manager-reactivate-appointment';
 import { DiscountApplyForm } from '@/components/discount-apply-form';
 import { CommissionAttributionForm } from '@/components/commission-attribution-form';
+import { appointmentSearchFilter, normalizeBookingSearch, profileSearchFilter } from '@/lib/salon/booking-search';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -35,12 +36,17 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
   const staff = UUID.test(sp.staff ?? '') ? sp.staff! : '';
   const service = UUID.test(sp.service ?? '') ? sp.service! : '';
-  const search = (sp.q ?? '').trim().slice(0, 80);
+  const search = normalizeBookingSearch(sp.q ?? '');
   const from = DATE.test(sp.from ?? '') ? sp.from! : '';
   const to = DATE.test(sp.to ?? '') ? sp.to! : '';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const db = admin();
   const { depositPercent } = await getSettings(s.salonId);
+  const { data: customerMatches, error: customerSearchError } = search && !UUID.test(search)
+    ? await db.from('profiles').select('id').eq('role', 'customer').is('deleted_at', null)
+        .or(profileSearchFilter(search)).limit(100)
+    : { data: [] as { id: string }[], error: null };
+  const matchingCustomerIds = (customerMatches ?? []).map((customer) => customer.id);
 
   let q = db.from('appointments')
     .select('id,branch_id,service_id,staff_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,deposit_waived_amount,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
@@ -52,7 +58,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (service) q = q.eq('service_id', service);
   if (search) {
     if (UUID.test(search)) q = q.eq('id', search);
-    else q = q.ilike('notes', `%${search.replace(/[%,_]/g, ' ')}%`);
+    else q = q.or(appointmentSearchFilter(search, matchingCustomerIds));
   }
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
@@ -89,7 +95,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const eligibleIds = eligibleLinks ? new Set(eligibleLinks.map((x: any) => x.staff_id)) : null;
   const stylists = (stylistRows ?? []).filter((x: any) => !eligibleIds || eligibleIds.has(x.user_id));
   const data = bookingRows;
-  const queryError = [bookingError, staffError, serviceError, branchError, eligibleError].find(Boolean);
+  const queryError = [bookingError, staffError, serviceError, branchError, eligibleError, customerSearchError].find(Boolean);
   if (queryError) console.error('[bookings] query failed:', queryError.message);
   const errorMessage = queryError ? (process.env.NODE_ENV === 'development' ? queryError.message : 'Appointments could not be loaded. Please refresh or contact an administrator.') : '';
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
@@ -109,7 +115,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
         <div><label className="label">Status</label><select name="status" className="field" defaultValue={status}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
         {s.role !== 'staff' && <div><label className="label">Stylist</label><select name="staff" className="field" defaultValue={staff}><option value="">All</option>{(stylists ?? []).map((x: any) => <option key={x.user_id} value={x.user_id}>{x.profiles?.full_name ?? 'Stylist'}</option>)}</select></div>}
         <div><label className="label">Service</label><select name="service" className="field" defaultValue={service}><option value="">All services</option>{visibleServices.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-        <div><label className="label">Reference or notes</label><input name="q" className="field" maxLength={80} placeholder="Booking ID or note" defaultValue={search} /></div>
+        <div><label className="label">Customer or booking search</label><input name="q" className="field" maxLength={80} placeholder="Name, phone, booking ID or note" defaultValue={search} /></div>
         <div><label className="label">From</label><input type="date" name="from" className="field" defaultValue={from} /></div>
         <div><label className="label">To</label><input type="date" name="to" className="field" defaultValue={to} /></div>
         <div className="flex items-end gap-2"><button className="btn !min-h-11">Filter</button><Link href={`/app/${role}/bookings`} className="btn-ghost">Clear</Link></div>
