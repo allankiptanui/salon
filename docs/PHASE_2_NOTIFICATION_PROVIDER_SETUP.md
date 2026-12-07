@@ -35,3 +35,17 @@ Users manage email/SMS/WhatsApp transactional and marketing preferences in Notif
 - Test only with consenting test recipients during local acceptance.
 - Delivery callbacks update provider delivery state; absence of a callback leaves a job at `sent`, not `delivered`.
 - No SMS/WhatsApp/email delivery is claimed until a real provider is configured and tested.
+
+
+## Resend delivery-status webhook
+
+Configure a Resend webhook endpoint at `https://<your-domain>/api/v1/notifications/resend/status` and subscribe to:
+- `email.delivered`
+- `email.delivery_delayed`
+- `email.bounced`
+- `email.complained`
+- `email.failed`
+
+Store the endpoint's signing secret as server-only `RESEND_WEBHOOK_SECRET`. The route verifies the exact raw request body with the Svix `svix-id`, `svix-timestamp` and `svix-signature` headers, accepts the active v1 signature, and rejects timestamps outside a five-minute replay window. A delivered event marks the job delivered. Bounce and complaint events mark the job failed and turn off both transactional and marketing email preferences for that user. A delayed event leaves the job sent while recording the delay; Resend handles its own delivery retries.
+
+Do not use the dispatch worker to resend an email after Resend has accepted it; Resend's delivery lifecycle is handled by its webhook. If a webhook is unavailable, the job remains `sent` rather than being incorrectly marked delivered.
