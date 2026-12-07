@@ -1223,6 +1223,15 @@ revoke all on function public.book_walk_in_appointment_for_salon(uuid,uuid,uuid,
 grant execute on function public.book_walk_in_appointment_for_salon(uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,text,text) to service_role;
 
 
+-- Normalize previously waived deposits so the remaining balance can be settled.
+update public.appointments
+set payment_status='deposit_paid',
+    status=case when status='pending' then 'confirmed' else status end,
+    payment_hold_expires_at=null,
+    updated_at=now()
+where deposit_waived_at is not null and payment_status='unpaid'
+  and status in ('pending','confirmed','arrived','waiting','in_service','completed');
+
 -- A waived deposit satisfies the deposit milestone; the remaining balance can then
 -- be collected through either the non-cash balance route or the branch cash drawer.
 create or replace function public.manager_waive_appointment_deposit_for_salon(
