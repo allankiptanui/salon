@@ -19,9 +19,20 @@
   - `20261207170754`
   - `20261207170808`
 
-No SQL source files with those exact version prefixes were present in the inspected `phase-2-payment-completion` Git tree. The branch does contain source files for the queue transition and overtime review RPCs under different version prefixes (`20261207234000` and `20261207235000`).
+The migration ledger's `name` field maps all eight entries to SQL source files present in the inspected Git tree, but the recorded `version` timestamp does not match the source filename prefix. The current mapping is:
 
-This is a migration source/history mismatch. It does not prove the live schema is missing the objects: catalog verification confirms several corresponding objects exist. It does mean future migration replay cannot be treated as safe until each recorded version is mapped to its exact SQL source.
+| Recorded version | Ledger name | Git source |
+|---|---|---|
+| `20261207164951` | `0055_customer_family_profiles` | `supabase/migrations/0055_customer_family_profiles.sql` |
+| `20261207164957` | `0056_scheduled_finish_overtime_calculation` | `supabase/migrations/0056_scheduled_finish_overtime_calculation.sql` |
+| `20261207165049` | `0057_workforce_breaks_and_attendance_reconciliation` | `supabase/migrations/0057_workforce_breaks_and_attendance_reconciliation.sql` |
+| `20261207165212` | `0058_staff_time_off_and_booking_blocks` | `supabase/migrations/0058_staff_time_off_and_booking_blocks.sql` |
+| `20261207170629` | `0059_staff_transfer_approval_workflow` | `supabase/migrations/0059_staff_transfer_approval_workflow.sql` |
+| `20261207170808` | `0060_enforce_staff_transfer_effective_date` | `supabase/migrations/0060_enforce_staff_transfer_effective_date.sql` |
+| `20261207170745` | `atomic_walkin_queue_transitions` | `supabase/migrations/20261207234000_atomic_walkin_queue_transitions.sql` |
+| `20261207170754` | `return_overtime_review_status` | `supabase/migrations/20261207235000_return_overtime_review_status.sql` |
+
+This is a version-prefix convention mismatch, not missing SQL source. The ledger names and source files provide a one-to-one mapping. Before using the standard Supabase CLI migration workflow, confirm how the project tooling interprets these custom version/name pairs; do not rename files or replay migrations merely to make timestamps look aligned.
 
 ## Live catalog checks
 
@@ -42,10 +53,11 @@ This is a migration source/history mismatch. It does not prove the live schema i
 
 1. Export or retrieve the exact SQL applied for each of the eight recorded versions.
 2. Compare each applied SQL body with the migrations currently in Git.
-3. Restore the original versioned migration source files, or document a verified one-to-one mapping where the source filename differs.
-4. Check for duplicate DDL, changed function signatures, policy changes and grants before running any migration command.
-5. Only after the mapping is complete, decide whether any unapplied migrations remain.
-6. Do not delete migration records, rename versions, reset the database, or replay the migration directory as a shortcut.
+3. Preserve the verified ledger-name-to-source-file mapping above in the repository documentation.
+4. Confirm how the existing migration tooling handles version/name pairs whose timestamp prefix differs from the source filename.
+5. Check for duplicate DDL, changed function signatures, policy changes and grants before running any migration command.
+6. Only after tooling behavior is confirmed, decide whether any unapplied migrations remain.
+7. Do not delete migration records, rename versions, reset the database, or replay the migration directory as a shortcut.
 
 ## Operational boundary
 
