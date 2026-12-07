@@ -61,10 +61,14 @@ export async function POST(req: Request) {
     const expected=body.data.action==='tip_reconcile'?'pending':'reconciled';
     if(tip.status!==expected)return fail(409,'invalid_transition','Tip is not in the expected state.');
     const patch=body.data.action==='tip_reconcile'?{status:'reconciled',reconciled_by:g.s.userId,reconciled_at:new Date().toISOString()}:{status:'paid_out',paid_out_at:new Date().toISOString()};
-    const {error:updateError}=await db.from('appointment_tips').update(patch).eq('id',tip.id).eq('salon_id',g.s.salonId);
+    const {data:updatedTip,error:updateError}=await db.from('appointment_tips').update(patch)
+      .eq('id',tip.id).eq('salon_id',g.s.salonId).eq('status',expected).select('id').maybeSingle();
     if(updateError)return dbFail(updateError);
-    await db.from('notifications').insert({user_id:tip.staff_id,salon_id:g.s.salonId,title:'Tip record updated',body:body.data.action==='tip_reconcile'?'Your reported tip has been reconciled.':'Your reconciled tip has been marked as paid out.'});
-    await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'tip.'+body.data.action,entity:'appointment_tip',entity_id:tip.id,meta:{branch_id:tip.branch_id,staff_id:tip.staff_id}});
+    if(!updatedTip)return fail(409,'concurrent_update','The tip status changed before this action completed. Refresh the workforce page.');
+    const {error:notificationError}=await db.from('notifications').insert({user_id:tip.staff_id,salon_id:g.s.salonId,title:'Tip record updated',body:body.data.action==='tip_reconcile'?'Your reported tip has been reconciled.':'Your reconciled tip has been marked as paid out.'});
+    if(notificationError)console.error('[workforce] tip notification failed:',notificationError.message);
+    const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'tip.'+body.data.action,entity:'appointment_tip',entity_id:tip.id,meta:{branch_id:tip.branch_id,staff_id:tip.staff_id}});
+    if(auditError)console.error('[workforce] tip audit insert failed:',auditError.message);
     return ok({id:tip.id,status:patch.status});
   }
   if (body.data.action === 'commission_paid') {
