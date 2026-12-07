@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 import { FavoriteStylistButton } from '@/components/favorite-stylist-button';
+import { LoyaltySummary } from '@/components/loyalty-summary';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -71,6 +72,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
           <h2 className="label mb-3">Discover stylists</h2>
           {suggestedStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{suggestedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Available stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial={false} /></div>)}</div> : <p className="text-sm text-muted">No additional stylists to show right now.</p>}
         </section>
+        <LoyaltySummary />
         <section className="mt-8">
           <h2 className="label mb-3">Recommended by verified reviews</h2>
           {!recommendedStaff.length?<p className="card text-sm text-muted">We need at least three published verified reviews before highlighting a stylist by rating. You can still browse and favourite any active stylist.</p>:<div className="grid gap-3 sm:grid-cols-2">{recommendedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">★ {(st.rating.sum/st.rating.count).toFixed(2)} / 5 · {st.rating.count} verified reviews</p></div><FavoriteStylistButton staffId={st.user_id} initial={favouriteIds.has(st.user_id)}/></div>)}</div>}
