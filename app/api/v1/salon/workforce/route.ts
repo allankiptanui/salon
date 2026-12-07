@@ -6,6 +6,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']) }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
+  z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
   z.object({ action: z.literal('commission_approve'), commissionId: z.string().uuid() }),
   z.object({ action: z.literal('commission_paid'), commissionId: z.string().uuid(), payoutMethod:z.enum(['cash','bank','other']), payoutReference:z.string().trim().min(3).max(120), idempotencyKey:z.string().min(8).max(100) })
@@ -92,6 +93,24 @@ export async function POST(req: Request) {
     await db.from('notifications').insert({user_id:entry.staff_id,salon_id:g.s.salonId,title:'Commission approved',body:'Your commission has been approved and is awaiting payout.'});
     await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.commission_approve',entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
     return ok({id:entry.id,status:'approved'});
+  }
+  if (body.data.action === 'attendance_correction') {
+    if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can correct attendance records.');
+    const { data, error } = await db.rpc('correct_staff_time_entry_for_salon', {
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_entry:body.data.entryId,
+      p_clock_in_at:body.data.clockInAt,p_clock_out_at:body.data.clockOutAt,p_reason:body.data.reason
+    });
+    if(error){
+      const message=String(error.message??'');
+      if(message.includes('not_found'))return fail(404,'not_found','Attendance record not found.');
+      if(message.includes('invalid_correction_reason'))return fail(400,'invalid_correction_reason','Provide a reason of at least eight characters.');
+      if(message.includes('invalid_time_range'))return fail(400,'invalid_time_range','Clock-out must be after clock-in and the shift cannot exceed 24 hours.');
+      if(message.includes('break_still_open'))return fail(409,'break_still_open','Close the active break before correcting this shift.');
+      if(message.includes('another_open_shift'))return fail(409,'another_open_shift','This staff member has another open shift. Resolve it before correcting this record.');
+      if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to correct attendance for this branch.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'corrected'});
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
   if (!['manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only managers or admins can review overtime.');
