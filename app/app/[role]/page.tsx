@@ -143,7 +143,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     if(s.authority!=='owner') approvalsQuery=approvalsQuery.eq('requested_by',s.userId);
     const branchScope = branchId ? [branchId] : s.branchIds;
     const overtimeQuery = db.from('staff_overtime_requests').select('id',{count:'exact',head:true})
-      .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
+      .eq('salon_id',s.salonId).in('status',s.role==='admin'?['pending','needs_admin_approval']:['pending']).in('branch_id',branchScope);
     const timeOffQuery = db.from('staff_time_off_requests').select('id',{count:'exact',head:true})
       .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
     const incidentQuery = db.from('manager_requests').select('id',{count:'exact',head:true})
