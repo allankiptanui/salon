@@ -141,8 +141,20 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     let approvalsQuery = db.from('admin_approval_requests').select('id',{count:'exact',head:true})
       .eq('salon_id',s.salonId).eq('status','pending');
     if(s.authority!=='owner') approvalsQuery=approvalsQuery.eq('requested_by',s.userId);
-    const [{count:requestCount,error:requestCountError},{count:approvalCount,error:approvalCountError}] = await Promise.all([requestsQuery,approvalsQuery]);
-    if(requestCountError||approvalCountError) console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message);
+    const branchScope = branchId ? [branchId] : s.branchIds;
+    const overtimeQuery = db.from('staff_overtime_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
+    const timeOffQuery = db.from('staff_time_off_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).eq('status','pending').in('branch_id',branchScope);
+    const [
+      {count:requestCount,error:requestCountError},
+      {count:approvalCount,error:approvalCountError},
+      {count:overtimeCount,error:overtimeCountError},
+      {count:timeOffCount,error:timeOffCountError}
+    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery]);
+    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError) {
+      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message);
+    }
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
@@ -179,6 +191,26 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <p className="mt-1 text-2xl font-semibold">{approvalCount??0}</p>
             <p className="text-xs text-muted">{s.authority==='owner'?'High-risk actions awaiting your decision':'Requests awaiting owner decision'}</p>
           </Link>}
+        </section>
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Operational exceptions</h2><Link href={`/app/${s.role}/workforce`} className="btn-ghost btn-sm">Open workforce</Link></div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <Link href={`/app/${s.role}/workforce`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{timeOffCount ?? 0}</p>
+              <p className="text-sm font-medium">Time-off requests</p>
+              <p className="text-xs text-muted">Awaiting manager review · authorised branches</p>
+            </Link>
+            <Link href={`/app/${s.role}/workforce`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{overtimeCount ?? 0}</p>
+              <p className="text-sm font-medium">Overtime requests</p>
+              <p className="text-xs text-muted">Awaiting review · authorised branches</p>
+            </Link>
+            <Link href={`/app/${s.role}/performance`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{branchOperations.reduce((total: number, branch: any) => total + branch.total, 0)}</p>
+              <p className="text-sm font-medium">Today's appointments</p>
+              <p className="text-xs text-muted">Across the selected branch scope</p>
+            </Link>
+          </div>
         </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Branch operations · today</h2><span className="text-xs text-muted">Nairobi time · refresh to update</span></div>
