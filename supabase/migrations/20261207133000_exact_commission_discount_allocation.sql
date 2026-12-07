@@ -11,7 +11,6 @@ declare
   v_amount integer;
   v_attribution record;
   v_has_attributions boolean;
-  v_allocated_discount integer;
 begin
   if new.status<>'completed' or old.status='completed' then return new; end if;
 
@@ -76,21 +75,6 @@ begin
       end if;
     end loop;
 
-    select coalesce(sum(x.discount_amount),0) into v_allocated_discount
-    from public.staff_commission_ledger x
-    where x.appointment_id=new.id and x.attribution_id in (
-      select a.id from public.appointment_service_attributions a where a.appointment_id=new.id
-    );
-    if coalesce(new.discount_amount,0)>0 then
-      if (select coalesce(sum(v.allocated_discount),0)
-          from (
-            select floor(new.discount_amount::numeric*x.gross_amount/
-              nullif(coalesce(new.gross_price,new.price),0))::integer as base_discount
-            from public.appointment_service_attributions x where x.appointment_id=new.id
-          ) v) > new.discount_amount then
-        raise exception 'commission_discount_allocation_invalid';
-      end if;
-    end if;
   else
     v_gross:=coalesce(new.gross_price,new.price);
     v_discount:=coalesce(new.discount_amount,0);
