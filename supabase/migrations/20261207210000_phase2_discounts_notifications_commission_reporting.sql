@@ -309,9 +309,12 @@ create table if not exists public.staff_commission_adjustments (
   approved_by uuid references public.profiles(id),
   created_at timestamptz not null default now(),
   approved_at timestamptz,
+  idempotency_key text not null check(length(idempotency_key) between 8 and 100),
   constraint commission_adjustment_branch_fk foreign key (salon_id,branch_id)
     references public.salon_branches(salon_id,id)
 );
+create unique index if not exists commission_adjustments_idempotency_uq on public.staff_commission_adjustments(salon_id,idempotency_key);
+create unique index if not exists commission_adjustments_single_reversal_uq on public.staff_commission_adjustments(commission_ledger_id) where adjustment_type='reversal' and status<>'rejected';
 create index if not exists commission_adjustments_scope_idx
   on public.staff_commission_adjustments(salon_id,branch_id,status,created_at desc);
 
@@ -349,6 +352,40 @@ begin
 end $;
 revoke all on function public.claim_notification_delivery_jobs(integer) from public,anon,authenticated;
 grant execute on function public.claim_notification_delivery_jobs(integer) to service_role;
+
+create or replace function public.record_staff_commission_adjustment_for_salon(
+  p_actor uuid,p_salon uuid,p_ledger uuid,p_amount integer,p_type text,p_reason text,p_idempotency_key text
+) returns uuid language plpgsql security definer set search_path=public
+as $
+declare e public.staff_commission_ledger%rowtype; v_role text; v_existing uuid; v_reversed integer;
+begin
+  if p_amount=0 or length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500
+    or length(coalesce(p_idempotency_key,''))<8 or length(p_idempotency_key)>100 then raise exception 'invalid_commission_adjustment'; end if;
+  if p_type not in ('adjustment','reversal') or (p_type='reversal' and p_amount>=0) then raise exception 'invalid_commission_adjustment'; end if;
+  select m.role into v_role from public.salon_memberships m join public.profiles p on p.id=m.user_id
+   where m.salon_id=p_salon and m.user_id=p_actor and m.active and p.suspended_at is null and p.deleted_at is null;
+  if v_role is null or v_role not in ('manager','admin','owner') then raise exception 'forbidden'; end if;
+  select * into e from public.staff_commission_ledger where id=p_ledger and salon_id=p_salon for update;
+  if not found then raise exception 'not_found'; end if;
+  if v_role='manager' and not exists(select 1 from public.salon_branch_assignments ba
+    where ba.salon_id=p_salon and ba.user_id=p_actor and ba.branch_id=e.branch_id and ba.active) then raise exception 'forbidden'; end if;
+  select id into v_existing from public.staff_commission_adjustments where salon_id=p_salon and idempotency_key=p_idempotency_key;
+  if found then return v_existing; end if;
+  if p_type='reversal' then
+    select coalesce(sum(abs(adjustment_amount)),0)::integer into v_reversed from public.staff_commission_adjustments
+      where commission_ledger_id=e.id and adjustment_type='reversal' and status<>'rejected';
+    if abs(p_amount)+v_reversed>e.commission_amount then raise exception 'commission_reversal_exceeds_accrual'; end if;
+  end if;
+  insert into public.staff_commission_adjustments(salon_id,branch_id,commission_ledger_id,staff_id,adjustment_amount,adjustment_type,reason,status,created_by,idempotency_key)
+  values(p_salon,e.branch_id,e.id,e.staff_id,p_amount,p_type,trim(p_reason),'pending',p_actor,p_idempotency_key)
+  returning id into v_existing;
+  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+  values(p_actor,p_salon,'commission.adjustment.requested','staff_commission_adjustment',v_existing::text,
+    jsonb_build_object('ledger_id',e.id,'branch_id',e.branch_id,'staff_id',e.staff_id,'amount',p_amount,'type',p_type,'reason',trim(p_reason)));
+  return v_existing;
+end $;
+revoke all on function public.record_staff_commission_adjustment_for_salon(uuid,uuid,uuid,integer,text,text,text) from public,anon,authenticated;
+grant execute on function public.record_staff_commission_adjustment_for_salon(uuid,uuid,uuid,integer,text,text,text) to service_role;
 
 create or replace function public.accrue_staff_commission_on_completion()
 returns trigger language plpgsql security definer set search_path=public
