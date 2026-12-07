@@ -28,7 +28,8 @@ export async function GET(req:Request){
   const format=url.searchParams.get('format')??'csv';
   if(!['csv','print'].includes(format))return fail(400,'invalid_format','Choose CSV or print format.');
   const branches=branch?[branch]:g.s.branchIds;
-  const [from,to]=dayRange(parsed.data.from);
+  const [from]=dayRange(parsed.data.from);
+  const [,to]=dayRange(parsed.data.to);
   const db=admin();
   let scopedAppointmentIds:string[]|null=null;
   if(staff||service){
