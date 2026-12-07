@@ -5,6 +5,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { nairobiToday } from '@/lib/salon/dates';
 import { monthStart } from '@/lib/salon/staff';
 import { kes } from '@/lib/salon/format';
+import { fetchAllPages } from '@/lib/salon/pagination';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,16 +35,35 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   else if(branchId) apptQuery=apptQuery.eq('branch_id',branchId);
   else apptQuery=apptQuery.in('branch_id',s.branchIds);
   if(serviceId) apptQuery=apptQuery.eq('service_id',serviceId);
-  const [{data:appointments,error:apptError},{data:timeEntries,error:timeError},{data:commissions,error:commissionError},{data:tips,error:tipError},{data:overtime,error:overtimeError},{data:reviews,error:reviewError}] = await Promise.all([
-    apptQuery.limit(10000),
-    db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).limit(10000),
-    db.from('staff_commission_ledger').select('staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
-    db.from('appointment_tips').select('staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
-    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
-    db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').in('staff_id',staffIds).gte('created_at',start).limit(10000)
+  apptQuery=apptQuery.order('starts_at',{ascending:true}).order('id',{ascending:true});
+  const [
+    appointmentResult,timeResult,commissionResult,tipResult,overtimeResult
+  ] = await Promise.all([
+    fetchAllPages((from,to)=>apptQuery.range(from,to)),
+    fetchAllPages((from,to)=>db.from('staff_time_entries').select('id,staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).order('clock_in_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('appointment_tips').select('id,staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('staff_overtime_requests').select('id,staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to))
   ]);
-  const dataError = apptError || timeError || commissionError || tipError || overtimeError || reviewError;
-  if(dataError){ console.error('[performance] metric query failed:', dataError.message); return <><PageHeader title="Performance" /><p role="alert" className="card text-sm text-danger">Performance metrics could not be loaded. Refresh the page; if the problem continues, contact an administrator.</p></>; }
+  const appointments=appointmentResult.data??[];
+  const timeEntries=timeResult.data??[];
+  const commissions=commissionResult.data??[];
+  const tips=tipResult.data??[];
+  const overtime=overtimeResult.data??[];
+  let reviewQuery=db.from('appointment_reviews').select('id,staff_id,rating,appointments!inner(branch_id)')
+    .eq('salon_id',s.salonId).eq('status','published').gte('created_at',start).in('staff_id',staffIds);
+  if(s.role==='staff') reviewQuery=reviewQuery.eq('appointments.branch_id',s.branchId);
+  else if(branchId) reviewQuery=reviewQuery.eq('appointments.branch_id',branchId);
+  else reviewQuery=reviewQuery.in('appointments.branch_id',s.branchIds);
+  const reviewResult=await fetchAllPages((from,to)=>reviewQuery.order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to));
+  const reviews=reviewResult.data??[];
+  const results=[appointmentResult,timeResult,commissionResult,tipResult,overtimeResult,reviewResult];
+  const dataError=results.find(result=>result.error)?.error;
+  const truncated=results.some(result=>result.truncated);
+  if(dataError||truncated){
+    console.error('[performance] metric query failed or exceeded row cap:',dataError);
+    return <><PageHeader title="Performance" /><p role="alert" className="card text-sm text-danger">{dataError?'Performance metrics could not be loaded. Refresh the page; if the problem continues, contact an administrator.':'This performance period exceeds the 10,000-row reporting limit. Narrow the branch or service filter before relying on these totals.'}</p></>;
+  }
   const rows=visibleStaff.map((st:any)=>{
     const items=(appointments??[]).filter((a:any)=>a.staff_id===st.user_id);
     const completed=items.filter((a:any)=>a.status==='completed');
