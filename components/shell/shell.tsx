@@ -4,7 +4,7 @@ import { MobileMenu, Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { WorkspacePreferenceHydrator } from '@/components/workspace-preference-hydrator';
 
-export function Shell({ role, userId, items, unread, name, email, children }: { role: string; userId: string; items: NavItem[]; unread: number; name: string; email: string; children: React.ReactNode }) {
+export function Shell({ role, items, unread, name, email, children }: { role: string; items: NavItem[]; unread: number; name: string; email: string; children: React.ReactNode }) {
   const label = name || email;
   return (
     <div className="flex min-h-dvh" data-portal-role={role}>
