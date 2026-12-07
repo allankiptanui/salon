@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, LogOut, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 import { crumbs, type NavItem } from '@/lib/nav';
+import { CommandMenu } from './command-menu';
 
 export function Topbar({ role, items, unread, name, email, menuButton }: { role: string; items: NavItem[]; unread: number; name: string; email: string; menuButton: React.ReactNode }) {
   const pathname = usePathname();
@@ -39,6 +40,8 @@ export function Topbar({ role, items, unread, name, email, menuButton }: { role:
           ))}
         </ol>
       </nav>
+
+      <CommandMenu role={role} items={items} />
 
       <Link href={`/app/${role}/notifications`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-champagne">
