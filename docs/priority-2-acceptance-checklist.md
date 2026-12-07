@@ -34,7 +34,8 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 - Added direct appointment-list drill-downs for completed value, completed appointments, bookings made, today's appointments, pending appointments, average completed ticket and no-show rate.
 - Drill-down links preserve the selected branch and the dashboard's Nairobi date range.
 - Clarified that completed service value is catalogue value, not cash collected; documented the average-ticket, no-show and retention denominators.
-- Accessibility preferences were already persisted to the user's account and restored by the workspace hydrator; no duplicate preference system was added.
+- Accessibility preferences persist through the existing account preferences API. The workspace hydrator now receives the authenticated user ID, applies that account's server preferences, falls back only to that same user's browser preference key if sync is unavailable or no account row exists, and applies safe defaults rather than leaving another account's stale DOM settings active.
+- KPI drill-downs now use a future-only filter for the pending count and a combined completed/no-show filter for the no-show-rate denominator. Bookings-made and today's appointments remain non-clickable because the current bookings filter cannot faithfully reproduce those metrics.
 
 ## Audit findings / remaining verification
 
@@ -44,7 +45,7 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 - Verify the Arrivals workspace with receptionist, manager and admin accounts, including branch isolation, multi-branch filters, empty states, and more than 50 appointments/queue entries across multiple pages.
 - Verify all retry actions recover from a temporary network failure and remain safe under repeated clicks.
 - Verify KPI drill-downs return the same branch/date/status population represented by the KPI.
-- Confirm accessibility preferences survive sign-in on a second device and remain consistent after changing theme, text size, contrast, motion and link-underlining settings.
+- Confirm accessibility preferences survive sign-in on a second device and remain consistent after changing theme, text size, contrast, motion and link-underlining settings. Verify account switching does not retain the previous account's DOM preferences.
 
 ## Local acceptance checklist
 
@@ -57,8 +58,8 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 - [ ] No stylist available for a service leads to the customer waitlist, not a false availability result.
 - [ ] Pending time-off requests show overlapping appointments, and manager can open each booking to contact the customer and agree a reschedule/reassignment.
 - [ ] Database rejects time-off approval while an active appointment still overlaps the requested absence.
-- [ ] KPI drill-downs match their labels, status filters, date windows and branch scope.
-- [ ] Accessibility settings persist across devices.
+- [ ] KPI drill-downs match their labels, status filters, date windows and branch scope, including upcoming-only pending and completed-plus-no-show denominator filters.
+- [ ] Accessibility settings persist across devices and account switching resets or restores the correct user's settings.
 - [ ] Full route-tree audit confirms no debug/health/internal diagnostic API endpoint is exposed (static audit completed; re-run after adding future routes).
 - [ ] CI typecheck, lint, unit tests and production build pass on the final Priority 2 commit.
 
