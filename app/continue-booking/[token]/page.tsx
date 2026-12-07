@@ -52,7 +52,7 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
       </section>
       {expired ? <p role="alert" className="card text-sm text-danger">This offer has expired. Please ask reception to offer another appointment time.</p>
         : signedInCustomer ? <AcceptWalkinInvite token={token}/>
-        : wrongAccount ? <section className="card space-y-3"><p className="text-sm">You are signed in with a salon staff account. Sign out, then sign in or create a customer account to continue this invitation.</p><SignOut /></section>
+        : wrongAccount ? <section className="card space-y-3"><p className="text-sm">You are signed in with a salon staff account. Sign out, then sign in or create a customer account to continue this invitation.</p><SignOut redirectTo={next} /></section>
         : <section className="card space-y-3">
           <p className="text-sm">Sign in or create your customer account to accept this offer. Your check-in details and selected service will be carried forward.</p>
           <Link className="btn w-full" href={`/signup?next=${encodeURIComponent(next)}`}>Create customer account</Link>
