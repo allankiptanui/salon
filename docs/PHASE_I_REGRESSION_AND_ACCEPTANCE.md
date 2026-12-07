@@ -7,15 +7,9 @@
 
 ## Automated verification
 
-The latest completed CI run on commit `e9fa1aad` passed:
+The latest fully completed CI run on commit `e9fa1aad` passed the high-severity dependency audit, TypeScript, ESLint, unit tests and production build.
 
-- High-severity dependency audit gate
-- TypeScript type check
-- ESLint
-- Unit tests
-- Production build
-
-Subsequent Phase G incident UI/API commits have completed type check, lint and unit tests in their current workflow run; production build was still running at the time of this report. Treat the latest branch as pending until the final workflow run completes successfully.
+For current head `d9a14884`, the high-severity dependency audit, TypeScript, ESLint and unit tests have passed. The production build is still running. Treat the current branch as pending until that build and the final workflow run complete successfully.
 
 Earlier CI failures were traced to the invalid `owner` session-role comparison in the staff-transfer route and missing active-shift props on the hours page. Both were corrected. Do not disregard the failed historical runs; the current head must have its own successful workflow.
 
