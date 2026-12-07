@@ -8,8 +8,9 @@ type Branch = { id: string; name: string };
 type Entry = { id: string; entry_type: string; direction: string; amount: number; category: string | null; note: string | null; reference: string | null; created_at: string };
 type Refund = { id: string; payment_id: string; amount: number; reason: string; branch_id: string; created_at: string; salon_branches?: { name?: string }[] };
 type Reconciliation = { id: string; business_date: string; opening_float: number; collections: number; expenses: number; refunds: number; expected_closing: number; counted_closing: number; variance: number };
+type Shift = { id: string; opened_at: string; closed_at: string | null; opening_float: number; expected_closing: number | null; counted_closing: number | null; variance: number | null };
 
-export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, businessDate }: {
+export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, shiftHistory, businessDate }: {
   role: 'receptionist' | 'manager' | 'admin';
   branch: Branch;
   branches: Branch[];
@@ -17,6 +18,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   entries: Entry[];
   pendingRefunds: Refund[];
   reconciliations: Reconciliation[];
+  shiftHistory: Shift[];
   businessDate: string;
 }) {
   const router = useRouter();
@@ -157,6 +159,12 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <h2 className="font-semibold">Cash movements in this shift</h2>
         {!entries.length ? <p className="mt-2 text-sm text-muted">No cash movements have been recorded in this shift.</p> : <div className="mt-3 overflow-x-auto"><table className="table-clean min-w-[38rem]"><thead><tr><th>Time</th><th>Type</th><th>Details</th><th>Direction</th><th className="text-right">Amount</th></tr></thead><tbody>
           {entries.map((e)=><tr key={e.id}><td>{new Date(e.created_at).toLocaleTimeString('en-KE')}</td><td className="capitalize">{e.entry_type.replace('_',' ')}</td><td>{e.category ?? e.note ?? e.reference ?? '—'}</td><td>{e.direction==='in'?'Cash in':'Cash out'}</td><td className="text-right">{kes(e.amount)}</td></tr>)}
+        </tbody></table></div>}
+      </section>
+      <section className="card">
+        <h2 className="font-semibold">Recent shift closes</h2>
+        {!shiftHistory.length ? <p className="mt-2 text-sm text-muted">No shift cash counts have been recorded for this branch yet.</p> : <div className="mt-3 overflow-x-auto"><table className="table-clean min-w-[38rem]"><thead><tr><th>Opened</th><th>Closed</th><th>Opening float</th><th>Expected</th><th>Counted</th><th>Variance</th></tr></thead><tbody>
+          {shiftHistory.map((s)=><tr key={s.id}><td>{new Date(s.opened_at).toLocaleString('en-KE')}</td><td>{s.closed_at?new Date(s.closed_at).toLocaleString('en-KE'):'Open'}</td><td>{kes(s.opening_float)}</td><td>{s.expected_closing==null?'—':kes(s.expected_closing)}</td><td>{s.counted_closing==null?'—':kes(s.counted_closing)}</td><td>{s.variance==null?'—':kes(s.variance)}</td></tr>)}
         </tbody></table></div>}
       </section>
       <section className="card">
