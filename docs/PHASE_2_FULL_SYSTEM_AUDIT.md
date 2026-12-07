@@ -252,8 +252,7 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207231000_cash_commission_payout_drawer_entries
   - 20261207232000_commission_payout_idempotency
   - 20261207233000_commission_payout_target_idempotency
-  - 20261207225000_exact_split_commission_discount_allocation
-- Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
+- Read-only checks confirmed RLS enabled on all six new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
 - No rollback-only end-to-end DB test was run; it remains an explicit acceptance task.
 
