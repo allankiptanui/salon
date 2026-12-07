@@ -159,6 +159,9 @@ create table if not exists public.notification_channel_preferences (
   updated_at timestamptz not null default now(),
   unique(salon_id,user_id,channel)
 );
+alter table public.notifications
+  add column if not exists event_class text not null default 'transactional'
+    check (event_class in ('transactional','marketing'));
 alter table public.notification_delivery_jobs
   drop constraint if exists notification_delivery_jobs_status_check;
 alter table public.notification_delivery_jobs
@@ -188,17 +191,14 @@ returns trigger language plpgsql security definer set search_path=public
 as $$
 declare v_event_class text;
 begin
-  v_event_class:=case when lower(coalesce(new.title,'')) like '%offer%'
-    or lower(coalesce(new.title,'')) like '%promotion%'
-    or lower(coalesce(new.title,'')) like '%campaign%'
-    then 'marketing' else 'transactional' end;
+  v_event_class:=new.event_class;
   insert into public.notification_delivery_jobs(
     salon_id,notification_id,user_id,channel,status,attempts,next_attempt_at,event_class,idempotency_key
   )
   select new.salon_id,new.id,new.user_id,p.channel,'queued',0,now(),v_event_class,new.id::text||':'||p.channel
   from public.notification_channel_preferences p
   where p.salon_id=new.salon_id and p.user_id=new.user_id
-    and p.verified_at is not null and p.opted_out_at is null
+    and p.opted_out_at is null
     and case when v_event_class='marketing' then p.marketing_opt_in else p.transactional_opt_in end
   on conflict (notification_id,channel) where notification_id is not null do nothing;
   return new;
@@ -272,6 +272,41 @@ create table if not exists public.staff_commission_adjustments (
 );
 create index if not exists commission_adjustments_scope_idx
   on public.staff_commission_adjustments(salon_id,branch_id,status,created_at desc);
+
+create or replace function public.claim_notification_delivery_jobs(p_limit integer default 25)
+returns table(job_id uuid,notification_id uuid,user_id uuid,channel text,event_class text,title text,body text,email text,phone text)
+language plpgsql security definer set search_path=public
+as $
+begin
+  return query
+  with candidates as (
+    select j.id
+    from public.notification_delivery_jobs j
+    join public.notifications n on n.id=j.notification_id
+    join public.notification_channel_preferences p
+      on p.salon_id=j.salon_id and p.user_id=j.user_id and p.channel=j.channel
+    where j.status in ('queued','failed')
+      and j.attempts<j.max_attempts
+      and j.next_attempt_at<=now()
+      and (j.locked_at is null or j.locked_at<now()-interval '10 minutes')
+      and p.opted_out_at is null
+      and case when j.event_class='marketing' then p.marketing_opt_in else p.transactional_opt_in end
+    order by j.next_attempt_at,j.created_at
+    for update of j skip locked
+    limit greatest(1,least(coalesce(p_limit,25),100))
+  ), claimed as (
+    update public.notification_delivery_jobs j
+      set status='processing',attempts=j.attempts+1,locked_at=now(),updated_at=now()
+    from candidates c where j.id=c.id
+    returning j.*
+  )
+  select c.id,c.notification_id,c.user_id,c.channel,c.event_class,n.title,n.body,p.email,p.phone
+  from claimed c
+  join public.notifications n on n.id=c.notification_id
+  join public.profiles p on p.id=c.user_id;
+end $;
+revoke all on function public.claim_notification_delivery_jobs(integer) from public,anon,authenticated;
+grant execute on function public.claim_notification_delivery_jobs(integer) to service_role;
 
 create or replace function public.accrue_staff_commission_on_completion()
 returns trigger language plpgsql security definer set search_path=public
