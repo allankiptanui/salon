@@ -159,7 +159,8 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Request a positive adjustment and a negative reversal. Verify reason, actor, idempotency and audit history.
 - Attempt a reversal above remaining accrued commission; it must be rejected.
 - Verify a manager can review only another manager's adjustment in an assigned branch, cannot approve their own request and cannot mark it paid.
-- Verify admin approval and payout transitions, and the affected stylist notification.
+- Verify admin approval and payout transitions require method/reference and create a payout record with actor/time/idempotency. Verify the affected stylist notification.
+- For cash payout/recovery, verify an open branch drawer is required and an expense/adjustment cash movement is created; verify it appears in the daily reconciliation. For bank/other, verify the payout remains separately auditable and does not change drawer cash. M-Pesa payout is not available before the final M-Pesa stage.
 - Reconcile adjusted/payout balances to commission ledger without rewriting original accrual rows.
 
 ## Not complete until
