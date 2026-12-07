@@ -28,13 +28,21 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
       return;
     }
     if (!requestRef.current) {
-      const bytes = new Uint8Array(32);
-      crypto.getRandomValues(bytes);
-      requestRef.current = {
-        key: crypto.randomUUID(),
-        accessToken: Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')
-      };
+      const storageKey = `lilland:pending-checkin:${token}`;
+      try {
+        const saved = sessionStorage.getItem(storageKey);
+        if (saved) requestRef.current = JSON.parse(saved) as { key: string; accessToken: string };
+      } catch { /* Storage may be unavailable; the in-memory idempotency key still protects retries. */ }
+      if (!requestRef.current) {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        requestRef.current = {
+          key: crypto.randomUUID(),
+          accessToken: Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')
+        };
+      }
     }
+    try { sessionStorage.setItem(`lilland:pending-checkin:${token}`, JSON.stringify(requestRef.current)); } catch {}
     setBusy(true);
     try {
       const response = await fetch(`/api/v1/public/check-in/${encodeURIComponent(token)}`, {
@@ -57,9 +65,14 @@ export function PublicCheckInForm({ token, branchName, services }: { token: stri
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (result.error?.code === 'idempotency_key_conflict') {
+          requestRef.current = null;
+          try { sessionStorage.removeItem(`lilland:pending-checkin:${token}`); } catch {}
+        }
         setError(result.error?.message ?? 'We could not check you in. Please ask reception for help.');
         return;
       }
+      try { sessionStorage.removeItem(`lilland:pending-checkin:${token}`); } catch {}
       router.replace(`/queue/${requestRef.current.accessToken}`);
     } catch {
       setError('Network error. Retry without refreshing this page so your check-in is not duplicated.');
