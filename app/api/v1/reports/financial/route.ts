@@ -24,6 +24,9 @@ export async function GET(req:Request){
   if(service&&!/^[0-9a-f-]{36}$/i.test(service))return fail(400,'invalid_service','Invalid service filter.');
   if(!['all','appointments','payments','cash','tips','commissions','discounts'].includes(type))return fail(400,'invalid_type','Invalid transaction type.');
   if(provider&&!['cash','mpesa','card','bank','other'].includes(provider))return fail(400,'invalid_provider','Invalid payment method.');
+  if(status&&!['succeeded','pending','initiating','failed','refunded','cancelled'].includes(status))return fail(400,'invalid_status','Invalid payment status.');
+  const format=url.searchParams.get('format')??'csv';
+  if(!['csv','print'].includes(format))return fail(400,'invalid_format','Choose CSV or print format.');
   const branches=branch?[branch]:g.s.branchIds;
   const [from,to]=dayRange(parsed.data.from);
   const db=admin();
@@ -39,12 +42,12 @@ export async function GET(req:Request){
   const should=(name:string)=>type==='all'||type===name;
   const queries:any[]=[];
   if(should('appointments')){
-    let q=db.from('appointments').select('id,branch_id,staff_id,service_id,starts_at,status,price,gross_price,discount_amount,payment_status').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('starts_at',from).lt('starts_at',to);
+    let q=db.from('appointments').select('id,branch_id,staff_id,service_id,starts_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,deposit_waiver_reason,deposit_waiver_policy').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('starts_at',from).lt('starts_at',to);
     if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('service_id',service);
     queries.push(q.order('starts_at').limit(MAX_ROWS).then((x:any)=>({key:'appointments',...x})));
   }
   if(should('payments')&&(!scopedAppointmentIds||scopedAppointmentIds.length)){
-    let q=db.from('salon_payments').select('id,branch_id,appointment_id,provider,amount,currency,status,created_at,completed_at,refunded_at,receipt_number,refund_reference').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
+    let q=db.from('salon_payments').select('id,branch_id,appointment_id,provider,payment_kind,amount,currency,status,created_at,completed_at,refunded_at,receipt_number,refund_reference').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('created_at',from).lt('created_at',to);
     if(provider)q=q.eq('provider',provider);if(status)q=q.eq('status',status);if(scopedAppointmentIds)q=q.in('appointment_id',scopedAppointmentIds);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'payments',...x})));
   }
@@ -93,8 +96,8 @@ export async function GET(req:Request){
   for(const [key,value] of datasets)if((value as any[]).length>=MAX_ROWS)return fail(413,'report_too_large',`The ${key} ledger reached the export row limit. Narrow the date range.`);
   const rows:Row[]=[];
   const push=(r:Row)=>rows.push(r);
-  for(const a of (datasets.get('appointments')??[]) as any[])push({date:a.starts_at,type:'appointment',reference:a.id,branch:a.branch_id,appointment:a.id,staff:a.staff_id??'',gross:a.gross_price??a.price,discount:a.discount_amount??0,net:a.price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:a.status,detail:`payment=${a.payment_status}`});
-  for(const p of (datasets.get('payments')??[]) as any[])push({date:p.created_at,type:'payment',reference:p.receipt_number??p.id,branch:p.branch_id,appointment:p.appointment_id,staff:'',gross:p.amount,discount:0,net:p.amount,collections:['succeeded','refunded'].includes(p.status)?p.amount:0,cashIn:p.provider==='cash'&&['succeeded','refunded'].includes(p.status)?p.amount:0,cashOut:0,refundAmount:p.status==='refunded'?p.amount:0,status:p.status,detail:`${p.provider} ${p.currency} refund=${p.refund_reference??''}`});
+  for(const a of (datasets.get('appointments')??[]) as any[])push({date:a.starts_at,type:'appointment',reference:a.id,branch:a.branch_id,appointment:a.id,staff:a.staff_id??'',gross:a.gross_price??a.price,discount:a.discount_amount??0,net:a.price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:a.status,detail:`payment=${a.payment_status}; deposit_waiver=${a.deposit_waived_at?'yes':'no'}; policy=${a.deposit_waiver_policy??''}; reason=${a.deposit_waiver_reason??''}`});
+  for(const p of (datasets.get('payments')??[]) as any[])push({date:p.created_at,type:'payment',reference:p.receipt_number??p.id,branch:p.branch_id,appointment:p.appointment_id,staff:'',gross:p.amount,discount:0,net:p.amount,collections:['succeeded','refunded'].includes(p.status)?p.amount:0,cashIn:p.provider==='cash'&&['succeeded','refunded'].includes(p.status)?p.amount:0,cashOut:0,refundAmount:p.status==='refunded'?p.amount:0,status:p.status,detail:`${p.provider} kind=${p.payment_kind??'unspecified'} ${p.currency} refund=${p.refund_reference??''}`});
   for(const x of (datasets.get('outstanding_balances')??[]) as any[])push({date:x.starts_at,type:'outstanding_balance',reference:x.appointment_id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id??'',gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:'Outstanding balance at report generation'});
   for(const x of (datasets.get('cash')??[]) as any[])push({date:x.created_at,type:`cash_${x.entry_type}`,reference:x.reference??x.id,branch:x.branch_id,appointment:'',staff:'',gross:0,discount:0,net:x.amount,collections:0,cashIn:x.direction==='in'?x.amount:0,cashOut:x.direction==='out'?x.amount:0,refundAmount:0,status:'recorded',detail:x.note??''});
   for(const x of (datasets.get('cash_reconciliations')??[]) as any[])push({date:x.business_date+'T23:59:59',type:'cash_day_reconciliation',reference:x.id,branch:x.branch_id,appointment:'',staff:'',gross:x.collections,discount:0,net:x.expected_closing,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.variance===0?'balanced':'variance',detail:`opening=${x.opening_float}; expenses=${x.expenses}; refunds=${x.refunds}; counted=${x.counted_closing}; variance=${x.variance}; ${x.note??''}`});
@@ -103,13 +106,21 @@ export async function GET(req:Request){
   for(const x of (datasets.get('commission_adjustments')??[]) as any[])push({date:x.created_at,type:`commission_${x.adjustment_type}`,reference:x.id,branch:x.branch_id,appointment:'',staff:x.staff_id,gross:0,discount:0,net:x.adjustment_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.reason});
   for(const x of (datasets.get('discounts')??[]) as any[])push({date:x.created_at,type:'discount',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:'',gross:x.gross_price,discount:x.discount_amount,net:x.net_price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'applied',detail:x.reason});
   rows.sort((a,b)=>a.date.localeCompare(b.date));
-  const csv=toCsv(['date','transaction_type','reference','branch_id','appointment_id','staff_id','gross_kes','discount_kes','net_kes','collections_kes','cash_drawer_in_kes','cash_drawer_out_kes','refunds_kes','status','detail'],rows.map(x=>[new Date(x.date).toLocaleString('sv-SE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.branch,x.appointment,x.staff,x.gross,x.discount,x.net,x.collections,x.cashIn,x.cashOut,x.refundAmount,x.status,x.detail]));
+  const columns=['date','transaction_type','reference','branch_id','appointment_id','staff_id','gross_kes','discount_kes','net_kes','collections_kes','cash_drawer_in_kes','cash_drawer_out_kes','refunds_kes','status','detail'];
+  const csv=toCsv(columns,rows.map(x=>[new Date(x.date).toLocaleString('sv-SE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.branch,x.appointment,x.staff,x.gross,x.discount,x.net,x.collections,x.cashIn,x.cashOut,x.refundAmount,x.status,x.detail]));
   const summary={from:parsed.data.from,to:parsed.data.to,branch:branch||'all_authorized',staff:staff||'all',service:service||'all',provider:provider||'all',status:status||'all',type,rows:rows.length,
     bookedGross:rows.filter(x=>x.type==='appointment').reduce((n,x)=>n+x.gross,0),
     discounts:rows.filter(x=>x.type==='discount').reduce((n,x)=>n+x.discount,0),
     successfulPayments:rows.reduce((n,x)=>n+x.collections,0),refunds:rows.reduce((n,x)=>n+x.refundAmount,0),
+    outstanding:rows.filter(x=>x.type==='outstanding_balance').reduce((n,x)=>n+x.net,0),
     cashDrawerIn:rows.reduce((n,x)=>n+x.cashIn,0),cashDrawerOut:rows.reduce((n,x)=>n+x.cashOut,0)};
   const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'report.financial.export',entity:'financial_ledger',meta:summary});
   if(auditError){console.error('[financial-report] audit failed:',auditError.message);return fail(500,'audit_failed','The report could not be exported because its audit record failed.');}
+  if(format==='print'){
+    const esc=(v:unknown)=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const bodyRows=rows.map(x=>'<tr>'+[new Date(x.date).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'}),x.type,x.reference,x.gross,x.discount,x.net,x.collections,x.cashIn,x.cashOut,x.refundAmount,x.status,x.detail].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
+    const html='<!doctype html><html><head><meta charset="utf-8"><title>Financial ledger '+esc(parsed.data.from)+' to '+esc(parsed.data.to)+'</title><style>body{font:12px Arial,sans-serif;margin:24px;color:#17212b}h1{font-size:22px}p{color:#475467}.metrics{display:flex;gap:18px;flex-wrap:wrap;margin:20px 0}.metrics span{padding:10px;border:1px solid #ddd}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}th{background:#f2f2f2}@media print{body{margin:10mm}tr{break-inside:avoid}}</style></head><body><h1>Custom financial ledger</h1><p>Period: '+esc(summary.from)+' to '+esc(summary.to)+' · Branch: '+esc(summary.branch)+' · Generated: '+esc(new Date().toLocaleString('en-KE',{timeZone:'Africa/Nairobi'}))+'</p><div class="metrics"><span>Booked gross: KES '+esc(summary.bookedGross)+'</span><span>Discounts: KES '+esc(summary.discounts)+'</span><span>Collections: KES '+esc(summary.successfulPayments)+'</span><span>Refunds: KES '+esc(summary.refunds)+'</span><span>Outstanding: KES '+esc(summary.outstanding)+'</span><span>Cash drawer in: KES '+esc(summary.cashDrawerIn)+'</span><span>Cash drawer out: KES '+esc(summary.cashDrawerOut)+'</span></div><table><thead><tr>'+['Date','Type','Reference','Gross','Discount','Net','Collections','Drawer in','Drawer out','Refunds','Status','Details'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+bodyRows+'</tbody></table><script>window.addEventListener("load",()=>window.print())</script></body></html>';
+    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Disposition':`inline; filename="financial-ledger-${parsed.data.from}_${parsed.data.to}.html"`}});
+  }
   return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="financial-ledger-${parsed.data.from}_${parsed.data.to}.csv"`,'Cache-Control':'no-store'}});
 }
