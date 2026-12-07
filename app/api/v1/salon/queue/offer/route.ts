@@ -1,0 +1,48 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { admin } from '@/lib/supabase/admin';
+import { fail, ok, authed, dbFail } from '@/lib/api';
+
+const schema = z.object({
+  queueEntryId: z.string().uuid(),
+  staffId: z.string().uuid(),
+  startsAt: z.string().datetime({ offset: true })
+});
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+export async function POST(req: Request) {
+  const g = await authed(10);
+  if ('res' in g) return g.res;
+  if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only reception and management can offer queue appointments.');
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail(400, 'invalid_offer', 'Select a queue entry, qualified stylist and available appointment time.');
+  const db = admin();
+  const { data: entry, error } = await db.from('walk_in_queue_entries')
+    .select('id,branch_id,status').eq('id', parsed.data.queueEntryId).eq('salon_id', g.s.salonId).maybeSingle();
+  if (error) return dbFail(error);
+  if (!entry) return fail(404, 'queue_entry_not_found', 'Queue entry not found.');
+  if (!g.s.branchIds.includes(entry.branch_id)) return fail(403, 'branch_forbidden', 'You cannot offer appointments in this branch.');
+  if (!['waiting','called'].includes(entry.status)) return fail(409, 'invalid_queue_transition', 'This queue entry is not ready for an appointment offer.');
+
+  const token = randomBytes(32).toString('base64url');
+  const { data, error: offerError } = await db.rpc('create_walkin_appointment_offer', {
+    p_actor: g.s.userId,
+    p_salon: g.s.salonId,
+    p_branch: entry.branch_id,
+    p_queue_entry: entry.id,
+    p_staff: parsed.data.staffId,
+    p_start: parsed.data.startsAt,
+    p_invite_token_hash: sha256(token)
+  });
+  if (offerError) {
+    const message = String(offerError.message ?? '');
+    if (message.includes('slot_unavailable') || message.includes('slot_held')) return fail(409, 'slot_unavailable', 'That stylist/time is no longer available. Choose another slot.');
+    if (message.includes('stylist_unavailable') || message.includes('stylist_service_unavailable')) return fail(409, 'stylist_unavailable', 'The selected stylist is not eligible for this service at this branch.');
+    if (message.includes('invalid_queue_transition')) return fail(409, 'invalid_queue_transition', 'This queue entry has already changed.');
+    if (message.includes('forbidden')) return fail(403, 'branch_forbidden', 'You cannot offer appointments in this branch.');
+    return dbFail(offerError);
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+  const invitationUrl = new URL(`/continue-booking/${token}`, baseUrl).toString();
+  return ok({ ...data, invitationUrl }, 201);
+}
