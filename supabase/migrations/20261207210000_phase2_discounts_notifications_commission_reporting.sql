@@ -314,7 +314,6 @@ create table if not exists public.staff_commission_adjustments (
     references public.salon_branches(salon_id,id)
 );
 create unique index if not exists commission_adjustments_idempotency_uq on public.staff_commission_adjustments(salon_id,idempotency_key);
-create unique index if not exists commission_adjustments_single_reversal_uq on public.staff_commission_adjustments(commission_ledger_id) where adjustment_type='reversal' and status<>'rejected';
 create index if not exists commission_adjustments_scope_idx
   on public.staff_commission_adjustments(salon_id,branch_id,status,created_at desc);
 
