@@ -8,9 +8,9 @@ export default async function Followups({searchParams}:{searchParams:Promise<{br
  const s=await requireRole(['staff','manager','admin']);const sp=await searchParams;
  const branchId=sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:s.role==='manager'?s.branchId:'';
  const db=admin();
- let q=db.from('appointment_followups').select('id,branch_id,appointment_id,followup_type,status,reason,resolution,created_at,assigned_to,appointments!appointment_followups_appointment_id_fkey(staff_id,starts_at,status,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name)))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(200);
+ let q=db.from('appointment_followups').select('id,branch_id,appointment_id,followup_type,status,reason,resolution,created_at,assigned_to,appointments!appointment_followups_appointment_id_fkey!inner(staff_id,starts_at,status,profiles!appointments_customer_id_fkey(full_name),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)))').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(200);
  if(s.role==='manager')q=q.in('branch_id',s.branchIds);
- if(s.role==='staff')q=q.eq('status','awaiting_stylist');
+ if(s.role==='staff')q=q.eq('status','awaiting_stylist').eq('appointments.staff_id',s.userId);
  if(branchId)q=q.eq('branch_id',branchId);
  const [{data:rows,error},{data:branches}]=await Promise.all([q,db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name')]);
  const visibleRows=(rows??[]).filter((x:any)=>s.role!=='staff'||x.appointments?.staff_id===s.userId);
