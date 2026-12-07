@@ -268,7 +268,12 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 ### CI result after the financial workflow implementation
 - GitHub Actions CI run 1424 completed successfully on application commit `836cb31c0f4ca7541db2e9e287a66db9526a1b4e`: dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build all passed.
 - A type mismatch in the discount preview was caught by an earlier run and corrected before the successful run.
-- Further commission hardening (fixed-commission cap, independent self-review and exact largest-remainder discount allocation across service splits) was committed after run 1424; a fresh CI run on the latest code is still required.
+- Further commission hardening (fixed-commission cap, independent self-review, exact largest-remainder split allocation and payout reconciliation) was included in CI run 1518; all required CI steps passed.
 - Vercel status remains blocked by the account build-rate-limit/upgrade response; no deployment was attempted.
 
 - Payout ledger verification: RLS enabled, no direct browser-role table privileges, and payout RPC execute permission limited to service_role. Cash payouts require an open branch drawer; M-Pesa is not offered as a payout method before the final M-Pesa stage.
+
+### Latest CI verification — 2026-12-07
+- CI run 1518 on application commit 8d6370d84dd16a9ba37f8c76a7a5a936892b7a54 passed dependency audit high-severity gate, TypeScript typecheck, lint, unit tests and production build.
+- The npm audit report still lists five moderate advisories in the ESLint/file-entry-cache/flat-cache/glob/rimraf development dependency chain. The workflow's high-severity gate passed; the advisories remain tracked.
+- An earlier run caught a syntax error in the custom report payout query. The query scope was corrected, and the later CI run passed.
