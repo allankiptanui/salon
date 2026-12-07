@@ -59,6 +59,7 @@ export function Topbar({ role, items, unread, name, email, menuButton }: { role:
               <span className="badge mt-2 bg-champagne text-brand">{role}</span></div>
             <hr className="my-1 border-line" />
             <Link role="menuitem" href={`/app/${role}/profile`} className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne"><User size={16} aria-hidden /> Profile</Link>
+            <Link role="menuitem" href={`/app/${role}/profile#accessibility`} className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne">Accessibility &amp; display</Link>
             <button role="menuitem" type="button" onClick={signOut} className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne"><LogOut size={16} aria-hidden /> Sign out</button>
           </div>
         )}
