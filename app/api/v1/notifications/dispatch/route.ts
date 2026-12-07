@@ -1,5 +1,6 @@
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
+import { decryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
 
 export const runtime='nodejs';
 const retryMinutes=[1,5,15,60,360];
@@ -61,5 +62,48 @@ export async function POST(req:Request){
     }).eq('id',job.job_id);
     if(exhausted)results.failed++;else results.queuedForRetry++;
   }
-  return ok({claimed:(jobs??[]).length,...results});
+  const {data:guestJobs,error:guestClaimError}=await db.rpc('claim_guest_notification_jobs',{p_limit:25});
+  if(guestClaimError){
+    console.error('[notification-dispatch] guest claim failed:',guestClaimError.message);
+  } else {
+    for(const job of (guestJobs??[]) as any[]){
+      try{
+        const payload=decryptGuestNotificationPayload({
+          ciphertext:job.payload_ciphertext,iv:job.payload_iv,tag:job.payload_tag
+        });
+        const outcome=job.channel==='email'
+          ? await sendEmail(payload.to,payload.title,payload.body,job.job_id)
+          : await sendTwilio(job.channel,payload.to,payload.title,payload.body);
+        if(!outcome.configured){
+          await db.from('guest_notification_delivery_jobs').update({
+            status:'queued',last_error:'provider_not_configured',
+            next_attempt_at:new Date(Date.now()+60*60_000).toISOString(),
+            locked_at:null,updated_at:new Date().toISOString()
+          }).eq('id',job.job_id);
+          results.queuedForRetry++;continue;
+        }
+        if(outcome.ok){
+          await db.from('guest_notification_delivery_jobs').update({
+            status:'sent',provider_reference:outcome.reference??null,last_error:null,
+            sent_at:new Date().toISOString(),locked_at:null,updated_at:new Date().toISOString()
+          }).eq('id',job.job_id);
+          results.sent++;continue;
+        }
+        const exhausted=Number(job.attempts)>=Number(job.max_attempts);
+        await db.from('guest_notification_delivery_jobs').update({
+          status:exhausted?'failed':'queued',last_error:'provider_delivery_failed',
+          next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
+          locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id);
+        if(exhausted)results.failed++;else results.queuedForRetry++;
+      }catch(error){
+        console.error('[notification-dispatch] guest payload failed:',error);
+        await db.from('guest_notification_delivery_jobs').update({
+          status:'failed',last_error:'payload_decryption_failed',locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id);
+        results.failed++;
+      }
+    }
+  }
+  return ok({claimed:(jobs??[]).length+(guestJobs??[]).length,guestClaimed:(guestJobs??[]).length,...results});
 }
