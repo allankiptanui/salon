@@ -14,6 +14,14 @@ describe('permissions', () => {
     expect(can('staff', 'appointment:read_all')).toBe(false);
     expect(can('staff', 'user:manage')).toBe(false);
   });
+  it('reception can operate its assigned till but cannot reconcile or approve refunds', () => {
+    expect(can('receptionist', 'cash:collect')).toBe(true);
+    expect(can('receptionist', 'cash:manage')).toBe(true);
+    expect(can('receptionist', 'cash:reconcile')).toBe(false);
+    expect(can('receptionist', 'cash:refund')).toBe(false);
+    expect(can('receptionist', 'reports:view')).toBe(false);
+    expect(can('receptionist', 'audit:view')).toBe(false);
+  });
   it('managers run operations but not users/audit; admin has all', () => {
     expect(can('manager', 'reports:view')).toBe(true);
     expect(can('manager', 'user:manage')).toBe(false);
