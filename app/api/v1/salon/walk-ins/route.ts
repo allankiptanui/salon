@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   }
 
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
-    p_actor: session.userId, p_salon: session.salonId
+    p_actor: session.userId, p_salon: session.salonId, p_branch: input.branchId
   });
   if (expiryError) {
     if (createdGuest) await db.auth.admin.deleteUser(customerId);
