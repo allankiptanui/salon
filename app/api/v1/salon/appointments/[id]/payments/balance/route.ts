@@ -31,7 +31,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return fail(400, 'mpesa_receipt_required', 'Enter the M-Pesa receipt number.');
   }
 
-  const { data, error } = await admin().rpc('record_salon_balance_payment', {
+  const db = admin();
+  const { data: appointment, error: appointmentError } = await db.from('appointments')
+    .select('branch_id').eq('id',id).eq('salon_id',session.salonId).maybeSingle();
+  if (appointmentError) return fail(500, 'server_error', 'Could not verify appointment access.');
+  if (!appointment) return fail(404, 'not_found', 'Appointment not found.');
+  if (session.role === 'manager' && !session.branchIds.includes(appointment.branch_id)) {
+    return fail(403, 'branch_forbidden', 'You cannot record balance payments outside your assigned branches.');
+  }
+
+  const { data, error } = await db.rpc('record_salon_balance_payment', {
     p_actor: session.userId,
     p_salon: session.salonId,
     p_appointment: id,
