@@ -186,5 +186,24 @@ export async function GET(
     : { data: [] as any[], error: null };
   if (refundError) return fail(500, 'server_error', 'Could not load refund request status.');
   const refundStatus = new Map((refundRequests??[]).map((r:any)=>[r.payment_id,r.status]));
-  return ok(rows.map((payment:any)=>({ ...payment, refund_request_status: refundStatus.get(payment.id) ?? null })));
+
+  // Reception refund approvals are tracked in manager_requests because a
+  // receptionist cannot execute or approve a refund. Surface that pending
+  // request alongside the cash-refund request state in the same history view.
+  const {data:receptionRequests,error:receptionRequestError}=session.role!=='customer'&&rows.length
+    ? await db.from('manager_requests').select('description,status')
+        .eq('salon_id',session.salonId).eq('title','Reception refund approval requested')
+        .in('status',['submitted','under_review','awaiting_information','in_progress']).limit(200)
+    : {data:[] as any[],error:null};
+  if(receptionRequestError)return fail(500,'server_error','Could not load reception refund request status.');
+  const pendingReceptionPayments=new Set<string>();
+  for(const payment of rows) {
+    if((receptionRequests??[]).some((request:any)=>request.description.includes(`Payment ID: ${payment.id}`))) {
+      pendingReceptionPayments.add(payment.id);
+    }
+  }
+  return ok(rows.map((payment:any)=>({
+    ...payment,
+    refund_request_status: refundStatus.get(payment.id) ?? (pendingReceptionPayments.has(payment.id)?'pending':null)
+  })));
 }
