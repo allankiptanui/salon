@@ -21,10 +21,18 @@ export async function POST(_req: Request, ctx: { params: Promise<{ token: string
   }
   const tokenHash = sha256(token);
   const { data: invite, error: inviteError } = await db.from('walk_in_booking_invites')
-    .select('salon_id,expires_at,consumed_at').eq('token_hash', tokenHash).maybeSingle();
+    .select('salon_id,queue_entry_id,claimed_by,expires_at,consumed_at').eq('token_hash', tokenHash).maybeSingle();
   if (inviteError) return dbFail(inviteError);
   if (!invite) return fail(404, 'invite_not_found', 'This booking invitation is invalid or expired.');
-  if (invite.consumed_at) return fail(409, 'invite_already_used', 'This booking invitation has already been used.');
+  if (invite.consumed_at) {
+    if (invite.claimed_by === actor) {
+      const { data: existing, error: existingError } = await db.from('walk_in_queue_entries')
+        .select('appointment_id').eq('id', invite.queue_entry_id).eq('salon_id', invite.salon_id).maybeSingle();
+      if (existingError) return dbFail(existingError);
+      if (existing?.appointment_id) return ok({ appointmentId: existing.appointment_id, status: 'pending_deposit', alreadyAccepted: true });
+    }
+    return fail(409, 'invite_already_used', 'This booking invitation has already been used.');
+  }
   if (new Date(invite.expires_at).getTime() <= Date.now()) return fail(410, 'invite_expired', 'This booking invitation has expired. Please ask reception to offer another time.');
 
   const { data: appointmentId, error } = await db.rpc('accept_walkin_booking_invite', {
