@@ -16,6 +16,7 @@ const management: NavItem[] = [
   item('/queue', 'Live queue', 'clock', 'Daily operations'),
   item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
   item('/followups', 'Follow-ups', 'inbox', 'Daily operations'),
+  item('/check-in-qr', 'Entrance QR codes', 'image', 'Business setup'),
   handover,
   item('/customers', 'Customer directory', 'user', 'Customer experience'),
   item('/reviews', 'Reviews & feedback', 'chart', 'Customer experience'),
