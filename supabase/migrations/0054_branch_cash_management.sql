@@ -597,7 +597,7 @@ begin
  ) then raise exception 'stylist_off_shift'; end if;
  if exists(
    select 1 from public.appointments a where a.salon_id=p_salon and a.branch_id=p_branch
-     and a.staff_id=p_staff and a.status in ('pending','confirmed')
+     and a.staff_id=p_staff and a.status in ('pending','confirmed','arrived','waiting','in_service')
      and tstzrange(a.starts_at,a.ends_at)&&tstzrange(p_start,p_start+make_interval(mins=>v_service.duration_min))
  ) then raise exception 'slot_unavailable'; end if;
  v_hold:=greatest(1,least(60,public.setting_int_for_salon(p_salon,'payment_hold_minutes',10)));
