@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type Branch = { id: string; name: string; code: string; active: boolean };
 type QrState = { url?: string; createdAt?: string; needsRotation?: boolean; loading: boolean };
@@ -9,9 +9,9 @@ export function BranchCheckinQrManager({ branches }: { branches: Branch[] }) {
   const [qrByBranch,setQrByBranch]=useState<Record<string,QrState>>({});
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
-  const activeBranches=branches.filter(branch=>branch.active);
+  const activeBranches=useMemo(()=>branches.filter(branch=>branch.active),[branches]);
 
-  async function load(branchId:string) {
+  const load=useCallback(async (branchId:string) => {
     setQrByBranch(current=>({...current,[branchId]:{...current[branchId],loading:true}}));
     try {
       const response=await fetch(`/api/v1/salon/branches/${branchId}/checkin-qr`,{cache:'no-store'});
@@ -25,9 +25,9 @@ export function BranchCheckinQrManager({ branches }: { branches: Branch[] }) {
       setError(cause instanceof Error?cause.message:'Could not retrieve the saved QR code.');
       setQrByBranch(current=>({...current,[branchId]:{...current[branchId],loading:false}}));
     }
-  }
+  },[]);
 
-  useEffect(()=>{ for(const branch of activeBranches) void load(branch.id); },[branches]);
+  useEffect(()=>{ for(const branch of activeBranches) void load(branch.id); },[activeBranches,load]);
 
   async function rotate(branchId:string) {
     const current=qrByBranch[branchId];
