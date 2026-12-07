@@ -3,7 +3,7 @@ import { fail, guard } from '@/lib/api';
 import { rangeQuery } from '@/lib/salon-schemas';
 import { dayRange } from '@/lib/salon/staff';
 import { toCsv } from '@/lib/salon/csv';
-import { classifyPaymentAmounts } from '@/lib/salon/finance';
+import { classifyPaymentAmounts, calculateOutstandingBalance } from '@/lib/salon/finance';
 
 const MAX_ROWS=10000;
 type Row={date:string;type:string;reference:string;branch:string;appointment:string;staff:string;gross:number;discount:number;net:number;collections:number;cashIn:number;cashOut:number;refundAmount:number;status:string;detail:string};
@@ -102,7 +102,7 @@ export async function GET(req:Request){
     const paidByAppointment=new Map<string,number>();
     for(const p of paidRows??[])paidByAppointment.set(p.appointment_id,(paidByAppointment.get(p.appointment_id)??0)+p.amount);
     for(const a of appointmentRows){
-      const due=Math.max(0,a.price-(paidByAppointment.get(a.id)??0));
+      const due=calculateOutstandingBalance(a.status,Number(a.price),paidByAppointment.get(a.id)??0);
       if(due>0)datasets.set('outstanding_balances',[...(datasets.get('outstanding_balances')??[]),{appointment_id:a.id,branch_id:a.branch_id,staff_id:a.staff_id,starts_at:a.starts_at,amount:due,status:a.payment_status}]);
     }
   }
