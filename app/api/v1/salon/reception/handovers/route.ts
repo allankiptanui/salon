@@ -44,13 +44,6 @@ export async function POST(req: Request) {
     cash_variance:input.cashVariance
   }).select('id,created_by,handover_to,notes,open_queue_count,pending_appointment_count,cash_variance,created_at,acknowledged_by,acknowledged_at').single();
   if(error)return dbFail(error);
-  const {error:auditError}=await db.from('audit_logs').insert({
-    actor_id:g.s.userId,salon_id:g.s.salonId,action:'reception.shift_handover_recorded',
-    entity:'reception_shift_handover',entity_id:data.id,
-    meta:{branch_id:input.branchId,open_queue_count:input.openQueueCount,
-      pending_appointment_count:input.pendingAppointmentCount,cash_variance:input.cashVariance}
-  });
-  if(auditError)console.error('[reception-handover] audit insert failed:',auditError.message);
   return ok(data,201);
 }
 
@@ -78,10 +71,5 @@ export async function PATCH(req: Request) {
     .select('id,acknowledged_by,acknowledged_at').maybeSingle();
   if(error)return dbFail(error);
   if(!data)return fail(409,'already_acknowledged','Another team member has already acknowledged this handover.');
-  const {error:auditError}=await db.from('audit_logs').insert({
-    actor_id:g.s.userId,salon_id:g.s.salonId,action:'reception.shift_handover_acknowledged',
-    entity:'reception_shift_handover',entity_id:handover.id,meta:{branch_id:handover.branch_id,created_by:handover.created_by}
-  });
-  if(auditError)console.error('[reception-handover] acknowledgement audit insert failed:',auditError.message);
   return ok(data);
 }
