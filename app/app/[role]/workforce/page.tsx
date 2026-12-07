@@ -16,6 +16,21 @@ import { kes } from '@/lib/salon/format';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { calculateNetShiftMinutes } from '@/lib/salon/workforce';
 
+type Relation<T> = T | T[] | null;
+type WorkforceTimeOffRequest = {
+  id: string; staff_id: string; branch_id: string; start_at: string; end_at: string;
+  reason: string; status: string; review_note: string | null; created_at: string;
+  staff_profiles: Relation<{ profiles: Relation<{ full_name: string | null }> }>;
+};
+type TimeOffConflictAppointment = {
+  id: string; staff_id: string; branch_id: string; starts_at: string; ends_at: string; status: string;
+  profiles: Relation<{ full_name: string | null }>;
+  salon_services: Relation<{ name: string }>;
+};
+function firstRelation<T>(value: Relation<T> | undefined): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
+
 export const dynamic='force-dynamic';
 
 export default async function Workforce({searchParams}:{searchParams:Promise<{branch?:string}>}){
@@ -50,19 +65,19 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
-  const visibleTimeOff=visible(timeOff??[]);
-  const timeOffStaffIds=[...new Set(visibleTimeOff.map((request:any)=>request.staff_id))];
-  const timeOffStart=visibleTimeOff.length?visibleTimeOff.reduce((earliest:string,request:any)=>request.start_at<earliest?request.start_at:earliest,visibleTimeOff[0].start_at):null;
-  const timeOffEnd=visibleTimeOff.length?visibleTimeOff.reduce((latest:string,request:any)=>request.end_at>latest?request.end_at:latest,visibleTimeOff[0].end_at):null;
+  const visibleTimeOff=visible(timeOff??[]) as WorkforceTimeOffRequest[];
+  const timeOffStaffIds=[...new Set(visibleTimeOff.map((request)=>request.staff_id))];
+  const timeOffStart=visibleTimeOff.length?visibleTimeOff.reduce((earliest,request)=>request.start_at<earliest?request.start_at:earliest,visibleTimeOff[0].start_at):null;
+  const timeOffEnd=visibleTimeOff.length?visibleTimeOff.reduce((latest,request)=>request.end_at>latest?request.end_at:latest,visibleTimeOff[0].end_at):null;
   const {data:timeOffAppointmentRows,error:timeOffAppointmentsError}=s.role!=='staff'&&timeOffStaffIds.length&&timeOffStart&&timeOffEnd
     ? await db.from('appointments').select('id,staff_id,branch_id,starts_at,ends_at,status,profiles!customer_id(full_name),salon_services!appointments_service_id_fkey(name)')
       .eq('salon_id',s.salonId).in('branch_id',s.role==='admin'?s.branchIds:(branchId?[branchId]:s.branchIds))
       .in('staff_id',timeOffStaffIds).in('status',['pending','confirmed','arrived','waiting','in_service'])
       .lt('starts_at',timeOffEnd).gt('ends_at',timeOffStart).order('starts_at').limit(500)
-    : {data:[] as {id:string;staff_id:string;branch_id:string;starts_at:string;ends_at:string;status:string;profiles:{full_name:string|null}|{full_name:string|null}[]|null;salon_services:{name:string}|{name:string}[]|null}[],error:null};
+    : {data:[] as TimeOffConflictAppointment[],error:null};
   if(timeOffAppointmentsError)console.error('[workforce] time-off appointment conflict lookup failed:',timeOffAppointmentsError.message);
   const timeOffAppointments=(timeOffAppointmentRows??[]) as {id:string;staff_id:string;branch_id:string;starts_at:string;ends_at:string;status:string;profiles:{full_name:string|null}|{full_name:string|null}[]|null;salon_services:{name:string}|{name:string}[]|null}[];
-  const timeOffAppointmentsFor=(request:{staff_id:string;start_at:string;end_at:string})=>timeOffAppointments.filter(appointment=>
+  const timeOffAppointmentsFor=(request:Pick<WorkforceTimeOffRequest,'staff_id'|'start_at'|'end_at'>):TimeOffConflictAppointment[]=>timeOffAppointments.filter(appointment=>
     appointment.staff_id===request.staff_id&&appointment.starts_at<request.end_at&&appointment.ends_at>request.start_at
   );
   const visibleCorrectionRequests=visible(correctionRequests??[]);
@@ -123,9 +138,9 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     </section>
     <section className="mt-8 space-y-3"><h2 className="label">Time-off management</h2>
       {s.role==='staff'&&<TimeOffRequestForm/>}
-      {!visibleTimeOff.length?<p className="card text-sm text-muted">No time-off requests recorded.</p>:<div className="space-y-2">{visibleTimeOff.map((x:any)=><article key={x.id} className="card">
+      {!visibleTimeOff.length?<p className="card text-sm text-muted">No time-off requests recorded.</p>:<div className="space-y-2">{visibleTimeOff.map((x:WorkforceTimeOffRequest)=><article key={x.id} className="card">
         <div className="flex flex-wrap items-start justify-between gap-3"><div>
-          <p className="font-medium">{x.staff_profiles?.profiles?.full_name??'Staff member'} · {fmtDateTime(x.start_at)} – {fmtDateTime(new Date(new Date(x.end_at).getTime()-86400000).toISOString())}</p>
+          <p className="font-medium">{firstRelation(firstRelation(x.staff_profiles)?.profiles)?.full_name??'Staff member'} · {fmtDateTime(x.start_at)} – {fmtDateTime(new Date(new Date(x.end_at).getTime()-86400000).toISOString())}</p>
           <p className="mt-1 text-sm text-muted">{x.reason}</p>
           <p className="mt-1 text-xs text-muted">Submitted {fmtDateTime(x.created_at)} · {x.status.replaceAll('_',' ')}</p>
           {x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}
@@ -134,13 +149,10 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
             return <div className="mt-3 rounded-xl border border-warning/30 bg-warning/5 p-3">
               <p className="text-sm font-semibold">{timeOffAppointmentsError?'Existing appointments could not be checked':conflicts.length?(`${conflicts.length} existing appointment${conflicts.length===1?'':'s'} need attention before leave approval`):'No active appointments overlap this leave request'}</p>
               {timeOffAppointmentsError&&<p className="mt-1 text-xs text-muted">Refresh this page before reviewing the request. The database will also block approval if a conflict exists.</p>}
-              {!!conflicts.length&&<ul className="mt-2 space-y-2">{conflicts.map(appointment=>{
-                const relation=(value:{name?:string;full_name?:string|null}|{name?:string;full_name?:string|null}[]|null)=>Array.isArray(value)?value[0]??null:value;
-                return <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2 text-sm">
-                  <span>{new Date(appointment.starts_at).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})} · {relation(appointment.salon_services)?.name??'Appointment'} · {relation(appointment.profiles)?.full_name??'Customer'} · {appointment.status.replaceAll('_',' ')}</span>
-                  <a className="text-brand underline" href={`/app/${s.role}/bookings?q=${encodeURIComponent(appointment.id)}`}>Open booking</a>
-                </li>;
-              })}</ul>}
+              {!!conflicts.length&&<ul className="mt-2 space-y-2">{conflicts.map(appointment=><li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2 text-sm">
+                <span>{new Date(appointment.starts_at).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})} · {firstRelation(appointment.salon_services)?.name??'Appointment'} · {firstRelation(appointment.profiles)?.full_name??'Customer'} · {appointment.status.replaceAll('_',' ')}</span>
+                <a className="text-brand underline" href={`/app/${s.role}/bookings?q=${encodeURIComponent(appointment.id)}`}>Open booking</a>
+              </li>)}</ul>}
               {!!conflicts.length&&<p className="mt-2 text-xs text-muted">Contact the affected customers and use the booking’s reschedule or reassignment controls with their agreement. Do not silently change the selected stylist. Approval remains blocked until the conflicting appointments are resolved.</p>}
             </div>;
           })()}
