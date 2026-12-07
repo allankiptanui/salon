@@ -390,3 +390,8 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify an incident cannot be closed with a missing/blank resolution summary.
 - Verify closure records `resolved_at` and `closed_by`, and reopening clears both.
 - Verify two admins editing the same incident cannot overwrite each other's updates; the stale update returns HTTP 409.
+
+- Verify manager request creation writes both the request and audit event atomically; force an audit insert failure and verify the request row is rolled back.
+- Verify admin request status/assignment/resolution updates and audit entries commit or roll back together.
+- Verify a stale `expectedUpdatedAt` returns HTTP 409 and cannot overwrite the latest incident triage state.
+- Verify request creation/update endpoints return HTTP 503 while the transactional RPC migration is absent; they must not fall back to direct non-atomic writes.
