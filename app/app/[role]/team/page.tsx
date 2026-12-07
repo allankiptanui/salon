@@ -28,6 +28,10 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
     return <><PageHeader title="Team" /><p role="alert" className="card text-sm text-danger">Team data could not be loaded for this branch.</p></>;
   }
   const staffIds = (staff ?? []).map((st:any)=>st.user_id);
+  const {data:transferBranches,error:transferBranchesError}=s.role==='manager'
+    ? await db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).order('name')
+    : {data:branches??[],error:null};
+  if(transferBranchesError) console.error('[team] transfer destination lookup failed:',transferBranchesError.message);
   const [{ data: staffMemberships, error: membershipError }, { data: links, error: linksError }] = await Promise.all([
     staffIds.length ? db.from('salon_memberships').select('user_id,active')
       .eq('salon_id',s.salonId).eq('role','staff').in('user_id',staffIds)
@@ -57,7 +61,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
       </select></label><button className="btn-ghost">Switch branch</button>
     </form>}
     {s.role==='admin'&&<section className="mb-8"><h2 className="label mb-3">Branch management hierarchy</h2>{!managerRows?.length?<p className="card text-sm text-muted">No branch manager is currently assigned. Assign a manager to establish branch accountability.</p>:<div className="grid gap-3 md:grid-cols-2">{managerRows.map((m:any)=><article key={m.user_id} className="card"><p className="font-semibold">{m.profiles?.full_name??m.profiles?.email??'Branch manager'}</p><p className="text-xs text-muted">Branch manager · {teamMembers.length} branch team members</p><ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">{teamMembers.map((member:any)=><li key={member.user_id} className="flex justify-between gap-2"><span>{member.profiles?.full_name??'Stylist'}</span><span className="text-xs text-muted">{member.active?'Active':'Inactive'}</span></li>)}</ul></article>)}</div>}</section>}
-    {s.role==='manager'&&<section className="card mb-6"><h2 className="font-semibold">Cross-branch workforce coordination</h2><p className="mb-4 mt-1 text-sm text-muted">Request a permanent stylist transfer to another active branch. Admin approval is required before any branch assignment changes.</p><StaffTransferRequestForm staff={teamMembers.filter((st:any)=>st.active&&(membershipById.get(st.user_id) as any)?.active).map((st:any)=>({user_id:st.user_id,name:st.profiles?.full_name??'Stylist'}))} branches={(branches??[]).map((b:any)=>({id:b.id,name:b.name}))} sourceBranchId={branchId}/></section>}
+    {s.role==='manager'&&<section className="card mb-6"><h2 className="font-semibold">Cross-branch workforce coordination</h2><p className="mb-4 mt-1 text-sm text-muted">Request a permanent stylist transfer to another active branch. Admin approval is required before any branch assignment changes.</p><StaffTransferRequestForm staff={teamMembers.filter((st:any)=>st.active&&(membershipById.get(st.user_id) as any)?.active).map((st:any)=>({user_id:st.user_id,name:st.profiles?.full_name??'Stylist'}))} branches={(transferBranches??[]).map((b:any)=>({id:b.id,name:b.name}))} sourceBranchId={branchId}/></section>}
     {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to this branch.</p> : (
       <div className="space-y-4">
         {teamMembers.map((st: any) => (
