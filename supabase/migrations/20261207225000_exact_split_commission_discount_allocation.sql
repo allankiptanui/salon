@@ -46,7 +46,7 @@ begin
              when branch_id is not null then 2 else 1 end desc,
         effective_from desc,created_at desc limit 1;
       if found then
-        v_amount:=case when r.calculation='fixed' then round(r.rate)::integer else round(v_basis*r.rate/100)::integer end;
+        v_amount:=case when r.calculation='fixed' then least(v_basis,round(r.rate)::integer) else round(v_basis*r.rate/100)::integer end;
         insert into public.staff_commission_ledger(
           salon_id,branch_id,staff_id,appointment_id,rule_id,basis_amount,commission_amount,currency,status,
           service_id,attribution_id,gross_basis_amount,discount_amount,rule_snapshot
@@ -72,7 +72,7 @@ begin
            when branch_id is not null then 2 else 1 end desc,
       effective_from desc,created_at desc limit 1;
     if found and new.staff_id is not null then
-      v_amount:=case when r.calculation='fixed' then round(r.rate)::integer else round(v_basis*r.rate/100)::integer end;
+      v_amount:=case when r.calculation='fixed' then least(v_basis,round(r.rate)::integer) else round(v_basis*r.rate/100)::integer end;
       insert into public.staff_commission_ledger(
         salon_id,branch_id,staff_id,appointment_id,rule_id,basis_amount,commission_amount,currency,status,
         service_id,gross_basis_amount,discount_amount,rule_snapshot
