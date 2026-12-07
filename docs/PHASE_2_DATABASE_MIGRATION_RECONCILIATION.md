@@ -52,6 +52,13 @@ This is a version-prefix convention mismatch, not missing SQL source. The ledger
 | Staff transfer table SELECT: `anon` / `authenticated` | Denied |
 | Staff transfer request/review RPCs | Present; service-role only |
 
+## Pending migration not yet present in live schema
+
+- `supabase/migrations/20261207241000_atomic_manager_request_audit.sql`
+- Its RPCs `submit_manager_request_for_salon(...)` and `update_manager_request_for_salon(...)` were absent in the latest read-only catalog check.
+- The manager-request API returns HTTP 503 until these RPCs exist; it does not fall back to non-transactional inserts/updates.
+- Do not add a migration ledger record manually or claim this migration is applied before the functions and grants are verified.
+
 ## Required reconciliation procedure
 
 1. Export or retrieve the exact SQL applied for each of the eight recorded versions.
