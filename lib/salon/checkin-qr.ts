@@ -1,4 +1,4 @@
-import qrcode from 'qrcode-generator';
+import { qrcode } from 'qrcode-generator/dist/qrcode.mjs';
 
 /**
  * Build a standards-compliant QR code SVG locally. The payload is only encoded
