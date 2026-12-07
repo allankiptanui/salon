@@ -19,7 +19,7 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
     .eq('token_hash', tokenHash).maybeSingle();
   if (!invite) return <main className="mx-auto max-w-lg px-4 py-12"><p className="card text-sm">This booking invitation is invalid. Please ask reception for a new offer.</p></main>;
   const [{ data: entry }, { data: hold }] = await Promise.all([
-    db.from('walk_in_queue_entries').select('customer_name,recipient_age,price_snapshot,currency,service_id,branch_id,status').eq('id', invite.queue_entry_id).maybeSingle(),
+    db.from('walk_in_queue_entries').select('customer_name,recipient_name,recipient_age,price_snapshot,currency,service_id,branch_id,status').eq('id', invite.queue_entry_id).maybeSingle(),
     db.from('appointment_slot_holds').select('staff_id,starts_at,ends_at,status,expires_at').eq('id', invite.slot_hold_id).maybeSingle()
   ]);
   if (!entry || !hold) return <main className="mx-auto max-w-lg px-4 py-12"><p className="card text-sm">This booking offer is no longer available.</p></main>;
@@ -41,7 +41,7 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
         <p className="mt-2 text-sm text-muted">Review the details and continue securely.</p>
       </header>
       <section className="card space-y-3">
-        <div><p className="text-xs text-muted">Customer</p><p className="font-medium">{entry.customer_name}</p></div>
+        <div><p className="text-xs text-muted">Person receiving the service</p><p className="font-medium">{entry.recipient_name}</p><p className="mt-1 text-xs text-muted">Booking contact: {entry.customer_name}</p></div>
         <div><p className="text-xs text-muted">Service</p><p className="font-medium">{service?.name ?? 'Salon service'}</p></div>
         <div><p className="text-xs text-muted">Branch</p><p className="font-medium">{branch?.name ?? 'Salon branch'}</p></div>
         <div><p className="text-xs text-muted">Stylist</p><p className="font-medium">{staff?.full_name ?? 'Assigned stylist'}</p></div>
