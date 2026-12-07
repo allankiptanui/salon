@@ -200,7 +200,7 @@ begin
   select coalesce(sum(amount),0)::integer into v_paid from public.salon_payments
    where salon_id=p_salon and appointment_id=a.id and status='succeeded';
   if a.payment_status='paid' or v_paid>=a.price then raise exception 'already_paid'; end if;
-  v_deposit_due:=greatest(1,ceil(a.price*v_percent/100.0)::integer);
+  v_deposit_due:=case when a.deposit_waived_at is not null then 0 else greatest(1,ceil(a.price*v_percent/100.0)::integer) end;
   if a.payment_status='unpaid' and a.payment_hold_expires_at is not null and a.payment_hold_expires_at<=now() then
     raise exception 'appointment_hold_expired';
   end if;
@@ -350,7 +350,7 @@ begin
  insert into public.notifications(user_id,salon_id,title,body)
  values(p.customer_id,p_salon,'Cash refund completed','A cash refund of KES '||p.amount::text||' was recorded. Reason: '||trim(p_reason)||'.');
  select coalesce(sum(amount),0)::integer into v_paid from public.salon_payments where salon_id=p_salon and appointment_id=p.appointment_id and status='succeeded';
- select greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer)
+ select case when deposit_waived_at is not null then 0 else greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer) end
    into v_deposit_due from public.appointments where id=p.appointment_id and salon_id=p_salon;
  update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>=v_deposit_due then 'deposit_paid' when v_paid>0 then 'unpaid' else 'refunded' end,updated_at=now()
  where id=p.appointment_id and salon_id=p_salon;
@@ -1103,7 +1103,7 @@ begin
  select coalesce(sum(sp.amount),0)::integer into v_paid from public.salon_payments sp
  where sp.salon_id=p_salon and sp.appointment_id=v_payment.appointment_id and sp.status='succeeded';
  select exists(select 1 from public.salon_payments where salon_id=p_salon and appointment_id=v_payment.appointment_id and status='refunded') into v_refunded;
- select greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer)
+ select case when deposit_waived_at is not null then 0 else greatest(1,ceil(price*greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)))/100.0)::integer) end
    into v_deposit_due from public.appointments where id=v_payment.appointment_id and salon_id=p_salon;
  update public.appointments set payment_status=case when v_paid>=price then 'paid' when v_paid>=v_deposit_due then 'deposit_paid' when v_paid>0 then 'unpaid' when v_refunded then 'refunded' else 'unpaid' end,
    updated_at=now() where id=v_payment.appointment_id and salon_id=p_salon;
