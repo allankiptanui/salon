@@ -236,7 +236,7 @@ This update supersedes earlier gap descriptions where implementation has since b
 
 ### Per-service commissions — implementation added; acceptance pending
 - Added gross/net basis and rule snapshots, service id, branch+service precedence, exact largest-remainder discount allocation, service/stylist split attribution and completion-time allocation-total validation. Fixed commissions are capped at the discounted net service basis.
-- Added idempotent adjustment/reversal ledger with independent manager/admin review, admin payout, no self-approval and reversal cap against accrued commission.
+- Added idempotent adjustment/reversal ledger with independent manager/admin review, no self-approval and reversal cap against accrued commission. Admin payouts require method/reference and create a payout/recovery ledger; cash payouts also create a cash-drawer movement against an open branch till.
 - Remaining: verify fixed/percentage rules, effective-date edge cases, split service/stylist allocation, discounts/refunds, duplicate completion, manager branch scope and payout reconciliation.
 
 ### Database changes and verification
@@ -248,6 +248,8 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207223000_classify_broadcasts_as_marketing
   - 20261207224000_cap_fixed_commission_at_net_basis
   - 20261207225000_exact_split_commission_discount_allocation
+  - 20261207230000_commission_payout_reconciliation_ledger
+  - 20261207231000_cash_commission_payout_drawer_entries
   - 20261207225000_exact_split_commission_discount_allocation
 - Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
@@ -267,3 +269,5 @@ See [Phase 2 financial and notification implementation](./PHASE_2_FINANCIAL_NOTI
 - A type mismatch in the discount preview was caught by an earlier run and corrected before the successful run.
 - Further commission hardening (fixed-commission cap, independent self-review and exact largest-remainder discount allocation across service splits) was committed after run 1424; a fresh CI run on the latest code is still required.
 - Vercel status remains blocked by the account build-rate-limit/upgrade response; no deployment was attempted.
+
+- Payout ledger verification: RLS enabled, no direct browser-role table privileges, and payout RPC execute permission limited to service_role. Cash payouts require an open branch drawer; M-Pesa is not offered as a payout method before the final M-Pesa stage.
