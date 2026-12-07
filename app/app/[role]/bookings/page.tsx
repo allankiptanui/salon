@@ -53,7 +53,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
   const [{ data: bookingRows, count, error: bookingError }, { data: stylistRows, error: staffError }, { data: serviceRows, error: serviceError }, { data: branches, error: branchError }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
+    (s.role === 'staff' ? Promise.resolve({ data: [] as any[], error: null }) : db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds)),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
