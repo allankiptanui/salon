@@ -31,7 +31,7 @@ export function BranchCheckinQrManager({ branches }: { branches: Branch[] }) {
 
   async function rotate(branchId:string) {
     const current=qrByBranch[branchId];
-    if(current?.url&&!window.confirm('Rotating this QR immediately invalidates every printed copy of the current code. Continue only if you are ready to replace them at the branch.'))return;
+    if((current?.url||current?.needsRotation)&&!window.confirm('Rotating this QR immediately invalidates every printed copy of the current code. Continue only if you are ready to replace them at the branch.'))return;
     setBusy(branchId);setError('');
     try {
       const response=await fetch(`/api/v1/salon/branches/${branchId}/checkin-qr`,{method:'POST'});
