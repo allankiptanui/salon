@@ -13,6 +13,7 @@ export default async function Followups({searchParams}:{searchParams:Promise<{br
  if(s.role==='staff')q=q.eq('status','awaiting_stylist').eq('appointments.staff_id',s.userId);
  if(branchId)q=q.eq('branch_id',branchId);
  const [{data:rows,error},{data:branches}]=await Promise.all([q,db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name')]);
+ if(error) console.error('[followups] records query failed:',error.message);
  const visibleRows=(rows??[]).filter((x:any)=>s.role!=='staff'||x.appointments?.staff_id===s.userId);
  return <>
   <PageHeader title="Appointment follow-ups" description="Track customer cancellations and stylist declines separately. Every action is recorded and relevant people are notified."/>
