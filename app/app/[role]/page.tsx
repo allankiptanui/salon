@@ -182,9 +182,9 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       ['Completed', String(m.month.completed), `${m.prev_month.completed} last month`, bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
       ['Bookings made', String(m.month.bookings), `${m.month.cancelled} cancelled`],
       ['Today', String(m.today), 'active appointments'],
-      ['Awaiting confirmation', String(m.pending), 'future, pending', bookingDrilldown({ status: 'pending', from: metricToday })],
+      ['Awaiting confirmation', String(m.pending), 'future, pending', bookingDrilldown({ status: 'pending', upcoming: '1' })],
       ['Avg completed ticket', kes(d.avgTicket), 'Completed service value ÷ completed appointments', bookingDrilldown({ status: 'completed', from: metricMonthStart, to: metricToday })],
-      ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month · no-shows ÷ (completed + no-shows)`, bookingDrilldown({ status: 'no_show', from: metricMonthStart, to: metricToday })],
+      ['No-show rate', `${d.noShowRate}%`, `${m.month.no_shows} this month · no-shows ÷ (completed + no-shows)`, bookingDrilldown({ status: 'completed,no_show', from: metricMonthStart, to: metricToday })],
       ['Customers', String(m.customers.total), `${m.customers.new_month} new this month`],
       ['Active (90 days)', String(m.customers.active_90d), 'Customers with a booking in the last 90 days'],
       ['Retention', `${d.retention}%`, `${m.customers.repeat} repeat customers ÷ ${m.customers.with_completed} customers with completed appointments`]
