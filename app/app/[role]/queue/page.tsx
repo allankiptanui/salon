@@ -15,21 +15,26 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     .order('checked_in_at', { ascending: true }).limit(200);
   if (branchId) query = query.eq('branch_id', branchId);
   else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
-  const [{ data, error }, { data: branches, error: branchError }] = await Promise.all([
+  const [{ data, error }, { data: branches, error: branchError }, { data: staffRows, error: staffError }] = await Promise.all([
     query,
-    admin().from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name')
+    admin().from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name'),
+    admin().from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds)
   ]);
-  if (error || branchError) {
-    console.error('[queue-page] query failed:', error?.message, branchError?.message);
+  if (error || branchError || staffError) {
+    console.error('[queue-page] query failed:', error?.message, branchError?.message,staffError?.message);
     return <><PageHeader title="Walk-in queue"/><p role="alert" className="card text-sm text-danger">Could not load the queue. Refresh or contact an administrator.</p></>;
   }
+  const staffIds=(staffRows??[]).map((row:any)=>row.user_id);
+  const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await admin().from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as any[],error:null};
+  if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
+  const stylists=(staffRows??[]).map((row:any)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:(serviceLinks??[]).filter((link:any)=>link.staff_id===row.user_id).map((link:any)=>link.service_id)}));
   const entries = (data ?? []).map((entry: any, index: number) => ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
     customerName: entry.customer_name, phone: entry.phone_e164,
     service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
     price: entry.price_snapshot, currency: entry.currency, status: entry.status,
-    checkedInAt: entry.checked_in_at, position: index + 1
+    serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position: index + 1
   }));
   return <>
     <PageHeader title="Walk-in queue" description="Live QR arrivals for your authorized branches. Refresh to load the latest queue."/>
@@ -39,6 +44,6 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       </select></label>
       <button className="btn-ghost">Apply</button>
     </form>}
-    <StaffQueue entries={entries}/>
+    <StaffQueue entries={entries} stylists={stylists}/>
   </>;
 }
