@@ -9,7 +9,8 @@ export const runtime='nodejs';
 export async function GET(req:Request){
  const s=await getSession();
  const base=process.env.NEXT_PUBLIC_SITE_URL??'http://localhost:3000';
- const fail=(reason:string)=>NextResponse.redirect(new URL('/app/customer/calendar-settings?google='+encodeURIComponent(reason),base));
+ const settingsPath=s?.role==='staff'?'/app/staff/calendar-settings':'/app/customer/calendar-settings';
+ const fail=(reason:string)=>NextResponse.redirect(new URL(settingsPath+'?google='+encodeURIComponent(reason),base));
  if(!s||!['customer','staff'].includes(s.role))return fail('session_expired');
  const url=new URL(req.url);const code=url.searchParams.get('code');const state=url.searchParams.get('state');
  if(url.searchParams.get('error'))return fail('consent_cancelled');
@@ -38,7 +39,7 @@ export async function GET(req:Request){
   granted_scopes:String(token.scope??'').split(' ').filter(Boolean),sync_enabled:true,updated_at:new Date().toISOString()
  },{onConflict:'salon_id,user_id'});
  if(error)return fail('connection_save_failed');
- const response=NextResponse.redirect(new URL('/app/customer/calendar-settings?google=connected',base));
+ const response=NextResponse.redirect(new URL(settingsPath+'?google=connected',base));
  response.cookies.delete('google_calendar_oauth_state');
  return response;
 }
