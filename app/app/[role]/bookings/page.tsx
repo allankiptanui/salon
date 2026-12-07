@@ -18,6 +18,7 @@ import { getSettings } from '@/lib/settings';
 import { CustomerReschedule } from '@/components/customer-reschedule';
 import { DepositWaiverAction } from '@/components/deposit-waiver-action';
 import { ManagerReactivateAppointment } from '@/components/manager-reactivate-appointment';
+import { DiscountApplyForm } from '@/components/discount-apply-form';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -41,7 +42,7 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const { depositPercent } = await getSettings(s.salonId);
 
   let q = db.from('appointments')
-    .select('id,branch_id,starts_at,ends_at,status,price,payment_status,deposit_waived_at,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
+    .select('id,branch_id,service_id,starts_at,ends_at,status,price,gross_price,discount_amount,payment_status,deposit_waived_at,arrived_at,service_started_at,service_ended_at,notes,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name,phone),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' }).eq('salon_id', s.salonId);
   if (s.role === 'staff') q = q.eq('staff_id', s.userId).eq('branch_id', s.branchId);
   if (s.role === 'manager' || s.role === 'receptionist') q = branchId ? q.eq('branch_id', branchId) : q.in('branch_id', s.branchIds);
   if (s.role === 'admin' && branchId) q = q.eq('branch_id', branchId);
@@ -60,6 +61,9 @@ export default async function Bookings({ searchParams, params }: { searchParams:
     db.from('salon_services').select('id,name,branch_id').eq('salon_id', s.salonId).eq('active',true).is('deleted_at',null).order('name'),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
+  const {data:discountRules}=s.role==='manager'||s.role==='admin'
+    ? await db.from('discount_rules').select('id,name,branch_id,service_id,discount_type,discount_value,max_discount_amount,starts_at,ends_at').eq('salon_id',s.salonId).eq('active',true).lte('starts_at',new Date().toISOString()).or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`).limit(200)
+    : {data:[] as any[]};
   const appointmentIds = (bookingRows ?? []).map((row: any) => row.id);
   const [{ data: paymentRows, error: paymentRowsError }, { data: drawerRows, error: drawerRowsError }] = await Promise.all([
     appointmentIds.length ? db.from('salon_payments').select('appointment_id,amount').eq('salon_id',s.salonId).eq('status','succeeded').in('appointment_id',appointmentIds)
@@ -127,6 +131,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
               {(s.role === 'admin' || s.role === 'manager') && a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} role={role} cashSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&['pending','confirmed'].includes(a.status)&&<DepositWaiverAction appointmentId={a.id} />}
+              {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&a.discount_amount===0&&['pending','confirmed'].includes(a.status)&&<DiscountApplyForm appointmentId={a.id} rules={(discountRules??[]).filter((r:any)=>(!r.branch_id||r.branch_id===a.branch_id)&&(!r.service_id||r.service_id===a.service_id))}/>}
+
               {s.role !== 'receptionist' && <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>}
               {(s.role==='manager'||s.role==='admin')&&['pending','confirmed'].includes(a.status)&&<CustomerReschedule appointmentId={a.id} manager />}
               {(s.role==='manager'||s.role==='admin')&&a.status==='cancelled'&&<ManagerReactivateAppointment appointmentId={a.id} />}
