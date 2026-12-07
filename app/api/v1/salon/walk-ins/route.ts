@@ -8,6 +8,8 @@ import { rateLimit } from '@/lib/rate-limit';
 const schema = z.object({
   branchId: z.string().uuid(),
   customerName: z.string().trim().min(2).max(80),
+  recipientName: z.string().trim().min(2).max(80),
+  recipientAge: z.number().int().min(0).max(120),
   phone: z.string().trim().min(9).max(24),
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
@@ -97,10 +99,11 @@ export async function POST(req: Request) {
     return fail(500, 'booking_failed', 'Could not validate temporary booking holds.');
   }
 
-  const { data: appointmentId, error: bookingError } = await db.rpc('book_walk_in_appointment_for_salon', {
+  const { data: appointmentId, error: bookingError } = await db.rpc('book_walk_in_appointment_for_salon_with_age', {
     p_actor: session.userId, p_salon: session.salonId, p_branch: input.branchId,
     p_customer: customerId, p_service: input.serviceId, p_staff: input.staffId,
-    p_start: input.startsAt, p_notes: input.notes || null, p_key: idempotencyKey
+    p_start: input.startsAt, p_notes: input.notes || null, p_key: idempotencyKey,
+    p_recipient_age: input.recipientAge, p_recipient_name: input.recipientName
   });
   if (bookingError) {
     if (createdGuest) await db.auth.admin.deleteUser(customerId);
@@ -110,6 +113,9 @@ export async function POST(req: Request) {
     if (message.includes('stylist_off_shift')) return fail(409, 'stylist_off_shift', 'The selected stylist is not working at that time.');
     if (message.includes('stylist_unavailable')) return fail(409, 'stylist_unavailable', 'The selected stylist does not offer this service at this branch.');
     if (message.includes('service_unavailable')) return fail(404, 'service_unavailable', 'That service is not available at this branch.');
+    if (message.includes('child_service_price_not_configured')) return fail(409, 'child_service_price_not_configured', 'The child price for this service is not configured. Ask an administrator to set it before booking.');
+    if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous')) return fail(409, 'age_category_not_configured', 'The salon age categories need to be configured before this booking can be priced.');
+    if (message.includes('invalid_recipient_details')) return fail(400, 'invalid_recipient_details', 'Enter the service recipient name and a valid age.');
     if (message.includes('walk_in_time_invalid')) return fail(400, 'walk_in_time_invalid', 'Walk-in appointments must start now or within the next two hours.');
     if (message.includes('forbidden')) return fail(403, 'forbidden', 'You cannot create walk-ins for this branch.');
     console.error('[walk-in] appointment creation failed:', message);
