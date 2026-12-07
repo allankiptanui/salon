@@ -34,6 +34,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!appointment) return fail(404, 'not_found', 'Appointment not found.');
   if (!session.branchIds.includes(appointment.branch_id)) return fail(403, 'branch_forbidden', 'You cannot collect cash for an appointment outside your assigned branches.');
 
+  // Do not collect cash while a legacy M-Pesa attempt is still pending. A late provider
+  // callback could otherwise turn the same booking into a double collection.
+  const { data: pendingMpesa, error: pendingMpesaError } = await db.from('salon_payments')
+    .select('id').eq('salon_id', session.salonId).eq('appointment_id', id)
+    .eq('provider', 'mpesa').in('status', ['initiating', 'pending']).limit(1);
+  if (pendingMpesaError) {
+    console.error('[cash-payment] pending provider payment lookup failed:', pendingMpesaError.message);
+    return fail(500, 'payment_status_unavailable', 'Could not verify whether another payment is still pending.');
+  }
+  if (pendingMpesa?.length) {
+    return fail(409, 'external_payment_pending', 'A previous M-Pesa payment attempt is still pending. Do not collect another payment until a manager has reconciled that attempt.');
+  }
+
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
     p_actor: session.userId, p_salon: session.salonId, p_branch: appointment.branch_id
   });
