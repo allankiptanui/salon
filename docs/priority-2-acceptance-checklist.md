@@ -9,11 +9,13 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 ### Navigation and arrival handling
 - Added a role-scoped Arrivals workspace for receptionist, manager and admin.
 - The workspace consolidates today's scheduled appointments and active QR walk-ins, with Nairobi-date filtering, branch scoping, exact result counts and links to the existing action pages.
+- Both lists now paginate independently at 50 rows per page; page links retain the selected branch, so a count above the first page is not silently truncated.
 - Removed separate Walk-in customers and Live queue entries from receptionist and management side navigation. Their workflows remain accessible from the Arrivals workspace.
 - Clarified staff navigation labels as My daily schedule and My calendar; management uses Team calendar.
 
 ### Type contracts
 - Replaced explicit `any` annotations in the queue page, staff schedule and calendar page with named row contracts.
+- Added explicit workforce time-off request and appointment-conflict contracts, including object-or-array relation normalisation, to the workforce operations page.
 - Normalised Supabase joined relationships that may be returned as either a single object or an array.
 - The first CI attempt exposed incorrect relationship cardinality assumptions and a nullable payment-status prop. Follow-up commits corrected those issues; the corrected head must still pass the current CI run.
 
@@ -37,8 +39,9 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 ## Audit findings / remaining verification
 
 - No debug route was found at the likely public route paths `app/api/debug`, `app/api/v1/debug` or `app/api/v1/salon/debug`. Confirm with a full local route-tree search before declaring this item closed.
-- Verify staff-absence handling end-to-end with an actual time-off/absence record. Confirm the manager can identify affected appointments, contact customers, and use the existing reschedule/appointment management controls. Do not auto-reassign without customer consent.
-- Verify the Arrivals workspace with receptionist, manager and admin accounts, including branch isolation, multi-branch filters, empty states, and more than 100 appointments/queue entries.
+- The workforce page now lists active appointments overlapping each pending time-off request, including service, customer, time and status, with a direct link to the booking record. Managers can use the existing appointment reschedule controls; approval remains database-blocked until conflicting appointments are resolved. No automatic stylist reassignment is performed.
+- Static route-tree audit at commit `e6c9eb2` enumerated all 84 `app/api/**/route.ts` handlers. No route path contains `debug`, `health`, or an internal diagnostic endpoint. Authenticated routes use the shared `authed`/`guard` helpers or `getSession`; intentional public routes are token-protected, signup is rate-limited, and provider callbacks use callback-secret/signature verification. This is a route-tree and handler-entry audit, not a penetration test.
+- Verify the Arrivals workspace with receptionist, manager and admin accounts, including branch isolation, multi-branch filters, empty states, and more than 50 appointments/queue entries across multiple pages.
 - Verify all retry actions recover from a temporary network failure and remain safe under repeated clicks.
 - Verify KPI drill-downs return the same branch/date/status population represented by the KPI.
 - Confirm accessibility preferences survive sign-in on a second device and remain consistent after changing theme, text size, contrast, motion and link-underlining settings.
@@ -52,9 +55,10 @@ Deployment and M-Pesa remain out of scope. Validate all workflows locally before
 - [ ] Unexpected role-workspace errors show the recovery boundary and reset action.
 - [ ] Service and availability lookup errors can be retried without losing the selected booking details.
 - [ ] No stylist available for a service leads to the customer waitlist, not a false availability result.
-- [ ] Staff absence is reviewed by management and any reassignment/reschedule is agreed with the customer.
+- [ ] Pending time-off requests show overlapping appointments, and manager can open each booking to contact the customer and agree a reschedule/reassignment.
+- [ ] Database rejects time-off approval while an active appointment still overlaps the requested absence.
 - [ ] KPI drill-downs match their labels, status filters, date windows and branch scope.
 - [ ] Accessibility settings persist across devices.
-- [ ] Full route-tree audit confirms no unprotected debug endpoint is exposed.
+- [ ] Full route-tree audit confirms no debug/health/internal diagnostic API endpoint is exposed (static audit completed; re-run after adding future routes).
 - [ ] CI typecheck, lint, unit tests and production build pass on the final Priority 2 commit.
 
