@@ -50,9 +50,11 @@ export async function GET(){
   const s=await getSession();
   if(!s)return fail(401,'unauthorized','Please sign in.');
   if(!['manager','admin'].includes(s.role))return fail(403,'forbidden','Only managers and administrators can view discount rules.');
-  const {data,error}=await admin().from('discount_rules')
+  let q=admin().from('discount_rules')
     .select('id,name,description,branch_id,service_id,discount_type,discount_value,max_discount_amount,starts_at,ends_at,active,created_at')
-    .eq('salon_id',s.salonId).eq('active',true).order('created_at',{ascending:false}).limit(200);
+    .eq('salon_id',s.salonId);
+  if(s.role==='manager')q=q.eq('active',true);
+  const {data,error}=await q.order('created_at',{ascending:false}).limit(200);
   if(error)return dbFail(error);
   return ok((data??[]).filter((r:any)=>!r.branch_id||s.branchIds.includes(r.branch_id)));
 }
