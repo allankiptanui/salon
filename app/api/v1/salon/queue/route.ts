@@ -60,56 +60,22 @@ export async function PATCH(req: Request) {
   if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Queue access is limited to reception and management.');
   const parsed = updateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400, 'invalid', 'Choose a valid queue action.');
-  const db = admin();
-  const { data: entry, error } = await db.from('walk_in_queue_entries')
-    .select('id,branch_id,status,customer_id,queue_number,salon_id')
-    .eq('id', parsed.data.id).eq('salon_id', g.s.salonId).maybeSingle();
-  if (error) return dbFail(error);
-  if (!entry) return fail(404, 'queue_entry_not_found', 'Queue entry not found.');
-  if (!g.s.branchIds.includes(entry.branch_id)) return fail(403, 'branch_forbidden', 'You cannot update this branch queue.');
 
-  const transitions: Record<string, string[]> = {
-    call: ['waiting'],
-    return_to_queue: ['called','offered'],
-    left: ['waiting','called','offered'],
-    cancel: ['waiting','called','offered']
-  };
-  if (!transitions[parsed.data.action].includes(entry.status)) return fail(409, 'invalid_queue_transition', 'That queue entry can no longer be changed using this action.');
-  const nextStatus = parsed.data.action === 'call' ? 'called'
-    : parsed.data.action === 'return_to_queue' ? 'waiting'
-    : parsed.data.action === 'left' ? 'left' : 'cancelled';
-  const now = new Date().toISOString();
-  const { data: updated, error: updateError } = await db.from('walk_in_queue_entries').update({
-    status: nextStatus,
-    ...(parsed.data.action === 'call' ? { called_at: now } : {}),
-    updated_at: now
-  }).eq('id', entry.id).eq('salon_id', g.s.salonId).eq('status', entry.status)
-    .select('id').maybeSingle();
-  if (updateError) return dbFail(updateError);
-  if (!updated) return fail(409, 'queue_entry_changed', 'This queue entry was updated by another team member. Refresh and try again.');
-
-  if (entry.status === 'offered' && ['return_to_queue','left','cancel'].includes(parsed.data.action)) {
-    const { data: holds } = await db.from('appointment_slot_holds').select('id')
-      .eq('queue_entry_id', entry.id).eq('salon_id', g.s.salonId).eq('status','held');
-    if (holds?.length) await db.from('appointment_slot_holds').update({ status: 'released', updated_at: now })
-      .in('id', holds.map((hold: any) => hold.id)).eq('salon_id', g.s.salonId);
-    await db.from('walk_in_booking_invites').update({ expires_at: now })
-      .eq('queue_entry_id', entry.id).eq('salon_id', g.s.salonId).is('consumed_at', null);
-  }
-
-  const { error: auditError } = await db.from('audit_logs').insert({
-    actor_id: g.s.userId, salon_id: g.s.salonId,
-    action: `walk_in_queue.${parsed.data.action}`, entity: 'walk_in_queue_entry',
-    entity_id: entry.id, meta: { branch_id: entry.branch_id, from: entry.status, to: nextStatus }
+  const { data, error } = await admin().rpc('transition_walkin_queue_entry', {
+    p_actor: g.s.userId,
+    p_salon: g.s.salonId,
+    p_queue_entry: parsed.data.id,
+    p_action: parsed.data.action
   });
-  if (auditError) console.error('[queue] audit insert failed:', auditError.message);
-  if (entry.customer_id) {
-    const { error: notificationError } = await db.from('notifications').insert({
-      user_id: entry.customer_id, salon_id: g.s.salonId,
-      title: parsed.data.action === 'call' ? 'Reception is calling you' : 'Queue status updated',
-      body: parsed.data.action === 'call' ? 'Please return to reception. Your queue number has been called.' : `Your queue status is now ${nextStatus.replaceAll('_',' ')}.`
-    });
-    if (notificationError) console.error('[queue] customer notification failed:', notificationError.message);
+
+  if (error) {
+    const message = String(error.message ?? '');
+    if (message.includes('forbidden')) return fail(403, 'branch_forbidden', 'You cannot update this branch queue.');
+    if (message.includes('queue_entry_not_found')) return fail(404, 'queue_entry_not_found', 'Queue entry not found.');
+    if (message.includes('invalid_queue_transition')) return fail(409, 'invalid_queue_transition', 'That queue entry can no longer be changed using this action.');
+    if (message.includes('invalid_queue_action')) return fail(400, 'invalid', 'Choose a valid queue action.');
+    return dbFail(error);
   }
-  return ok({ id: entry.id, status: nextStatus });
+
+  return ok(data);
 }
