@@ -175,5 +175,12 @@ export async function GET(
     console.error('mpesa_payment_history_failed', error.message);
     return fail(500, 'server_error', 'Could not load payment history.');
   }
-  return ok(data ?? []);
+  const rows = data ?? [];
+  const { data: refundRequests, error: refundError } = rows.length
+    ? await db.from('cash_refund_requests').select('payment_id,status')
+        .eq('salon_id',session.salonId).in('payment_id',rows.map((payment:any)=>payment.id))
+    : { data: [] as any[], error: null };
+  if (refundError) return fail(500, 'server_error', 'Could not load refund request status.');
+  const refundStatus = new Map((refundRequests??[]).map((r:any)=>[r.payment_id,r.status]));
+  return ok(rows.map((payment:any)=>({ ...payment, refund_request_status: refundStatus.get(payment.id) ?? null })));
 }
