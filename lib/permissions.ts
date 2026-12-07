@@ -12,7 +12,9 @@ export type Permission =
 
 const customer: Permission[] = ['appointment:book', 'appointment:read_own', 'appointment:cancel_own'];
 const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned'];
-const receptionist: Permission[] = ['cash:collect'];
+// Reception manages the active till and collects payments, but cannot reconcile a
+// branch day or approve/execute refunds. Those remain management/owner controls.
+const receptionist: Permission[] = ['cash:collect', 'cash:manage'];
 const manager: Permission[] = [
   ...staff, 'appointment:read_all', 'appointment:update_any', 'service:manage',
   'staff:manage', 'media:manage', 'customer:read_all', 'reports:view', 'request:submit',
