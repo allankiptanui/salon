@@ -11,6 +11,7 @@ export default async function Reviews({searchParams}:{searchParams:Promise<{bran
  let q=db.from('appointment_reviews').select('id,rating,comment,status,created_at,customer_id,staff_id,appointments!appointment_reviews_appointment_id_fkey!inner(branch_id,starts_at),profiles!appointment_reviews_customer_id_fkey(full_name),staff_profiles!appointment_reviews_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_services!appointment_reviews_service_id_fkey(name)').eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(200);
  if(s.role==='manager')q=q.in('appointments.branch_id',s.branchIds);
  const [{data:rows,error},{data:branches}]=await Promise.all([q,db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name')]);
+ if(error) console.error('[reviews] records query failed:',error.message);
  const visible=(rows??[]).filter((x:any)=>!branchId||(x.appointments as any)?.branch_id===branchId);
  return <>
   <PageHeader title="Verified customer reviews" description="Reviews are tied to completed appointments. Publish only after checking relevance, privacy and abuse concerns."/>
