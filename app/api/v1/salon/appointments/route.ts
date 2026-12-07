@@ -27,7 +27,13 @@ export async function POST(req: Request) {
     p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,\n    p_recipient_age: body.data.recipientAge, p_recipient_name: body.data.recipientName
   });
-  if (error) return dbFail(error);
+  if (error) {
+    const message = String(error.message ?? '');
+    if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous') || message.includes('child_service_price_not_configured')) return fail(409, 'age_price_not_configured', 'The salon has not configured a valid price for this age and service. Please ask reception for assistance.');
+    if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This booking request key was already used with different recipient details. Start a new booking.');
+    if (message.includes('slot_held')) return fail(409, 'slot_held', 'This time is temporarily held for another customer. Please choose another slot.');
+    return dbFail(error);
+  }
   return ok({ id: data }, 201);
 }
 
