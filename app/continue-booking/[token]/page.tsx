@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createHash } from 'node:crypto';
-import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 import { AcceptWalkinInvite } from '@/components/accept-walkin-invite';
 import { kes } from '@/lib/salon/format';
+import { getSession } from '@/lib/session';
+import { SignOut } from '@/components/sign-out';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Continue your salon booking', robots: { index: false, follow: false } };
@@ -28,9 +29,9 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
     db.from('salon_branches').select('name').eq('id', entry.branch_id).maybeSingle(),
     db.from('profiles').select('full_name').eq('id', hold.staff_id).maybeSingle()
   ]);
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const signedIn = Boolean(claims?.claims?.sub);
+  const session = await getSession();
+  const signedInCustomer = session?.role === 'customer';
+  const wrongAccount = Boolean(session && session.role !== 'customer');
   const next = `/continue-booking/${token}`;
   const expired = new Date(invite.expires_at).getTime() <= Date.now() || hold.status !== 'held' || new Date(hold.expires_at).getTime() <= Date.now();
   return (
@@ -50,7 +51,8 @@ export default async function ContinueBookingPage({ params }: { params: Promise<
         <p className="text-xs text-muted">This invitation expires {new Date(invite.expires_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})}. The appointment is not confirmed until the required deposit is successfully paid.</p>
       </section>
       {expired ? <p role="alert" className="card text-sm text-danger">This offer has expired. Please ask reception to offer another appointment time.</p>
-        : signedIn ? <AcceptWalkinInvite token={token}/>
+        : signedInCustomer ? <AcceptWalkinInvite token={token}/>
+        : wrongAccount ? <section className="card space-y-3"><p className="text-sm">You are signed in with a salon staff account. Sign out, then sign in or create a customer account to continue this invitation.</p><SignOut /></section>
         : <section className="card space-y-3">
           <p className="text-sm">Sign in or create your customer account to accept this offer. Your check-in details and selected service will be carried forward.</p>
           <Link className="btn w-full" href={`/signup?next=${encodeURIComponent(next)}`}>Create customer account</Link>
