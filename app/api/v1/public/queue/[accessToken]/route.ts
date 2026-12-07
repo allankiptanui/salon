@@ -14,9 +14,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ accessToken: s
   }
   const db = admin();
   const { data: entry, error } = await db.from('walk_in_queue_entries')
-    .select('id,branch_id,queue_date,queue_number,status,checked_in_at,access_expires_at,appointment_id,price_snapshot,currency,recipient_age,price_source,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .select('id,salon_id,branch_id,queue_date,queue_number,status,checked_in_at,access_expires_at,appointment_id,price_snapshot,currency,recipient_age,price_source,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
     .eq('access_token_hash', tokenHash).maybeSingle();
   if (error) return dbFail(error);
+  if (entry) {
+    const { error: expiryError } = await db.rpc('expire_walkin_appointment_offers', { p_salon: (entry as any).salon_id, p_branch: entry.branch_id });
+    if (expiryError) return dbFail(expiryError);
+  }
   if (!entry || new Date(entry.access_expires_at).getTime() <= Date.now()) {
     return fail(404, 'queue_not_found', 'This queue link is invalid or has expired. Please ask reception for help.');
   }
