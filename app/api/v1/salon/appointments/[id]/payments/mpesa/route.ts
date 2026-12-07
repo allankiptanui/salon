@@ -50,8 +50,13 @@ export async function POST(
     console.error('salon_deposit_policy_unavailable', policyError?.message);
     return fail(503, 'payments_unavailable', 'The salon deposit policy could not be loaded.');
   }
+  const { data: appointment, error: appointmentError } = await db.from('appointments')
+    .select('branch_id').eq('id', id).eq('salon_id', session.salonId).eq('customer_id', session.userId).maybeSingle();
+  if (appointmentError) return fail(500, 'payment_failed', 'Could not verify the booking.');
+  if (!appointment) return fail(404, 'not_found', 'Booking not found.');
+
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
-    p_actor: session.userId, p_salon: session.salonId
+    p_actor: session.userId, p_salon: session.salonId, p_branch: appointment.branch_id
   });
   if (expiryError) {
     console.error('mpesa_hold_expiry_failed', expiryError.message);
