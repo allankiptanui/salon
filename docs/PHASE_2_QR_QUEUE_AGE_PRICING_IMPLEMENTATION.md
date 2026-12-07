@@ -92,7 +92,7 @@ Guest notification payloads are encrypted at rest using AES-256-GCM. The dispatc
 
 Implemented in source on `phase-2-payment-completion`:
 - Public QR check-in and private queue status pages.
-- Branch QR token generation/rotation UI (currently generates the branch URL; QR image rendering/print layout remains to be completed).
+- Branch QR token generation/rotation UI with a printable QR-image link from a third-party QR service (an on-device QR renderer and branded print layout remain future improvements).
 - Staff queue view and queue actions.
 - Temporary slot holds and single-use appointment invitations.
 - Customer account continuation and invitation claim.
