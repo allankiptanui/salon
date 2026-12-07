@@ -33,12 +33,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   if (s.role === 'customer') {
     const db=admin();
     const [{data:appointments,error:appointmentError},{data:payments,error:paymentError},{data:tips,error:tipError},{data:loyaltyRows,error:loyaltyError},{data:redemptions,error:redemptionError},{data:reviews,error:reviewError}] = await Promise.all([
-      db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).limit(1000),
+      db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).limit(1000),
       db.from('salon_payments').select('amount,status,created_at,completed_at,refunded_at,provider').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
       db.from('appointment_tips').select('amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
       db.from('customer_loyalty_transactions').select('points,source,description,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
       db.from('customer_reward_redemptions').select('points_debited,status,redemption_code,created_at,salon_reward_catalog(title)').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
-      db.from('appointment_reviews').select('rating,status,comment,created_at,salon_services!appointment_reviews_service_id_fkey(name),staff_profiles!appointment_reviews_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
+      db.from('appointment_reviews').select('rating,status,comment,created_at,salon_services!appointment_reviews_service_id_fkey(name),staff_profiles!appointment_reviews_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
     ]);
     const appts=appointments??[];
     const paid=(payments??[]).filter((x:any)=>['succeeded','refunded'].includes(x.status)).reduce((n:number,x:any)=>n+x.amount,0);
@@ -129,12 +129,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   }
   const dailyRows = [...daily.entries()].sort(([a], [b]) => b.localeCompare(a));
   const [{data:reportAppointments,error:reportAppointmentsError},{data:reviewRows},{data:followupRows},{data:tipRows},{data:commissionRows},{data:overtimeRows}] = await Promise.all([
-    db.from('appointments').select('id,staff_id,service_id,status,price,customer_id,profiles!appointments_customer_id_fkey(full_name),starts_at,service_started_at,service_ended_at,cancellation_source,cancellation_reason,deposit_waived_at,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('starts_at',start).lt('starts_at',end).order('starts_at',{ascending:false}).limit(10000),
+    db.from('appointments').select('id,staff_id,service_id,status,price,customer_id,profiles!appointments_customer_id_fkey(full_name),starts_at,service_started_at,service_ended_at,cancellation_source,cancellation_reason,deposit_waived_at,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('starts_at',start).lt('starts_at',end).order('starts_at',{ascending:false}).limit(10000),
     db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').gte('created_at',start).lt('created_at',end).limit(10000),
     db.from('appointment_followups').select('status,followup_type').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('appointment_tips').select('staff_id,amount,status,method,staff_profiles!appointment_tips_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('staff_commission_ledger').select('staff_id,commission_amount,status,staff_profiles!staff_commission_ledger_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000)
+    db.from('appointment_tips').select('staff_id,amount,status,method,staff_profiles!appointment_tips_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
+    db.from('staff_commission_ledger').select('staff_id,commission_amount,status,staff_profiles!staff_commission_ledger_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
+    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000)
   ]);
   const staffGroups=new Map<string,any>();
   const serviceGroups=new Map<string,any>();
