@@ -66,6 +66,33 @@ create unique index if not exists service_price_variants_branch_unique
   on public.service_price_variants(salon_id, branch_id, service_id, age_category_id, effective_from)
   where active and branch_id is not null;
 
+
+alter table public.appointments
+  add column if not exists recipient_name text,
+  add column if not exists recipient_age integer,
+  add column if not exists age_category_id uuid,
+  add column if not exists price_variant_id uuid,
+  add column if not exists price_source text;
+do $
+begin
+  if not exists(select 1 from pg_constraint where conname='appointments_age_category_fk') then
+    alter table public.appointments add constraint appointments_age_category_fk
+      foreign key (salon_id, age_category_id) references public.salon_age_categories(salon_id, id);
+  end if;
+  if not exists(select 1 from pg_constraint where conname='appointments_price_variant_fk') then
+    alter table public.appointments add constraint appointments_price_variant_fk
+      foreign key (price_variant_id) references public.service_price_variants(id);
+  end if;
+  if not exists(select 1 from pg_constraint where conname='appointments_recipient_age_check') then
+    alter table public.appointments add constraint appointments_recipient_age_check
+      check (recipient_age is null or recipient_age between 0 and 120);
+  end if;
+  if not exists(select 1 from pg_constraint where conname='appointments_price_source_check') then
+    alter table public.appointments add constraint appointments_price_source_check
+      check (price_source is null or price_source in ('branch_variant','salon_variant','adult_base'));
+  end if;
+end $;
+
 create table if not exists public.customer_family_members (
   id uuid primary key default gen_random_uuid(),
   salon_id uuid not null references public.salons(id) on delete cascade,
@@ -399,7 +426,7 @@ begin
     raise exception 'service_unavailable';
   end if;
 
-  select * into v_staff from public.staff_profiles sp
+  select sp.* into v_staff from public.staff_profiles sp
   join public.salon_memberships sm on sm.salon_id=sp.salon_id and sm.user_id=sp.user_id
   where sp.salon_id=p_salon and sp.branch_id=p_branch and sp.user_id=p_staff
     and sp.active and sm.active and sm.role='staff';
@@ -457,6 +484,104 @@ grant execute on function public.create_walkin_appointment_offer(uuid,uuid,uuid,
 
 -- Customer claims the guest check-in after authenticating, then the existing
 -- authoritative booking RPC creates a normal pending appointment/deposit hold.
+
+create or replace function public.book_walkin_appointment_from_queue(
+  p_customer uuid,
+  p_salon uuid,
+  p_queue_entry uuid,
+  p_staff uuid,
+  p_start timestamptz
+) returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_entry public.walk_in_queue_entries%rowtype;
+  v_hold public.appointment_slot_holds%rowtype;
+  v_service public.salon_services%rowtype;
+  v_appointment uuid;
+  v_hold_minutes integer;
+  v_deposit_percent integer;
+  v_expiry timestamptz;
+begin
+  select * into v_entry from public.walk_in_queue_entries
+  where id=p_queue_entry and salon_id=p_salon for update;
+  if not found then raise exception 'queue_entry_not_found'; end if;
+  if v_entry.appointment_id is not null then
+    if v_entry.customer_id=p_customer then return v_entry.appointment_id; end if;
+    raise exception 'queue_entry_already_converted';
+  end if;
+  if v_entry.status<>'offered' then raise exception 'invalid_queue_transition'; end if;
+
+  select * into v_hold from public.appointment_slot_holds h
+  where h.queue_entry_id=v_entry.id and h.salon_id=p_salon and h.staff_id=p_staff
+    and h.starts_at=p_start and h.status='held' and h.expires_at>now()
+  order by h.created_at desc limit 1 for update;
+  if not found then raise exception 'slot_hold_expired'; end if;
+
+  select * into v_service from public.salon_services
+  where id=v_entry.service_id and salon_id=p_salon and active and deleted_at is null;
+  if not found then raise exception 'service_unavailable'; end if;
+  if not exists(select 1 from public.get_slots_for_salon(
+    p_salon,v_entry.branch_id,v_entry.service_id,p_staff,(p_start at time zone 'Africa/Nairobi')::date
+  ) s where s.slot=p_start) then raise exception 'slot_unavailable'; end if;
+
+  v_hold_minutes:=greatest(1,least(60,public.setting_int_for_salon(p_salon,'payment_hold_minutes',10)));
+  v_deposit_percent:=greatest(1,least(100,public.setting_int_for_salon(p_salon,'deposit_percent',30)));
+  v_expiry:=now()+make_interval(mins=>v_hold_minutes);
+
+  begin
+    insert into public.appointments(
+      customer_id,staff_id,service_id,starts_at,ends_at,price,gross_price,discount_amount,
+      notes,idempotency_key,salon_id,branch_id,payment_hold_expires_at,
+      service_duration_min_snapshot,recipient_name,recipient_age,age_category_id,price_source
+    ) values(
+      p_customer,p_staff,v_entry.service_id,p_start,v_hold.ends_at,
+      v_entry.price_snapshot,v_entry.price_snapshot,0,'Walk-in QR booking',
+      'walkin:'||v_entry.id::text,p_salon,v_entry.branch_id,v_expiry,
+      v_service.duration_min,v_entry.customer_name,v_entry.recipient_age,
+      v_entry.age_category_id,v_entry.price_source
+    )
+    on conflict(customer_id,idempotency_key) where idempotency_key is not null
+    do nothing
+    returning id into v_appointment;
+  exception when exclusion_violation then
+    raise exception 'slot_unavailable';
+  end;
+
+  if v_appointment is null then
+    select id into v_appointment from public.appointments
+    where salon_id=p_salon and customer_id=p_customer and idempotency_key='walkin:'||v_entry.id::text;
+  end if;
+  if v_appointment is null then raise exception 'slot_unavailable'; end if;
+
+  insert into public.notifications(user_id,salon_id,title,body)
+  values
+    (p_customer,p_salon,'Booking received',
+      v_service.name||' on '||to_char(p_start at time zone 'Africa/Nairobi','DD Mon YYYY HH24:MI')
+      ||'. Pay the '||v_deposit_percent::text||'% deposit within '||v_hold_minutes::text||' minutes to secure this booking.'),
+    (p_staff,p_salon,'New appointment',
+      v_service.name||' on '||to_char(p_start at time zone 'Africa/Nairobi','DD Mon YYYY HH24:MI'));
+
+  update public.walk_in_queue_entries set customer_id=p_customer,appointment_id=v_appointment,
+    status='converted',converted_at=now(),updated_at=now()
+  where id=v_entry.id and salon_id=p_salon;
+  update public.appointment_slot_holds set status='claimed',updated_at=now()
+  where id=v_hold.id and salon_id=p_salon;
+
+  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+  values(p_customer,p_salon,'walk_in_queue.appointment_created','appointment',v_appointment::text,
+    jsonb_build_object('queue_entry_id',v_entry.id,'price_snapshot',v_entry.price_snapshot,
+      'age_category_id',v_entry.age_category_id,'price_source',v_entry.price_source,
+      'deposit_percent',v_deposit_percent,'payment_hold_expires_at',v_expiry));
+  return v_appointment;
+end;
+$function$;
+
+revoke all on function public.book_walkin_appointment_from_queue(uuid,uuid,uuid,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.book_walkin_appointment_from_queue(uuid,uuid,uuid,uuid,timestamptz) to service_role;
+
 create or replace function public.accept_walkin_booking_invite(
   p_actor uuid,
   p_token_hash text
@@ -506,9 +631,8 @@ begin
   values(v_invite.salon_id,p_actor,true)
   on conflict(salon_id,customer_id) do update set active=true;
 
-  v_appointment:=public.book_appointment_for_salon(
-    v_invite.salon_id,v_entry.branch_id,p_actor,v_entry.service_id,v_hold.staff_id,
-    v_hold.starts_at,'Walk-in QR booking',('walkin:'||v_entry.id::text)
+  v_appointment:=public.book_walkin_appointment_from_queue(
+    p_actor,v_invite.salon_id,v_entry.id,v_hold.staff_id,v_hold.starts_at
   );
 
   update public.walk_in_queue_entries set customer_id=p_actor,appointment_id=v_appointment,
