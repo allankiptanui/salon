@@ -17,16 +17,16 @@ export async function GET(req: Request) {
   if (!/^[0-9a-f-]{36}$/i.test(branchId) || !/^[0-9a-f-]{36}$/i.test(serviceId) || !Number.isInteger(age) || age < 0 || age > 120) {
     return fail(400, 'invalid_quote_request', 'Choose a valid branch, service and recipient age.');
   }
+  if(session.role!=='customer'&&!session.branchIds.includes(branchId))return fail(403,'branch_forbidden','You cannot quote prices outside your assigned branches.');
   const db = admin();
   const [{data:branch,error:branchError},{data:service,error:serviceError},{data:categoryRows,error:categoryError},{data:variantRows,error:variantError}] = await Promise.all([
-    db.from('salon_branches').select('id').eq('id',branchId).eq('salon_id',g.s.salonId).eq('active',true).maybeSingle(),
-    db.from('salon_services').select('id,price,branch_id').eq('id',serviceId).eq('salon_id',g.s.salonId).eq('active',true).is('deleted_at',null).maybeSingle(),
-    db.from('salon_age_categories').select('id,category_key,label,min_age,max_age,active').eq('salon_id',g.s.salonId).eq('active',true),
-    db.from('service_price_variants').select('branch_id,age_category_id,price,active,effective_from,effective_to').eq('salon_id',g.s.salonId).eq('service_id',serviceId).eq('active',true)
+    db.from('salon_branches').select('id').eq('id',branchId).eq('salon_id',session.salonId).eq('active',true).maybeSingle(),
+    db.from('salon_services').select('id,price,branch_id').eq('id',serviceId).eq('salon_id',session.salonId).eq('active',true).is('deleted_at',null).maybeSingle(),
+    db.from('salon_age_categories').select('id,category_key,label,min_age,max_age,active').eq('salon_id',session.salonId).eq('active',true),
+    db.from('service_price_variants').select('branch_id,age_category_id,price,active,effective_from,effective_to').eq('salon_id',session.salonId).eq('service_id',serviceId).eq('active',true)
   ]);
   if(branchError||serviceError||categoryError||variantError)return dbFail(branchError??serviceError??categoryError??variantError);
   if(!branch||!service||(service.branch_id&&service.branch_id!==branchId))return fail(404,'service_unavailable','That service is not available at this branch.');
-  if(session.role!=='customer'&&!session.branchIds.includes(branchId))return fail(403,'branch_forbidden','You cannot quote prices outside your assigned branches.');
   const categories=(categoryRows??[]).map((row:any)=>({id:row.id,key:row.category_key,minAge:row.min_age,maxAge:row.max_age,active:row.active}));
   const variants=(variantRows??[]).map((row:any)=>({branchId:row.branch_id,categoryId:row.age_category_id,price:row.price,active:row.active,startsOn:row.effective_from,endsOn:row.effective_to}));
   const resolved=resolveServicePrice({age,branchId,basePrice:service.price,categories,variants});
