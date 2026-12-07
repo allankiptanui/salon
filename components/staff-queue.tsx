@@ -3,13 +3,53 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+type Stylist = { id: string; name: string; branchId: string; serviceIds: string[] };
 type Entry = {
   id: string; branchId: string; branch: string; queueNumber: string; customerName: string;
-  phone: string; service: string; age: number; price: number; currency: string;
+  phone: string; serviceId: string; service: string; age: number; price: number; currency: string;
   status: string; checkedInAt: string; position: number;
 };
 
-export function StaffQueue({ entries }: { entries: Entry[] }) {
+function OfferForm({ entry, stylists }: { entry: Entry; stylists: Stylist[] }) {
+  const [staffId, setStaffId] = useState(stylists[0]?.id ?? '');
+  const [startsAt, setStartsAt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [invitationUrl, setInvitationUrl] = useState('');
+  const eligible = stylists.filter((stylist) => stylist.branchId === entry.branchId && stylist.serviceIds.includes(entry.serviceId));
+  async function offer() {
+    setBusy(true); setError(''); setInvitationUrl('');
+    try {
+      const response = await fetch('/api/v1/salon/queue/offer', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ queueEntryId: entry.id, staffId, startsAt: new Date(startsAt).toISOString() })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) { setError(result.error?.message ?? 'Could not create appointment offer.'); return; }
+      setInvitationUrl(result.data.invitationUrl);
+    } catch { setError('Network error. Please retry.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="rounded-xl border border-line p-3 space-y-2">
+    <p className="text-sm font-medium">Offer an appointment</p>
+    {!eligible.length ? <p className="text-xs text-muted">No active stylist at this branch is assigned to this service.</p> : <>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs">Qualified stylist<select className="field mt-1" value={staffId} onChange={(event)=>setStaffId(event.target.value)}>{eligible.map((stylist)=><option key={stylist.id} value={stylist.id}>{stylist.name}</option>)}</select></label>
+        <label className="text-xs">Appointment time<input className="field mt-1" type="datetime-local" value={startsAt} onChange={(event)=>setStartsAt(event.target.value)} /></label>
+      </div>
+      <button type="button" className="btn-ghost btn-sm" disabled={busy || !staffId || !startsAt} onClick={offer}>{busy?'Preparing offer…':'Create 10-minute offer'}</button>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {invitationUrl && <div className="rounded-lg bg-surface p-3">
+        <p className="text-xs font-medium">Secure customer invitation</p>
+        <p className="mt-1 break-all text-xs text-muted">{invitationUrl}</p>
+        <button type="button" className="btn-ghost btn-sm mt-2" onClick={()=>void navigator.clipboard.writeText(invitationUrl)}>Copy invitation link</button>
+        <p className="mt-2 text-xs text-muted">Share this link with the customer. Automatic guest SMS/WhatsApp/email delivery is not active until the salon provider and consent settings are configured.</p>
+      </div>}
+    </>}
+  </div>;
+}
+
+export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: Stylist[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -41,7 +81,7 @@ export function StaffQueue({ entries }: { entries: Entry[] }) {
             <p className="mt-2 text-sm font-semibold">{entry.currency} {entry.price.toLocaleString()}</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {["waiting","called"].includes(entry.status) && <OfferForm entry={entry} stylists={stylists} />}\n        <div className="flex flex-wrap gap-2">
           {entry.status === 'waiting' && <button className="btn" disabled={!!busy} onClick={() => action(entry.id,'call')}>{busy===entry.id?'Saving…':'Call customer'}</button>}
           {['called','offered'].includes(entry.status) && <button className="btn-ghost" disabled={!!busy} onClick={() => action(entry.id,'return_to_queue')}>Return to queue</button>}
           <button className="btn-ghost" disabled={!!busy} onClick={() => action(entry.id,'left')}>Mark left</button>
