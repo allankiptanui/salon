@@ -94,19 +94,15 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const branchFilter = branchId ? [branchId] : s.branchIds;
   const [{ data: raw }, paymentsResult, refundsResult, pendingResult, {data:branches,error:branchError}] = await Promise.all([
     branchId ? db.rpc('dashboard_metrics_for_branch', { p_actor: s.userId, p_salon: s.salonId, p_branch: branchId }) : db.rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId }),
-    db.from('salon_payments')
-      .select('amount,status,provider,created_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).in('branch_id', branchFilter)
-      .gte('created_at', start).lt('created_at', end)
-      .order('created_at', { ascending: false }).limit(10000),
-    db.from('salon_payments')
-      .select('amount,provider,refunded_at', { count: 'exact' })
-      .eq('salon_id', s.salonId).in('branch_id', branchFilter).eq('status', 'refunded')
-      .gte('refunded_at', start).lt('refunded_at', end)
-      .order('refunded_at', { ascending: false }).limit(10000),
-    db.from('salon_payments').select('amount')
-      .eq('salon_id', s.salonId).in('branch_id', branchFilter)
-      .in('status', ['pending', 'initiating']).limit(10000),
+    fetchAllPages((from,to)=>db.from('salon_payments').select('id,amount,status,provider,created_at')
+      .eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end)
+      .order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('salon_payments').select('id,amount,provider,refunded_at')
+      .eq('salon_id',s.salonId).in('branch_id',branchFilter).eq('status','refunded')
+      .gte('refunded_at',start).lt('refunded_at',end).order('refunded_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('salon_payments').select('id,amount,created_at')
+      .eq('salon_id',s.salonId).in('branch_id',branchFilter).in('status',['pending','initiating'])
+      .order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name')
   ]);
   const m = raw as Metrics | null;
@@ -115,11 +111,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const payments = (paymentsResult.data ?? []) as PaymentRow[];
   const refunds = (refundsResult.data ?? []) as RefundRow[];
   const pendingPayments = (pendingResult.data ?? []) as PendingPaymentRow[];
+  const paymentReportError = Boolean(paymentsResult.error || refundsResult.error || pendingResult.error || branchError);
+  const paymentReportTruncated = paymentsResult.truncated || refundsResult.truncated || pendingResult.truncated;
   const [{data:staffOptions},{data:serviceOptions}] = await Promise.all([
     db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',branchFilter).order('user_id'),
     db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')
   ]);
-  const paymentReportError = paymentsResult.error || refundsResult.error || pendingResult.error || branchError;
   const gross = sum(payments.filter((p) => p.status === 'succeeded' || p.status === 'refunded'));
   const refunded = sum(refunds);
   const net = gross - refunded;
@@ -142,14 +139,22 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     daily.set(day, entry);
   }
   const dailyRows = [...daily.entries()].sort(([a], [b]) => b.localeCompare(a));
-  const [{data:reportAppointments,error:reportAppointmentsError},{data:reviewRows},{data:followupRows},{data:tipRows},{data:commissionRows},{data:overtimeRows}] = await Promise.all([
-    db.from('appointments').select('id,staff_id,service_id,status,price,customer_id,profiles!appointments_customer_id_fkey(full_name),starts_at,service_started_at,service_ended_at,cancellation_source,cancellation_reason,deposit_waived_at,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('starts_at',start).lt('starts_at',end).order('starts_at',{ascending:false}).limit(10000),
-    db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('appointment_followups').select('status,followup_type').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('appointment_tips').select('staff_id,amount,status,method,staff_profiles!appointment_tips_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('staff_commission_ledger').select('staff_id,commission_amount,status,staff_profiles!staff_commission_ledger_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000),
-    db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).limit(10000)
+  const [appointmentResult,reviewResult,followupResult,tipResult,commissionResult,overtimeResult] = await Promise.all([
+    fetchAllPages((from,to)=>db.from('appointments').select('id,staff_id,service_id,status,price,customer_id,profiles!appointments_customer_id_fkey(full_name),starts_at,service_started_at,service_ended_at,cancellation_source,cancellation_reason,deposit_waived_at,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('starts_at',start).lt('starts_at',end).order('starts_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('appointment_reviews').select('id,staff_id,rating,appointments!inner(branch_id)').eq('salon_id',s.salonId).eq('status','published').gte('created_at',start).lt('created_at',end).in('appointments.branch_id',branchFilter).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('appointment_followups').select('id,status,followup_type').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('appointment_tips').select('id,staff_id,amount,status,method,staff_profiles!appointment_tips_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status,staff_profiles!staff_commission_ledger_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+    fetchAllPages((from,to)=>db.from('staff_overtime_requests').select('id,staff_id,requested_minutes,actual_minutes,status,staff_profiles!staff_overtime_requests_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).in('branch_id',branchFilter).gte('created_at',start).lt('created_at',end).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to))
   ]);
+  const reportAppointments=appointmentResult.data??[];
+  const reviewRows=reviewResult.data??[];
+  const followupRows=followupResult.data??[];
+  const tipRows=tipResult.data??[];
+  const commissionRows=commissionResult.data??[];
+  const overtimeRows=overtimeResult.data??[];
+  const operationalResults=[appointmentResult,reviewResult,followupResult,tipResult,commissionResult,overtimeResult];
+  const reportAppointmentsError=operationalResults.some(result=>result.error||result.truncated);
   const staffGroups=new Map<string,any>();
   const serviceGroups=new Map<string,any>();
   const cancellationGroups=new Map<string,number>();
