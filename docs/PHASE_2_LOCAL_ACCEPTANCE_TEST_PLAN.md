@@ -221,3 +221,16 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 
 - While an offer remains active, refresh reception and use **Reissue invitation link**. Verify the previous token is invalidated, the new link opens the same offer, and the original slot expiry is not extended.
 - Try reissuing after the hold expires or after the customer accepts; the API must reject the request and must not create another appointment or extend the hold.
+
+
+## K. Phase A critical release controls
+
+- Register a new customer using email and password with matching confirm-password; verify the account is created without sending an email confirmation or SMS OTP and the customer is linked to the active Lilland salon.
+- Submit mismatched passwords directly to the signup API; verify the server rejects the request.
+- Repeat signup requests rapidly; verify the shared rate limit returns 429.
+- Try to register an email that already exists; verify the response does not disclose whether that account exists.
+- Verify the new account receives only the customer role and cannot self-assign staff/manager/admin authority.
+- Verify a pending or initiating legacy M-Pesa attempt blocks cash collection for the same appointment with `external_payment_pending`.
+- Verify M-Pesa initiation POST returns `payment_method_unavailable` while the feature release control is disabled; no STK prompt or new M-Pesa payment row is created.
+- Verify the customer appointment page shows cash-at-reception instructions and does not offer an M-Pesa phone field or initiation button.
+- Verify the read-only SQL checks in `supabase/verification/phase_a_critical_integrity.sql` return PASS for all controls. Do not apply migrations or change grants while running this script.
