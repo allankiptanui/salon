@@ -8,7 +8,7 @@ export function profileSearchFilter(term: string): string {
   const safe = normalizeBookingSearch(term);
   if (!safe) return '';
   const filters = [`full_name.ilike.%${safe}%`, `phone.ilike.%${safe}%`];
-  const digits = safe.replace(/\\D/g, '');
+  const digits = safe.replace(/\D/g, '');
   if (digits.length >= 3) {
     filters.push(`phone.ilike.%${digits}%`);
     if (digits.startsWith('0')) filters.push(`phone.ilike.%254${digits.slice(1)}%`);
