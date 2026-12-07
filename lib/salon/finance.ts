@@ -37,3 +37,13 @@ export function allocateDiscountAcrossServices(grossAmounts:number[],totalDiscou
   for(const item of order){if(remainder<=0)break;allocations[item.index]+=1;remainder--;}
   return allocations.map((value,index)=>Math.min(safeGross[index],value));
 }
+
+export function classifyPaymentAmounts(status:string,provider:string,amount:number){
+  const safeAmount=Number.isFinite(amount)&&amount>0?amount:0;
+  const settled=status==='succeeded';
+  return {
+    collection:settled?safeAmount:0,
+    cashIn:settled&&provider==='cash'?safeAmount:0,
+    refund:status==='refunded'?safeAmount:0
+  };
+}
