@@ -5,6 +5,7 @@ import { StatusActions } from '@/components/status-actions';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
 import { dayRange } from '@/lib/salon/staff';
 import { PageHeader } from '@/components/ui/page-header';
+import { QueryErrorState } from '@/components/ui/query-error-state';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 
 type StaffScheduleAppointment = {
@@ -48,7 +49,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <span className="ml-2 text-sm text-muted">{fmtDay(date)}{date === today ? ' (today)' : ''}</span>
       </div>
 
-      {errorMessage ? <p role="alert" className="card mt-6 text-sm text-danger">{errorMessage}</p> : !data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
+      {errorMessage ? <div className="mt-6"><QueryErrorState title="Schedule unavailable" message={errorMessage} /></div> : !data?.length ? <p className="card mt-6 text-sm text-muted">No appointments on this day.</p> : (
         <ul className="mt-6 space-y-3">
           {((data ?? []) as StaffScheduleAppointment[]).map((a) => (
             <li key={a.id} className={`card ${a.status === 'cancelled' ? 'opacity-60' : ''}`}>
