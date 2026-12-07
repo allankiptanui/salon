@@ -1,0 +1,41 @@
+# Phase G — Management Dashboard and Workforce Exceptions
+
+**Target branch:** `phase-2-payment-completion`  
+**Scope:** Manager/admin operational overview, workforce exceptions, incident escalations and permanent staff transfers  
+**Deployment:** No manual deployment, promotion or merge
+
+## Implemented in the branch
+
+- Manager dashboard branch selection supports one assigned branch or all authorised branches.
+- Admin dashboard can view all active branches or select one.
+- Workforce exception counts include pending time-off and overtime requests, with admin visibility for overtime escalated to `needs_admin_approval`.
+- Incident escalation counts are branch-scoped and distinguish active from resolved/closed requests.
+- Permanent staff transfer requests are submitted by authorised managers and reviewed by admin/owner.
+- Transfer review checks effective date, open shifts, future appointments and overlapping time-off before moving the stylist's active branch and weekly hours.
+- Transfer request/review RPCs are service-role only; `staff_transfer_requests` has RLS enabled and no direct anon/authenticated SELECT grant.
+- Staff transfer approval and workforce exception data are surfaced on the management dashboard.
+
+## Hardening during review
+
+- Removed session-role comparisons against `owner`; owner accounts are represented by the `admin` session role, while the database RPC continues to recognise the `owner` membership.
+- Updated the hours page to pass the active shift start and break totals to shared clock controls.
+- Admin dashboard overtime counts now include both `pending` and `needs_admin_approval`; manager counts remain limited to requests awaiting manager action.
+
+## Acceptance outstanding
+
+- Verify managers see only assigned branches and can select all their authorised branches.
+- Verify admins can select any active branch and view consolidated totals.
+- Verify branch exception counts match the underlying request tables.
+- Verify incident escalations disappear from active counts after resolution and remain available in history.
+- Verify a manager can request transfer only from an assigned source branch to an active target branch.
+- Verify admin cannot approve before the effective date.
+- Verify approval is blocked while the stylist has an open shift, future appointment crossing the effective date, or overlapping approved/pending time off.
+- Verify approval updates the staff profile branch and weekly hours exactly once.
+- Verify the stylist sees the new branch and old branch managers lose visibility after the effective date.
+- Verify service assignments and service availability at the target branch are reviewed after transfer; branch-specific services may need manager reassignment.
+- Verify transfer request/review actions create audit entries and notify the affected stylist.
+
+## Known follow-up
+
+- A permanent transfer moves the active staff profile branch and weekly hours; branch-specific service availability should be reviewed and reassigned where needed.
+- Cross-branch transfer approval remains a sensitive admin action and should be included in final owner-level acceptance testing.
