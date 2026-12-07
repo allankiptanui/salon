@@ -10,6 +10,16 @@ alter table public.salon_memberships drop constraint if exists salon_memberships
 alter table public.salon_memberships add constraint salon_memberships_role_check
   check (role = any (array['owner','admin','manager','receptionist','staff']::text[]));
 
+-- Enforce no overlapping active appointments at the database level. A read-only
+-- preflight against the current project found no existing overlapping active pairs.
+alter table public.appointments
+  add constraint appointments_no_overlapping_active
+  exclude using gist (
+    staff_id with =,
+    tstzrange(starts_at,ends_at,'[)') with &&
+  )
+  where (status in ('pending','confirmed','arrived','waiting','in_service'));
+
 alter table public.salon_payments
   add column if not exists payment_kind text,
   add column if not exists amount_received integer,
