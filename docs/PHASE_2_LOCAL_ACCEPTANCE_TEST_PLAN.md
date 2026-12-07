@@ -368,3 +368,18 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Complete screen-reader checks for empty, loading, error, success and confirmation states.
 - Verify 200% zoom and 320px mobile width preserve all critical actions.
 - Verify high-contrast, dark theme, large text and reduced-motion preferences across all portals.
+
+
+## R. Phase G management dashboard and staff transfer acceptance
+
+- Verify manager branch selector supports all assigned branches and never includes unassigned branches.
+- Verify admin branch selector supports all active branches and individual branch drill-down.
+- Verify manager workforce exception counts include only pending requests requiring manager action.
+- Verify admin overtime exception count includes both pending and `needs_admin_approval`.
+- Verify incident escalation counts are scoped to the selected branch set and resolved incidents leave the active count.
+- Verify manager transfer request is restricted to an assigned source branch and an active target branch.
+- Verify admin/owner transfer approval is blocked before the effective date.
+- Verify transfer approval is blocked by open shifts, appointments crossing the effective date and conflicting time off.
+- Verify transfer approval changes the staff profile branch and weekly hours once, preserves historical appointments and ledger branch IDs, and creates audit/notification records.
+- Verify target-branch service assignments are valid after transfer and reassign any branch-specific services that are not offered at the target.
+- Verify a stylist's new branch visibility and old branch access after transfer.
