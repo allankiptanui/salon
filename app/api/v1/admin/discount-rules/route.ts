@@ -46,11 +46,13 @@ export async function POST(req:Request){
 }
 
 export async function GET(){
-  const g=await guard('policy:manage',{limit:20});
-  if('res' in g)return g.res;
+  const {getSession}=await import('@/lib/session');
+  const s=await getSession();
+  if(!s)return fail(401,'unauthorized','Please sign in.');
+  if(!['manager','admin'].includes(s.role))return fail(403,'forbidden','Only managers and administrators can view discount rules.');
   const {data,error}=await admin().from('discount_rules')
     .select('id,name,description,branch_id,service_id,discount_type,discount_value,max_discount_amount,starts_at,ends_at,active,created_at')
-    .eq('salon_id',g.s.salonId).order('created_at',{ascending:false}).limit(200);
+    .eq('salon_id',s.salonId).eq('active',true).order('created_at',{ascending:false}).limit(200);
   if(error)return dbFail(error);
-  return ok((data??[]).filter((r:any)=>!r.branch_id||g.s.branchIds.includes(r.branch_id)));
+  return ok((data??[]).filter((r:any)=>!r.branch_id||s.branchIds.includes(r.branch_id)));
 }
