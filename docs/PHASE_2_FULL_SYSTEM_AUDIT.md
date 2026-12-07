@@ -41,8 +41,8 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 - **Risk:** A manager with direct authenticated database access could bypass the API's branch filter. Receptionists could be blocked from legitimate branch appointment reads.
 - **Remediation:** The API route remains branch-filtered. Migration `20261207190000_branch_scoped_appointment_rls` adds the security-definer predicate `can_read_salon_branch(salon_id, branch_id)` and replaces the appointments SELECT policy. Customers see their own appointments, staff see their own appointments, managers/receptionists see actively assigned branches only, and owner/admin memberships retain salon-wide access. Direct function execution is revoked from `PUBLIC` and `anon`, and granted to `authenticated`.
 - **Verification:** Migration applied successfully. Effective privilege check: `anon` cannot execute the helper; `authenticated` can. For the current manager, the helper returns Main Branch = true and Rongai = false because the Rongai assignment is inactive. GitHub Actions run 1582 passed dependency audit, typecheck, lint, unit tests and production build.
-- **Remaining acceptance:** Authenticated HTTP/browser journeys with disposable customer, staff, receptionist, manager and admin accounts; direct RLS negative test using a manager with only one active branch and a fixture appointment in the unassigned branch.
-- **Status:** Database and API source remediation applied; helper/ACL checks and CI passed; full authenticated acceptance remains pending.
+- **Remaining acceptance:** Authenticated HTTP/browser journeys with disposable customer, staff, receptionist, manager and admin accounts. Direct SELECT on `appointments` as `authenticated` currently returns permission denied because no browser SELECT grant exists; this is the current least-privilege boundary. Verify the API route's server-side branch filtering using a manager with an inactive/unassigned branch and a fixture appointment there.
+- **Status:** Database and API source remediation applied; helper/ACL checks and CI passed. Direct table access is denied by grants. Full authenticated API/browser acceptance remains pending.
 
 ### SEC-003 — Phase 2 branch is not protected by GitHub branch rules
 
@@ -153,6 +153,7 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 
 - **Evidence:** The current manager's Main Branch assignment is active; Rongai assignment is inactive. The new branch predicate returns Main Branch = true and Rongai = false for that manager.
 - **Remediation:** Applied `20261207190000_branch_scoped_appointment_rls` to the existing Supabase project and committed its source migration to `phase-2-payment-completion`.
+- **Verification detail:** The manager helper check returned Main Branch = true and Rongai = false. A direct `SET ROLE authenticated` SELECT against `appointments` returned permission denied, confirming browser roles currently have no direct SELECT grant on that server-managed table. The failed read created no persistent fixtures.
 - **Status:** Applied and helper/ACL verified; full authenticated UI/API acceptance pending. No test users or fixture records were persisted.
 
 ## Expanded Phase 2 requirement-by-requirement audit matrix
