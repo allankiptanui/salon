@@ -2,15 +2,16 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { StaffQueue } from '@/components/staff-queue';
-import { queuePositions } from '@/lib/salon/queue';
 import { nairobiToday } from '@/lib/salon/dates';
 
 export const dynamic = 'force-dynamic';
 
-export default async function QueuePage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
+export default async function QueuePage({ searchParams }: { searchParams: Promise<{ branch?: string; page?: string }> }) {
   const s = await requireRole(['receptionist','manager','admin']);
   const sp = await searchParams;
   const branchId = sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : null;
+  const pageNumber = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
+  const pageSize = 50;
   const db = admin();
   const expiryBranches: (string | null)[] = branchId ? [branchId] : s.role === 'admin' ? [null] : s.branchIds;
   for (const expiryBranch of expiryBranches) {
@@ -18,12 +19,13 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     if (expiryError) console.error('[queue-page] offer expiry failed:', expiryError.message);
   }
   let query = db.from('walk_in_queue_entries')
-    .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)')
+    .select('id,branch_id,queue_date,queue_number,customer_name,recipient_name,phone_e164,service_id,recipient_age,price_snapshot,currency,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).eq('queue_date', nairobiToday()).in('status', ['waiting','called','offered'])
-    .order('queue_date', { ascending: true }).order('queue_number', { ascending: true }).limit(200);
+    .order('queue_date', { ascending: true }).order('queue_number', { ascending: true })
+    .range((pageNumber - 1) * pageSize, pageNumber * pageSize - 1);
   if (branchId) query = query.eq('branch_id', branchId);
   else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
-  const [{ data, error }, { data: branches, error: branchError }, { data: staffRows, error: staffError }, { data: memberships, error: membershipError }] = await Promise.all([
+  const [{ data, error, count }, { data: branches, error: branchError }, { data: staffRows, error: staffError }, { data: memberships, error: membershipError }] = await Promise.all([
     query,
     db.from('salon_branches').select('id,name').eq('salon_id', s.salonId).eq('active', true).in('id', s.branchIds).order('name'),
     db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('active',true).in('branch_id',s.branchIds),
@@ -56,9 +58,17 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     staffName:(offerStaff??[]).find((person:any)=>person.id===offer.staff_id)?.full_name??'Assigned stylist',
     startsAt:offer.starts_at,endsAt:offer.ends_at,expiresAt:offer.expires_at
   }]));
-  const positionValues = queuePositions((data ?? []) as any[]);
+  const waitingRows=(data??[]).filter((entry:any)=>entry.status==='waiting');
+  const positionCounts=await Promise.all(waitingRows.map(async(entry:any)=>{
+    const result=await db.from('walk_in_queue_entries').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).eq('branch_id',entry.branch_id).eq('queue_date',entry.queue_date)
+      .eq('status','waiting').lt('queue_number',entry.queue_number);
+    if(result.error)console.error('[queue-page] queue position lookup failed:',result.error.message);
+    return [entry.id,result.error?null:(result.count??0)+1] as const;
+  }));
+  const positionByEntry=new Map(positionCounts);
   const entries = (data ?? []).map((entry: any, index: number) => {
-    const position = positionValues[index];
+    const position = entry.status==='waiting' ? positionByEntry.get(entry.id) ?? null : null;
     return ({
     id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
@@ -77,6 +87,6 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       <button className="btn-ghost">Apply</button>
     </form>}
     {serviceLinkError&&<p role="alert" className="mb-3 rounded-xl border border-danger/30 p-3 text-sm text-danger">Stylist service assignments could not be loaded. Appointment offers are disabled until the service data is available.</p>}
-    <StaffQueue entries={entries} stylists={stylists}/>
+    <StaffQueue entries={entries} stylists={stylists} role={s.role} page={pageNumber} pageCount={Math.max(1,Math.ceil((count??0)/pageSize))} branchId={branchId}/>
   </>;
 }
