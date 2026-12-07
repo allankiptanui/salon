@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import { admin } from '@/lib/supabase/admin';
+import { fail, ok, authed, dbFail } from '@/lib/api';
+
+const schema=z.object({action:z.enum(['offer','cancel']),startsAt:z.string().datetime({offset:true}).optional(),staffId:z.string().uuid().optional(),note:z.string().trim().max(500).optional()});
+export async function PATCH(req:Request,ctx:{params:Promise<{id:string}>}){
+ const g=await authed();if('res' in g)return g.res;
+ if(!['manager','admin'].includes(g.s.role))return fail(403,'forbidden','Only management can process waitlist requests.');
+ const {id}=await ctx.params;const b=schema.safeParse(await req.json().catch(()=>null));
+ if(!b.success)return fail(400,'invalid','Invalid waitlist action.');
+ const db=admin();
+ const {data:item,error}=await db.from('customer_waitlist').select('id,branch_id,customer_id,service_id,preferred_staff_id,status').eq('id',id).eq('salon_id',g.s.salonId).maybeSingle();
+ if(error)return dbFail(error);if(!item)return fail(404,'not_found','Waitlist request not found.');
+ if(g.s.role==='manager'&&!g.s.branchIds.includes(item.branch_id))return fail(403,'branch_forbidden','This request belongs to another branch.');
+ if(b.data.action==='cancel'){
+  const {error:updateError}=await db.from('customer_waitlist').update({status:'cancelled',updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
+  if(updateError)return dbFail(updateError);
+  await db.from('notifications').insert({user_id:item.customer_id,salon_id:g.s.salonId,title:'Waitlist request closed',body:'The salon has closed your waitlist request. You can submit another request at any time.'});
+  return ok({id,status:'cancelled'});
+ }
+ if(!b.data.startsAt)return fail(400,'invalid','Choose an offered date and time.');
+ const staffId=b.data.staffId??item.preferred_staff_id;
+ if(!staffId)return fail(400,'stylist_required','Choose a qualified stylist for this offer.');
+ const {data:service,error:serviceError}=await db.from('salon_services').select('duration_min,name').eq('salon_id',g.s.salonId).eq('id',item.service_id).maybeSingle();
+ if(serviceError)return dbFail(serviceError);if(!service)return fail(404,'service_not_found','Service not found.');
+ const date=(new Date(b.data.startsAt).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'}));
+ const {data:slots,error:slotError}=await db.rpc('get_slots_for_salon',{p_salon:g.s.salonId,p_branch:item.branch_id,p_service:item.service_id,p_staff:staffId,p_date:date});
+ if(slotError)return dbFail(slotError);
+ if(!(slots??[]).some((x:any)=>x.slot===b.data.startsAt))return fail(409,'slot_unavailable','That stylist and time are no longer available.');
+ const end=new Date(new Date(b.data.startsAt).getTime()+service.duration_min*60000).toISOString();
+ const expires=new Date(Date.now()+30*60000).toISOString();
+ const {error:updateError}=await db.from('customer_waitlist').update({status:'offered',offered_start:b.data.startsAt,offered_end:end,offered_staff_id:staffId,offer_expires_at:expires,updated_at:new Date().toISOString()}).eq('id',id).eq('salon_id',g.s.salonId);
+ if(updateError)return dbFail(updateError);
+ const {error:noticeError}=await db.from('notifications').insert({user_id:item.customer_id,salon_id:g.s.salonId,title:'A waitlist appointment is available',body:`A ${service.name} slot is available at ${new Date(b.data.startsAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})}. This offer expires in 30 minutes and is not reserved until you accept and complete the booking steps.`});
+ if(noticeError)return dbFail(noticeError);
+ await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'waitlist.slot_offered',entity:'customer_waitlist',entity_id:id,meta:{starts_at:b.data.startsAt,ends_at:end,staff_id:staffId,expires_at:expires,note:b.data.note}});
+ return ok({id,status:'offered',expiresAt:expires});
+}
