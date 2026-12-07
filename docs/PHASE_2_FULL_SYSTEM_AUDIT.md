@@ -34,15 +34,15 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 - **Data impact:** No application rows were updated or deleted by this permission-only migration.
 - **Status:** Remediated in the existing Supabase project; migration source committed to this branch.
 
-### SEC-002 — Manager appointment list was not branch-scoped
+### SEC-002 — Appointment branch scope was incomplete at the database boundary
 
 - **Severity:** High
-- **Evidence:** `GET /api/v1/salon/appointments` used the shared `appointment:read_all` permission to bypass filtering. Managers have that permission, but their session contains only assigned `branchIds`; the route did not apply those IDs.
-- **Risk:** A manager could receive appointment records from another branch in the same salon through the API.
-- **Remediation:** Updated the route so every role with `appointment:read_all` is constrained by server-resolved `session.branchIds`. Admin sessions resolve all active salon branches; manager sessions resolve only assigned branches.
-- **Verification required:** Execute the new unit regression test and authenticated HTTP tests with two branches; prove manager A cannot list branch B appointments while admin can list both. CI/build and authenticated HTTP testing remain pending.
-- **Regression coverage:** Added `appointmentReadBranchScope` and tests for manager, admin, staff, customer, receptionist and empty branch scopes in `tests/permissions.test.ts`.
-- **Status:** Source remediation and regression test committed; test execution pending.
+- **Evidence:** The appointment API now filters manager results by server-resolved assigned branches, but the original direct-table RLS policy allowed any active manager membership to read appointments across the salon. The policy also omitted receptionist branch access.
+- **Risk:** A manager with direct authenticated database access could bypass the API's branch filter. Receptionists could be blocked from legitimate branch appointment reads.
+- **Remediation:** The API route remains branch-filtered. Migration `20261207190000_branch_scoped_appointment_rls` adds the security-definer predicate `can_read_salon_branch(salon_id, branch_id)` and replaces the appointments SELECT policy. Customers see their own appointments, staff see their own appointments, managers/receptionists see actively assigned branches only, and owner/admin memberships retain salon-wide access. Direct function execution is revoked from `PUBLIC` and `anon`, and granted to `authenticated`.
+- **Verification:** Migration applied successfully. Effective privilege check: `anon` cannot execute the helper; `authenticated` can. For the current manager, the helper returns Main Branch = true and Rongai = false because the Rongai assignment is inactive. GitHub Actions run 1582 passed dependency audit, typecheck, lint, unit tests and production build.
+- **Remaining acceptance:** Authenticated HTTP/browser journeys with disposable customer, staff, receptionist, manager and admin accounts; direct RLS negative test using a manager with only one active branch and a fixture appointment in the unassigned branch.
+- **Status:** Database and API source remediation applied; helper/ACL checks and CI passed; full authenticated acceptance remains pending.
 
 ### SEC-003 — Phase 2 branch is not protected by GitHub branch rules
 
@@ -137,6 +137,23 @@ Initial inventory: 308 tracked files on the target branch, 46 public database ta
 - **Evidence:** The latest checked commit status returned a Vercel failure linking to the account build-rate-limit/upgrade page. This is not evidence of a TypeScript, lint or application test failure.
 - **Risk:** Preview build verification cannot currently be relied upon until the Vercel build quota issue is resolved.
 - **Status:** Open; do not deploy or promote.
+
+
+
+### FIN-010 — Outstanding balance report included cancelled bookings
+
+- **Severity:** Medium
+- **Evidence:** The first reconciliation found the report calculated outstanding balances for all appointment statuses. Seven cancelled appointments and one no-show were therefore treated as receivables despite no configured no-show charge policy.
+- **Remediation:** Added `calculateOutstandingBalance` and applied it in the custom financial report. Cancelled and no-show appointments are excluded; pending/confirmed/active/completed appointments remain eligible, with only successful payments deducted and balances floored at zero.
+- **Regression coverage:** Added tests for cancelled/no-show exclusion, pending/completed balances, successful payment deduction and overpayment clamping.
+- **Verification:** Latest CI run 1580 passed all gates. No appointment or payment records were modified.
+- **Status:** Remediated in source; authenticated report reconciliation remains pending.
+
+### SEC-016 — Appointment RLS branch scope hardened
+
+- **Evidence:** The current manager's Main Branch assignment is active; Rongai assignment is inactive. The new branch predicate returns Main Branch = true and Rongai = false for that manager.
+- **Remediation:** Applied `20261207190000_branch_scoped_appointment_rls` to the existing Supabase project and committed its source migration to `phase-2-payment-completion`.
+- **Status:** Applied and helper/ACL verified; full authenticated UI/API acceptance pending. No test users or fixture records were persisted.
 
 ## Expanded Phase 2 requirement-by-requirement audit matrix
 
