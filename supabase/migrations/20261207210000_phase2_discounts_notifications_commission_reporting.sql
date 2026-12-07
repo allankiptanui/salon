@@ -217,6 +217,9 @@ alter table public.staff_commission_ledger
   add column if not exists gross_basis_amount integer not null default 0,
   add column if not exists discount_amount integer not null default 0,
   add column if not exists rule_snapshot jsonb not null default '{}'::jsonb;
+update public.staff_commission_ledger
+  set gross_basis_amount=basis_amount, discount_amount=0
+  where gross_basis_amount=0 and basis_amount>0;
 alter table public.staff_commission_ledger
   drop constraint if exists staff_commission_ledger_basis_amount_check;
 alter table public.staff_commission_ledger
