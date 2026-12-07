@@ -10,6 +10,8 @@
 - Admin dashboard can view all active branches or select one.
 - Workforce exception counts include pending time-off and overtime requests, with admin visibility for overtime escalated to `needs_admin_approval`.
 - Incident escalation counts are branch-scoped and distinguish active from resolved/closed requests.
+- Incident submission captures a structured category and optional occurrence timestamp; admin triage supports assignment to an active admin/owner, status updates, response notes and a required resolution summary before closure.
+- Incident closure records the resolution timestamp and closing administrator; the database adds category and resolution constraints plus inbox/assignment indexes.
 - Permanent staff transfer requests are submitted by authorised managers and reviewed by admin/owner.
 - Transfer review checks effective date, open shifts, future appointments and overlapping time-off before moving the stylist's active branch and weekly hours.
 - Transfer request/review RPCs are service-role only; `staff_transfer_requests` has RLS enabled and no direct anon/authenticated SELECT grant.
@@ -26,6 +28,10 @@
 - Verify managers see only assigned branches and can select all their authorised branches.
 - Verify admins can select any active branch and view consolidated totals.
 - Verify branch exception counts match the underlying request tables.
+- Verify incident submissions require a category, retain occurrence time, and appear in the admin triage inbox.
+- Verify only active admin/owner accounts can be assigned to an incident.
+- Verify incident closure is rejected without a non-empty resolution summary and records resolver/time.
+- Verify concurrent admin updates return a conflict rather than silently overwriting a newer incident update.
 - Verify incident escalations disappear from active counts after resolution and remain available in history.
 - Verify a manager can request transfer only from an assigned source branch to an active target branch.
 - Verify admin cannot approve before the effective date.
