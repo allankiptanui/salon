@@ -32,12 +32,15 @@ function first<T>(value: Relation<T> | undefined): T | null {
 
 export const dynamic = 'force-dynamic';
 
-export default async function ArrivalsPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
+export default async function ArrivalsPage({ searchParams }: { searchParams: Promise<{ branch?: string; appointmentsPage?: string; queuePage?: string }> }) {
   const s = await requireRole(['receptionist', 'manager', 'admin']);
   const sp = await searchParams;
   const branchId = sp.branch && s.branchIds.includes(sp.branch)
     ? sp.branch
     : s.role === 'admin' ? null : s.branchId;
+  const appointmentsPage = Math.max(1, Math.min(1000, Number(sp.appointmentsPage) || 1));
+  const queuePage = Math.max(1, Math.min(1000, Number(sp.queuePage) || 1));
+  const PAGE_SIZE = 50;
   const today = nairobiToday();
   const [start, end] = dayRange(today);
   const db = admin();
@@ -49,7 +52,7 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
         .select('id,branch_id,starts_at,status,profiles!customer_id(full_name,phone),salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name)),salon_branches!appointments_branch_fk(name)', { count: 'exact' })
         .eq('salon_id', s.salonId).gte('starts_at', start).lt('starts_at', end)
         .in('status', ['pending', 'confirmed', 'arrived', 'waiting', 'in_service'])
-        .order('starts_at').limit(100);
+        .order('starts_at').range((appointmentsPage-1)*PAGE_SIZE,appointmentsPage*PAGE_SIZE-1);
       if (branchId) query = query.eq('branch_id', branchId);
       else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
       return query;
@@ -58,7 +61,7 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
       let query = db.from('walk_in_queue_entries')
         .select('id,branch_id,queue_number,recipient_name,customer_name,phone_e164,status,checked_in_at,salon_branches!walk_in_queue_branch_salon_fk(name),salon_services!walk_in_queue_service_fk(name)', { count: 'exact' })
         .eq('salon_id', s.salonId).eq('queue_date', today)
-        .in('status', ['waiting', 'called', 'offered']).order('queue_number').limit(100);
+        .in('status', ['waiting', 'called', 'offered']).order('queue_number').range((queuePage-1)*PAGE_SIZE,queuePage*PAGE_SIZE-1);
       if (branchId) query = query.eq('branch_id', branchId);
       else if (s.role !== 'admin') query = query.in('branch_id', s.branchIds);
       return query;
@@ -75,6 +78,9 @@ export default async function ArrivalsPage({ searchParams }: { searchParams: Pro
 const appointmentCount = appointmentsResult.count ?? appointments.length;
   const queueCount = queueResult.count ?? queue.length;
   const queueHref = `/app/${s.role}/queue${branchId ? `?branch=${encodeURIComponent(branchId)}` : ''}`;
+  const appointmentsPages = Math.max(1,Math.ceil(appointmentCount/PAGE_SIZE));
+  const queuePages = Math.max(1,Math.ceil(queueCount/PAGE_SIZE));
+  const pageHref = (key:'appointmentsPage'|'queuePage',page:number) => { const params=new URLSearchParams();if(branchId)params.set('branch',branchId);if(appointmentsPage>1||key==='appointmentsPage')params.set('appointmentsPage',String(key==='appointmentsPage'?page:appointmentsPage));if(queuePage>1||key==='queuePage')params.set('queuePage',String(key==='queuePage'?page:queuePage));return `/app/${s.role}/arrivals?${params.toString()}`; };
 
   return (
     <>
@@ -108,6 +114,7 @@ const appointmentCount = appointmentsResult.count ?? appointments.length;
           <h2 className="font-semibold">Scheduled arrivals</h2>
           <Link href={appointmentHref} className="btn-ghost btn-sm">Manage appointments</Link>
         </div>
+        <p className="mb-2 text-xs text-muted">Showing {appointments.length} of {appointmentCount} · Page {appointmentsPage} of {appointmentsPages}</p>
         {!queryError && !appointments.length ? <EmptyState title="No scheduled appointments today" text="New bookings will appear here." /> : (
           <ul className="space-y-2">
             {appointments.map((appointment) => (
@@ -122,6 +129,10 @@ const appointmentCount = appointmentsResult.count ?? appointments.length;
             ))}
           </ul>
         )}
+        {appointmentsPages>1&&<nav aria-label="Scheduled arrivals pages" className="mt-3 flex items-center justify-between gap-3 text-sm">
+          {appointmentsPage>1?<Link className="btn-ghost btn-sm" href={pageHref('appointmentsPage',appointmentsPage-1)}>Previous appointments</Link>:<span/>}
+          {appointmentsPage<appointmentsPages&&<Link className="btn-ghost btn-sm" href={pageHref('appointmentsPage',appointmentsPage+1)}>Next appointments</Link>}
+        </nav>}
       </section>
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -131,6 +142,7 @@ const appointmentCount = appointmentsResult.count ?? appointments.length;
             <Link href={queueHref} className="btn-ghost btn-sm">Manage queue</Link>
           </div>
         </div>
+        <p className="mb-2 text-xs text-muted">Showing {queue.length} of {queueCount} · Page {queuePage} of {queuePages}</p>
         {!queryError && !queue.length ? <EmptyState title="No active QR walk-ins" text="Customers who scan a branch QR and join the queue will appear here." /> : (
           <ul className="space-y-2">
             {queue.map((entry) => (
@@ -145,6 +157,10 @@ const appointmentCount = appointmentsResult.count ?? appointments.length;
             ))}
           </ul>
         )}
+        {queuePages>1&&<nav aria-label="QR walk-in arrivals pages" className="mt-3 flex items-center justify-between gap-3 text-sm">
+          {queuePage>1?<Link className="btn-ghost btn-sm" href={pageHref('queuePage',queuePage-1)}>Previous walk-ins</Link>:<span/>}
+          {queuePage<queuePages&&<Link className="btn-ghost btn-sm" href={pageHref('queuePage',queuePage+1)}>Next walk-ins</Link>}
+        </nav>}
       </section>
     </>
   );
