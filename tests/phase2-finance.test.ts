@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount,allocateDiscountAcrossServices,classifyPaymentAmounts} from '../lib/salon/finance';
+import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount,allocateDiscountAcrossServices,classifyPaymentAmounts,calculateOutstandingBalance} from '../lib/salon/finance';
 
 describe('discount calculations',()=>{
  it('calculates percentage discounts with whole-KES rounding',()=>expect(calculateDiscountAmount(600,{discount_type:'percentage',discount_value:10,max_discount_amount:null})).toBe(60));
@@ -52,5 +52,18 @@ describe('financial payment classification',()=>{
  });
  it('does not count failed or pending payments as collections',()=>{
   expect(classifyPaymentAmounts('failed','mpesa',500)).toEqual({collection:0,cashIn:0,refund:0});
+ });
+});
+
+describe('outstanding balance calculation',()=>{
+ it('does not treat cancelled appointments as receivables',()=>expect(calculateOutstandingBalance('cancelled',600,0)).toBe(0));
+ it('does not treat no-show appointments as full-price receivables without a configured no-show charge',()=>expect(calculateOutstandingBalance('no_show',2000,0)).toBe(0));
+ it('keeps unpaid active and completed appointments outstanding',()=>{
+  expect(calculateOutstandingBalance('pending',600,0)).toBe(600);
+  expect(calculateOutstandingBalance('completed',1800,0)).toBe(1800);
+ });
+ it('subtracts only successful payments and never returns a negative balance',()=>{
+  expect(calculateOutstandingBalance('confirmed',600,150)).toBe(450);
+  expect(calculateOutstandingBalance('confirmed',600,900)).toBe(0);
  });
 });
