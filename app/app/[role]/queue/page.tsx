@@ -9,14 +9,18 @@ type QueueEntryRow = {
   id: string; branch_id: string; queue_date: string; queue_number: number; customer_name: string;
   recipient_name: string; phone_e164: string; service_id: string; recipient_age: number;
   price_snapshot: number; currency: string; status: string; checked_in_at: string;
-  salon_branches: { name: string } | null; salon_services: { name: string } | null;
+  salon_branches: { name: string } | { name: string }[] | null; salon_services: { name: string } | { name: string }[] | null;
 };
-type StaffProfileRow = { user_id: string; branch_id: string; profiles: { full_name: string | null } | null };
+type StaffProfileRow = { user_id: string; branch_id: string; profiles: { full_name: string | null } | { full_name: string | null }[] | null };
 type StaffServiceRow = { staff_id: string; service_id: string };
 type QueueOfferRow = { queue_entry_id: string; staff_id: string; starts_at: string; ends_at: string; expires_at: string };
 type OfferStaffRow = { id: string; full_name: string | null };
 type QueuePositionRow = { queue_entry_id: string; queue_position: number | string };
 type BranchRow = { id: string; name: string };
+
+function firstRelation<T>(value: T | T[] | null | undefined): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +59,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const {data:serviceLinks,error:serviceLinkError}=staffIds.length?await db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId).in('staff_id',staffIds):{data:[] as StaffServiceRow[],error:null};
   if(serviceLinkError)console.error('[queue-page] stylist service lookup failed:',serviceLinkError.message);
   const typedServiceLinks=(serviceLinks??[]) as StaffServiceRow[];
-  const stylists=activeStaffRows.map((row)=>({id:row.user_id,name:row.profiles?.full_name??'Stylist',branchId:row.branch_id,serviceIds:typedServiceLinks.filter((link)=>link.staff_id===row.user_id).map((link)=>link.service_id)}));
+  const stylists=activeStaffRows.map((row)=>({id:row.user_id,name:firstRelation(row.profiles)?.full_name??'Stylist',branchId:row.branch_id,serviceIds:typedServiceLinks.filter((link)=>link.staff_id===row.user_id).map((link)=>link.service_id)}));
   const totalPages=Math.max(1,Math.ceil((count??0)/pageSize));
   if(pageNumber>totalPages){
     const params=new URLSearchParams();
@@ -105,10 +109,10 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   const entries = queueRows.map((entry) => {
     const position = entry.status==='waiting' ? positionByEntry.get(entry.id) ?? null : null;
     return ({
-    id: entry.id, branchId: entry.branch_id, branch: entry.salon_branches?.name ?? 'Branch',
+    id: entry.id, branchId: entry.branch_id, branch: firstRelation(entry.salon_branches)?.name ?? 'Branch',
     queueNumber: `W-${String(entry.queue_number).padStart(3,'0')}`,
     customerName: entry.customer_name, recipientName: entry.recipient_name, phone: entry.phone_e164,
-    service: entry.salon_services?.name ?? 'Service', age: entry.recipient_age,
+    service: firstRelation(entry.salon_services)?.name ?? 'Service', age: entry.recipient_age,
     price: entry.price_snapshot, currency: entry.currency, status: entry.status,
     serviceId: entry.service_id, checkedInAt: entry.checked_in_at, position, offer: offerByEntry.get(entry.id) ?? null
     });
