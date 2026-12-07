@@ -4,6 +4,7 @@ import { fail, ok } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 import { initiateMpesaStkPush, normalizeKenyanPhone } from '@/lib/mpesa';
+import { MPESA_ENABLED } from '@/lib/salon/payment-availability';
 
 const bodySchema = z.object({
   phone: z.string().trim().min(9).max(20)
@@ -17,6 +18,9 @@ export async function POST(
   if (!session) return fail(401, 'unauthorized', 'Please sign in.');
   if (session.role !== 'customer') {
     return fail(403, 'forbidden', 'Only the customer who made the booking can pay its deposit.');
+  }
+  if (!MPESA_ENABLED) {
+    return fail(503, 'payment_method_unavailable', 'M-Pesa payments are temporarily on hold. Please arrange your deposit with salon reception. No payment was initiated.');
   }
   if (!(await rateLimit(`${session.userId}:mpesa-stk`, 3, 60_000))) {
     return fail(429, 'rate_limited', 'Too many payment requests. Try again shortly.');
