@@ -90,3 +90,12 @@ dialog[open]::backdrop { animation: fade 0.2s ease-out both; }
   .table-clean tbody tr { @apply border-b border-line last:border-0; }
   .table-clean tbody tr:hover { @apply bg-champagne/25; }
 }
+
+@media print {
+  nav, aside, .no-print, button, [data-print-hide="true"] { display: none !important; }
+  body { background: #fff !important; color: #111 !important; }
+  main { max-width: 100% !important; padding: 0 !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+  table { break-inside: auto; }
+  tr { break-inside: avoid; break-after: auto; }
+}
