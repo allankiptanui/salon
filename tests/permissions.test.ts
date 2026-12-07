@@ -21,6 +21,8 @@ describe('permissions', () => {
     expect(can('receptionist', 'cash:refund')).toBe(false);
     expect(can('receptionist', 'reports:view')).toBe(false);
     expect(can('receptionist', 'audit:view')).toBe(false);
+    expect(can('receptionist', 'user:manage')).toBe(false);
+    expect(can('receptionist', 'branch:assign')).toBe(false);
   });
   it('managers run operations but not users/audit; admin has all', () => {
     expect(can('manager', 'reports:view')).toBe(true);
