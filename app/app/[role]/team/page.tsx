@@ -4,6 +4,7 @@ import { mediaUrl } from '@/lib/media';
 import { StaffEditor } from '@/components/staff-editor';
 import { PageHeader } from '@/components/ui/page-header';
 import { StaffAccessAction } from '@/components/staff-access-action';
+import { StaffTransferRequestForm } from '@/components/staff-transfer-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +57,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
       </select></label><button className="btn-ghost">Switch branch</button>
     </form>}
     {s.role==='admin'&&<section className="mb-8"><h2 className="label mb-3">Branch management hierarchy</h2>{!managerRows?.length?<p className="card text-sm text-muted">No branch manager is currently assigned. Assign a manager to establish branch accountability.</p>:<div className="grid gap-3 md:grid-cols-2">{managerRows.map((m:any)=><article key={m.user_id} className="card"><p className="font-semibold">{m.profiles?.full_name??m.profiles?.email??'Branch manager'}</p><p className="text-xs text-muted">Branch manager · {teamMembers.length} branch team members</p><ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">{teamMembers.map((member:any)=><li key={member.user_id} className="flex justify-between gap-2"><span>{member.profiles?.full_name??'Stylist'}</span><span className="text-xs text-muted">{member.active?'Active':'Inactive'}</span></li>)}</ul></article>)}</div>}</section>}
+    {s.role==='manager'&&<section className="card mb-6"><h2 className="font-semibold">Cross-branch workforce coordination</h2><p className="mb-4 mt-1 text-sm text-muted">Request a permanent stylist transfer to another active branch. Admin approval is required before any branch assignment changes.</p><StaffTransferRequestForm staff={teamMembers.filter((st:any)=>st.active&&(membershipById.get(st.user_id) as any)?.active).map((st:any)=>({user_id:st.user_id,name:st.profiles?.full_name??'Stylist'}))} branches={(branches??[]).map((b:any)=>({id:b.id,name:b.name}))} sourceBranchId={branchId}/></section>}
     {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to this branch.</p> : (
       <div className="space-y-4">
         {teamMembers.map((st: any) => (
