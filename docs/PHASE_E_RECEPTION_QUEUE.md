@@ -21,6 +21,8 @@
 - Reception and queue stylist lists now require an active staff membership as well as an active branch staff profile.
 - Existing staff/admin profiles are rejected as walk-in customers even when no active membership exists in the current salon.
 - Queue positions now count only customers whose status is `waiting`; called and offered entries are not shown as waiting positions.
+- Staff queue pages and queue API are scoped to the current Nairobi queue date. A customer opening a prior-day active queue link sees an expired state rather than a misleading live position.
+- Reception queue API omits guest email addresses because the staff queue workflow does not require them.
 - Public queue position is calculated from the branch/day queue number, avoiding timestamp tie ambiguity.
 - Added a transactional queue transition RPC migration. A return-to-queue, leave or cancellation of an offered entry now releases its active slot hold and invalidates unconsumed invitations in the same database transaction as the status change and audit record.
 
@@ -57,5 +59,6 @@ A separate read-only check confirmed that `public.transition_walkin_queue_entry(
 
 - Physical QR print/scan testing remains outstanding.
 - Live SMS/WhatsApp/email delivery remains blocked on provider setup and explicit transactional consent.
+- Prior-day queue rows remain in the database for history; the current-day operational view hides them and the public status endpoint presents them as expired. A scheduled database cleanup/expiry process is not implemented.
 - No offline mode is claimed; the queue requires a working network connection.
 - M-Pesa remains on hold.
