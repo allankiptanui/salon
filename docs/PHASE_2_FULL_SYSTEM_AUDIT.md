@@ -236,7 +236,7 @@ This update supersedes earlier gap descriptions where implementation has since b
 
 ### Per-service commissions — implementation added; acceptance pending
 - Added gross/net basis and rule snapshots, service id, branch+service precedence, exact largest-remainder discount allocation, service/stylist split attribution and completion-time allocation-total validation. Fixed commissions are capped at the discounted net service basis.
-- Added idempotent adjustment/reversal ledger with independent manager/admin review, no self-approval and reversal cap against accrued commission. Admin payouts require method/reference and create a payout/recovery ledger; cash payouts also create a cash-drawer movement against an open branch till.
+- Added idempotent adjustment/reversal ledger with independent manager/admin review, no self-approval and reversal cap against accrued commission. Admin payouts require method/reference and create an idempotent payout/recovery ledger; cash payouts also create a cash-drawer movement against an open branch till.
 - Remaining: verify fixed/percentage rules, effective-date edge cases, split service/stylist allocation, discounts/refunds, duplicate completion, manager branch scope and payout reconciliation.
 
 ### Database changes and verification
@@ -250,6 +250,7 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207225000_exact_split_commission_discount_allocation
   - 20261207230000_commission_payout_reconciliation_ledger
   - 20261207231000_cash_commission_payout_drawer_entries
+  - 20261207232000_commission_payout_idempotency
   - 20261207225000_exact_split_commission_discount_allocation
 - Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
