@@ -35,7 +35,7 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
   useEffect(()=>{
     const age=recipientAge.trim()===''?Number.NaN:Number(recipientAge);
     if(!serviceId||!Number.isInteger(age)||age<0||age>120){
-      setQuotedPrice(null);setPriceCategory('');setQuoteError('Enter a valid recipient age between 0 and 120.');return;
+      setQuotedPrice(null);setPriceCategory('');setQuoteError('Enter a valid recipient age between 0 and 120.');setQuoteLoading(false);return;
     }
     const controller=new AbortController();
     setQuoteLoading(true);setQuotedPrice(null);setPriceCategory('');setQuoteError('');
