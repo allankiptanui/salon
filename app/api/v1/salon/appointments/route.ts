@@ -25,7 +25,8 @@ export async function POST(req: Request) {
   if (expiryError) return dbFail(expiryError);
   const { data, error } = await db.rpc('book_appointment_for_salon_with_age', {
     p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
-    p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,\n    p_recipient_age: body.data.recipientAge, p_recipient_name: body.data.recipientName
+    p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,
+    p_recipient_age: body.data.recipientAge, p_recipient_name: body.data.recipientName
   });
   if (error) {
     const message = String(error.message ?? '');
