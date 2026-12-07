@@ -351,3 +351,20 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Verify workforce date/time display remains correct in `Africa/Nairobi` even when the runtime timezone is UTC.
 - Verify all controls are keyboard accessible and usable on narrow mobile screens.
 - Verify interrupted requests do not cause duplicate attendance entries or duplicate overtime requests.
+
+
+## Q. Phase H reporting, accessibility and performance acceptance
+
+- Verify pagination returns every row up to the configured 10,000-row cap, including when the PostgREST project max_rows is 1,000.
+- Verify stable ordering across pages when records share the same created/starts timestamp.
+- Verify query failures return an error state rather than a partial total presented as complete.
+- Verify datasets exceeding 10,000 rows are marked incomplete and financial totals are shown as unavailable.
+- Compare customer and manager report totals with direct SQL aggregates for the same date/branch filters.
+- Verify manager performance ratings are derived only from reviews linked to appointments in the selected branch.
+- Verify managers can select all authorised branches on workforce and performance pages.
+- Verify a confirmation dialog's title and description are announced by screen readers.
+- Verify error toasts are announced assertively and success toasts politely.
+- Complete keyboard-only tests for all role navigation, dialogs, date pickers, calendars, tables and forms.
+- Complete screen-reader checks for empty, loading, error, success and confirmation states.
+- Verify 200% zoom and 320px mobile width preserve all critical actions.
+- Verify high-contrast, dark theme, large text and reduced-motion preferences across all portals.
