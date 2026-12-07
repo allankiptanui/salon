@@ -125,8 +125,8 @@ export default async function Bookings({ searchParams, params }: { searchParams:
               {(s.role === 'admin' || s.role === 'manager') && a.payment_status === 'deposit_paid' && <RecordBalancePayment appointmentId={a.id} />}
               <PaymentHistory appointmentId={a.id} role={role} cashSessionId={(drawerByBranch.get(a.branch_id) as string | undefined) ?? null} canRefund={s.role === 'admin' || s.role === 'manager'} refundRole={s.role === 'manager' ? 'manager' : 'admin'} canReconcile={role === 'admin' || role === 'manager'} />
               {(s.role==='manager'||s.role==='admin')&&a.payment_status==='unpaid'&&['pending','confirmed'].includes(a.status)&&<DepositWaiverAction appointmentId={a.id} />}
-              <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>
-              {s.role!=='staff'&&['pending','confirmed'].includes(a.status)&&<CustomerReschedule appointmentId={a.id} manager />}
+              {s.role !== 'receptionist' && <div className="mt-3"><StatusActions id={a.id} status={a.status} startsAt={a.starts_at} paymentStatus={a.payment_status} /></div>}
+              {(s.role==='manager'||s.role==='admin')&&['pending','confirmed'].includes(a.status)&&<CustomerReschedule appointmentId={a.id} manager />}
               {(s.role==='manager'||s.role==='admin')&&a.status==='cancelled'&&<ManagerReactivateAppointment appointmentId={a.id} />}
             </li>
           ))}
