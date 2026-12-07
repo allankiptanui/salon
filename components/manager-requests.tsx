@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type RequestRow = {
@@ -31,6 +31,7 @@ export function ManagerRequests({ requests, branches, admins = [], canManage }: 
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const submissionKey = useRef<string | null>(null);
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
   const [requestType, setRequestType] = useState('staffing');
   const [priority, setPriority] = useState('normal');
@@ -47,6 +48,7 @@ export function ManagerRequests({ requests, branches, admins = [], canManage }: 
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error?.message ?? 'Could not save request.');
+      if (method === 'POST') submissionKey.current = null;
       setMessage('Saved successfully.');
       router.refresh();
       return true;
@@ -58,7 +60,10 @@ export function ManagerRequests({ requests, branches, admins = [], canManage }: 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const payload: Record<string, unknown> = { branchId, requestType, priority, title, description };
+    const payload: Record<string, unknown> = {
+      branchId, requestType, priority, title, description,
+      idempotencyKey: submissionKey.current ?? (submissionKey.current = crypto.randomUUID())
+    };
     if (requestType === 'incident_escalation') {
       payload.incidentCategory = incidentCategory;
       if (incidentOccurredAt) payload.incidentOccurredAt = new Date(incidentOccurredAt).toISOString();
@@ -71,15 +76,15 @@ export function ManagerRequests({ requests, branches, admins = [], canManage }: 
       <h2 className="font-semibold">Submit a request to the admin team</h2>
       <p className="mt-1 text-sm text-muted">Report staffing, resources, cross-branch support or an operational incident. Urgent safety or security risks should still be escalated directly to the responsible person immediately.</p>
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">Origin branch<select className="field mt-1" required value={branchId} onChange={e=>setBranchId(e.target.value)}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-        <label className="text-sm">Request type<select className="field mt-1" value={requestType} onChange={e=>setRequestType(e.target.value)}>{[['staffing','Staffing'],['cross_branch_support','Cross-branch support'],['permanent_transfer','Permanent transfer'],['branch_resources','Branch resources'],['policy_change','Policy change'],['incident_escalation','Incident escalation'],['service_improvement','Service improvement'],['pricing_concern','Pricing concern'],['other','Other']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-        <label className="text-sm">Priority<select className="field mt-1" value={priority} onChange={e=>setPriority(e.target.value)}>{['low','normal','high','urgent'].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label className="text-sm">Origin branch<select className="field mt-1" required value={branchId} onChange={e=>{ submissionKey.current = null; setBranchId(e.target.value); }}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+        <label className="text-sm">Request type<select className="field mt-1" value={requestType} onChange={e=>{ submissionKey.current = null; setRequestType(e.target.value); }}>{[['staffing','Staffing'],['cross_branch_support','Cross-branch support'],['permanent_transfer','Permanent transfer'],['branch_resources','Branch resources'],['policy_change','Policy change'],['incident_escalation','Incident escalation'],['service_improvement','Service improvement'],['pricing_concern','Pricing concern'],['other','Other']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        <label className="text-sm">Priority<select className="field mt-1" value={priority} onChange={e=>{ submissionKey.current = null; setPriority(e.target.value); }}>{['low','normal','high','urgent'].map(x=><option key={x}>{x}</option>)}</select></label>
         {requestType === 'incident_escalation' && <>
-          <label className="text-sm">Incident category<select className="field mt-1" required value={incidentCategory} onChange={e=>setIncidentCategory(e.target.value)}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="text-sm">When did it happen?<input className="field mt-1" type="datetime-local" value={incidentOccurredAt} onChange={e=>setIncidentOccurredAt(e.target.value)} /></label>
+          <label className="text-sm">Incident category<select className="field mt-1" required value={incidentCategory} onChange={e=>{ submissionKey.current = null; setIncidentCategory(e.target.value); }}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="text-sm">When did it happen?<input className="field mt-1" type="datetime-local" value={incidentOccurredAt} onChange={e=>{ submissionKey.current = null; setIncidentOccurredAt(e.target.value); }} /></label>
         </>}
-        <label className="text-sm sm:col-span-2">Title<input className="field mt-1" required minLength={3} maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} /></label>
-        <label className="text-sm sm:col-span-2">Details<textarea className="field mt-1 min-h-28" required maxLength={5000} value={description} onChange={e=>setDescription(e.target.value)} /></label>
+        <label className="text-sm sm:col-span-2">Title<input className="field mt-1" required minLength={3} maxLength={160} value={title} onChange={e=>{ submissionKey.current = null; setTitle(e.target.value); }} /></label>
+        <label className="text-sm sm:col-span-2">Details<textarea className="field mt-1 min-h-28" required maxLength={5000} value={description} onChange={e=>{ submissionKey.current = null; setDescription(e.target.value); }} /></label>
         <div><button className="btn" disabled={busy || !branchId}>{busy ? 'Submitting…' : requestType === 'incident_escalation' ? 'Submit incident' : 'Submit request'}</button></div>
       </form>
     </section>}
