@@ -9,7 +9,7 @@ export default async function StaffTransfersPage(){
   const s=await requireRole(['admin']);
   const db=admin();
   const {data:requests,error}=await db.from('staff_transfer_requests')
-    .select('id,staff_id,source_branch_id,target_branch_id,effective_date,reason,status,review_note,created_at,staff_profiles!staff_transfer_requests_staff_id_fkey(profiles(full_name,email)),source:salon_branches!staff_transfer_requests_source_branch_id_fkey(name),target:salon_branches!staff_transfer_requests_target_branch_id_fkey(name)')
+    .select('id,staff_id,source_branch_id,target_branch_id,effective_date,reason,status,review_note,created_at,staff_profiles!staff_transfer_requests_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name,email)),source:salon_branches!staff_transfer_requests_source_branch_id_fkey(name),target:salon_branches!staff_transfer_requests_target_branch_id_fkey(name)')
     .eq('salon_id',s.salonId).order('created_at',{ascending:false}).limit(200);
   if(error){
     console.error('[staff-transfers]',error.message);
