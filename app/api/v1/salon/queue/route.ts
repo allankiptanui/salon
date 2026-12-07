@@ -80,12 +80,14 @@ export async function PATCH(req: Request) {
     : parsed.data.action === 'return_to_queue' ? 'waiting'
     : parsed.data.action === 'left' ? 'left' : 'cancelled';
   const now = new Date().toISOString();
-  const { error: updateError } = await db.from('walk_in_queue_entries').update({
+  const { data: updated, error: updateError } = await db.from('walk_in_queue_entries').update({
     status: nextStatus,
     ...(parsed.data.action === 'call' ? { called_at: now } : {}),
     updated_at: now
-  }).eq('id', entry.id).eq('salon_id', g.s.salonId).eq('status', entry.status);
+  }).eq('id', entry.id).eq('salon_id', g.s.salonId).eq('status', entry.status)
+    .select('id').maybeSingle();
   if (updateError) return dbFail(updateError);
+  if (!updated) return fail(409, 'queue_entry_changed', 'This queue entry was updated by another team member. Refresh and try again.');
 
   if (entry.status === 'offered' && ['return_to_queue','left','cancel'].includes(parsed.data.action)) {
     const { data: holds } = await db.from('appointment_slot_holds').select('id')
