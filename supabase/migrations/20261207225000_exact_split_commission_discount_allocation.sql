@@ -11,7 +11,6 @@ declare
   v_amount integer;
   v_attribution record;
   v_has_attributions boolean;
-  v_allocated_discount integer := 0;
 begin
   if new.status<>'completed' or old.status='completed' then return new; end if;
 
@@ -22,18 +21,23 @@ begin
       raise exception 'commission_attribution_total_mismatch';
     end if;
     for v_attribution in
-      select x.*,row_number() over(order by x.id) as attribution_row,count(*) over() as attribution_count
+      select x.*,
+        case when coalesce(new.gross_price,0)>0
+          then floor(new.discount_amount::numeric*x.gross_amount/new.gross_price)::integer else 0 end as base_discount,
+        row_number() over(order by
+          case when coalesce(new.gross_price,0)>0
+            then (new.discount_amount::numeric*x.gross_amount/new.gross_price
+              - floor(new.discount_amount::numeric*x.gross_amount/new.gross_price))
+            else 0 end desc,
+          x.gross_amount desc,x.id) as remainder_rank,
+        sum(case when coalesce(new.gross_price,0)>0
+          then floor(new.discount_amount::numeric*x.gross_amount/new.gross_price)::integer else 0 end) over() as base_total
       from public.appointment_service_attributions x where x.appointment_id=new.id
     loop
       v_gross:=v_attribution.gross_amount;
-      v_discount:=case when coalesce(new.gross_price,0)>0 then
-        case when v_attribution.attribution_row=v_attribution.attribution_count
-          then greatest(0,new.discount_amount-v_allocated_discount)
-          else floor(new.discount_amount::numeric*v_gross/new.gross_price)::integer
-        end
-        else 0 end;
+      v_discount:=v_attribution.base_discount
+        + case when v_attribution.remainder_rank<=new.discount_amount-v_attribution.base_total then 1 else 0 end;
       v_discount:=least(v_discount,v_gross);
-      v_allocated_discount:=v_allocated_discount+v_discount;
       v_basis:=v_gross-v_discount;
       select * into r from public.staff_commission_rules
       where salon_id=new.salon_id and active
