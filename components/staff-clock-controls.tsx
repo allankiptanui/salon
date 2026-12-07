@@ -1,16 +1,47 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 
-export function StaffClockControls({ openShiftId, breakStartedAt }: { openShiftId: string | null; breakStartedAt: string | null }) {
+function durationLabel(totalMinutes: number) {
+  const hours = Math.floor(Math.max(0, totalMinutes) / 60);
+  const minutes = Math.max(0, totalMinutes) % 60;
+  return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
+export function StaffClockControls({
+  openShiftId,
+  clockInAt,
+  breakStartedAt,
+  breakMinutes
+}: {
+  openShiftId: string | null;
+  clockInAt: string | null;
+  breakStartedAt: string | null;
+  breakMinutes: number;
+}) {
   const [busy,setBusy]=useState(false);
   const open=!!openShiftId;
   const breakOpen=!!breakStartedAt;
   const [minutes,setMinutes]=useState('60');
   const [reason,setReason]=useState('');
+  const [now,setNow]=useState(() => Date.now());
   const router=useRouter();
   const {toast}=useToast();
+
+  useEffect(() => {
+    if (!open) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, [open]);
+
+  const elapsedMinutes = clockInAt
+    ? Math.max(0, Math.floor((now - new Date(clockInAt).getTime()) / 60_000) - breakMinutes
+      - (breakStartedAt ? Math.max(0, Math.floor((now - new Date(breakStartedAt).getTime()) / 60_000)) : 0))
+    : 0;
+  const clockInLabel = clockInAt
+    ? new Date(clockInAt).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false })
+    : '';
 
   async function send(action: 'clock_in'|'clock_out'|'break_start'|'break_end') {
     if(busy)return;
@@ -47,9 +78,17 @@ export function StaffClockControls({ openShiftId, breakStartedAt }: { openShiftI
 
   return <section className="card mt-6 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="font-semibold">Shift time recording</p><p className="text-xs text-muted">Record actual arrival and departure. If you miss a punch, notify your manager; the audited correction screen is a follow-up enhancement.</p></div>
+      <div>
+        <p className="font-semibold">Shift time recording</p>
+        <p className="text-xs text-muted">Record actual arrival and departure. If you miss a punch, notify your manager; corrections are retained in the audit log.</p>
+      </div>
       <span className={open?'text-ok':'text-muted'}>{open?'Shift in progress':'No open shift'}</span>
     </div>
+    {open && <div className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-panel p-3 sm:grid-cols-3">
+      <div><p className="text-xs text-muted">Clocked in</p><p className="font-semibold tabular-nums">{clockInLabel || 'Recorded'}</p></div>
+      <div><p className="text-xs text-muted">Net time on shift</p><p className="font-semibold tabular-nums">{durationLabel(elapsedMinutes)}</p></div>
+      <div><p className="text-xs text-muted">Break</p><p className="font-semibold">{breakOpen?'In progress':`${breakMinutes} min taken`}</p></div>
+    </div>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="btn" disabled={busy||(open&&breakOpen)} onClick={()=>send(open?'clock_out':'clock_in')}>{busy?'Saving…':open?'Clock out':'Clock in'}</button>
       {open&&<button type="button" className="btn-ghost" disabled={busy} onClick={()=>send(breakOpen?'break_end':'break_start')}>{breakOpen?'End break':'Start break'}</button>}
@@ -62,7 +101,7 @@ export function StaffClockControls({ openShiftId, breakStartedAt }: { openShiftI
         <label className="text-xs text-muted">Reason<textarea className="field mt-1 !min-h-10" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why extra time is required" /></label>
         <button type="button" className="btn-ghost self-end" disabled={busy||!openShiftId||reason.trim().length<8} onClick={requestOvertime}>Submit</button>
       </div>
-      <p className="text-xs text-muted">Submit the request while your shift is open. Actual overtime is calculated from the scheduled finish and clock-out time; extra time beyond an approved request is escalated for admin review.</p>
+      <p className="text-xs text-muted">Actual overtime is calculated at clock-out against the scheduled finish, excluding unpaid breaks after that time. Amounts exceeding an approved request are escalated for admin review.</p>
     </div>
   </section>;
 }
