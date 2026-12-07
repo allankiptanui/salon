@@ -7,10 +7,10 @@ const retryMinutes=[1,5,15,60,360];
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
-async function sendEmail(to:string,title:string,body:string){
+async function sendEmail(to:string,title:string,body:string,jobId:string){
   const key=process.env.RESEND_API_KEY,from=process.env.RESEND_FROM_EMAIL;
   if(!key||!from)return {configured:false as const};
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from,to,subject:title,text:body??''})});
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''})});
   const data=await response.json().catch(()=>({}));
   return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false};
 }
@@ -43,7 +43,7 @@ export async function POST(req:Request){
       results.suppressed++;continue;
     }
     let outcome:any;
-    if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'');
+    if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
     else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
     if(!outcome.configured){
       await db.from('notification_delivery_jobs').update({status:'failed',attempts:5,last_error:'provider_not_configured',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
