@@ -102,8 +102,9 @@ Implemented in source on `phase-2-payment-completion`:
 
 Validated:
 - Migration DDL/function compilation inside a transaction that was rolled back.
-- Transactional database exercise for child QR check-in, duplicate idempotent retry, appointment offer and queue hold; all fixtures were rolled back.
-- Transactional call to the normal age-priced booking RPC; the test appointment was rolled back.
+- Transactional database exercise for child QR check-in (KES 450 branch price), appointment offer and 10-minute queue hold; all fixtures were rolled back.
+- Transactional call to the normal age-priced booking RPC verified a KES 450 appointment price, recipient name/age, branch price source and immutable age-category label snapshot; the test appointment was rolled back.
+- Guest outbox claim function was exercised with a temporary encrypted-payload fixture; the claimed job and all fixtures were rolled back.
 - GitHub CI on commit `4ced13b5aea93983540ef9b8eca930010a6e1b1a`: dependency audit, TypeScript, lint, unit tests and production build passed.
 
 Not yet accepted end-to-end:
