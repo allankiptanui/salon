@@ -23,7 +23,7 @@ export async function GET(){
     .select('id,staff_id,source_branch_id,target_branch_id,requested_by,effective_date,reason,status,review_note,created_at,reviewed_at,staff_profiles!staff_transfer_requests_staff_id_fkey(profiles(full_name,email)),source:salon_branches!staff_transfer_requests_source_branch_id_fkey(name),target:salon_branches!staff_transfer_requests_target_branch_id_fkey(name)')
     .eq('salon_id',g.s.salonId);
   if(g.s.role==='manager')q=q.in('source_branch_id',g.s.branchIds).eq('requested_by',g.s.userId);
-  else if(g.s.role!=='admin'&&g.s.role!=='owner')return fail(403,'forbidden','You cannot view staff transfer requests.');
+  else if(g.s.role!=='admin')return fail(403,'forbidden','You cannot view staff transfer requests.');
   const {data,error}=await q.order('created_at',{ascending:false}).limit(200);
   if(error)return dbFail(error);
   return ok({requests:data??[]});
@@ -57,7 +57,7 @@ export async function POST(req:Request){
 export async function PATCH(req:Request){
   const g=await guard('request:manage',{limit:30});
   if('res' in g)return g.res;
-  if(g.s.role!=='admin'&&g.s.role!=='owner')return fail(403,'forbidden','Only an admin can approve or reject permanent staff transfers.');
+  if(g.s.role!=='admin')return fail(403,'forbidden','Only an admin can approve or reject permanent staff transfers.');
   const parsed=reviewSchema.safeParse(await req.json().catch(()=>null));
   if(!parsed.success)return fail(400,'invalid_request','Provide a valid transfer request and decision.');
   const {data,error}=await admin().rpc('review_staff_transfer_for_salon',{
