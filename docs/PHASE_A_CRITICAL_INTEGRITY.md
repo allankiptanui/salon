@@ -39,6 +39,8 @@ Against the existing Supabase project:
 | Invalid commission basis/amount rows | 0 |
 | Invalid discount snapshots | 0 |
 | Cash drawer entries with non-positive amount | 0 |
+| Closed drawer variance formula mismatches | 0 |
+| Daily cash reconciliation formula mismatches | 0 |
 
 The branch helper `can_read_salon_branch(uuid,uuid)` is a narrowly scoped SECURITY DEFINER predicate that uses `auth.uid()` and checks active manager/receptionist membership plus active branch assignment. Authenticated execution is required by the appointment RLS policy; it returns only a boolean and does not return appointment data. Anonymous execution is not granted.
 
@@ -49,6 +51,8 @@ A reusable read-only SQL verification script is stored at `supabase/verification
 - Full authenticated browser/API tests for customer, staff, receptionist, manager and admin, including inactive/unassigned branch denial.
 - Reconciliation of actual cash drawers and daily reconciliations against source records; the read-only anomaly checks above are not a substitute for full transaction-by-transaction reconciliation.
 - Local browser test of cash-at-reception instructions and partial-deposit behaviour.
+- One legacy M-Pesa payment was still `pending` at the verification snapshot. The cash payment API now blocks a second cash collection for an appointment with an `initiating`/`pending` M-Pesa row, protecting against a late callback and double collection. This legacy attempt must be reconciled during the final M-Pesa phase; no provider request or database mutation was made in Phase A.
+- Supabase's leaked-password protection advisor remains open. Enabling it requires an Auth project setting change, which is outside the no-production-infrastructure-change boundary.
 - Temporary signup deliberately auto-confirms email addresses without proving email ownership, as requested while domain/DNS and sender setup are on hold. This is a temporary trust trade-off: do not treat an unverified email as a verified contact, and restore email verification before production launch. SMS OTP and external notification delivery remain on hold.
 - GitHub CI must pass on the latest branch head. A Vercel status of `Deployment rate limited` is an external build quota condition, not an application test result.
 - No local browser session or local filesystem execution was available in this implementation session.
