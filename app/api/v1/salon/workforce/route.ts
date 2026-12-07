@@ -153,10 +153,16 @@ export async function POST(req: Request) {
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
   if (!['manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only managers or admins can review overtime.');
-  const { error } = await db.rpc('review_staff_overtime_for_salon', {
+  const { data: finalStatus, error } = await db.rpc('review_staff_overtime_with_status_for_salon', {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
     p_decision: body.data.decision, p_note: body.data.note
   });
-  if (error) return dbFail(error);
-  return ok({ id: body.data.requestId, status: body.data.decision });
+  if (error) {
+    const message=String(error.message??'');
+    if(message.includes('not_found'))return fail(404,'not_found','Overtime request not found.');
+    if(message.includes('invalid_decision'))return fail(409,'invalid_decision','This overtime request has already been reviewed or the decision is invalid.');
+    if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
+    return dbFail(error);
+  }
+  return ok({ id: body.data.requestId, status: finalStatus });
 }
