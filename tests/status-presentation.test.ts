@@ -11,6 +11,7 @@ describe('shared status presentation', () => {
   it('distinguishes partial deposits, paid deposits and refunds', () => {
     expect(statusPresentation('unpaid')).toEqual({ label: 'Unpaid', tone: 'neutral' });
     expect(statusPresentation('deposit_paid')).toEqual({ label: 'Deposit paid', tone: 'success' });
+    expect(statusPresentation('succeeded')).toEqual({ label: 'Succeeded', tone: 'success' });
     expect(statusPresentation('partially_paid')).toEqual({ label: 'Partially paid', tone: 'warning' });
     expect(statusPresentation('refund_pending')).toEqual({ label: 'Refund pending', tone: 'warning' });
   });
