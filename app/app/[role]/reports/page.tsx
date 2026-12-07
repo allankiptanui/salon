@@ -32,10 +32,13 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   if (s.role === 'customer') {
     const db=admin();
-    const [{data:appointments,error:appointmentError},{data:payments,error:paymentError},{data:tips,error:tipError}] = await Promise.all([
+    const [{data:appointments,error:appointmentError},{data:payments,error:paymentError},{data:tips,error:tipError},{data:loyaltyRows,error:loyaltyError},{data:redemptions,error:redemptionError},{data:reviews,error:reviewError}] = await Promise.all([
       db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).limit(1000),
       db.from('salon_payments').select('amount,status,created_at,completed_at,refunded_at,provider').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
-      db.from('appointment_tips').select('amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
+      db.from('appointment_tips').select('amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
+      db.from('customer_loyalty_transactions').select('points,source,description,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
+      db.from('customer_reward_redemptions').select('points_debited,status,redemption_code,created_at,salon_reward_catalog(title)').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
+      db.from('appointment_reviews').select('rating,status,comment,created_at,salon_services!appointment_reviews_service_id_fkey(name),staff_profiles!appointment_reviews_staff_id_fkey(profiles(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
     ]);
     const appts=appointments??[];
     const paid=(payments??[]).filter((x:any)=>['succeeded','refunded'].includes(x.status)).reduce((n:number,x:any)=>n+x.amount,0);
@@ -46,22 +49,30 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     const serviceCounts=new Map<string,number>();
     for(const a of appts){const svc=Array.isArray(a.salon_services)?a.salon_services[0]:a.salon_services;const name=svc?.name??'Other';serviceCounts.set(name,(serviceCounts.get(name)??0)+1);}
     const tipTotal=(tips??[]).filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0);
+    const pointsEarned=(loyaltyRows??[]).filter((x:any)=>x.points>0).reduce((n:number,x:any)=>n+x.points,0);
+    const pointsSpent=(loyaltyRows??[]).filter((x:any)=>x.points<0).reduce((n:number,x:any)=>n+Math.abs(x.points),0);
     return <>
       <PageHeader title="My salon history" description="Your own appointments, payment history and recorded tips."/>
       <ReportExportActions title="My salon activity report" metrics={[
         {label:'Appointments',value:String(appts.length)},{label:'Completed visits',value:String(confirmed)},
         {label:'Cancelled bookings',value:String(cancelled)},{label:'Net payments',value:kes(net)},
-        {label:'Tips reported',value:kes(tipTotal)}
+        {label:'Tips reported',value:kes(tipTotal)},{label:'Points earned',value:String(pointsEarned)},{label:'Points redeemed',value:String(pointsSpent)}
       ]} rows={appts.slice(0,30).map((a:any)=>({label:(a.salon_services?.name??'Appointment')+' · '+new Date(a.starts_at).toLocaleDateString('en-KE'),value:a.status}))}/>
-      {appointmentError||paymentError||tipError?<p role="alert" className="card mt-5 text-sm text-danger">Some of your report data could not be loaded.</p>:null}
+      {appointmentError||paymentError||tipError||loyaltyError||redemptionError||reviewError?<p role="alert" className="card mt-5 text-sm text-danger">Some of your report data could not be loaded.</p>:null}
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Total appointments" value={appts.length}/>
         <StatCard label="Completed visits" value={confirmed}/>
         <StatCard label="Net payments" value={kes(net)} hint="Successful payments less recorded refunds"/>
         <StatCard label="Tips reported" value={kes(tipTotal)} hint="Cash tips may remain pending reconciliation"/>
+        <StatCard label="Loyalty points earned" value={pointsEarned}/>
+        <StatCard label="Loyalty points redeemed" value={pointsSpent}/>
       </div>
       <section className="mt-8"><h2 className="label mb-3">Services you have booked</h2>{!serviceCounts.size?<p className="card text-sm text-muted">No service history yet.</p>:<div className="card">{[...serviceCounts.entries()].sort((a,b)=>b[1]-a[1]).map(([name,count])=><div key={name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{name}</span><strong>{count}</strong></div>)}</div>}</section>
       <section className="mt-8"><h2 className="label mb-3">Appointment history</h2>{!appts.length?<p className="card text-sm text-muted">Your bookings will appear here.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Service</th><th>Stylist</th><th>Amount</th><th>Status</th></tr></thead><tbody>{appts.map((a:any)=><tr key={a.id} className="border-b border-line last:border-0"><td className="py-2">{new Date(a.starts_at).toLocaleDateString('en-KE')}</td><td>{a.salon_services?.name??'Appointment'}</td><td>{a.staff_profiles?.profiles?.full_name??'—'}</td><td>{kes(a.price)}</td><td>{a.status.replaceAll('_',' ')}</td></tr>)}</tbody></table></div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Tip history</h2>{!tips?.length?<p className="card text-sm text-muted">No tips recorded.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody>{tips.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{new Date(x.created_at).toLocaleDateString('en-KE')}</td><td>{x.method}</td><td>{kes(x.amount)}</td><td>{x.status}</td></tr>)}</tbody></table></div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Rewards and loyalty activity</h2>{!loyaltyRows?.length?<p className="card text-sm text-muted">No loyalty transactions recorded.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Activity</th><th>Points</th></tr></thead><tbody>{loyaltyRows.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{new Date(x.created_at).toLocaleDateString('en-KE')}</td><td>{x.description}</td><td>{x.points>0?'+'+x.points:x.points}</td></tr>)}</tbody></table></div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Reward redemption history</h2>{!redemptions?.length?<p className="card text-sm text-muted">No reward redemptions.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Reward</th><th>Points</th><th>Code</th><th>Status</th></tr></thead><tbody>{redemptions.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{x.salon_reward_catalog?.title??'Reward'}</td><td>{x.points_debited}</td><td>{x.redemption_code}</td><td>{x.status}</td></tr>)}</tbody></table></div>}</section>
+      <section className="mt-8"><h2 className="label mb-3">Your verified reviews</h2>{!reviews?.length?<p className="card text-sm text-muted">No reviews submitted.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Service</th><th>Stylist</th><th>Rating</th><th>Status</th></tr></thead><tbody>{reviews.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{(Array.isArray(x.salon_services)?x.salon_services[0]:x.salon_services)?.name??'Service'}</td><td>{(Array.isArray(x.staff_profiles)?x.staff_profiles[0]:x.staff_profiles)?.profiles?.full_name??'Stylist'}</td><td>{x.rating} / 5</td><td>{x.status}</td></tr>)}</tbody></table></div>}</section>
       <section className="mt-8"><h2 className="label mb-3">Payment history</h2>{!payments?.length?<p className="card text-sm text-muted">No payment records yet.</p>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Date</th><th>Provider</th><th>Amount</th><th>Status</th></tr></thead><tbody>{payments.map((x:any,i:number)=><tr key={i} className="border-b border-line last:border-0"><td className="py-2">{new Date(x.created_at).toLocaleDateString('en-KE')}</td><td>{x.provider}</td><td>{kes(x.amount)}</td><td>{x.status}</td></tr>)}</tbody></table></div>}</section>
     </>;
   }
