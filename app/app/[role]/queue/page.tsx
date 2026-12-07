@@ -59,14 +59,25 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
     startsAt:offer.starts_at,endsAt:offer.ends_at,expiresAt:offer.expires_at
   }]));
   const waitingRows=(data??[]).filter((entry:any)=>entry.status==='waiting');
-  const positionCounts=await Promise.all(waitingRows.map(async(entry:any)=>{
-    const result=await db.from('walk_in_queue_entries').select('id',{count:'exact',head:true})
-      .eq('salon_id',s.salonId).eq('branch_id',entry.branch_id).eq('queue_date',entry.queue_date)
-      .eq('status','waiting').lt('queue_number',entry.queue_number);
-    if(result.error)console.error('[queue-page] queue position lookup failed:',result.error.message);
-    return [entry.id,result.error?null:(result.count??0)+1] as const;
-  }));
-  const positionByEntry=new Map(positionCounts);
+  let positionByEntry=new Map<string,number|null>();
+  if(waitingRows.length){
+    const {data:positionRows,error:positionError}=await db.rpc('get_walkin_queue_positions',{
+      p_salon:s.salonId,p_queue_entry_ids:waitingRows.map((entry:any)=>entry.id)
+    });
+    if(positionError){
+      console.error('[queue-page] optimized queue position lookup failed:',positionError.message);
+      const fallback=await Promise.all(waitingRows.map(async(entry:any)=>{
+        const result=await db.from('walk_in_queue_entries').select('id',{count:'exact',head:true})
+          .eq('salon_id',s.salonId).eq('branch_id',entry.branch_id).eq('queue_date',entry.queue_date)
+          .eq('status','waiting').lte('queue_number',entry.queue_number);
+        if(result.error)console.error('[queue-page] fallback queue position lookup failed:',result.error.message);
+        return [entry.id,result.error?null:(result.count??0)] as const;
+      }));
+      positionByEntry=new Map(fallback);
+    }else{
+      positionByEntry=new Map((positionRows??[]).map((row:any)=>[row.queue_entry_id,Number(row.position)]));
+    }
+  }
   const entries = (data ?? []).map((entry: any, index: number) => {
     const position = entry.status==='waiting' ? positionByEntry.get(entry.id) ?? null : null;
     return ({
