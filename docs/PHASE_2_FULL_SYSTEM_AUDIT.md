@@ -235,7 +235,7 @@ This update supersedes earlier gap descriptions where implementation has since b
 - Remaining: reconcile exported totals to source ledgers under authenticated manager/admin roles and verify branch isolation and edge cases.
 
 ### Per-service commissions — implementation added; acceptance pending
-- Added gross/net basis and rule snapshots, service id, branch+service precedence, prorated discount allocation, service/stylist split attribution and completion-time allocation-total validation. Fixed commissions are capped at the discounted net service basis.
+- Added gross/net basis and rule snapshots, service id, branch+service precedence, exact largest-remainder discount allocation, service/stylist split attribution and completion-time allocation-total validation. Fixed commissions are capped at the discounted net service basis.
 - Added idempotent adjustment/reversal ledger with independent manager/admin review, admin payout, no self-approval and reversal cap against accrued commission.
 - Remaining: verify fixed/percentage rules, effective-date edge cases, split service/stylist allocation, discounts/refunds, duplicate completion, manager branch scope and payout reconciliation.
 
@@ -247,6 +247,7 @@ This update supersedes earlier gap descriptions where implementation has since b
   - 20261207222000_snapshot_deposit_waiver_amount
   - 20261207223000_classify_broadcasts_as_marketing
   - 20261207224000_cap_fixed_commission_at_net_basis
+  - 20261207225000_exact_split_commission_discount_allocation
 - Read-only checks confirmed RLS enabled on all five new tables, no direct anon/authenticated table privileges on them, and service-role-only execution on the new privileged RPCs.
 - Existing commission rows passed the new gross/discount/net invariant (zero invalid rows).
 - No rollback-only end-to-end DB test was run; it remains an explicit acceptance task.
