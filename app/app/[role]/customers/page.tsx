@@ -32,24 +32,27 @@ export default async function Customers({ searchParams, params }: { searchParams
     const visible = new Set((branchAppointments ?? []).map((a:any)=>a.customer_id));
     ids = ids.filter((id:string)=>visible.has(id));
   }
-  const profileColumns = isReceptionist ? 'id,full_name,phone,created_at' : 'id,full_name,email,phone,created_at';
-  const { data: profiles, error } = ids.length
-    ? await db.from('profiles').select(profileColumns)
-        .in('id', ids).is('deleted_at', null).order('created_at', { ascending: false })
-    : { data: [], error: null };
-  if (error) throw new Error('customer_profiles_unavailable');
-  const filtered = (profiles ?? []).filter((p: any) =>
+  const profileResult = ids.length
+    ? isReceptionist
+      ? await db.from('profiles').select('id,full_name,phone,created_at').in('id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+      : await db.from('profiles').select('id,full_name,email,phone,created_at').in('id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+    : { data: [] as any[], error: null };
+  if (profileResult.error) throw new Error('customer_profiles_unavailable');
+  const profiles = (profileResult.data ?? []) as any[];
+  const filtered = profiles.filter((p: any) =>
     !term || [p.full_name, p.phone, ...(isReceptionist ? [] : [p.email])].some((v) => String(v ?? '').toLowerCase().includes(term))
   );
   const count = filtered.length;
   const data = filtered.slice((page - 1) * PAGE, page * PAGE);
   const visibleIds = data.map((x: any) => x.id);
-  const { data: appts } = visibleIds.length
-    ? await db.from('appointments').select(isReceptionist ? 'customer_id,status,starts_at' : 'customer_id,status,price,starts_at')
-        .eq('salon_id', s.salonId).in('customer_id', visibleIds).in('branch_id', s.branchIds)
+  const appointmentResult = visibleIds.length
+    ? isReceptionist
+      ? await db.from('appointments').select('customer_id,status,starts_at').eq('salon_id', s.salonId).in('customer_id', visibleIds).in('branch_id', s.branchIds)
+      : await db.from('appointments').select('customer_id,status,price,starts_at').eq('salon_id', s.salonId).in('customer_id', visibleIds).in('branch_id', s.branchIds)
     : { data: [] as any[] };
+  const appts = (appointmentResult.data ?? []) as any[];
   const stats = new Map<string, { visits: number; spend: number; last: string | null }>();
-  for (const a of (appts ?? []) as any[]) {
+  for (const a of appts) {
     const stat = stats.get(a.customer_id) ?? { visits: 0, spend: 0, last: null };
     if (a.status === 'completed') { stat.visits++; stat.spend += a.price ?? 0; if (!stat.last || a.starts_at > stat.last) stat.last = a.starts_at; }
     stats.set(a.customer_id, stat);
