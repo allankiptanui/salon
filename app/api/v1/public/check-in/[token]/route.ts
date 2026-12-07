@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, dbFail } from '@/lib/api';
