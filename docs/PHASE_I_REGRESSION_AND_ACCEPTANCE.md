@@ -66,7 +66,8 @@ The repository and CI cannot prove actual browser usability or physical salon op
 ## Known remaining limitations
 
 - A staff-submitted missed-punch correction request workflow is not implemented; staff currently notify managers, who can make audited corrections.
-- Incident request insertion and audit insertion are separate HTTP-side operations; if the audit insert fails after the request row commits, the API reports an audit error but the request may already exist. A transactional RPC/idempotent create path remains a recommended integrity improvement.
+- Manager request submission and triage now use transactional RPCs for state and audit writes, but the new migration `20261207241000_atomic_manager_request_audit.sql` is pending live verification. Until it is applied, the API deliberately returns HTTP 503 rather than falling back to non-atomic writes.
+- Manager request submission does not yet include a client idempotency key; a retry after a lost response could create a duplicate request once the transactional RPC is installed.
 - Some workforce ledger notifications/audit writes are best-effort after the primary status update.
 - Reports intentionally cap each dataset at 10,000 rows and suppress authoritative totals when truncated.
 - Visual and assistive-technology acceptance remains manual.
