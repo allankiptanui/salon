@@ -15,6 +15,13 @@ describe('nav', () => {
     expect(NAV.receptionist.some((item) => item.path === '/calendar')).toBe(true);
     expect(NAV.receptionist.some((item) => item.path === '/customers')).toBe(true);
   });
+  it('groups management navigation by tasks and exposes staff attendance', () => {
+    expect(NAV.admin.some((item) => item.section === 'Daily operations')).toBe(true);
+    expect(NAV.admin.some((item) => item.section === 'Customer experience')).toBe(true);
+    expect(NAV.admin.some((item) => item.section === 'Finance')).toBe(true);
+    expect(NAV.admin.some((item) => item.section === 'People')).toBe(true);
+    expect(NAV.staff.some((item) => item.path === '/workforce')).toBe(true);
+  });
   it('only admin sees users, audit and settings', () => {
     const has = (r: 'manager' | 'admin', p: string) => NAV[r].some((i) => i.path === p);
     for (const p of ['/users', '/audit', '/settings']) { expect(has('admin', p)).toBe(true); expect(has('manager', p)).toBe(false); }
