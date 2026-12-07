@@ -84,6 +84,10 @@ export async function GET(req:Request){
     if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('staff_commission_ledger.service_id',service);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'commission_adjustments',...x})));
   }
+    let payouts=db.from('staff_commission_payouts').select('id,branch_id,staff_id,appointment_id,service_id,amount,direction,method,reference,paid_by,paid_at').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('paid_at',from).lt('paid_at',to);
+    if(staff)payouts=payouts.eq('staff_id',staff);if(service)payouts=payouts.eq('service_id',service);
+    queries.push(payouts.order('paid_at').limit(MAX_ROWS).then((x:any)=>({key:'commission_payouts',...x})));
+  }
   const results=await Promise.all(queries);
   for(const result of results)if(result.error)return fail(500,'report_failed',`Could not load the ${result.key} ledger.`);
   const datasets=new Map(results.map((r:any)=>[r.key,r.data??[]]));
@@ -111,6 +115,7 @@ export async function GET(req:Request){
   for(const x of (datasets.get('tips')??[]) as any[])push({date:x.created_at,type:'tip',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.method});
   for(const x of (datasets.get('commissions')??[]) as any[])push({date:x.created_at,type:'commission',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:x.staff_id,gross:x.gross_basis_amount??x.basis_amount,discount:x.discount_amount??0,net:x.commission_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:JSON.stringify(x.rule_snapshot??{})});
   for(const x of (datasets.get('commission_adjustments')??[]) as any[])push({date:x.created_at,type:`commission_${x.adjustment_type}`,reference:x.id,branch:x.branch_id,appointment:'',staff:x.staff_id,gross:0,discount:0,net:x.adjustment_amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:x.status,detail:x.reason});
+  for(const x of (datasets.get('commission_payouts')??[]) as any[])push({date:x.paid_at,type:x.direction==='recovery'?'commission_recovery':'commission_payout',reference:x.reference,branch:x.branch_id,appointment:x.appointment_id??'',staff:x.staff_id,gross:x.amount,discount:0,net:x.amount,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'paid',detail:`method=${x.method}; payout_id=${x.id}; paid_by=${x.paid_by}`});
   for(const x of (datasets.get('discounts')??[]) as any[])push({date:x.created_at,type:'discount',reference:x.id,branch:x.branch_id,appointment:x.appointment_id,staff:'',gross:x.gross_price,discount:x.discount_amount,net:x.net_price,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'applied',detail:x.reason});
   for(const x of (datasets.get('waivers')??[]) as any[])push({date:x.deposit_waived_at,type:'deposit_waiver',reference:x.id,branch:x.branch_id,appointment:x.id,staff:x.staff_id??'',gross:x.deposit_waived_amount??0,discount:0,net:0,collections:0,cashIn:0,cashOut:0,refundAmount:0,status:'waived',detail:`policy=${x.deposit_waiver_policy??''}; reason=${x.deposit_waiver_reason??''}; ${x.deposit_waived_amount===null?'historical amount not snapshotted':''}`});
   rows.sort((a,b)=>a.date.localeCompare(b.date));
@@ -120,6 +125,7 @@ export async function GET(req:Request){
     bookedGross:rows.filter(x=>x.type==='appointment').reduce((n,x)=>n+x.gross,0),
     discounts:rows.filter(x=>x.type==='discount').reduce((n,x)=>n+x.discount,0),
     depositWaivers:rows.filter(x=>x.type==='deposit_waiver').length,depositWaivedAmount:rows.filter(x=>x.type==='deposit_waiver').reduce((n,x)=>n+x.gross,0),
+    commissionPayouts:rows.filter(x=>x.type==='commission_payout').reduce((n,x)=>n+x.net,0),commissionRecoveries:rows.filter(x=>x.type==='commission_recovery').reduce((n,x)=>n+x.net,0),
     successfulPayments:rows.reduce((n,x)=>n+x.collections,0),refunds:rows.reduce((n,x)=>n+x.refundAmount,0),
     outstanding:rows.filter(x=>x.type==='outstanding_balance').reduce((n,x)=>n+x.net,0),
     cashDrawerIn:rows.reduce((n,x)=>n+x.cashIn,0),cashDrawerOut:rows.reduce((n,x)=>n+x.cashOut,0)};
