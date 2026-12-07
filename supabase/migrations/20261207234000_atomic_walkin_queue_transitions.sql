@@ -16,7 +16,7 @@ declare
   v_next_status text;
   v_now timestamptz := now();
 begin
-  if p_action not in ('call','return_to_queue','left','cancel') then
+  if p_action is null or p_action not in ('call','return_to_queue','left','cancel') then
     raise exception 'invalid_queue_action';
   end if;
 
