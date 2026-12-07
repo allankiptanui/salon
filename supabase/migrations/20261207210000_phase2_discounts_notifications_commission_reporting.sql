@@ -259,7 +259,7 @@ alter table public.staff_commission_ledger
 create or replace function public.record_appointment_service_attribution_for_salon(
   p_actor uuid,p_salon uuid,p_appointment uuid,p_service uuid,p_staff uuid,p_gross_amount integer,p_reason text
 ) returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare a public.appointments%rowtype; v_role text; v_id uuid; v_total integer; v_service_branch uuid;
 begin
   if p_gross_amount is null or p_gross_amount<0 or length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500 then
@@ -323,7 +323,7 @@ create index if not exists commission_adjustments_scope_idx
 create or replace function public.claim_notification_delivery_jobs(p_limit integer default 25)
 returns table(job_id uuid,notification_id uuid,user_id uuid,channel text,event_class text,title text,body text,email text,phone text)
 language plpgsql security definer set search_path=public
-as $
+as $$
 begin
   return query
   with candidates as (
@@ -358,7 +358,7 @@ grant execute on function public.claim_notification_delivery_jobs(integer) to se
 create or replace function public.record_staff_commission_adjustment_for_salon(
   p_actor uuid,p_salon uuid,p_ledger uuid,p_amount integer,p_type text,p_reason text,p_idempotency_key text
 ) returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare e public.staff_commission_ledger%rowtype; v_role text; v_existing uuid; v_reversed integer;
 begin
   if p_amount=0 or length(trim(coalesce(p_reason,'')))<5 or length(p_reason)>500
