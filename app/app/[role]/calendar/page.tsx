@@ -37,14 +37,14 @@ export default async function CalendarPage({ params, searchParams }: { params: P
 
   const db = admin();
   let q = db.from('appointments')
-    .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles(full_name))')
+    .select('id,starts_at,ends_at,status,price,salon_services!appointments_service_id_fkey(name,duration_min),profiles!customer_id(full_name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))')
     .eq('salon_id', s.salonId).gte('starts_at', dayRange(first)[0]).lt('starts_at', dayRange(last)[1]).order('starts_at').limit(1500);
   if (s.role === 'staff') q = q.eq('branch_id', s.branchId).eq('staff_id', s.userId);
   else if (s.role === 'manager') q = branchId ? q.eq('branch_id',branchId) : q.in('branch_id', s.branchIds);
   else if (s.role === 'admin' && branchId) q = q.eq('branch_id',branchId);
   if (staffFilter) q = q.eq('staff_id', staffFilter);
   if (serviceFilter) q = q.eq('service_id', serviceFilter);
-  const [{ data, error: appointmentsError }, { data: stylistRows, error: stylistsError }, { data: branches, error: branchesError }, { data: serviceRows, error: servicesError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds) : Promise.resolve({ data: [] as any[], error: null }), db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'), db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')]);
+  const [{ data, error: appointmentsError }, { data: stylistRows, error: stylistsError }, { data: branches, error: branchesError }, { data: serviceRows, error: servicesError }] = await Promise.all([q, all ? db.from('staff_profiles').select('user_id,profiles!staff_profiles_user_id_fkey(full_name)).eq('salon_id', s.salonId).in('branch_id', branchId ? [branchId] : s.branchIds) : Promise.resolve({ data: [] as any[], error: null }), db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).eq('active',true).in('id',s.branchIds).order('name'), db.from('salon_services').select('id,name,branch_id').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name')]);
   const visibleServices = (serviceRows ?? []).filter((x: any) => !x.branch_id || (branchId ? x.branch_id === branchId : s.branchIds.includes(x.branch_id)));
   const { data: eligibleLinks, error: eligibleError } = serviceFilter
     ? await db.from('staff_services').select('staff_id').eq('salon_id',s.salonId).eq('service_id',serviceFilter)
