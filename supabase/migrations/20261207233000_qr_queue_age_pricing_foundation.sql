@@ -15,6 +15,8 @@ create table if not exists public.branch_checkin_qr (
   constraint branch_checkin_qr_branch_salon_fk
     foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id)
 );
+create unique index if not exists branch_checkin_qr_one_active_per_branch
+  on public.branch_checkin_qr(salon_id, branch_id) where active and revoked_at is null;
 create index if not exists branch_checkin_qr_active_branch_idx
   on public.branch_checkin_qr(salon_id, branch_id) where active;
 
@@ -105,6 +107,7 @@ create table if not exists public.walk_in_queue_entries (
   price_source text not null check (price_source in ('branch_variant','salon_variant','adult_base')),
   access_token_hash text not null unique check (length(access_token_hash) = 64),
   idempotency_key text not null check (length(idempotency_key) between 8 and 100),
+  request_fingerprint text not null check (length(request_fingerprint) = 64),
   access_expires_at timestamptz not null default (now() + interval '24 hours'),
   status text not null default 'waiting'
     check (status in ('waiting','called','offered','converted','in_service','completed','left','cancelled','expired')),
@@ -194,7 +197,8 @@ create or replace function public.create_public_walkin_checkin(
   p_service_id uuid,
   p_recipient_age integer,
   p_access_token_hash text,
-  p_idempotency_key text
+  p_idempotency_key text,
+  p_request_fingerprint text
 ) returns jsonb
 language plpgsql
 security definer
@@ -214,7 +218,8 @@ declare
 begin
   if p_qr_token_hash is null or length(p_qr_token_hash) <> 64
      or p_access_token_hash is null or length(p_access_token_hash) <> 64
-     or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 100 then
+     or p_idempotency_key is null or length(p_idempotency_key) not between 8 and 100
+     or p_request_fingerprint is null or length(p_request_fingerprint) <> 64 then
     raise exception 'invalid_checkin_token';
   end if;
   if length(trim(coalesce(p_customer_name,''))) not between 2 and 80
@@ -232,11 +237,15 @@ begin
   if not found then raise exception 'invalid_or_revoked_qr'; end if;
 
   select e.id,e.queue_number,e.price_snapshot,e.price_source,e.age_category_id,e.recipient_age,
+         e.request_fingerprint,
          e.queue_date,e.status,e.checked_in_at
     into v_existing
   from public.walk_in_queue_entries e
   where e.branch_id=v_qr.branch_id and e.idempotency_key=p_idempotency_key;
   if found then
+    if v_existing.request_fingerprint <> p_request_fingerprint then
+      raise exception 'idempotency_key_conflict';
+    end if;
     select count(*)::integer into v_position
     from public.walk_in_queue_entries e
     where e.branch_id=v_qr.branch_id and e.queue_date=v_existing.queue_date
@@ -302,13 +311,13 @@ begin
 
   insert into public.walk_in_queue_entries(
     salon_id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,
-    service_id,age_category_id,recipient_age,price_snapshot,price_source,access_token_hash,idempotency_key
+    service_id,age_category_id,recipient_age,price_snapshot,price_source,access_token_hash,idempotency_key,request_fingerprint
   ) values(
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
     v_number,trim(p_customer_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
     p_service_id,v_category.id,p_recipient_age,v_price,v_price_source,
-    p_access_token_hash,p_idempotency_key
+    p_access_token_hash,p_idempotency_key,p_request_fingerprint
   ) returning id into v_entry;
 
   insert into public.notifications(user_id,salon_id,title,body)
@@ -337,8 +346,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text) from public, anon, authenticated;
-grant execute on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text) to service_role;
+revoke all on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text,text) from public, anon, authenticated;
+grant execute on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text,text,text) to service_role;
 
 commit;
 ),
