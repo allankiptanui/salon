@@ -121,6 +121,7 @@ create table if not exists public.walk_in_queue_entries (
   transactional_contact_consent boolean not null default false,
   service_id uuid not null,
   age_category_id uuid not null,
+  age_category_label_snapshot text not null,
   recipient_age integer not null check (recipient_age between 0 and 120),
   price_snapshot integer not null check (price_snapshot >= 0),
   price_variant_id uuid references public.service_price_variants(id),
