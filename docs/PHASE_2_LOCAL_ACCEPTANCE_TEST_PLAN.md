@@ -251,3 +251,18 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Attempt to open another role's customer detail URL; verify access is denied.
 - Verify manager/admin customer directory still shows its authorised email and financial fields.
 - Verify sidebar grouping: Operations, Customers, Cash desk, Workforce, Finance, Insights and Administration.
+
+
+## M. Phase C shared design system acceptance
+
+- Verify appointment statuses use the same label and tone in customer, reception, staff, manager and admin views.
+- Verify payment states distinguish unpaid, deposit paid, partial, succeeded, failed, refund pending and refunded.
+- Verify queue states distinguish waiting, called, offered, converted and left.
+- Verify unknown statuses fall back to a neutral readable label.
+- Verify light and dark theme token contrast.
+- Verify high-contrast and larger-text preferences.
+- Verify keyboard focus is visible on links, buttons, inputs, date picker controls and dialogs.
+- Verify native dialog focus handling, Escape close and focus return.
+- Verify reduced-motion settings suppress transitions and animations.
+- Verify loading, empty, error and success states on the major data-dependent pages.
+- Verify mobile navigation and dense tables remain usable at 320px viewport width.
