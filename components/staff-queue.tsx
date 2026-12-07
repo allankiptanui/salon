@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 type Stylist = { id: string; name: string; branchId: string; serviceIds: string[] };
 type Entry = {
-  id: string; branchId: string; branch: string; queueNumber: string; customerName: string;
+  id: string; branchId: string; branch: string; queueNumber: string; customerName: string; recipientName: string;
   phone: string; serviceId: string; service: string; age: number; price: number; currency: string;
   status: string; checkedInAt: string; position: number;
 };
@@ -72,8 +72,9 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted">{entry.branch} · {entry.queueNumber} · Position {entry.position}</p>
-            <h2 className="mt-1 font-semibold">{entry.customerName}</h2>
-            <p className="text-sm text-muted">{entry.phone} · {entry.service}</p>
+            <h2 className="mt-1 font-semibold">{entry.recipientName}</h2>
+            <p className="text-sm text-muted">Booked by {entry.customerName} · {entry.phone}</p>
+            <p className="text-sm text-muted">{entry.service}</p>
             <p className="text-xs text-muted">{entry.age} years · Checked in {new Date(entry.checkedInAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}</p>
           </div>
           <div className="text-right">
