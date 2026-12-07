@@ -23,7 +23,15 @@ export async function POST(req: Request) {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
       p_branch: g.s.branchId, p_action: body.data.action, p_reason: null
     });
-    if (error) return dbFail(error);
+    if (error) {
+      const message = String(error.message ?? '');
+      if (message.includes('shift_already_open')) return fail(409, 'shift_already_open', 'You already have an open shift. Refresh the workforce page.');
+      if (message.includes('no_open_shift')) return fail(409, 'no_open_shift', 'There is no open shift to clock out from.');
+      if (message.includes('break_still_open')) return fail(409, 'break_still_open', 'End your break before clocking out.');
+      if (message.includes('no_open_break')) return fail(409, 'no_open_break', 'There is no active break to end.');
+      if (message.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active staff profile does not match this branch.');
+      return dbFail(error);
+    }
     return ok({ id: data, action: body.data.action });
   }
   if (body.data.action === 'overtime_request') {
@@ -32,7 +40,13 @@ export async function POST(req: Request) {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: g.s.branchId,
       p_minutes: body.data.minutes, p_reason: body.data.reason, p_time_entry: body.data.timeEntryId ?? null
     });
-    if (error) return dbFail(error);
+    if (error) {
+      const message = String(error.message ?? '');
+      if (message.includes('open_shift_required') || message.includes('invalid_time_entry')) return fail(409, 'open_shift_required', 'Clock in before requesting overtime for this shift.');
+      if (message.includes('overtime_request_exists')) return fail(409, 'overtime_request_exists', 'An active overtime request already exists for this shift.');
+      if (message.includes('invalid_request')) return fail(400, 'invalid_overtime_request', 'Enter a valid overtime duration and reason.');
+      return dbFail(error);
+    }
     return ok({ id: data, status: 'pending' });
   }
   if (body.data.action === 'tip_reconcile' || body.data.action === 'tip_payout') {
