@@ -31,7 +31,7 @@ describe('nav', () => {
   });
   it('breadcrumbs: home > section > details', () => {
     const c = crumbs('/app/manager/customers/0b9c6f1e-1111-4222-8333-444455556666', 'manager', NAV.manager);
-    expect(c.map((x) => x.label)).toEqual(['Dashboard', 'Customers', 'Details']);
+    expect(c.map((x) => x.label)).toEqual(['Dashboard', 'Customer directory', 'Details']);
     expect(c[0].href).toBe('/app/manager'); expect(c[1].href).toBe('/app/manager/customers'); expect(c[2].href).toBe(undefined);
     expect(crumbs('/app/customer', 'customer', NAV.customer)).toEqual([{ label: 'Home', href: '/app/customer' }]);
   });
