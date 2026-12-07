@@ -200,7 +200,9 @@ declare
   v_qr record;
   v_service record;
   v_category record;
-  v_price record;
+  v_price integer;
+  v_price_branch uuid;
+  v_price_source text;
   v_number integer;
   v_entry uuid;
   v_position integer;
@@ -248,7 +250,7 @@ begin
   end if;
 
   select p.price, p.branch_id
-    into v_price
+    into v_price, v_price_branch
   from public.service_price_variants p
   where p.salon_id=v_qr.salon_id and p.service_id=p_service_id
     and p.age_category_id=v_category.id and p.active
@@ -258,10 +260,11 @@ begin
   limit 1;
 
   if found then
-    v_price.price := v_price.price;
+    v_price_source := case when v_price_branch is not null then 'branch_variant' else 'salon_variant' end;
   elsif v_category.category_key='adult' then
-    v_price.price := v_service.price;
-    v_price.branch_id := null;
+    v_price := v_service.price;
+    v_price_branch := null;
+    v_price_source := 'adult_base';
   else
     raise exception 'child_service_price_not_configured';
   end if;
@@ -279,12 +282,7 @@ begin
     v_qr.salon_id,v_qr.branch_id,
     (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
     v_number,trim(p_customer_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
-    p_service_id,v_category.id,p_recipient_age,v_price.price,
-    case when v_price.branch_id is not null then 'branch_variant'
-         when exists(select 1 from public.service_price_variants p where p.salon_id=v_qr.salon_id
-           and p.service_id=p_service_id and p.age_category_id=v_category.id and p.active
-           and p.effective_from<=current_date and (p.effective_to is null or p.effective_to>=current_date)
-           and p.branch_id is null) then 'salon_variant' else 'adult_base' end,
+    p_service_id,v_category.id,p_recipient_age,v_price,v_price_source,
     p_access_token_hash
   ) returning id into v_entry;
 
@@ -308,7 +306,7 @@ begin
 
   return jsonb_build_object(
     'id',v_entry,'queue_number',v_number,'queue_label','W-'||lpad(v_number::text,3,'0'),
-    'position',greatest(v_position,1),'price',v_price.price,'currency','KES',
+    'position',greatest(v_position,1),'price',v_price,'currency','KES',
     'category',v_category.category_key,'branch_id',v_qr.branch_id
   );
 end;
