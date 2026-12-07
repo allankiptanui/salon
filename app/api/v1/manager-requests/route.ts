@@ -55,6 +55,7 @@ export async function POST(req: Request) {
   });
   if (error) {
     const message=String(error.message??'');
+    if(message.includes('submit_manager_request_for_salon'))return fail(503,'request_submission_unavailable','The transactional request workflow is awaiting its database update. Contact an administrator before retrying.');
     if(message.includes('forbidden')||message.includes('branch_forbidden'))return fail(403,'branch_forbidden','You can only submit requests for an assigned branch.');
     if(message.includes('invalid_branch'))return fail(400,'invalid_branch','Choose an active branch.');
     if(message.includes('incident_category_required'))return fail(400,'incident_category_required','Select an incident category.');
@@ -87,6 +88,7 @@ export async function PATCH(req: Request) {
   });
   if (error) {
     const message=String(error.message??'');
+    if(message.includes('update_manager_request_for_salon'))return fail(503,'request_update_unavailable','The transactional request workflow is awaiting its database update. Contact an administrator before retrying.');
     if(message.includes('not_found'))return fail(404,'not_found','Manager request not found.');
     if(message.includes('concurrent_update'))return fail(409,'concurrent_update','This request changed while you were reviewing it. Refresh before applying another update.');
     if(message.includes('resolution_required'))return fail(400,'resolution_required','Add a resolution summary before closing an incident.');
