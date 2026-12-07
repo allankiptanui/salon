@@ -36,14 +36,15 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   else apptQuery=apptQuery.in('branch_id',s.branchIds);
   if(serviceId) apptQuery=apptQuery.eq('service_id',serviceId);
   apptQuery=apptQuery.order('starts_at',{ascending:true}).order('id',{ascending:true});
+  const emptyRows={data:[] as any[],error:null,truncated:false};
   const [
     appointmentResult,timeResult,commissionResult,tipResult,overtimeResult
   ] = await Promise.all([
     fetchAllPages((from,to)=>apptQuery.range(from,to)),
-    fetchAllPages((from,to)=>db.from('staff_time_entries').select('id,staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).order('clock_in_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
-    fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
-    fetchAllPages((from,to)=>db.from('appointment_tips').select('id,staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)),
-    fetchAllPages((from,to)=>db.from('staff_overtime_requests').select('id,staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to))
+    staffIds.length?fetchAllPages((from,to)=>db.from('staff_time_entries').select('id,staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).order('clock_in_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
+    staffIds.length?fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
+    staffIds.length?fetchAllPages((from,to)=>db.from('appointment_tips').select('id,staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
+    staffIds.length?fetchAllPages((from,to)=>db.from('staff_overtime_requests').select('id,staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows)
   ]);
   const appointments=appointmentResult.data??[];
   const timeEntries=timeResult.data??[];
@@ -55,7 +56,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   if(s.role==='staff') reviewQuery=reviewQuery.eq('appointments.branch_id',s.branchId);
   else if(branchId) reviewQuery=reviewQuery.eq('appointments.branch_id',branchId);
   else reviewQuery=reviewQuery.in('appointments.branch_id',s.branchIds);
-  const reviewResult=await fetchAllPages((from,to)=>reviewQuery.order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to));
+  const reviewResult=staffIds.length?await fetchAllPages((from,to)=>reviewQuery.order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):emptyRows;
   const reviews=reviewResult.data??[];
   const results=[appointmentResult,timeResult,commissionResult,tipResult,overtimeResult,reviewResult];
   const dataError=results.find(result=>result.error)?.error;
