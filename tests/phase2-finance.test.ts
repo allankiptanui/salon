@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount,allocateDiscountAcrossServices} from '../lib/salon/finance';
+import {calculateDiscountAmount,allocateDiscountToService,commissionRuleSpecificity,calculateCommissionAmount,allocateDiscountAcrossServices,classifyPaymentAmounts} from '../lib/salon/finance';
 
 describe('discount calculations',()=>{
  it('calculates percentage discounts with whole-KES rounding',()=>expect(calculateDiscountAmount(600,{discount_type:'percentage',discount_value:10,max_discount_amount:null})).toBe(60));
@@ -40,5 +40,17 @@ describe('exact split discount allocation',()=>{
   const allocations=allocateDiscountAcrossServices([0,1,1],1);
   expect(allocations[0]).toBe(0);
   expect(allocations.reduce((sum,value)=>sum+value,0)).toBe(1);
+ });
+});
+
+describe('financial payment classification',()=>{
+ it('counts successful cash as a collection and cash drawer receipt',()=>{
+  expect(classifyPaymentAmounts('succeeded','cash',500)).toEqual({collection:500,cashIn:500,refund:0});
+ });
+ it('records a refunded payment as a refund, not a successful collection',()=>{
+  expect(classifyPaymentAmounts('refunded','cash',500)).toEqual({collection:0,cashIn:0,refund:500});
+ });
+ it('does not count failed or pending payments as collections',()=>{
+  expect(classifyPaymentAmounts('failed','mpesa',500)).toEqual({collection:0,cashIn:0,refund:0});
  });
 });
