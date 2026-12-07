@@ -9,7 +9,7 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('expense'), sessionId: z.string().uuid(), amount: z.number().int().min(1).max(1_000_000), category: z.string().trim().min(2).max(80), note: z.string().trim().min(3).max(500), idempotencyKey: z.string().min(8).max(100) }),
   z.object({ action: z.literal('close'), sessionId: z.string().uuid(), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('reconcile'), branchId: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
-  z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional(), cashReturned: z.boolean().optional().default(false) }),
+  z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid().optional(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional(), cashReturned: z.boolean().optional().default(false) }),
   z.object({ action: z.literal('decide_refund'), requestId: z.string().uuid(), sessionId: z.string().uuid().optional(), approved: z.boolean(), cashReturned: z.boolean().optional().default(false), note: z.string().trim().max(500).optional() })
 ]);
 
@@ -69,15 +69,11 @@ export async function POST(req: Request) {
 
   if (body.action === 'refund') {
     if (!['manager', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Only managers and administrators can refund cash payments.');
-    const { data: drawer, error: drawerError } = await db.from('cash_drawer_sessions')
-      .select('branch_id').eq('id', body.sessionId).eq('salon_id', session.salonId).is('closed_at', null).maybeSingle();
-    if (drawerError) return fail(500, 'drawer_unavailable', 'Could not verify the cash drawer.');
-    if (!drawer || !session.branchIds.includes(drawer.branch_id)) return fail(403, 'branch_forbidden', 'You cannot refund from this drawer.');
     const { data: payment, error: paymentError } = await db.from('salon_payments')
       .select('id,branch_id,provider,status').eq('id', body.paymentId).eq('salon_id', session.salonId).maybeSingle();
     if (paymentError) return fail(500, 'payment_unavailable', 'Could not verify the payment.');
     if (!payment || payment.provider !== 'cash' || payment.status !== 'succeeded') return fail(409, 'payment_not_refundable', 'Only successful cash payments can be refunded here.');
-    if (payment.branch_id !== drawer.branch_id) return fail(409, 'branch_mismatch', 'The refund must be paid from the branch that collected the original cash.');
+    if (!session.branchIds.includes(payment.branch_id)) return fail(403, 'branch_forbidden', 'You cannot refund a payment from this branch.');
     const { data, error } = await db.rpc('request_cash_refund_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_payment: body.paymentId, p_reason: body.reason
     });
@@ -86,6 +82,11 @@ export async function POST(req: Request) {
       return ok({ status: request?.status ?? 'pending', requestId: request?.request_id ?? null, amount: request?.amount ?? null }, 202);
     }
     if (!error.message.includes('refund_requires_drawer_action')) return cashError(error.message);
+    if (!body.sessionId) return fail(409, 'drawer_required', 'Open the original branch cash drawer before paying this cash refund.');
+    const { data: drawer, error: drawerError } = await db.from('cash_drawer_sessions')
+      .select('branch_id').eq('id', body.sessionId).eq('salon_id', session.salonId).is('closed_at', null).maybeSingle();
+    if (drawerError) return fail(500, 'drawer_unavailable', 'Could not verify the cash drawer.');
+    if (!drawer || drawer.branch_id !== payment.branch_id) return fail(409, 'branch_mismatch', 'The refund must be paid from an open drawer at the original collecting branch.');
     if (!body.cashReturned) return fail(400, 'cash_return_confirmation_required', 'Confirm that the physical cash refund has been handed to the customer.');
     const { error: refundError } = await db.rpc('complete_cash_refund_for_salon', {
       p_actor: session.userId, p_salon: session.salonId, p_payment: body.paymentId,
