@@ -84,6 +84,7 @@ export async function GET(req:Request){
     if(staff)q=q.eq('staff_id',staff);if(service)q=q.eq('staff_commission_ledger.service_id',service);
     queries.push(q.order('created_at').limit(MAX_ROWS).then((x:any)=>({key:'commission_adjustments',...x})));
   }
+  if(should('commissions')){
     let payouts=db.from('staff_commission_payouts').select('id,branch_id,staff_id,appointment_id,service_id,amount,direction,method,reference,paid_by,paid_at').eq('salon_id',g.s.salonId).in('branch_id',branches).gte('paid_at',from).lt('paid_at',to);
     if(staff)payouts=payouts.eq('staff_id',staff);if(service)payouts=payouts.eq('service_id',service);
     queries.push(payouts.order('paid_at').limit(MAX_ROWS).then((x:any)=>({key:'commission_payouts',...x})));
