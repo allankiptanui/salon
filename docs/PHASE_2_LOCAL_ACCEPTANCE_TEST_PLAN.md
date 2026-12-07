@@ -109,3 +109,62 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - M-Pesa Daraja STK, callback verification, reconciliation and electronic tips: intentionally reserved for the final implementation stream.
 - SMS/WhatsApp delivery: requires selecting a provider and configuring its credentials. In-app notifications are available.
 - Legal policy wording: the policy centre is versioned and operational, but actual legal text must be reviewed by qualified Kenyan legal/tax advisers before publication.
+
+
+## J. Discount authorization
+
+- As admin, create a percentage rule scoped to a branch and service with a cap and future expiry. Verify it appears only in authorized scope.
+- Deactivate and reactivate the rule; verify managers cannot configure rules.
+- As manager, apply a valid rule to an unpaid pending appointment in an assigned branch with a reason.
+- Verify gross price, discount amount, net appointment price, immutable rule snapshot, actor, branch and audit record.
+- Try a rule from another branch/service, an inactive/expired rule, a zero-net discount, duplicate application, a second stacked discount and an appointment with a successful payment. All must be rejected.
+- Retry the same idempotency key; verify the original discount record is returned without a second application.
+- Verify a manager cannot apply a discount in an unassigned branch and a customer/staff/receptionist cannot use the route.
+- Verify deposit waiver and discount records remain separate and are both visible in financial reports.
+
+## K. Notification channels and consent
+
+- For each test recipient, opt in separately to transactional email, SMS and WhatsApp. Leave marketing opt-in off.
+- Create a transactional notification and verify in-app plus one queued job per opted-in channel, with no duplicate jobs after replay.
+- Create a salon broadcast and verify it is classified as marketing; it must not queue email/SMS/WhatsApp for a recipient without marketing opt-in.
+- Opt out of one channel and verify subsequent jobs are not created or claimed for that channel.
+- Configure Resend and Twilio test credentials/senders and a trusted dispatch scheduler. Verify provider acceptance is recorded as sent, not delivered.
+- Verify Twilio signed callbacks move accepted jobs to delivered/failed; reject invalid signatures.
+- Force transient provider failure and verify backoff/retry; remove provider configuration and verify safe failed state with provider_not_configured.
+- Retry a failed job as admin after restoring configuration.
+- Confirm receptionist can see own in-app notifications and preferences but cannot read another user's notifications.
+- Record provider idempotency and retry outcomes; acknowledge Twilio dispatch is at-least-once across crash/retry boundaries.
+
+## L. Custom financial report reconciliation
+
+- Generate the same date/branch range as the source appointment, payment, cash drawer, reconciliation, tip, commission, adjustment, discount and waiver ledgers.
+- Verify appointment gross, discounts and net payable reconcile independently from cash/digital collections.
+- Verify deposits and balances are identified by payment kind and payment method/status filters narrow only the appropriate payment rows.
+- Verify cash drawer opening float, collections, expenses, refunds, expected/count close and variance agree with the cash reconciliation source.
+- Verify deposit waiver amount is shown for new waiver snapshots; historical waivers without a snapshot are clearly marked unavailable.
+- Verify successful payments, refunds and outstanding balances reconcile per appointment; refunded payments are not counted as outstanding cash collected.
+- Verify tips, commissions, adjustments/reversals and payouts are separate from service revenue and cash drawer movements.
+- Export CSV, print/save as PDF and download custom summary PNG. Verify each export carries the selected period and filters.
+- As manager, attempt to export another branch; it must be denied. As admin, verify all active branches can be selected.
+- Confirm each export creates an audit record with actor, filters, period and row count.
+
+## M. Commission edge cases
+
+- Configure overlapping commission rules for salon-wide, branch-only, service-only and branch+service scopes. Verify branch+service wins, then service, then branch, then salon-wide.
+- Verify effective date boundaries and historical rule snapshots.
+- Record one service attribution and complete an appointment; verify commission uses the net price after discount.
+- Record split service/stylist attributions whose gross values sum exactly to the appointment gross. Verify discount is prorated and each eligible attribution accrues once.
+- Try attribution for inactive staff, an unassigned stylist/service, another branch, a completed appointment, an allocation exceeding gross, and completion with allocations not summing to gross. All must be rejected.
+- Replay completion and attribution requests; verify no duplicate commission accrual.
+- Request a positive adjustment and a negative reversal. Verify reason, actor, idempotency and audit history.
+- Attempt a reversal above remaining accrued commission; it must be rejected.
+- Verify a manager can review only another manager's adjustment in an assigned branch, cannot approve their own request and cannot mark it paid.
+- Verify admin approval and payout transitions, and the affected stylist notification.
+- Reconcile adjusted/payout balances to commission ledger without rewriting original accrual rows.
+
+## Not complete until
+
+- GitHub Actions typecheck, lint, unit tests and production build all pass on the latest branch commit.
+- The rollback-only database test and authenticated local browser/API tests above pass.
+- External provider credentials and scheduler are configured and real test deliveries are evidenced.
+- The full seven-step Phase 2 acceptance is signed off. M-Pesa remains the final integration stage.
