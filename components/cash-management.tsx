@@ -26,6 +26,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expenseCategory, setExpenseCategory] = useState('Supplies');
   const [expenseNote, setExpenseNote] = useState('');
+  const [expenseKey, setExpenseKey] = useState('');
   const [counted, setCounted] = useState('');
   const [dayCounted, setDayCounted] = useState('');
   const [note, setNote] = useState('');
@@ -61,8 +62,9 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
     event.preventDefault();
     if (!drawer) return;
     try {
-      await post({ action: 'expense', sessionId: drawer.id, amount: Number(expenseAmount), category: expenseCategory, note: expenseNote });
-      setExpenseAmount(''); setExpenseNote(''); setMessage('Cash expense recorded in the branch drawer.');
+      const idempotencyKey=expenseKey||crypto.randomUUID(); setExpenseKey(idempotencyKey);
+      await post({ action: 'expense', sessionId: drawer.id, amount: Number(expenseAmount), category: expenseCategory, note: expenseNote, idempotencyKey });
+      setExpenseAmount(''); setExpenseNote(''); setExpenseKey(''); setMessage('Cash expense recorded in the branch drawer.');
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not record expense.'); }
   }
