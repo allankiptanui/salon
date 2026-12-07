@@ -60,7 +60,7 @@ Tables:
 - `branch_checkin_qr`
 - `salon_age_categories`
 - `service_price_variants`
-- `customer_family_members` (schema foundation; family-management UI is not yet complete)
+- `customer_family_members` (server-mediated family profiles; RLS enabled, browser grants revoked, guardian ownership enforced)
 - `walk_in_queue_counters`
 - `walk_in_queue_entries`
 - `appointment_slot_holds`
@@ -82,6 +82,19 @@ Staff/admin endpoints:
 - `POST /api/v1/admin/age-pricing`
 
 Guest notification payloads are encrypted at rest using AES-256-GCM with a dedicated stable `GUEST_NOTIFICATION_ENCRYPTION_KEY` (minimum 32 characters). The dispatcher processes guest outbox jobs through the existing Resend/Twilio adapters. Provider acceptance is recorded as sent; delivery callbacks update the status to delivered/failed. If a provider is not configured, the job remains queued for retry rather than being reported as delivered.
+
+
+## Customer family profiles and dependent booking
+
+The customer portal now includes **Family profiles**. A signed-in customer can add, edit and deactivate child/dependent/other profiles. Creation requires an explicit parent/authorised-guardian consent confirmation; the server records the consent timestamp. Date of birth is optional, validated and cannot be in the future. Removal is a soft deactivation so historical appointment records and recipient/price snapshots remain intact.
+
+The family API is server-mediated at `/api/v1/me/family`:
+- GET lists only active profiles owned by the authenticated customer in the current salon.
+- POST creates a profile and records guardian consent.
+- PATCH updates only a profile owned by the authenticated customer.
+- DELETE deactivates only a profile owned by the authenticated customer.
+
+The customer booking wizard loads the signed-in customer's active family profiles and allows a saved recipient to be selected. When a date of birth exists, the interface calculates the recipient's age for the selected appointment date and the booking API independently recalculates it from the stored date of birth. The booking API ignores client-supplied recipient name/age for that saved profile and uses the server-verified values. A profile without a date of birth still requires a manually entered age. Family-member IDs are never trusted without a salon, guardian and active-record ownership check.
 
 ## Security and reliability requirements
 
