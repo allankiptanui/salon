@@ -4,7 +4,7 @@ import { fail, ok } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 
-const bodySchema = z.object({ amountReceived: z.number().int().min(1).max(1_000_000) });
+const bodySchema = z.object({ amountReceived: z.number().int().min(1).max(1_000_000), confirmedCashReceived: z.literal(true) });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -48,7 +48,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const { data, error } = await db.rpc('record_cash_payment_for_salon', {
     p_actor: session.userId, p_salon: session.salonId, p_appointment: id,
-    p_session: drawer.id, p_amount_received: parsed.data.amountReceived, p_idempotency_key: idempotencyKey
+    p_session: drawer.id, p_amount_received: parsed.data.amountReceived, p_idempotency_key: idempotencyKey, p_confirmed: parsed.data.confirmedCashReceived
   });
   if (error) {
     const message = error.message ?? '';
@@ -59,6 +59,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (message.includes('not_found')) return fail(404, 'not_found', 'Appointment not found.');
     if (message.includes('forbidden')) return fail(403, 'forbidden', 'You cannot collect cash for this branch.');
     if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This request key was already used for a different payment.');
+    if (message.includes('physical_cash_confirmation_required')) return fail(400, 'physical_cash_confirmation_required', 'Confirm that the physical cash has been received before posting the payment.');
     if (message.includes('invalid_cash_amount')) return fail(400, 'invalid_cash_amount', 'Cash amount is outside the allowed range.');
     if (message.includes('appointment_not_payable')) return fail(409, 'appointment_not_payable', 'This appointment cannot accept a cash payment.');
     console.error('[cash-payment] posting failed:', message);
