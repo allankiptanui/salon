@@ -21,6 +21,7 @@ async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,b
   if(!sid||!token||!from)return {configured:false as const};
   const to=channel==='whatsapp'?`whatsapp:${normalizePhone(toValue)}`:normalizePhone(toValue);
   const form=new URLSearchParams({From:from,To:to,Body:`${title}\n\n${body??''}`.slice(0,1500)});
+  if(process.env.TWILIO_STATUS_CALLBACK_URL)form.set('StatusCallback',process.env.TWILIO_STATUS_CALLBACK_URL);
   const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{
     method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:form
   });
