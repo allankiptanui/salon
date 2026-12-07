@@ -99,6 +99,7 @@ export function PaymentHistory({ appointmentId, canRefund = false, canReconcile 
               <li key={payment.id} className="rounded-lg bg-champagne/40 p-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-medium">{kes(payment.amount)}</span>
+                  <span className="text-xs text-muted">Paid via {payment.provider === 'cash' ? 'Cash' : payment.provider === 'mpesa' ? 'M-Pesa' : payment.provider === 'card' ? 'Card' : payment.provider.replace(/_/g, ' ')}</span>
                   <span className="capitalize">{payment.status}</span>
                 </div>
                 {payment.mpesa_receipt_number && <p className="mt-1 text-xs text-muted">Receipt: {payment.mpesa_receipt_number}</p>}
