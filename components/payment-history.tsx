@@ -16,6 +16,7 @@ type Payment = {
   receipt_number?: string | null;
   amount_received?: number | null;
   change_due?: number | null;
+  refund_request_status?: string | null;
 };
 
 export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId = null, canRefund = false, canReconcile = false, refundRole = 'admin' }: { appointmentId: string; role?: string; cashSessionId?: string | null; canRefund?: boolean; canReconcile?: boolean; refundRole?: 'admin' | 'manager' }) {
@@ -124,7 +125,8 @@ export function PaymentHistory({ appointmentId, role = 'customer', cashSessionId
                 </div>}
                 {canReconcile && payment.provider === 'mpesa' && payment.status === 'pending' && <button type="button" className="mt-2 text-xs font-medium underline" disabled={loading} onClick={() => checkProviderStatus(payment.id)}>Check Safaricom status</button>}
                 <p className="mt-1 text-xs text-muted">{new Date(payment.created_at).toLocaleString()}</p>
-                {canRefund && payment.status === 'succeeded' && (
+                {payment.refund_request_status === 'pending' && <p className="mt-2 text-xs font-medium text-muted">Cash refund awaiting admin approval. Do not hand cash back yet.</p>}
+                {canRefund && payment.status === 'succeeded' && payment.refund_request_status !== 'pending' && (
                   <button type="button" className="mt-2 text-xs font-medium text-danger underline" onClick={() => setRefundPaymentId(payment.id)}>
                     {refundRole === 'manager' ? 'Record refund / request approval' : 'Record completed refund'}
                   </button>
