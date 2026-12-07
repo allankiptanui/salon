@@ -20,7 +20,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const [{data:branches},{data:services},{data:staffRows,error:staffError},{data:links,error:linksError}] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id',s.salonId).in('id',s.branchIds).eq('active',true).order('name'),
     db.from('salon_services').select('id,name').eq('salon_id',s.salonId).eq('active',true).is('deleted_at',null).order('name'),
-    (s.role==='staff'?db.from('staff_profiles').select('user_id,branch_id,profiles(full_name)').eq('salon_id',s.salonId).eq('user_id',s.userId):db.from('staff_profiles').select('user_id,branch_id,profiles(full_name)').eq('salon_id',s.salonId).in('branch_id',branchId?[branchId]:s.branchIds)),
+    (s.role==='staff'?db.from('staff_profiles').select('user_id,branch_id,profiles!staff_profiles_user_id_fkey(full_name)').eq('salon_id',s.salonId).eq('user_id',s.userId):db.from('staff_profiles').select('user_id,branch_id,profiles(full_name)').eq('salon_id',s.salonId).in('branch_id',branchId?[branchId]:s.branchIds)),
     db.from('staff_services').select('staff_id,service_id').eq('salon_id',s.salonId)
   ]);
   if(staffError||linksError) return <><PageHeader title="Performance" /><p className="card text-sm text-danger">Performance data could not be loaded.</p></>;
@@ -34,7 +34,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   else if(branchId) apptQuery=apptQuery.eq('branch_id',branchId);
   else apptQuery=apptQuery.in('branch_id',s.branchIds);
   if(serviceId) apptQuery=apptQuery.eq('service_id',serviceId);
-  const [{data:appointments,error:apptError},{data:timeEntries},{data:commissions},{data:tips},{data:overtime},{data:reviews}] = await Promise.all([
+  const [{data:appointments,error:apptError},{data:timeEntries,error:timeError},{data:commissions,error:commissionError},{data:tips,error:tipError},{data:overtime,error:overtimeError},{data:reviews,error:reviewError}] = await Promise.all([
     apptQuery.limit(10000),
     db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).limit(10000),
     db.from('staff_commission_ledger').select('staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
@@ -42,7 +42,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     db.from('staff_overtime_requests').select('staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).limit(10000),
     db.from('appointment_reviews').select('staff_id,rating').eq('salon_id',s.salonId).eq('status','published').in('staff_id',staffIds).gte('created_at',start).limit(10000)
   ]);
-  if(apptError) return <><PageHeader title="Performance" /><p className="card text-sm text-danger">Appointment metrics could not be loaded.</p></>;
+  const dataError = apptError || timeError || commissionError || tipError || overtimeError || reviewError;\n  if(dataError){ console.error('[performance] metric query failed:', dataError.message); return <><PageHeader title="Performance" /><p role="alert" className="card text-sm text-danger">Performance metrics could not be loaded. Refresh the page; if the problem continues, contact an administrator.</p></>; }
   const rows=visibleStaff.map((st:any)=>{
     const items=(appointments??[]).filter((a:any)=>a.staff_id===st.user_id);
     const completed=items.filter((a:any)=>a.status==='completed');
