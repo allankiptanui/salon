@@ -7,14 +7,16 @@ import { kes } from '@/lib/salon/format';
 type Branch = { id: string; name: string };
 type Entry = { id: string; entry_type: string; direction: string; amount: number; category: string | null; note: string | null; reference: string | null; created_at: string };
 type Refund = { id: string; payment_id: string; amount: number; reason: string; branch_id: string; created_at: string; salon_branches?: { name?: string } };
+type Reconciliation = { id: string; business_date: string; opening_float: number; collections: number; expenses: number; refunds: number; expected_closing: number; counted_closing: number; variance: number };
 
-export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, businessDate }: {
+export function CashManagement({ role, branch, branches, drawer, entries, pendingRefunds, reconciliations, businessDate }: {
   role: 'receptionist' | 'manager' | 'admin';
   branch: Branch;
   branches: Branch[];
   drawer: { id: string; opening_float: number; opened_at: string; opened_by: string } | null;
   entries: Entry[];
   pendingRefunds: Refund[];
+  reconciliations: Reconciliation[];
   businessDate: string;
 }) {
   const router = useRouter();
@@ -90,7 +92,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
 
   return (
     <div className="space-y-6">
-      {branches.length > 1 && role === 'admin' && <form method="get" className="card flex flex-wrap items-end gap-2">
+      {branches.length > 1 && <form method="get" className="card flex flex-wrap items-end gap-2">
         <label className="text-sm">Branch<select name="branch" value={branchFilter} onChange={(e)=>setBranchFilter(e.target.value)} className="field mt-1">
           {branches.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}
         </select></label><button className="btn-ghost" type="button" onClick={()=>{window.location.href=`/app/admin/cash?branch=${branchFilter}`;}}>View branch</button>
@@ -107,7 +109,7 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <h2 className="font-semibold">Open a cash drawer</h2>
         <p className="mt-1 text-sm text-muted">Open one branch till for this shift. Only one drawer can be open per branch at a time.</p>
         <form onSubmit={openDrawer} className="mt-3 flex flex-wrap items-end gap-2">
-          {role === 'admin' && branches.length > 1 && <label className="text-sm">Branch<select className="field mt-1" value={branchId} onChange={(e)=>setBranchId(e.target.value)}>{branches.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+          {branches.length > 1 && <label className="text-sm">Branch<select className="field mt-1" value={branchId} onChange={(e)=>setBranchId(e.target.value)}>{branches.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
           <label className="text-sm">Opening float (KES)<input className="field mt-1 max-w-44" type="number" min="0" step="1" value={openingFloat} onChange={(e)=>setOpeningFloat(e.target.value)} required /></label>
           <button className="btn" disabled={busy}>Open drawer</button>
         </form>
@@ -157,6 +159,12 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
         <h2 className="font-semibold">Cash movements in this shift</h2>
         {!entries.length ? <p className="mt-2 text-sm text-muted">No cash movements have been recorded in this shift.</p> : <div className="mt-3 overflow-x-auto"><table className="table-clean min-w-[38rem]"><thead><tr><th>Time</th><th>Type</th><th>Details</th><th>Direction</th><th className="text-right">Amount</th></tr></thead><tbody>
           {entries.map((e)=><tr key={e.id}><td>{new Date(e.created_at).toLocaleTimeString('en-KE')}</td><td className="capitalize">{e.entry_type.replace('_',' ')}</td><td>{e.category ?? e.note ?? e.reference ?? '—'}</td><td>{e.direction==='in'?'Cash in':'Cash out'}</td><td className="text-right">{kes(e.amount)}</td></tr>)}
+        </tbody></table></div>}
+      </section>
+      <section className="card">
+        <h2 className="font-semibold">Branch-day reconciliation history</h2>
+        {!reconciliations.length ? <p className="mt-2 text-sm text-muted">No completed branch-day reconciliations for this branch yet.</p> : <div className="mt-3 overflow-x-auto"><table className="table-clean min-w-[42rem]"><thead><tr><th>Business date</th><th>Collections</th><th>Expenses</th><th>Refunds</th><th>Expected</th><th>Counted</th><th>Variance</th></tr></thead><tbody>
+          {reconciliations.map((r)=><tr key={r.id}><td>{r.business_date}</td><td>{kes(r.collections)}</td><td>{kes(r.expenses)}</td><td>{kes(r.refunds)}</td><td>{kes(r.expected_closing)}</td><td>{kes(r.counted_closing)}</td><td>{kes(r.variance)}</td></tr>)}
         </tbody></table></div>}
       </section>
       {message && <p role="status" className="rounded-xl border border-line bg-card p-3 text-sm">{message}</p>}
