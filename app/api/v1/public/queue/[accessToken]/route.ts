@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok, dbFail } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
+import { nairobiToday } from '@/lib/salon/dates';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -24,8 +25,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ accessToken: s
   if (!entry || new Date(entry.access_expires_at).getTime() <= Date.now()) {
     return fail(404, 'queue_not_found', 'This queue link is invalid or has expired. Please ask reception for help.');
   }
+  const staleQueueDay = entry.queue_date < nairobiToday() && ['waiting','called','offered'].includes(entry.status);
+  const visibleStatus = staleQueueDay ? 'expired' : entry.status;
   let position = 0;
-  if (entry.status === 'waiting') {
+  if (visibleStatus === 'waiting') {
     const { count, error: countError } = await db.from('walk_in_queue_entries')
       .select('id', { count: 'exact', head: true })
       .eq('branch_id', entry.branch_id).eq('queue_date', entry.queue_date)
@@ -35,7 +38,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ accessToken: s
   }
   return ok({
     queueNumber: `W-${String(entry.queue_number).padStart(3, '0')}`,
-    status: entry.status,
+    status: visibleStatus,
     position,
     branch: (entry.salon_branches as any)?.name ?? 'Salon branch',
     service: (entry.salon_services as any)?.name ?? 'Requested service',
