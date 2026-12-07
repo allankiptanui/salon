@@ -47,7 +47,7 @@ export function StaffClockControls({ openShiftId, breakStartedAt }: { openShiftI
 
   return <section className="card mt-6 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="font-semibold">Shift time recording</p><p className="text-xs text-muted">Record actual arrival and departure. Corrections require manager review.</p></div>
+      <div><p className="font-semibold">Shift time recording</p><p className="text-xs text-muted">Record actual arrival and departure. If you miss a punch, notify your manager; the audited correction screen is a follow-up enhancement.</p></div>
       <span className={open?'text-ok':'text-muted'}>{open?'Shift in progress':'No open shift'}</span>
     </div>
     <div className="flex flex-wrap gap-2">
