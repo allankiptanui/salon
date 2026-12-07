@@ -41,10 +41,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     console.error('[cash-payment] booking hold validation failed:', expiryError.message);
     return fail(500, 'payment_failed', 'Could not validate the booking hold.');
   }
-  if (appointment.status === 'pending' && appointment.payment_status === 'unpaid' &&
-      appointment.payment_hold_expires_at && new Date(appointment.payment_hold_expires_at).getTime() <= Date.now()) {
-    return fail(409, 'appointment_hold_expired', 'The temporary booking hold expired. The slot has been released; arrange a refund or create a new booking before taking more cash.');
-  }
+  const pendingHoldWasExpired =
+    appointment.status === 'pending' && appointment.payment_status === 'unpaid' &&
+    !!appointment.payment_hold_expires_at &&
+    new Date(appointment.payment_hold_expires_at).getTime() <= Date.now();
   const { data: drawer, error: drawerError } = await db.from('cash_drawer_sessions')
     .select('id').eq('salon_id', session.salonId).eq('branch_id', appointment.branch_id).is('closed_at', null).maybeSingle();
   if (drawerError) return fail(500, 'drawer_unavailable', 'Could not verify the branch cash drawer.');
@@ -65,6 +65,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This request key was already used for a different payment.');
     if (message.includes('physical_cash_confirmation_required')) return fail(400, 'physical_cash_confirmation_required', 'Confirm that the physical cash has been received before posting the payment.');
     if (message.includes('invalid_cash_amount')) return fail(400, 'invalid_cash_amount', 'Cash amount is outside the allowed range.');
+    if (message.includes('appointment_not_payable') && pendingHoldWasExpired) {
+      return fail(409, 'appointment_hold_expired', 'The temporary booking hold expired. The slot has been released; arrange a refund or create a new booking before taking more cash.');
+    }
     if (message.includes('appointment_not_payable')) return fail(409, 'appointment_not_payable', 'This appointment cannot accept a cash payment.');
     console.error('[cash-payment] posting failed:', message);
     return fail(500, 'payment_failed', 'Could not record the cash payment.');
