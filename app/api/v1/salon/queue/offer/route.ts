@@ -63,7 +63,7 @@ export async function POST(req: Request) {
         const payload = encryptGuestNotificationPayload({
           to: destination,
           title: 'Your salon appointment offer',
-          body: `Hello ${contact.customer_name}. We have an appointment offer for ${contact.recipient_name}: ${service?.name ?? 'your service'} at ${branch?.name ?? 'the salon'} with ${stylist?.full_name ?? 'your stylist'} on ${new Date(parsed.data.startsAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}. Price: KES ${Number(contact.price_snapshot).toLocaleString()}. This offer expires in 10 minutes. Review and continue securely: ${invitationUrl}`
+          body: `Hello ${contact.customer_name}. We have an appointment offer for ${contact.recipient_name}: ${service?.name ?? 'your service'} at ${branch?.name ?? 'the salon'} with ${stylist?.full_name ?? 'your stylist'} on ${new Date(parsed.data.startsAt).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}. Price: KES ${Number(contact.price_snapshot).toLocaleString()}. This offer expires at ${new Date(data.expires_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})}. Review and continue securely: ${invitationUrl}`
         });
         const { error: jobError } = await db.from('guest_notification_delivery_jobs').insert({
           salon_id: g.s.salonId, queue_entry_id: entry.id, invitation_id: data.invite_id,
