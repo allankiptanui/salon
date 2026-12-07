@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { ReportExportActions } from '@/components/report-export-actions';
 import { FinancialReportFilters } from '@/components/financial-report-filters';
+import { fetchAllPages } from '@/lib/salon/pagination';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,15 +34,29 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   if (s.role === 'customer') {
     const db=admin();
-    const [{data:appointments,error:appointmentError},{data:payments,error:paymentError},{data:tips,error:tipError},{data:loyaltyRows,error:loyaltyError},{data:redemptions,error:redemptionError},{data:reviews,error:reviewError}] = await Promise.all([
-      db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).limit(1000),
-      db.from('salon_payments').select('amount,status,created_at,completed_at,refunded_at,provider').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
-      db.from('appointment_tips').select('amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
-      db.from('customer_loyalty_transactions').select('points,source,description,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(1000),
-      db.from('customer_reward_redemptions').select('points_debited,status,redemption_code,created_at,salon_reward_catalog(title)').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500),
-      db.from('appointment_reviews').select('rating,status,comment,created_at,salon_services!appointment_reviews_service_id_fkey(name),staff_profiles!appointment_reviews_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).limit(500)
+    const [appointmentResult,paymentResult,tipResult,loyaltyResult,redemptionResult,reviewResult] = await Promise.all([
+      fetchAllPages((from,to)=>db.from('appointments').select('id,starts_at,status,price,payment_status,salon_services!appointments_service_id_fkey(name),staff_profiles!appointments_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('starts_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+      fetchAllPages((from,to)=>db.from('salon_payments').select('id,amount,status,created_at,completed_at,refunded_at,provider').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+      fetchAllPages((from,to)=>db.from('appointment_tips').select('id,amount,status,method,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+      fetchAllPages((from,to)=>db.from('customer_loyalty_transactions').select('id,points,source,description,created_at').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+      fetchAllPages((from,to)=>db.from('customer_reward_redemptions').select('id,points_debited,status,redemption_code,created_at,salon_reward_catalog(title)').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
+      fetchAllPages((from,to)=>db.from('appointment_reviews').select('id,rating,status,comment,created_at,salon_services!appointment_reviews_service_id_fkey(name),staff_profiles!appointment_reviews_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name))').eq('salon_id',s.salonId).eq('customer_id',s.userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to))
     ]);
-    const appts=appointments??[];
+    const appointments=appointmentResult.data??[];
+    const payments=paymentResult.data??[];
+    const tips=tipResult.data??[];
+    const loyaltyRows=loyaltyResult.data??[];
+    const redemptions=redemptionResult.data??[];
+    const reviews=reviewResult.data??[];
+    const reportResults=[appointmentResult,paymentResult,tipResult,loyaltyResult,redemptionResult,reviewResult];
+    const reportError=reportResults.some(result=>result.error||result.truncated);
+    const appointmentError=appointmentResult.error??(appointmentResult.truncated?new Error('report_limit_reached'):null);
+    const paymentError=paymentResult.error??(paymentResult.truncated?new Error('report_limit_reached'):null);
+    const tipError=tipResult.error??(tipResult.truncated?new Error('report_limit_reached'):null);
+    const loyaltyError=loyaltyResult.error??(loyaltyResult.truncated?new Error('report_limit_reached'):null);
+    const redemptionError=redemptionResult.error??(redemptionResult.truncated?new Error('report_limit_reached'):null);
+    const reviewError=reviewResult.error??(reviewResult.truncated?new Error('report_limit_reached'):null);
+    const appts=appointments;
     const paid=(payments??[]).filter((x:any)=>['succeeded','refunded'].includes(x.status)).reduce((n:number,x:any)=>n+x.amount,0);
     const refunds=(payments??[]).filter((x:any)=>x.status==='refunded').reduce((n:number,x:any)=>n+x.amount,0);
     const net=paid-refunds;
@@ -59,7 +74,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         {label:'Cancelled bookings',value:String(cancelled)},{label:'Net payments',value:kes(net)},
         {label:'Tips reported',value:kes(tipTotal)},{label:'Points earned',value:String(pointsEarned)},{label:'Points redeemed',value:String(pointsSpent)}
       ]} rows={appts.slice(0,30).map((a:any)=>({label:((Array.isArray(a.salon_services)?a.salon_services[0]:a.salon_services)?.name??'Appointment')+' · '+new Date(a.starts_at).toLocaleDateString('en-KE'),value:a.status}))}/>
-      {appointmentError||paymentError||tipError||loyaltyError||redemptionError||reviewError?<p role="alert" className="card mt-5 text-sm text-danger">Some of your report data could not be loaded.</p>:null}
+      {reportError?<p role="alert" className="card mt-5 text-sm text-danger">Some report data could not be loaded completely. Refresh or narrow the report before relying on totals.</p>:null}
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Total appointments" value={appts.length}/>
         <StatCard label="Completed visits" value={confirmed}/>
