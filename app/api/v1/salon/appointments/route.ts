@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (serviceError) return dbFail(serviceError);
   if (!service) return fail(404, 'service_not_available', 'That service is not offered at the selected branch.');
   const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
-    p_actor: g.s.userId, p_salon: g.s.salonId
+    p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: body.data.branchId
   });
   if (expiryError) return dbFail(expiryError);
   const { data, error } = await db.rpc('book_appointment_for_salon', {
