@@ -15,9 +15,10 @@ type Staff = { id: string; name: string | null; photo?: string | null; rating_av
 type Service = { id: string; name: string; description: string | null; duration_min: number; avg_duration_min: number | null; duration_sample_size: number; price: number; image?: string | null; staff: Staff[] };
 type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
+type FamilyMember = { id: string; display_name: string; date_of_birth: string | null; relationship: 'child' | 'dependent' | 'other' };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
 
-export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; initialBranchId?: string; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
+export function BookingWizard({ branches, initialBranchId = '', familyMembers = [], cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; initialBranchId?: string; familyMembers?: FamilyMember[]; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
   const router = useRouter();
   const today = nairobiToday();
   const [step, setStep] = useState(0);
@@ -33,6 +34,7 @@ export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2,
   const [notes, setNotes] = useState('');
   const [recipientAge, setRecipientAge] = useState('18');
   const [recipientName, setRecipientName] = useState(me?.name ?? '');
+  const [familyMemberId, setFamilyMemberId] = useState('');
   const [quotedPrice, setQuotedPrice] = useState<number | null>(null);
   const [priceCategory, setPriceCategory] = useState('');
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -46,6 +48,15 @@ export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2,
 
   const stylist = service?.staff.find((s) => s.id === staffId);
   const selectedBranch = branches.find((branch) => branch.id === branchId);
+  const selectedFamilyMember = familyMembers.find((member) => member.id === familyMemberId);
+  useEffect(() => {
+    if (!selectedFamilyMember?.date_of_birth) return;
+    const birth = new Date(selectedFamilyMember.date_of_birth + 'T00:00:00.000Z');
+    const appointment = new Date(date + 'T00:00:00.000Z');
+    let age = appointment.getUTCFullYear() - birth.getUTCFullYear();
+    if (appointment.getUTCMonth() < birth.getUTCMonth() || (appointment.getUTCMonth() === birth.getUTCMonth() && appointment.getUTCDate() < birth.getUTCDate())) age -= 1;
+    if (age >= 0 && age <= 120) setRecipientAge(String(age));
+  }, [date, selectedFamilyMember?.date_of_birth]);
   function changeBranch(nextBranchId: string) {
     setBranchId(nextBranchId); setStep(0); setService(null); setStaffId(''); setSlot(''); setError('');
     setSlots(null); key.current = crypto.randomUUID();
@@ -130,7 +141,7 @@ export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2,
     setBusy(true); setError('');
     const r = await fetch('/api/v1/salon/appointments', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', notes: notes || undefined })
+      body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes || undefined })
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -225,11 +236,23 @@ export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2,
         <section>
           <h2 ref={head} tabIndex={-1} className="mb-5 font-display text-3xl font-semibold outline-none">Choose a service</h2>
           <div className="mb-5 max-w-xs">
+            {familyMembers.length > 0 && <>
+              <label className="label" htmlFor="family-member">Who is this appointment for?</label>
+              <select id="family-member" className="field mb-3" value={familyMemberId} onChange={(event) => {
+                const id = event.target.value;
+                const member = familyMembers.find((item) => item.id === id);
+                setFamilyMemberId(id);
+                if (member) setRecipientName(member.display_name); else setRecipientName(me?.name ?? '');
+              }}>
+                <option value="">Myself / enter someone else</option>
+                {familyMembers.map((member) => <option key={member.id} value={member.id}>{member.display_name} · {member.relationship === "child" ? "Child" : member.relationship === "dependent" ? "Dependent" : "Other"}</option>)}
+              </select>
+            </>}
             <label className="label" htmlFor="recipient-age">Age of the person receiving the service</label>
-            <input id="recipient-age" className="field" type="number" min="0" max="120" step="1" value={recipientAge} onChange={(event) => setRecipientAge(event.target.value)} />
+            <input id="recipient-age" className="field" type="number" min="0" max="120" step="1" value={recipientAge} readOnly={!!selectedFamilyMember?.date_of_birth} onChange={(event) => setRecipientAge(event.target.value)} />
             <p className="mt-1 text-xs text-muted">The salon's configured age category determines the price.</p>
             <label className="label mt-3" htmlFor="recipient-name">Name of the person receiving the service</label>
-            <input id="recipient-name" className="field" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
+            <input id="recipient-name" className="field" value={recipientName} readOnly={!!selectedFamilyMember} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
           </div>
           <ul className="grid gap-4 sm:grid-cols-2">
             {services.map((s) => (
