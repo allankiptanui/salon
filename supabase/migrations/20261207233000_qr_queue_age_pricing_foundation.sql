@@ -1,0 +1,320 @@
+-- Additive foundation for branch QR check-in, private queue status, age categories and service price variants.
+-- All tables remain server-mediated; no browser table grants are introduced.
+
+begin;
+
+create table if not exists public.branch_checkin_qr (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  branch_id uuid not null references public.salon_branches(id) on delete cascade,
+  token_hash text not null unique check (length(token_hash) = 64),
+  active boolean not null default true,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  constraint branch_checkin_qr_branch_salon_fk
+    foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id)
+);
+create index if not exists branch_checkin_qr_active_branch_idx
+  on public.branch_checkin_qr(salon_id, branch_id) where active;
+
+create table if not exists public.salon_age_categories (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  category_key text not null check (category_key ~ '^[a-z][a-z0-9_]{1,30}$'),
+  label text not null check (length(trim(label)) between 1 and 50),
+  min_age integer not null check (min_age between 0 and 120),
+  max_age integer check (max_age between min_age and 120),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (salon_id, category_key),
+  unique (salon_id, id)
+);
+create index if not exists salon_age_categories_active_idx
+  on public.salon_age_categories(salon_id, min_age) where active;
+
+create table if not exists public.service_price_variants (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  branch_id uuid,
+  service_id uuid not null,
+  age_category_id uuid not null,
+  price integer not null check (price >= 0),
+  currency text not null default 'KES' check (currency = 'KES'),
+  active boolean not null default true,
+  effective_from date not null default current_date,
+  effective_to date check (effective_to is null or effective_to >= effective_from),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  constraint service_price_variants_service_fk
+    foreign key (salon_id, service_id) references public.salon_services(salon_id, id),
+  constraint service_price_variants_branch_fk
+    foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id),
+  constraint service_price_variants_category_fk
+    foreign key (salon_id, age_category_id) references public.salon_age_categories(salon_id, id)
+);
+create index if not exists service_price_variants_lookup_idx
+  on public.service_price_variants(salon_id, service_id, age_category_id, effective_from desc)
+  where active;
+create unique index if not exists service_price_variants_global_unique
+  on public.service_price_variants(salon_id, service_id, age_category_id, effective_from)
+  where active and branch_id is null;
+create unique index if not exists service_price_variants_branch_unique
+  on public.service_price_variants(salon_id, branch_id, service_id, age_category_id, effective_from)
+  where active and branch_id is not null;
+
+create table if not exists public.customer_family_members (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  guardian_user_id uuid not null references public.profiles(id) on delete cascade,
+  display_name text not null check (length(trim(display_name)) between 2 and 80),
+  date_of_birth date,
+  relationship text not null default 'child' check (relationship in ('child','dependent','other')),
+  guardian_consent_at timestamptz not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (salon_id, guardian_user_id, id)
+);
+create index if not exists customer_family_members_guardian_idx
+  on public.customer_family_members(salon_id, guardian_user_id) where active;
+
+create table if not exists public.walk_in_queue_counters (
+  branch_id uuid not null references public.salon_branches(id) on delete cascade,
+  queue_date date not null,
+  last_number integer not null default 0 check (last_number >= 0),
+  primary key (branch_id, queue_date)
+);
+
+create table if not exists public.walk_in_queue_entries (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  branch_id uuid not null references public.salon_branches(id) on delete cascade,
+  queue_date date not null,
+  queue_number integer not null check (queue_number > 0),
+  customer_id uuid references public.profiles(id) on delete set null,
+  customer_name text not null check (length(trim(customer_name)) between 2 and 80),
+  phone_e164 text not null check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  email text,
+  service_id uuid not null,
+  age_category_id uuid not null,
+  recipient_age integer not null check (recipient_age between 0 and 120),
+  price_snapshot integer not null check (price_snapshot >= 0),
+  currency text not null default 'KES' check (currency = 'KES'),
+  price_source text not null check (price_source in ('branch_variant','salon_variant','adult_base')),
+  access_token_hash text not null unique check (length(access_token_hash) = 64),
+  status text not null default 'waiting'
+    check (status in ('waiting','called','offered','converted','in_service','completed','left','cancelled','expired')),
+  checked_in_at timestamptz not null default now(),
+  called_at timestamptz,
+  converted_at timestamptz,
+  completed_at timestamptz,
+  appointment_id uuid references public.appointments(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint walk_in_queue_branch_salon_fk
+    foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id),
+  constraint walk_in_queue_service_fk
+    foreign key (salon_id, service_id) references public.salon_services(salon_id, id),
+  constraint walk_in_queue_age_category_fk
+    foreign key (salon_id, age_category_id) references public.salon_age_categories(salon_id, id),
+  unique (branch_id, queue_date, queue_number)
+);
+create index if not exists walk_in_queue_branch_active_idx
+  on public.walk_in_queue_entries(salon_id, branch_id, queue_date, status, checked_in_at)
+  where status in ('waiting','called','offered');
+create index if not exists walk_in_queue_customer_idx
+  on public.walk_in_queue_entries(salon_id, customer_id, created_at desc)
+  where customer_id is not null;
+
+create table if not exists public.appointment_slot_holds (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  branch_id uuid not null references public.salon_branches(id) on delete cascade,
+  queue_entry_id uuid not null references public.walk_in_queue_entries(id) on delete cascade,
+  staff_id uuid not null references public.profiles(id),
+  service_id uuid not null references public.salon_services(id),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  status text not null default 'held' check (status in ('held','claimed','expired','released')),
+  expires_at timestamptz not null,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (ends_at > starts_at),
+  constraint appointment_slot_holds_branch_fk
+    foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id)
+);
+create index if not exists appointment_slot_holds_active_idx
+  on public.appointment_slot_holds(salon_id, branch_id, staff_id, starts_at, ends_at)
+  where status = 'held';
+
+create table if not exists public.walk_in_booking_invites (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salons(id) on delete cascade,
+  queue_entry_id uuid not null references public.walk_in_queue_entries(id) on delete cascade,
+  slot_hold_id uuid not null references public.appointment_slot_holds(id) on delete cascade,
+  token_hash text not null unique check (length(token_hash) = 64),
+  expires_at timestamptz not null,
+  claimed_by uuid references public.profiles(id) on delete set null,
+  claimed_at timestamptz,
+  consumed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists walk_in_booking_invites_queue_idx
+  on public.walk_in_booking_invites(salon_id, queue_entry_id, expires_at desc);
+
+alter table public.branch_checkin_qr enable row level security;
+alter table public.salon_age_categories enable row level security;
+alter table public.service_price_variants enable row level security;
+alter table public.customer_family_members enable row level security;
+alter table public.walk_in_queue_counters enable row level security;
+alter table public.walk_in_queue_entries enable row level security;
+alter table public.appointment_slot_holds enable row level security;
+alter table public.walk_in_booking_invites enable row level security;
+
+revoke all on public.branch_checkin_qr, public.salon_age_categories, public.service_price_variants,
+  public.customer_family_members, public.walk_in_queue_counters, public.walk_in_queue_entries,
+  public.appointment_slot_holds, public.walk_in_booking_invites from public, anon, authenticated;
+grant all on public.branch_checkin_qr, public.salon_age_categories, public.service_price_variants,
+  public.customer_family_members, public.walk_in_queue_counters, public.walk_in_queue_entries,
+  public.appointment_slot_holds, public.walk_in_booking_invites to service_role;
+
+-- This RPC is called only by the server using the service-role client. It performs
+-- branch/QR/service/age/price validation and allocates the queue number atomically.
+create or replace function public.create_public_walkin_checkin(
+  p_qr_token_hash text,
+  p_customer_name text,
+  p_phone_e164 text,
+  p_email text,
+  p_service_id uuid,
+  p_recipient_age integer,
+  p_access_token_hash text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_qr record;
+  v_service record;
+  v_category record;
+  v_price record;
+  v_number integer;
+  v_entry uuid;
+  v_position integer;
+begin
+  if p_qr_token_hash is null or length(p_qr_token_hash) <> 64
+     or p_access_token_hash is null or length(p_access_token_hash) <> 64 then
+    raise exception 'invalid_checkin_token';
+  end if;
+  if length(trim(coalesce(p_customer_name,''))) not between 2 and 80
+     or p_phone_e164 !~ '^\\+[1-9][0-9]{7,14}$'
+     or p_recipient_age not between 0 and 120 then
+    raise exception 'invalid_checkin_details';
+  end if;
+
+  select q.salon_id, q.branch_id, b.timezone
+    into v_qr
+  from public.branch_checkin_qr q
+  join public.salon_branches b on b.id=q.branch_id and b.salon_id=q.salon_id
+  where q.token_hash=p_qr_token_hash and q.active and q.revoked_at is null and b.active
+  limit 1;
+  if not found then raise exception 'invalid_or_revoked_qr'; end if;
+
+  select s.id, s.name, s.price, s.branch_id, s.active, s.deleted_at
+    into v_service
+  from public.salon_services s
+  where s.id=p_service_id and s.salon_id=v_qr.salon_id
+  limit 1;
+  if not found or not v_service.active or v_service.deleted_at is not null
+     or (v_service.branch_id is not null and v_service.branch_id<>v_qr.branch_id) then
+    raise exception 'service_unavailable';
+  end if;
+
+  select c.id, c.category_key, c.label
+    into v_category
+  from public.salon_age_categories c
+  where c.salon_id=v_qr.salon_id and c.active
+    and p_recipient_age>=c.min_age and (c.max_age is null or p_recipient_age<=c.max_age)
+  order by c.min_age desc
+  limit 2;
+  if not found then raise exception 'age_category_not_configured'; end if;
+  if (select count(*) from public.salon_age_categories c
+      where c.salon_id=v_qr.salon_id and c.active
+      and p_recipient_age>=c.min_age and (c.max_age is null or p_recipient_age<=c.max_age)) <> 1 then
+    raise exception 'age_category_ambiguous';
+  end if;
+
+  select p.price, p.branch_id
+    into v_price
+  from public.service_price_variants p
+  where p.salon_id=v_qr.salon_id and p.service_id=p_service_id
+    and p.age_category_id=v_category.id and p.active
+    and p.effective_from<=current_date and (p.effective_to is null or p.effective_to>=current_date)
+    and (p.branch_id is null or p.branch_id=v_qr.branch_id)
+  order by (p.branch_id is not null) desc, p.effective_from desc, p.created_at desc
+  limit 1;
+
+  if found then
+    v_price.price := v_price.price;
+  elsif v_category.category_key='adult' then
+    v_price.price := v_service.price;
+    v_price.branch_id := null;
+  else
+    raise exception 'child_service_price_not_configured';
+  end if;
+
+  insert into public.walk_in_queue_counters(branch_id,queue_date,last_number)
+  values(v_qr.branch_id,(now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,1)
+  on conflict(branch_id,queue_date) do update
+    set last_number=public.walk_in_queue_counters.last_number+1
+  returning last_number into v_number;
+
+  insert into public.walk_in_queue_entries(
+    salon_id,branch_id,queue_date,queue_number,customer_name,phone_e164,email,
+    service_id,age_category_id,recipient_age,price_snapshot,price_source,access_token_hash
+  ) values(
+    v_qr.salon_id,v_qr.branch_id,
+    (now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date,
+    v_number,trim(p_customer_name),p_phone_e164,nullif(trim(coalesce(p_email,'')),''),
+    p_service_id,v_category.id,p_recipient_age,v_price.price,
+    case when v_price.branch_id is not null then 'branch_variant'
+         when exists(select 1 from public.service_price_variants p where p.salon_id=v_qr.salon_id
+           and p.service_id=p_service_id and p.age_category_id=v_category.id and p.active
+           and p.effective_from<=current_date and (p.effective_to is null or p.effective_to>=current_date)
+           and p.branch_id is null) then 'salon_variant' else 'adult_base' end,
+    p_access_token_hash
+  ) returning id into v_entry;
+
+  insert into public.notifications(user_id,salon_id,title,body)
+  select distinct m.user_id,v_qr.salon_id,'New QR walk-in', 'A new customer checked in at your assigned branch.'
+  from public.salon_memberships m
+  where m.salon_id=v_qr.salon_id and m.active
+    and (
+      m.role in ('owner','admin')
+      or (m.role in ('manager','receptionist') and exists(
+        select 1 from public.salon_branch_assignments a
+        where a.salon_id=v_qr.salon_id and a.user_id=m.user_id
+          and a.branch_id=v_qr.branch_id and a.active
+      ))
+    );
+
+  select count(*)::integer into v_position
+  from public.walk_in_queue_entries e
+  where e.branch_id=v_qr.branch_id and e.queue_date=(now() at time zone coalesce(v_qr.timezone,'Africa/Nairobi'))::date
+    and e.status in ('waiting','called') and e.checked_in_at <= now();
+
+  return jsonb_build_object(
+    'id',v_entry,'queue_number',v_number,'queue_label','W-'||lpad(v_number::text,3,'0'),
+    'position',greatest(v_position,1),'price',v_price.price,'currency','KES',
+    'category',v_category.category_key,'branch_id',v_qr.branch_id
+  );
+end;
+$function$;
+
+revoke all on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text) from public, anon, authenticated;
+grant execute on function public.create_public_walkin_checkin(text,text,text,text,uuid,integer,text) to service_role;
+
+commit;
