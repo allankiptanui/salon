@@ -44,7 +44,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     const confirmed=appts.filter((x:any)=>x.status==='completed').length;
     const cancelled=appts.filter((x:any)=>x.status==='cancelled').length;
     const serviceCounts=new Map<string,number>();
-    for(const a of appts){const name=a.salon_services?.name??'Other';serviceCounts.set(name,(serviceCounts.get(name)??0)+1);}
+    for(const a of appts){const svc=Array.isArray(a.salon_services)?a.salon_services[0]:a.salon_services;const name=svc?.name??'Other';serviceCounts.set(name,(serviceCounts.get(name)??0)+1);}
     const tipTotal=(tips??[]).filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0);
     return <>
       <PageHeader title="My salon history" description="Your own appointments, payment history and recorded tips."/>
