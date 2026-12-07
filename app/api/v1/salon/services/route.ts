@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     db.from('salon_services')
       .select('id,name,description,duration_min,price,image_path')
       .eq('salon_id', session.salonId)
-      .eq('branch_id', branchId)
+      .or(`branch_id.is.null,branch_id.eq.${branchId}`)
       .eq('active', true)
       .is('deleted_at', null)
       .order('price'),
