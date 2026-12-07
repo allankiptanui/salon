@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 type Service = { id: string; name: string; duration_min: number; price: number };
 type Stylist = { id: string; name: string; serviceIds: string[] };
 
-export function WalkInBookingForm({ role, branchName, services, stylists, depositPercent, holdMinutes }: {
-  role: string; branchName: string; services: Service[]; stylists: Stylist[]; depositPercent: number; holdMinutes: number;
+export function WalkInBookingForm({ role, branchId, branchName, services, stylists, depositPercent, holdMinutes }: {
+  role: string; branchId: string; branchName: string; services: Service[]; stylists: Stylist[]; depositPercent: number; holdMinutes: number;
 }) {
   const router = useRouter();
   const [name,setName]=useState('');
@@ -29,7 +29,7 @@ export function WalkInBookingForm({ role, branchName, services, stylists, deposi
     try{
       const response=await fetch('/api/v1/salon/walk-ins',{
         method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':requestKey},
-        body:JSON.stringify({branchId:undefined,customerName:name,phone,serviceId,staffId,startsAt:new Date(startsAt).toISOString(),notes})
+        body:JSON.stringify({branchId,customerName:name,phone,serviceId,staffId,startsAt:new Date(startsAt).toISOString(),notes})
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok){setMessage(body.error?.message??'Could not create walk-in booking.');return;}
