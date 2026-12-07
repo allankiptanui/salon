@@ -74,3 +74,16 @@ The repository and CI cannot prove actual browser usability or physical salon op
 ## Release decision
 
 **Not ready for production release.** The previous branch head passed CI, but the latest workforce integrity commit still needs its own CI run and manual local acceptance must pass first. M-Pesa, email verification, SMS OTP and deployment remain on hold.
+
+
+## Workforce application-layer integrity acceptance
+
+- Workforce missed-clock-in and attendance-correction queues resolve staff names from the profile directory; branch filtering remains applied before rendering.
+- Recent attendance rows show correction controls only after a shift is closed. Open shifts remain managed through the live clock controls; staff are not offered an unusable correction form for an open shift.
+- Net shift hours use recorded break intervals, clip break intervals to the shift bounds, merge overlapping break intervals so they are never deducted twice, and fall back to the legacy `break_minutes` summary only when no detailed break rows exist.
+- If the detailed break total and legacy summary differ materially, the row displays a reconciliation warning rather than silently hiding the mismatch.
+- Overtime rows show requested minutes, actual minutes (or pending clock-out), current status, and any manager/admin review or escalation note. Nairobi-local timestamps are used for the created time.
+- Overtime rejection requires a reason of at least eight characters in both the interface and API. Manager approval limits and administrator escalation remain enforced by the database review function.
+- Automated unit coverage verifies net-duration calculations, legacy fallback, overlapping break intervals, shift-boundary clipping, and invalid time ranges.
+
+Manual local acceptance remains required for real clock-in/out, break transitions, staff correction submissions, manager approvals, overtime escalation and admin decisions. The application UI changes are not a substitute for testing with the actual staff/manager/admin accounts and branch assignments.
