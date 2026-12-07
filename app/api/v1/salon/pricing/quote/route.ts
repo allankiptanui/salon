@@ -1,10 +1,14 @@
 import { admin } from '@/lib/supabase/admin';
-import { fail, ok, guard, dbFail } from '@/lib/api';
+import { fail, ok, dbFail } from '@/lib/api';
+import { getSession } from '@/lib/session';
+import { rateLimit } from '@/lib/rate-limit';
 import { resolveServicePrice } from '@/lib/salon/age-pricing';
 
 export async function GET(req: Request) {
-  const g = await guard('appointment:book', { limit: 60 });
-  if ('res' in g) return g.res;
+  const session = await getSession();
+  if (!session) return fail(401, 'unauthorized', 'Please sign in.');
+  if (!['customer','receptionist','manager','admin'].includes(session.role)) return fail(403, 'forbidden', 'You cannot request a service price quote.');
+  if (!(await rateLimit(`${session.userId}:age-price-quote`, 60, 60_000))) return fail(429, 'rate_limited', 'Too many price quote requests.');
   const params = new URL(req.url).searchParams;
   const branchId = params.get('branch') ?? '';
   const serviceId = params.get('service') ?? '';
@@ -22,6 +26,7 @@ export async function GET(req: Request) {
   ]);
   if(branchError||serviceError||categoryError||variantError)return dbFail(branchError??serviceError??categoryError??variantError);
   if(!branch||!service||(service.branch_id&&service.branch_id!==branchId))return fail(404,'service_unavailable','That service is not available at this branch.');
+  if(session.role!=='customer'&&!session.branchIds.includes(branchId))return fail(403,'branch_forbidden','You cannot quote prices outside your assigned branches.');
   const categories=(categoryRows??[]).map((row:any)=>({id:row.id,key:row.category_key,minAge:row.min_age,maxAge:row.max_age,active:row.active}));
   const variants=(variantRows??[]).map((row:any)=>({branchId:row.branch_id,categoryId:row.age_category_id,price:row.price,active:row.active,startsOn:row.effective_from,endsOn:row.effective_to}));
   const resolved=resolveServicePrice({age,branchId,basePrice:service.price,categories,variants});
