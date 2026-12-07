@@ -13,11 +13,9 @@ export function ReceptionShiftHandover({branchId,branchName,currentUserId,initia
   const [notes,setNotes]=useState('');
   const [queueCount,setQueueCount]=useState('0');
   const [appointmentCount,setAppointmentCount]=useState('0');
-  const [cashVariance,setCashVariance]=useState('0');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
-
 
   async function acknowledge(id:string) {
     setError('');setSuccess('');
@@ -35,14 +33,13 @@ export function ReceptionShiftHandover({branchId,branchName,currentUserId,initia
     try {
       const response=await fetch('/api/v1/salon/reception/handovers',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({branchId,handoverTo,notes,openQueueCount:Number(queueCount),
-          pendingAppointmentCount:Number(appointmentCount),cashVariance:Number(cashVariance)})
+        body:JSON.stringify({branchId,handoverTo,notes,openQueueCount:Number(queueCount),pendingAppointmentCount:Number(appointmentCount)})
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error?.message??'Could not save the handover.');
       setRows(current=>[result.data,...current].slice(0,15));
-      setHandoverTo('');setNotes('');setQueueCount('0');setAppointmentCount('0');setCashVariance('0');
-      setSuccess('Shift handover recorded and added to the branch audit trail.');
+      setHandoverTo('');setNotes('');setQueueCount('0');setAppointmentCount('0');
+      setSuccess('Shift handover recorded. Cash variance was taken from the latest closed branch till and included in the audit trail.');
     } catch(cause) {setError(cause instanceof Error?cause.message:'Network error. Please retry.');}
     finally {setBusy(false);}
   }
@@ -51,11 +48,11 @@ export function ReceptionShiftHandover({branchId,branchName,currentUserId,initia
     <div><h2 className="font-semibold">Reception shift handover</h2><p className="text-sm text-muted">{branchName} · Record unfinished work before handing the desk to another person.</p></div>
     <form onSubmit={submit} className="space-y-3">
       <label className="block text-sm">Handover to (optional)<input className="field mt-1" value={handoverTo} onChange={e=>setHandoverTo(e.target.value)} maxLength={100} placeholder="Next receptionist or manager"/></label>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Customers still queued<input className="field mt-1" type="number" min="0" max="10000" value={queueCount} onChange={e=>setQueueCount(e.target.value)} required/></label>
         <label className="text-sm">Appointments needing follow-up<input className="field mt-1" type="number" min="0" max="10000" value={appointmentCount} onChange={e=>setAppointmentCount(e.target.value)} required/></label>
-        <label className="text-sm">Cash variance (KES)<input className="field mt-1" type="number" step="0.01" min="-10000000" max="10000000" value={cashVariance} onChange={e=>setCashVariance(e.target.value)} required/></label>
       </div>
+      <p className="rounded-lg bg-surface-secondary p-3 text-xs text-muted">Cash variance is not entered manually. It is sourced from the latest closed cash-drawer record for this branch.</p>
       <label className="block text-sm">Handover notes<textarea className="field mt-1" rows={4} minLength={10} maxLength={2000} required value={notes} onChange={e=>setNotes(e.target.value)} placeholder="List customers waiting, pending offers, unpaid deposits, callbacks, incidents and any cash-drawer issue. Do not include passwords or payment credentials."/></label>
       {error&&<p role="alert" className="text-sm text-danger">{error}</p>}
       {success&&<p role="status" className="text-sm text-success">{success}</p>}
@@ -66,7 +63,7 @@ export function ReceptionShiftHandover({branchId,branchName,currentUserId,initia
       {!rows.length?<p className="text-sm text-muted">No handovers have been recorded for this branch.</p>:rows.map(row=><article key={row.id} className="rounded-xl border border-line p-3">
         <div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-medium">{row.handover_to ? 'Handover to ' + row.handover_to : 'Shift handover'}</p><time className="text-xs text-muted">{new Date(row.created_at).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'})}</time></div>
         <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{row.notes}</p>
-        <p className="mt-2 text-xs text-muted">Queue: {row.open_queue_count} · Appointment follow-ups: {row.pending_appointment_count} · Cash variance: KES {Number(row.cash_variance).toLocaleString('en-KE')}</p>
+        <p className="mt-2 text-xs text-muted">Queue: {row.open_queue_count} · Appointment follow-ups: {row.pending_appointment_count} · Closed-till variance: KES {Number(row.cash_variance).toLocaleString('en-KE')}</p>
         <div className="mt-2 flex items-center justify-between gap-2"><p className="text-xs text-muted">{row.acknowledged_at?'Acknowledged':'Awaiting acknowledgement'}</p>{!row.acknowledged_at&&row.created_by!==currentUserId&&<button type="button" className="btn-ghost btn-sm" onClick={()=>void acknowledge(row.id)}>Acknowledge handover</button>}</div>
       </article>)}
     </div>
