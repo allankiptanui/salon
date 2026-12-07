@@ -67,7 +67,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       <div className="card"><p className="label">Tips recorded</p><p className="text-xl font-semibold">{kes(visibleTips.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0))}</p></div>
       <div className="card"><p className="label">Commission ledger</p><p className="text-xl font-semibold">{kes(visibleCommissions.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.commission_amount,0))}</p></div>
     </div>
-    {s.role==='staff'&&<StaffClockControls openShiftId={openHours.find((x:any)=>x.staff_id===s.userId)?.id??null} breakStartedAt={openHours.find((x:any)=>x.staff_id===s.userId)?.break_started_at??null}/>}
+    {s.role==='staff'&&<StaffClockControls openShiftId={openHours.find((x:any)=>x.staff_id===s.userId)?.id??null} clockInAt={openHours.find((x:any)=>x.staff_id===s.userId)?.clock_in_at??null} breakMinutes={openHours.find((x:any)=>x.staff_id===s.userId)?.break_minutes??0} breakStartedAt={openHours.find((x:any)=>x.staff_id===s.userId)?.break_started_at??null}/>}
     <section className="mt-8 space-y-3"><h2 className="label">Time-off management</h2>
       {s.role==='staff'&&<TimeOffRequestForm/>}
       {!visibleTimeOff.length?<p className="card text-sm text-muted">No time-off requests recorded.</p>:<div className="space-y-2">{visibleTimeOff.map((x:any)=><article key={x.id} className="card">
