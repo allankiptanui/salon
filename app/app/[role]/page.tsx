@@ -20,10 +20,20 @@ const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h
 export const dynamic = 'force-dynamic';
 
 export default async function RoleHome({ searchParams }: { searchParams?: Promise<{ branch?: string }> }) {
-  const s = await requireRole(['customer', 'staff', 'manager', 'admin']);
+  const s = await requireRole(['customer', 'staff', 'receptionist', 'manager', 'admin']);
   const sp = searchParams ? await searchParams : {};
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const db = admin();
+
+  if (s.role === 'receptionist') {
+    return <>
+      <PageHeader title={`Welcome${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Reception workspace · manage branch bookings and cash collections." />
+      <div className="mt-5 grid gap-3 md:grid-cols-2">
+        <Link href="/app/receptionist/bookings" className="card block hover:border-brand/40"><p className="font-semibold">Bookings and cash deposits</p><p className="mt-1 text-sm text-muted">Find customer appointments, collect deposits and settle cash balances.</p></Link>
+        <Link href="/app/receptionist/cash" className="card block hover:border-brand/40"><p className="font-semibold">Branch cash management</p><p className="mt-1 text-sm text-muted">Open the till, record expenses, close shifts and print reconciliation summaries.</p></Link>
+      </div>
+    </>;
+  }
 
   if (s.role === 'customer') {
     const nowIso = new Date().toISOString();
