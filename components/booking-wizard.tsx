@@ -17,11 +17,11 @@ type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
 
-export function BookingWizard({ branches, cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
+export function BookingWizard({ branches, initialBranchId = '', cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; initialBranchId?: string; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
   const router = useRouter();
   const today = nairobiToday();
   const [step, setStep] = useState(0);
-  const [branchId, setBranchId] = useState('');
+  const [branchId, setBranchId] = useState(initialBranchId);
   const [services, setServices] = useState<Service[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [service, setService] = useState<Service | null>(null);
