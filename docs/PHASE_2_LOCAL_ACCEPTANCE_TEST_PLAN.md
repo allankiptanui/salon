@@ -327,3 +327,27 @@ Google Calendar tests additionally require the OAuth client and encryption/state
 - Simulate network interruption during commission payout and adjustment; retry the same request and verify no duplicate payout or adjustment is created.
 - Verify staff, manager and admin role scopes for tips, commissions, adjustments and payout references.
 - Apply `20261207235000_return_overtime_review_status.sql` only through the approved non-production workflow after reconciling migration history; do not deploy or modify production resources.
+
+
+## P. Phase F staff scheduling and workforce acceptance
+
+- Clock in from the staff portal; verify one open shift is created and visible after refresh.
+- Attempt concurrent clock-in requests; verify one-open-shift protection prevents duplicates.
+- Start a break; verify clock-out is blocked until the break is ended.
+- End the break; verify a detailed break interval and total break minutes are recorded.
+- Verify the staff clock panel shows Nairobi clock-in time and live net shift duration, subtracting completed and active breaks.
+- Clock out before, at and after scheduled finish; verify actual overtime is calculated against the scheduled finish.
+- Verify unpaid breaks overlapping the overtime period are excluded from actual overtime.
+- Verify actual overtime above requested minutes is escalated for admin review and generates notifications.
+- Verify managers can review only requests in their assigned branches and requests above 120 minutes are escalated.
+- Verify admin can decide escalated overtime; duplicate/stale decisions return a conflict.
+- Verify overtime rejection requires a reason and approval can include an optional note.
+- Submit attendance correction; verify invalid ranges and missing reasons are rejected and before/after values are audited.
+- Submit time-off requests with invalid, overlapping and over-90-day ranges; verify rejection.
+- Attempt leave approval with existing appointments; verify approval is blocked until appointments are reassigned or rescheduled.
+- Verify approved leave removes affected staff slots from public booking availability.
+- Verify open shifts older than 31 days remain visible; closed entries older than 31 days remain outside recent history.
+- Verify staff sees only own records, managers see only assigned branches and admins see only authorised branches.
+- Verify workforce date/time display remains correct in `Africa/Nairobi` even when the runtime timezone is UTC.
+- Verify all controls are keyboard accessible and usable on narrow mobile screens.
+- Verify interrupted requests do not cause duplicate attendance entries or duplicate overtime requests.
