@@ -105,6 +105,7 @@ export async function POST(req: Request) {
   if (bookingError) {
     if (createdGuest) await db.auth.admin.deleteUser(customerId);
     const message = bookingError.message ?? '';
+    if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This request key was already used for a different walk-in booking. Start a new booking attempt.');
     if (message.includes('slot_unavailable')) return fail(409, 'slot_unavailable', 'That stylist is already booked. Choose another time or stylist.');
     if (message.includes('stylist_off_shift')) return fail(409, 'stylist_off_shift', 'The selected stylist is not working at that time.');
     if (message.includes('stylist_unavailable')) return fail(409, 'stylist_unavailable', 'The selected stylist does not offer this service at this branch.');
