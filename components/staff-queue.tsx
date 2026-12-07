@@ -88,7 +88,7 @@ function ReissueInviteButton({ queueEntryId }: { queueEntryId: string }) {
   </div>;
 }
 
-export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: Stylist[] }) {
+export function StaffQueue({ entries, stylists, role, page, pageCount, branchId }: { entries: Entry[]; stylists: Stylist[]; role: string; page: number; pageCount: number; branchId: string | null }) {
   const router = useRouter();
   useEffect(() => {
     const refresh = window.setInterval(() => router.refresh(), 15000);
@@ -140,5 +140,10 @@ export function StaffQueue({ entries, stylists }: { entries: Entry[]; stylists: 
         </div>
       </article>
     ))}
+    {pageCount > 1 && <nav aria-label="Queue pages" className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
+      <button type="button" className="btn-ghost" disabled={page<=1} onClick={()=>router.push("/app/"+role+"/queue?"+(branchId?"branch="+encodeURIComponent(branchId)+"&":"")+"page="+(page-1))}>Previous</button>
+      <p className="text-xs text-muted">Page {page} of {pageCount}</p>
+      <button type="button" className="btn-ghost" disabled={page>=pageCount} onClick={()=>router.push("/app/"+role+"/queue?"+(branchId?"branch="+encodeURIComponent(branchId)+"&":"")+"page="+(page+1))}>Next</button>
+    </nav>}
   </section>;
 }
