@@ -33,11 +33,12 @@ export async function GET(req:Request){
   const db=admin();
   let scopedAppointmentIds:string[]|null=null;
   if(staff||service){
-    let q=db.from('appointments').select('id').eq('salon_id',g.s.salonId).in('branch_id',branches);
+    let q=db.from('appointments').select('id',{count:'exact'}).eq('salon_id',g.s.salonId).in('branch_id',branches);
     if(staff)q=q.eq('staff_id',staff);
     if(service)q=q.eq('service_id',service);
-    const {data,error}=await q.limit(MAX_ROWS);
+    const {data,error,count}=await q.limit(MAX_ROWS);
     if(error)return fail(500,'report_failed','Could not apply stylist/service filters.');
+    if((count??0)>MAX_ROWS)return fail(413,'report_too_large','The stylist/service filter matches more than 10,000 appointments. Narrow the date range.');
     scopedAppointmentIds=(data??[]).map((x:any)=>x.id);
   }
   const should=(name:string)=>type==='all'||type===name;
