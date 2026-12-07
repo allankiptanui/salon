@@ -99,3 +99,43 @@ dialog[open]::backdrop { animation: fade 0.2s ease-out both; }
   table { break-inside: auto; }
   tr { break-inside: avoid; break-after: auto; }
 }
+
+
+/* ============ User accessibility preferences ============ */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="larger"] { font-size: 125%; }
+
+html[data-contrast="high"] {
+  --line: 92 84 74;
+  --muted: 75 68 59;
+  --brand: 91 62 18;
+}
+html[data-theme="dark"][data-contrast="high"] {
+  --line: 194 184 168;
+  --muted: 218 210 197;
+  --brand: 255 218 153;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"])[data-contrast="high"] {
+    --line: 194 184 168;
+    --muted: 218 210 197;
+    --brand: 255 218 153;
+  }
+}
+html[data-underline-links="true"] a:not([class*="no-underline"]) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-contrast="high"] :focus-visible {
+  outline-width: 3px;
+  outline-offset: 3px;
+}
