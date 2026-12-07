@@ -17,6 +17,9 @@ export default async function WaitlistPage({searchParams}:{searchParams:Promise<
   return <><PageHeader title="Waitlist and last-minute openings" description="Join a branch/service queue and receive an in-app notification when a suitable opening is offered."/><CustomerWaitlist branches={branches??[]} services={services??[]} stylists={(staff??[]).map((x:any)=>({id:x.user_id,branch_id:x.branch_id,name:x.profiles?.full_name??'Stylist'}))} links={links??[]}/></>;
  }
  const branchId=sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:s.role==='manager'?s.branchId:'';
+ const scopeBranches=branchId?[branchId]:s.branchIds;
+ const {data:expiredOffers}=await db.from('customer_waitlist').update({status:'expired',updated_at:new Date().toISOString()}).eq('salon_id',s.salonId).eq('status','offered').in('branch_id',scopeBranches).lte('offer_expires_at',new Date().toISOString()).select('customer_id');
+ if(expiredOffers?.length){const notices=expiredOffers.map((x:any)=>({user_id:x.customer_id,salon_id:s.salonId,title:'Waitlist offer expired',body:'A waitlist offer expired. You can join the waitlist again for another opening.'}));await db.from('notifications').insert(notices);}
  let q=db.from('customer_waitlist').select('id,branch_id,customer_id,service_id,preferred_staff_id,desired_date,time_preference,status,offered_start,offer_expires_at,created_at,profiles!customer_waitlist_customer_id_fkey(full_name),salon_services!customer_waitlist_service_id_fkey(name),salon_branches!customer_waitlist_branch_id_fkey(name)').eq('salon_id',s.salonId).in('status',['waiting','offered']).order('created_at',{ascending:true}).limit(300);
  if(s.role==='manager')q=q.in('branch_id',s.branchIds);if(branchId)q=q.eq('branch_id',branchId);
  const [{data:items,error},{data:branches},{data:staff},{data:links}]=await Promise.all([
