@@ -37,6 +37,8 @@ export async function POST(req: Request) {
       if (message.includes('shift_already_open')) return fail(409, 'shift_already_open', 'You already have an open shift. Refresh the workforce page.');
       if (message.includes('no_open_shift')) return fail(409, 'no_open_shift', 'There is no open shift to clock out from.');
       if (message.includes('break_still_open')) return fail(409, 'break_still_open', 'End your break before clocking out.');
+      if (message.includes('break_limit_reached')) return fail(409, 'break_limit_reached', 'This shift has used its two permitted break periods or the 40-minute break allowance.');
+      if (message.includes('break_limit_exceeded')) return fail(409, 'break_limit_exceeded', 'The shift break allowance is 40 minutes. End the break within the remaining allowance or ask an administrator to review the record.');
       if (message.includes('no_open_break')) return fail(409, 'no_open_break', 'There is no active break to end.');
       if (message.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active workforce assignment does not match this branch.');
       if (message.includes('forbidden')) return fail(403, 'forbidden', 'Your active salon role or branch assignment does not permit this action.');

@@ -20,6 +20,8 @@ declare
   v_id uuid;
   v_entry public.staff_time_entries%rowtype;
   v_break public.staff_time_breaks%rowtype;
+  v_break_count integer;
+  v_break_duration integer;
   v_title text;
   v_body text;
 begin
@@ -73,6 +75,8 @@ begin
       where salon_id=p_salon and staff_id=p_staff and clock_out_at is null for update;
     if not found then raise exception 'no_open_shift'; end if;
     if v_entry.break_started_at is not null then raise exception 'break_already_open'; end if;
+    select count(*) into v_break_count from public.staff_time_breaks where time_entry_id=v_entry.id;
+    if v_break_count>=2 or v_entry.break_minutes>=40 then raise exception 'break_limit_reached'; end if;
     update public.staff_time_entries set break_started_at=now() where id=v_entry.id;
     insert into public.staff_time_breaks(salon_id,branch_id,staff_id,time_entry_id,started_at,started_by)
     values(p_salon,p_branch,p_staff,v_entry.id,now(),p_actor);
@@ -87,9 +91,11 @@ begin
     select * into v_break from public.staff_time_breaks
       where time_entry_id=v_entry.id and ended_at is null for update;
     if not found then raise exception 'no_open_break'; end if;
+    v_break_duration:=greatest(0,round(extract(epoch from (now()-v_break.started_at))/60)::integer);
+    if v_entry.break_minutes+v_break_duration>40 then raise exception 'break_limit_exceeded'; end if;
     update public.staff_time_breaks set ended_at=now(),ended_by=p_actor where id=v_break.id;
     update public.staff_time_entries set
-      break_minutes=break_minutes+greatest(0,round(extract(epoch from (now()-v_break.started_at))/60)::integer),
+      break_minutes=break_minutes+v_break_duration,
       break_started_at=null where id=v_entry.id;
     v_id:=v_entry.id;
     v_title:='Workforce break ended';
