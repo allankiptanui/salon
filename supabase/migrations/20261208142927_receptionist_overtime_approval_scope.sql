@@ -42,7 +42,7 @@ begin
     ) then raise exception 'forbidden'; end if;
     if v_request.status <> 'pending' then raise exception 'invalid_decision'; end if;
     if p_decision = 'needs_admin_approval' then raise exception 'invalid_decision'; end if;
-  elsif v_request.status not in ('pending', 'needs_admin_approval') then
+  elsif v_request.status <> 'needs_admin_approval' then
     raise exception 'invalid_decision';
   end if;
 
@@ -50,7 +50,7 @@ begin
   if v_role = 'receptionist' and p_decision = 'approved'
      and v_request.requested_minutes > 120 then
     v_final := 'needs_admin_approval';
-  elsif v_role in ('admin', 'owner') and p_decision = 'needs_admin_approval' then
+  elsif v_role = 'admin' and p_decision = 'needs_admin_approval' then
     raise exception 'invalid_decision';
   end if;
 
