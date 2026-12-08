@@ -76,10 +76,13 @@ export function StaffClockControls({
 
   useEffect(() => {
     if (open || requestActive || needsOvertimePrompt) {
-      const interval = window.setInterval(() => setNow(Date.now()), 15_000);
+      const interval = window.setInterval(() => {
+        setNow(Date.now());
+        if (activeRequest && ['pending', 'needs_admin_approval'].includes(activeRequest.status)) router.refresh();
+      }, 15_000);
       return () => window.clearInterval(interval);
     }
-  }, [open, requestActive, needsOvertimePrompt]);
+  }, [open, requestActive, needsOvertimePrompt, activeRequest?.status, router]);
 
   useEffect(() => {
     if (needsOvertimePrompt) setPromptOpen(true);
@@ -214,6 +217,7 @@ export function StaffClockControls({
             <p className="text-xs text-muted">
               {activeRequest.status === 'pending' ? 'Waiting for reception approval'
                 : activeRequest.status === 'needs_admin_approval' ? 'Waiting for admin approval'
+                : activeRequest.status === 'rejected' ? 'Request rejected'
                 : activeRequest.overtime_ended_at ? 'Overtime session ended'
                 : 'Approved · you may continue working'}
             </p>
@@ -222,7 +226,7 @@ export function StaffClockControls({
             <button type="button" className="btn" disabled={busy} onClick={endOvertime}>{busy ? 'Saving…' : 'End OVT'}</button>
           )}
         </div>
-        {activeRequest.overtime_ended_at && <p className="mt-2 text-xs text-muted">Actual overtime: {activeRequest.actual_minutes ?? durationLabel(overtimeElapsed)} minutes</p>}
+        {activeRequest.overtime_ended_at && <p className="mt-2 text-xs text-muted">Actual overtime: {activeRequest.actual_minutes ?? overtimeElapsed} min</p>}
       </div>}
 
       {enableOvertime && <Dialog open={promptOpen && needsOvertimePrompt} onClose={() => setPromptOpen(false)} labelledBy={titleId}>
