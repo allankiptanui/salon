@@ -72,14 +72,14 @@ export async function GET(req: Request) {
     db.from('staff_time_off_requests').select('staff_id,start_at,end_at').eq('salon_id', session.salonId).eq('branch_id', branch)
       .in('staff_id', qualified).eq('status', 'approved')
       .lt('start_at', delayedWindowEnd.toISOString()).gt('end_at', start.toISOString()),
-    db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at').eq('salon_id', session.salonId)
+    db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at,ready_for_bookings_at').eq('salon_id', session.salonId)
       .eq('branch_id', branch).in('staff_id', qualified).gte('clock_in_at', dayStart).lt('clock_in_at', dayEnd).order('clock_in_at', { ascending: false })
   ]);
   if (appointmentError) return dbFail(appointmentError);
   if (timeOffError) return dbFail(timeOffError);
   if (attendanceError) return dbFail(attendanceError);
 
-  const latestAttendance = new Map<string, { clock_in_at: string; clock_out_at: string | null }>();
+  const latestAttendance = new Map<string, { clock_in_at: string; clock_out_at: string | null; ready_for_bookings_at: string | null }>();
   for (const row of attendance ?? []) if (!latestAttendance.has(row.staff_id)) latestAttendance.set(row.staff_id, row);
 
   const available = qualified.flatMap((staffId) => {
@@ -107,6 +107,7 @@ export async function GET(req: Request) {
     if (candidateTime < shiftStart || candidateEnd > shiftEnd) return [];
     const last = latestAttendance.get(staffId);
     if (last?.clock_out_at && candidateEnd > new Date(last.clock_out_at)) return [];
+    if (last && !last.clock_out_at && !last.ready_for_bookings_at) return [];
     if ((timeOff ?? []).some((row) => row.staff_id === staffId
       && new Date(row.start_at) < candidateEnd && new Date(row.end_at) > candidateStart)) return [];
     if ((appointments ?? []).some((row) => row.staff_id === staffId && row.id !== delayedAppointmentId
