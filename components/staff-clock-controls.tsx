@@ -78,11 +78,11 @@ export function StaffClockControls({
     if (open || requestActive || needsOvertimePrompt) {
       const interval = window.setInterval(() => {
         setNow(Date.now());
-        if (activeRequest && ['pending', 'needs_admin_approval'].includes(activeRequest.status)) router.refresh();
+        if ((activeRequest && ['pending', 'needs_admin_approval'].includes(activeRequest.status)) || (open && scheduledEndReached)) router.refresh();
       }, 15_000);
       return () => window.clearInterval(interval);
     }
-  }, [open, requestActive, needsOvertimePrompt, activeRequest?.status, router]);
+  }, [open, requestActive, needsOvertimePrompt, scheduledEndReached, activeRequest?.status, router]);
 
   useEffect(() => {
     if (needsOvertimePrompt) setPromptOpen(true);
