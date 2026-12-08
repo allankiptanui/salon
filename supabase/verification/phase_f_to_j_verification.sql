@@ -14,6 +14,7 @@ declare
     'cash_day_reconciliations'
   ];
   v_functions text[] := array[
+    'public.record_workforce_time_for_salon(uuid,uuid,uuid,uuid,text,text)',
     'public.request_appointment_replacement_for_salon(uuid,uuid,uuid,text)',
     'public.propose_appointment_replacement_for_salon(uuid,uuid,uuid,uuid)',
     'public.respond_appointment_replacement_for_salon(uuid,uuid,uuid,boolean)',
