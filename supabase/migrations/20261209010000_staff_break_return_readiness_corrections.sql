@@ -326,6 +326,12 @@ begin
      or (v_entry.clock_out_at is not null and p_proposed_ended_at > v_entry.clock_out_at) then
     raise exception 'invalid_time';
   end if;
+  if exists (
+    select 1 from public.staff_time_breaks other_break
+     where other_break.time_entry_id = v_entry.id and other_break.id <> v_break.id
+       and tstzrange(other_break.started_at,coalesce(other_break.ended_at,now()),'[)')
+           && tstzrange(v_break.started_at,p_proposed_ended_at,'[)')
+  ) then raise exception 'invalid_time_overlap'; end if;
   if v_break.ended_at is not distinct from p_proposed_ended_at then raise exception 'no_change'; end if;
 
   insert into public.staff_break_correction_requests(
@@ -405,9 +411,16 @@ begin
   if p_decision = 'approved' then
     if v_request.proposed_ended_at <= v_break.started_at
        or v_request.proposed_ended_at > now()
+       or v_request.proposed_ended_at < v_entry.clock_in_at
        or (v_entry.clock_out_at is not null and v_request.proposed_ended_at > v_entry.clock_out_at) then
       raise exception 'invalid_time';
     end if;
+    if exists (
+      select 1 from public.staff_time_breaks other_break
+       where other_break.time_entry_id = v_entry.id and other_break.id <> v_break.id
+         and tstzrange(other_break.started_at,coalesce(other_break.ended_at,now()),'[)')
+             && tstzrange(v_break.started_at,v_request.proposed_ended_at,'[)')
+    ) then raise exception 'invalid_time_overlap'; end if;
 
     update public.staff_time_breaks
        set ended_at = v_request.proposed_ended_at,
@@ -419,10 +432,19 @@ begin
              then now() else null end
      where id = v_request.break_id;
 
-    select coalesce(sum(greatest(0,round(extract(epoch from (b.ended_at-b.started_at))/60)::integer)),0)
+    select coalesce(floor(sum(extract(epoch from upper(merged_interval)-lower(merged_interval)))/60)::integer,0)
       into v_total
-      from public.staff_time_breaks b
-     where b.time_entry_id = v_request.time_entry_id and b.ended_at is not null;
+      from unnest((
+        select range_agg(tstzrange(
+          greatest(b.started_at,v_entry.clock_in_at),
+          least(b.ended_at,coalesce(v_entry.clock_out_at,now())),
+          '[)'
+        ))
+          from public.staff_time_breaks b
+         where b.time_entry_id = v_request.time_entry_id
+           and b.ended_at is not null
+           and least(b.ended_at,coalesce(v_entry.clock_out_at,now())) > greatest(b.started_at,v_entry.clock_in_at)
+      )) as merged_interval;
 
     update public.staff_time_entries
        set break_minutes = v_total,
