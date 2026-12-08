@@ -83,7 +83,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_request public.staff_break_return_requests%rowtype;
 begin
@@ -114,7 +114,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists staff_break_readiness_after_insert on public.staff_time_breaks;
 create trigger staff_break_readiness_after_insert
@@ -486,7 +486,7 @@ create or replace function public.book_walk_in_appointment_for_salon(
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_role text;
   v_service public.salon_services%rowtype;
@@ -597,7 +597,7 @@ begin
       'payment_hold_expires_at',now()+make_interval(mins=>v_hold)));
   return v_id;
 end;
-$;
+$$;
 
 -- Booking slots remain unavailable after a break ends until the stylist explicitly confirms readiness.
 create or replace function public.get_slots_for_salon(
@@ -671,7 +671,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_booking_day date;
 begin
@@ -695,7 +695,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists appointments_require_staff_booking_readiness on public.appointments;
 create trigger appointments_require_staff_booking_readiness
