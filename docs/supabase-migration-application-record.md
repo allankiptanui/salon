@@ -12,12 +12,14 @@ The following branch migrations were applied to the connected Supabase project a
 | Phase G — verified family identity | 20261208120056 |
 | Phase H — branch access and global suspension | 20261208120101 |
 | Phase I — cash expense approval limits | 20261208120235 |
+| Receptionist role deactivation preserves salon customer access | 20261208192549 |
 
 Phase I required a SQL dollar-quoting correction before it could be applied. The corrected migration is committed on `feature/salon-operations-workforce-redesign`.
 
 ## Verification
 
-- Supabase migration history confirms all six entries.
+- Supabase migration history confirms the Phase A–I entries and the receptionist-access correction.
+- Receptionist role deactivation now demotes the person to salon-customer access, preserving their salon account. Full salon suspension remains a separate control.
 - The Phase F–I database verification script completed successfully.
 - Supabase table inventory shows the new replacement, family-link and cash-approval tables with RLS enabled.
 - Existing cash drawer sessions and entries were preserved; no rows were deleted.
