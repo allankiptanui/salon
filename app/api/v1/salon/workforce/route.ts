@@ -258,7 +258,7 @@ export async function POST(req: Request) {
     return ok({id:data,status:'corrected'});
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
-  if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only branch reception or management can review overtime.');
+  if (!['receptionist','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only assigned branch reception can approve overtime; administrators handle escalated requests.');
   if (body.data.decision === 'rejected' && body.data.note.trim().length < 8) return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
   const { data: finalStatus, error } = await db.rpc('review_staff_overtime_with_status_for_salon', {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
