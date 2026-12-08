@@ -14,6 +14,7 @@ update public.staff_time_breaks
  where planned_minutes is null;
 
 alter table public.staff_time_breaks
+  alter column planned_minutes set default 20,
   alter column planned_minutes set not null,
   add constraint staff_time_breaks_planned_minutes_check
     check (planned_minutes in (20, 40)),
