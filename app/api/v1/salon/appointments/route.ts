@@ -37,6 +37,7 @@ export async function POST(req: Request) {
       if (birthdayPending) recipientAge -= 1;
       if (recipientAge < 0 || recipientAge > 120) return fail(400, 'invalid_family_age', 'The calculated age is outside the supported range. Update the family profile date of birth.');
     }
+    if (recipientAge >= 18) return fail(409, 'family_member_adult_transition', 'This family member has reached adulthood. They must book using their own verified customer account; saved dependant profiles are for minors.');
   }
   const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', body.data.branchId).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
   if (branchError) return dbFail(branchError);

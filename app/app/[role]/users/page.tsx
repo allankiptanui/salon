@@ -5,6 +5,7 @@ import { UserActions } from '@/components/user-actions';
 import { ReceptionistOnboarding } from '@/components/receptionist-onboarding';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { PageHeader } from '@/components/ui/page-header';
+import { GlobalAccountControls } from '@/components/global-account-controls';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
@@ -27,7 +28,7 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
   if (memberError || customerError || branchError || assignmentError) throw new Error('salon_users_unavailable');
   const ids = [...new Set([...(memberships ?? []).map((m: any) => m.user_id), ...(customers ?? []).map((c: any) => c.customer_id)])];
   const { data: profiles, error } = ids.length
-    ? await db.from('profiles').select('id,full_name,email,phone,created_at').in('id', ids).is('deleted_at', null)
+    ? await db.from('profiles').select('id,full_name,email,phone,created_at,suspended_at').in('id', ids).is('deleted_at', null)
     : { data: [], error: null };
   if (error) throw new Error('salon_user_profiles_unavailable');
   const memberById = new Map((memberships ?? []).map((m: any) => [m.user_id, m]));
@@ -39,7 +40,7 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
     const customer: any = customerById.get(p.id);
     const salonRole = member ? member.role : 'customer';
     const active = member ? member.active : customer?.active;
-    return { ...p, role: salonRole, active: !!active, suspended_at: active ? null : 'inactive' };
+    return { ...p, role: salonRole, active: !!active, salon_inactive: !active, global_suspended_at: p.suspended_at };
   }).filter((p: any) =>
     (!role || p.role === role) &&
     (!term || [p.full_name, p.email, p.phone].some((v) => String(v ?? '').toLowerCase().includes(term)))
@@ -73,9 +74,9 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
       {!data?.length ? <p className="card mt-4 text-sm text-muted">No users found.</p> : (
         <ul className="mt-4 space-y-2">
           {data.map((u: any) => (
-            <li key={u.id} className={`card flex flex-wrap items-center justify-between gap-3 ${u.suspended_at ? 'opacity-70' : ''}`}>
+            <li key={u.id} className={`card flex flex-wrap items-center justify-between gap-3 ${(u.salon_inactive || u.global_suspended_at) ? 'opacity-70' : ''}`}>
               <div>
-                <p className="font-medium">{u.full_name ?? '—'} {u.suspended_at && <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">inactive</span>}</p>
+                <p className="font-medium">{u.full_name ?? '—'} {(u.salon_inactive || u.global_suspended_at) && <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">{u.global_suspended_at ? 'globally suspended' : 'salon access inactive'}</span>}</p>
                 <p className="text-sm text-muted">{u.email}{u.phone ? ` · +${u.phone}` : ''}</p>
                 <p className="text-xs text-muted">Joined {fmtDateTime(u.created_at)}</p>
               </div>
@@ -83,7 +84,8 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
                 ? <span className="rounded-full bg-brand/15 px-3 py-1 text-xs text-brand">you · {u.role}</span>
                 : u.role === 'owner' || (me.authority !== 'owner' && u.role === 'admin')
                   ? <span className="rounded-full bg-fg/5 px-3 py-1 text-xs text-muted">Protected · {u.role}</span>
-                  : <UserActions id={u.id} name={u.full_name ?? u.email ?? 'this user'} role={u.role} suspended={!!u.suspended_at} canPromoteAdmin={me.authority === 'owner'} />}
+                  : <UserActions id={u.id} name={u.full_name ?? u.email ?? 'this user'} role={u.role} suspended={!!u.salon_inactive} canPromoteAdmin={me.authority === 'owner'} />}
+              {u.id !== me.userId && <GlobalAccountControls userId={u.id} role={u.role} globalSuspended={!!u.global_suspended_at} canGlobalSuspend={me.authority === 'owner'} branches={(branches ?? []).map((b: any) => ({ id: b.id, name: b.name, active: (branchIdsByUser.get(u.id) ?? []).includes(b.id) }))} />}
             </li>
           ))}
         </ul>

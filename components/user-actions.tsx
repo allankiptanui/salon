@@ -35,9 +35,9 @@ export function UserActions({ id, name, role, suspended, canPromoteAdmin = false
         </select>
         <button className={`btn-ghost !min-h-9 !px-4 text-xs ${suspended ? '' : 'text-danger'}`} disabled={busy}
           onClick={() => setPending(suspended
-            ? { title: 'Restore this account?', text: `${name} can sign in again.`, confirm: 'Restore', body: { suspended: false }, danger: false }
-            : { title: 'Suspend this account?', text: `${name} will lose access to this salon. This does not suspend their global platform account. Any upcoming bookings they hold may need to be reassigned or resolved.`, confirm: 'Suspend', body: { suspended: true }, danger: true })}>
-          {suspended ? 'Restore' : 'Suspend'}
+            ? { title: 'Restore salon access?', text: `${name} can sign in again.`, confirm: 'Restore salon access', body: { suspended: false }, danger: false }
+            : { title: 'Deactivate salon access?', text: `${name} will lose access to this salon. This does not suspend their global platform account. Any upcoming bookings they hold may need to be reassigned or resolved.`, confirm: 'Deactivate salon access', body: { suspended: true }, danger: true })}>
+          {suspended ? 'Restore salon access' : 'Deactivate salon access'}
         </button>
       </div>
       {error && <p role="alert" className="mt-2 max-w-xs text-xs text-danger">{error}</p>}

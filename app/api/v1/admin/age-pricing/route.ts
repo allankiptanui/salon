@@ -6,7 +6,7 @@ import { validateAgeCategories, type AgeCategory } from '@/lib/salon/age-pricing
 const categorySchema = z.object({
   kind: z.literal('category'),
   id: z.string().uuid().optional(),
-  key: z.enum(['child','adult']),
+  key: z.enum(['child','teen','adult']),
   label: z.string().trim().min(1).max(50),
   minAge: z.number().int().min(0).max(120),
   maxAge: z.number().int().min(0).max(120).nullable(),
