@@ -38,7 +38,9 @@ export function StaffClockControls({
   latestShiftId = null,
   latestShiftClockOutAt = null,
   scheduledEndAt = null,
-  overtimeRequest = null
+  overtimeRequest = null,
+  scheduledStartAt = null,
+  earlyStartRequest = null
 }: {
   openShiftId: string | null;
   clockInAt: string | null;
@@ -50,10 +52,15 @@ export function StaffClockControls({
   latestShiftClockOutAt?: string | null;
   scheduledEndAt?: string | null;
   overtimeRequest?: OvertimeRequest | null;
+  scheduledStartAt?: string | null;
+  earlyStartRequest?: { id: string; status: string; requested_at: string; early_started_at: string | null; scheduled_start_at: string; reason: string } | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [minutes, setMinutes] = useState('60');
   const [reason, setReason] = useState('');
+  const [breakDuration, setBreakDuration] = useState<'20' | '40'>('20');
+  const [earlyReason, setEarlyReason] = useState('');
+  const [earlyDialogOpen, setEarlyDialogOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [promptOpen, setPromptOpen] = useState(false);
   const [dismissedPromptForShift, setDismissedPromptForShift] = useState<string | null>(null);
@@ -67,6 +74,9 @@ export function StaffClockControls({
   const shiftIdForOvertime = openShiftId ?? latestShiftId;
   const activeRequest = overtimeRequest ?? localRequest;
   const scheduledEndMs = scheduledEndAt ? new Date(scheduledEndAt).getTime() : null;
+  const scheduledStartMs = scheduledStartAt ? new Date(scheduledStartAt).getTime() : null;
+  const beforeScheduledStart = !open && scheduledStartMs !== null && now < scheduledStartMs;
+  const earlyRequestActive = !!earlyStartRequest && ['pending','approved','needs_review'].includes(earlyStartRequest.status);
   const scheduledEndReached = scheduledEndMs !== null && now >= scheduledEndMs;
   const latestShiftEndedAtSchedule = !!latestShiftClockOutAt && scheduledEndMs !== null
     && Math.abs(new Date(latestShiftClockOutAt).getTime() - scheduledEndMs) <= 120_000;
@@ -106,7 +116,7 @@ export function StaffClockControls({
     try {
       const response = await fetch('/api/v1/salon/workforce', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, branchId })
+        body: JSON.stringify({ action, branchId, ...(action === 'break_start' ? { breakMinutes: Number(breakDuration) } : {}) })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -114,10 +124,35 @@ export function StaffClockControls({
         return;
       }
       toast(action === 'clock_in' ? 'Shift started.' : action === 'clock_out' ? 'Shift clock-out recorded.'
-        : action === 'break_start' ? 'Break started.' : 'Break ended and recorded.');
+        : action === 'break_start' ? `${breakDuration}-minute break started.` : 'Break ended and recorded. Any overrun has been flagged for review.');
       router.refresh();
     } catch {
       toast('Network error. Your time record was not confirmed; refresh before retrying.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function requestEarlyStart() {
+    if (busy || earlyReason.trim().length < 8) return;
+    setBusy(true);
+    try {
+      const response = await fetch('/api/v1/salon/workforce', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'early_start_request', branchId, reason: earlyReason.trim() })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast(result.error?.message ?? 'Could not submit early-start request.', 'error');
+        return;
+      }
+      setEarlyDialogOpen(false);
+      setEarlyReason('');
+      toast('Early-start request sent to reception. Wait for approval before beginning work.');
+      router.refresh();
+    } catch {
+      toast('Network error. Check Workforce before retrying.', 'error');
     } finally {
       setBusy(false);
     }
@@ -196,14 +231,19 @@ export function StaffClockControls({
         <div><p className="text-xs text-muted">Break</p><p className="font-semibold">{breakOpen ? 'In progress' : `${breakMinutes} min taken`}</p></div>
       </div>}
 
+      {scheduledStartAt && !open && <p className="text-xs text-muted">Scheduled start: {clockLabel(scheduledStartAt)} · Africa/Nairobi</p>}
+      {beforeScheduledStart && <p role="status" className="text-sm text-muted">Your scheduled shift has not started. Reception must authorise any early working time.</p>}
+      {earlyRequestActive && <div className="rounded-xl border border-line bg-panel p-3"><p className="font-semibold">Early-start request · {earlyStartRequest!.status.replaceAll('_',' ')}</p><p className="mt-1 text-xs text-muted">Requested {clockLabel(earlyStartRequest!.requested_at)} · Scheduled start {clockLabel(earlyStartRequest!.scheduled_start_at)}</p>{earlyStartRequest!.status === 'pending' && <p className="mt-1 text-sm text-muted">Waiting for receptionist approval. Do not begin work yet.</p>}{earlyStartRequest!.status === 'approved' && <p className="mt-1 text-sm text-muted">Approved. Early overtime began at {earlyStartRequest!.early_started_at ? clockLabel(earlyStartRequest!.early_started_at) : 'approval'}; your regular shift will open automatically at the scheduled start.</p>}{earlyStartRequest!.status === 'needs_review' && <p className="mt-1 text-sm text-warning">Automatic shift transition needs reception review.</p>}</div>}
       {scheduledEndAt && <p className="text-xs text-muted">
         Scheduled finish: {clockLabel(scheduledEndAt)} · Africa/Nairobi
       </p>}
 
       <div className="flex flex-wrap gap-2">
-        {!open && !requestActive && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
+        {!open && !requestActive && !beforeScheduledStart && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
+        {!open && beforeScheduledStart && !earlyRequestActive && <button type="button" className="btn" disabled={busy} onClick={() => setEarlyDialogOpen(true)}>Request early start</button>}
         {open && !scheduledEndReached && <button type="button" className="btn" disabled={busy || breakOpen} onClick={() => send('clock_out')}>{busy ? 'Saving…' : 'Clock out'}</button>}
-        {open && (!scheduledEndReached || breakOpen) && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send(breakOpen ? 'break_end' : 'break_start')}>{breakOpen ? 'End break to close shift' : 'Start break'}</button>}
+        {open && breakOpen && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send('break_end')}>End break</button>}
+        {open && !breakOpen && !scheduledEndReached && <div className="flex flex-wrap items-end gap-2"><label className="text-xs text-muted">Break duration<select className="field mt-1" value={breakDuration} onChange={event => setBreakDuration(event.target.value as '20' | '40')}><option value="20">20 minutes</option><option value="40">40 minutes</option></select></label><button type="button" className="btn-ghost" disabled={busy} onClick={() => send('break_start')}>Start break</button></div>}
         {enableOvertime && needsOvertimePrompt && <button type="button" className="btn" onClick={() => setPromptOpen(true)}>Request overtime</button>}
       </div>
 
@@ -231,6 +271,7 @@ export function StaffClockControls({
         {activeRequest.overtime_ended_at && <p className="mt-2 text-xs text-muted">Actual overtime: {activeRequest.actual_minutes ?? overtimeElapsed} min</p>}
       </div>}
 
+      {beforeScheduledStart && <Dialog open={earlyDialogOpen} onClose={() => setEarlyDialogOpen(false)} labelledBy={titleId}><div className="p-6"><p className="text-xs font-semibold uppercase tracking-wide text-brand">Early attendance</p><h2 id={titleId} className="mt-1 font-display text-2xl font-semibold">Request an early start</h2><p className="mt-2 text-sm text-muted">Reception must approve before the early overtime timer begins. At your scheduled start, the system will automatically open your regular shift.</p><label className="mt-4 block text-sm">Reason<textarea className="field mt-1 !min-h-20" maxLength={500} value={earlyReason} onChange={event => setEarlyReason(event.target.value)} placeholder="Explain why you need to begin early" /></label><div className="mt-5 flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setEarlyDialogOpen(false)}>Cancel</button><button type="button" className="btn" disabled={busy || earlyReason.trim().length < 8} onClick={requestEarlyStart}>{busy ? 'Sending…' : 'Send request'}</button></div></div></Dialog>}
       {enableOvertime && <Dialog open={promptOpen && needsOvertimePrompt} onClose={() => setPromptOpen(false)} labelledBy={titleId}>
         <div className="p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">Scheduled shift complete</p>
