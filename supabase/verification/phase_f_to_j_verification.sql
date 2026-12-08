@@ -9,7 +9,9 @@ declare
     'customer_family_link_requests',
     'cash_expense_limits',
     'cash_expense_approval_requests',
-    'cash_drawer_open_requests'
+    'cash_drawer_open_requests',
+    'cash_drawer_entries',
+    'cash_day_reconciliations'
   ];
   v_functions text[] := array[
     'public.request_appointment_replacement_for_salon(uuid,uuid,uuid,text)',
@@ -18,7 +20,8 @@ declare
     'public.decide_appointment_replacement_for_salon(uuid,uuid,uuid,boolean,text)',
     'public.set_manager_staff_active(uuid,uuid,uuid,boolean,text)',
     'public.decide_cash_expense_request_for_salon(uuid,uuid,uuid,boolean,text)',
-    'public.decide_cash_drawer_open_request_for_salon(uuid,uuid,uuid,boolean,text)'
+    'public.decide_cash_drawer_open_request_for_salon(uuid,uuid,uuid,boolean,text)',
+    'public.open_cash_drawer_for_salon(uuid,uuid,uuid,integer)'
   ];
 begin
   foreach v_table in array v_tables loop
