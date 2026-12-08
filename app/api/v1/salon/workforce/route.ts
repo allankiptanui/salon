@@ -5,6 +5,7 @@ import { fail, ok, authed, dbFail } from '@/lib/api';
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('overtime_end'), requestId: z.string().uuid() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('attendance_correction_request'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
@@ -55,12 +56,33 @@ export async function POST(req: Request) {
     });
     if (error) {
       const message = String(error.message ?? '');
-      if (message.includes('open_shift_required') || message.includes('invalid_time_entry')) return fail(409, 'open_shift_required', 'Clock in before requesting overtime for this shift.');
+      if (message.includes('scheduled_shift_not_ended')) return fail(409, 'scheduled_shift_not_ended', 'Overtime can only be requested after your scheduled shift has ended.');
+      if (message.includes('scheduled_hours_missing')) return fail(409, 'scheduled_hours_missing', 'Your branch schedule could not be verified. Contact reception before requesting overtime.');
+      if (message.includes('shift_not_closed_at_schedule')) return fail(409, 'shift_not_closed_at_schedule', 'This shift was clocked out before its scheduled finish and cannot be used for overtime.');
+      if (message.includes('scheduled_shift_required') || message.includes('invalid_time_entry')) return fail(409, 'scheduled_shift_required', 'A completed scheduled shift is required before requesting overtime.');
       if (message.includes('overtime_request_exists')) return fail(409, 'overtime_request_exists', 'An active overtime request already exists for this shift.');
       if (message.includes('invalid_request')) return fail(400, 'invalid_overtime_request', 'Enter a valid overtime duration and reason.');
       return dbFail(error);
     }
     return ok({ id: data, status: 'pending' });
+  }
+  if (body.data.action === 'overtime_end') {
+    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only the stylist can end their own overtime session.');
+    const { data: actualMinutes, error } = await db.rpc('finish_staff_overtime_for_salon', {
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId
+    });
+    if (error) {
+      const message = String(error.message ?? '');
+      if (message.includes('not_found')) return fail(404, 'not_found', 'Overtime request not found.');
+      if (message.includes('overtime_not_approved')) return fail(409, 'overtime_not_approved', 'Wait until reception approves the overtime request before ending overtime.');
+      if (message.includes('overtime_already_ended')) return fail(409, 'overtime_already_ended', 'This overtime session has already ended.');
+      if (message.includes('forbidden')) return fail(403, 'forbidden', 'You can only end your own overtime session.');
+      return dbFail(error);
+    }
+    const { data: updated, error: updatedError } = await db.from('staff_overtime_requests')
+      .select('status,actual_minutes').eq('id', body.data.requestId).eq('salon_id', g.s.salonId).maybeSingle();
+    if (updatedError) return dbFail(updatedError);
+    return ok({ id: body.data.requestId, actualMinutes: actualMinutes ?? updated?.actual_minutes ?? 0, status: updated?.status ?? 'approved' });
   }
   if (body.data.action === 'tip_reconcile' || body.data.action === 'tip_payout') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can reconcile tips.');
@@ -234,7 +256,7 @@ export async function POST(req: Request) {
     return ok({id:data,status:'corrected'});
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
-  if (!['manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only managers or admins can review overtime.');
+  if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only branch reception or management can review overtime.');
   if (body.data.decision === 'rejected' && body.data.note.trim().length < 8) return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
   const { data: finalStatus, error } = await db.rpc('review_staff_overtime_with_status_for_salon', {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
