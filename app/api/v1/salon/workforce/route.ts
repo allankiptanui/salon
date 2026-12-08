@@ -4,7 +4,7 @@ import { fail, ok, authed, dbFail } from '@/lib/api';
 
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']), branchId: z.string().uuid().optional() }),
-  z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_end'), requestId: z.string().uuid() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
@@ -50,8 +50,10 @@ export async function POST(req: Request) {
   }
   if (body.data.action === 'overtime_request') {
     if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Overtime requests must be submitted by the staff member.');
+    const overtimeBranchId = body.data.branchId ?? g.s.branchId;
+    if (!g.s.branchIds.includes(overtimeBranchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
     const { data, error } = await db.rpc('submit_staff_overtime_for_salon', {
-      p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: g.s.branchId,
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: overtimeBranchId,
       p_minutes: body.data.minutes, p_reason: body.data.reason, p_time_entry: body.data.timeEntryId ?? null
     });
     if (error) {
