@@ -29,6 +29,7 @@ const management: NavItem[] = [
   item('/staff-transfers', 'Staff transfers', 'users', 'People'),
   item('/workforce', 'Availability & hours', 'clock', 'People'),
   item('/performance', 'Staff performance', 'chart', 'Insights'),
+  item('/history', 'Service history', 'history', 'Insights'),
   item('/reports', 'Business reports', 'chart', 'Insights')
 ];
 

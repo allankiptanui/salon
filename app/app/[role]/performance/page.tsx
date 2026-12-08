@@ -6,6 +6,7 @@ import { nairobiToday } from '@/lib/salon/dates';
 import { monthStart } from '@/lib/salon/staff';
 import { kes } from '@/lib/salon/format';
 import { fetchAllPages } from '@/lib/salon/pagination';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,7 +107,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         <div><p className="text-lg font-semibold">{r.averageRating===null?'—':r.averageRating.toFixed(2)+' / 5'}</p><p className="text-xs text-muted">Published reviews · n={r.reviewCount}</p></div>
       </div>
       <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted"><span>{r.cancelled} cancelled</span><span>{r.declined} stylist declines</span><span>{r.overtimeRows.length} overtime requests</span><span>{r.overtimeRows.filter((x:any)=>x.status==='pending').length} awaiting approval</span></div>
-      {r.serviceStats.length>0&&<div className="mt-4 overflow-x-auto"><p className="label">Service-specific duration (completed only)</p><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Service</th><th>Standard</th><th>Average actual</th><th>Sample</th></tr></thead><tbody>{r.serviceStats.map((x:any)=><tr key={x.name} className="border-b border-line last:border-0"><td className="py-2">{x.name}</td><td>{x.standard} min</td><td>{Math.round(x.actual.reduce((a:number,b:number)=>a+b,0)/x.actual.length)} min</td><td>{x.count}</td></tr>)}</tbody></table></div>}
+      {r.serviceStats.length>0&&<div className="mt-4 overflow-x-auto"><p className="label">Service-specific duration (completed only)</p><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="py-2">Service</th><th>Standard</th><th>Average actual</th><th>Sample</th></tr></thead><tbody>{r.serviceStats.map((x:any)=><tr key={x.name} className="border-b border-line last:border-0"><td className="py-2"><Link className="font-medium underline underline-offset-2" href={`/app/${s.role}/history?service=${[...serviceStats.entries()].find(([,v])=>v.name===x.name)?.[0]??''}&staff=${r.id}${branchId? `&branch=${branchId}`:''}`}>{x.name}</Link></td><td>{x.standard} min</td><td>{Math.round(x.actual.reduce((a:number,b:number)=>a+b,0)/x.actual.length)} min</td><td>{x.count}</td></tr>)}</tbody></table></div>}
     </section>)}</div>}
     <p className="mt-5 text-xs text-muted">Interpretation note: this page does not calculate customer ratings or a quality score because the current verified-review dataset is not yet implemented. Do not use raw speed or revenue alone for staff ranking or disciplinary decisions.</p>
   </>;
