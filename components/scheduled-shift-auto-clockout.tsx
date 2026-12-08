@@ -12,10 +12,15 @@ type Props = {
 
 export function ScheduledShiftAutoClockout({ shiftId, branchId, scheduledEndAt, breakStartedAt }: Props) {
   const inFlightShift = useRef<string | null>(null);
+  const breakEndedShift = useRef<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    if (!shiftId || !branchId || !scheduledEndAt) return;
+    if (!shiftId) {
+      breakEndedShift.current = null;
+      return;
+    }
+    if (!branchId || !scheduledEndAt) return;
     let cancelled = false;
 
     async function post(action: 'break_end' | 'clock_out') {
@@ -34,7 +39,10 @@ export function ScheduledShiftAutoClockout({ shiftId, branchId, scheduledEndAt, 
       if (cancelled || Date.now() < new Date(scheduledEndAt).getTime() || inFlightShift.current === shiftId) return;
       inFlightShift.current = shiftId;
       try {
-        if (breakStartedAt) await post('break_end');
+        if (breakStartedAt && breakEndedShift.current !== shiftId) {
+          await post('break_end');
+          breakEndedShift.current = shiftId;
+        }
         await post('clock_out');
         router.refresh();
       } catch (error) {
