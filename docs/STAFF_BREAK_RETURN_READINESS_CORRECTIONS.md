@@ -27,7 +27,9 @@ This feature is implemented on `feature/salon-operations-workforce-redesign`. Th
 - [ ] Confirm only a manager can send an urgent request.
 - [ ] Confirm accept/decline leaves `ended_at` and `break_started_at` unchanged.
 - [ ] Confirm ending the break expires any pending return request.
-- [ ] Confirm booking slots remain unavailable after break end until the stylist confirms readiness.
+- [ ] Confirm same-day online, reschedule and waitlist slots remain unavailable after break end until readiness is confirmed.
+- [ ] Confirm walk-in availability and the final walk-in booking RPC reject a stylist who has not confirmed readiness.
+- [ ] Confirm future service dates remain bookable while the stylist is temporarily on a current-day break.
 - [ ] Confirm correction requests are limited to the stylist's own break and a pending request cannot be duplicated.
 - [ ] Confirm receptionist/manager reviewers are branch-scoped and cannot review their own request.
 - [ ] Confirm approved corrections preserve original/proposed timestamps and recalculate totals without double-counting.
