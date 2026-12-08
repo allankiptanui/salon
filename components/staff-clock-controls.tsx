@@ -128,7 +128,7 @@ export function StaffClockControls({
       const response = await fetch('/api/v1/salon/workforce', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'overtime_request', minutes: Number(minutes), reason,
+          action: 'overtime_request', minutes: Number(minutes), reason, branchId,
           timeEntryId: shiftIdForOvertime, branchId
         })
       });
