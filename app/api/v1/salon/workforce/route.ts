@@ -133,6 +133,7 @@ export async function POST(req: Request) {
       if(m.includes('already_escalated'))return fail(409,'already_escalated','This correction has already been escalated.');
       if(m.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot escalate your own break correction.');
       if(m.includes('invalid_escalation_reason'))return fail(400,'invalid_escalation_reason','Choose a valid escalation reason.');
+      if(m.includes('manager_unavailable'))return fail(409,'manager_unavailable','No active manager is assigned to this branch. Ask an administrator to assign a manager before escalating.');
       if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised for this branch.');
       return dbFail(error);
     }
