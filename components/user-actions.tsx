@@ -55,7 +55,7 @@ export function UserActions({ id, name, role, suspended, canPromoteAdmin = false
                     text: candidate === 'admin' ? `${name} will get full control of the whole system.`
                       : candidate === 'staff' ? `${name} becomes a stylist. Set their services and hours in Team.`
                       : descriptions[candidate],
-                    confirm: 'Review role change',
+                    confirm: 'Change role',
                     body: { role: candidate }
                   });
                   setRolePickerOpen(false);
