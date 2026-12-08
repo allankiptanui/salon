@@ -112,6 +112,7 @@ export async function POST(req: Request) {
     if(error){const m=String(error.message??'');
       if(m.includes('not_found'))return fail(404,'not_found','Break record not found.');
       if(m.includes('invalid_time'))return fail(400,'invalid_time','The corrected break end must be after its start, not in the future, and within the shift.');
+      if(m.includes('invalid_time_overlap'))return fail(409,'invalid_time_overlap','The corrected break interval overlaps another recorded break.');
       if(m.includes('no_change'))return fail(400,'no_change','The proposed time is already recorded.');
       if(m.includes('invalid_reason'))return fail(400,'invalid_reason','Provide a reason of at least eight characters.');
       if(m.includes('duplicate key'))return fail(409,'request_pending','A correction request is already awaiting review for this break.');
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
       if(m.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot review your own break correction.');
       if(m.includes('review_note_required'))return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
       if(m.includes('invalid_time'))return fail(409,'invalid_time','The proposed time no longer passes shift validation.');
+      if(m.includes('invalid_time_overlap'))return fail(409,'invalid_time_overlap','The proposed break interval now overlaps another recorded break.');
       if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review corrections for this branch.');
       return dbFail(error);
     }
