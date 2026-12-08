@@ -5,11 +5,11 @@ import { fail, ok, authed, dbFail } from '@/lib/api';
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['clock_in','clock_out','break_end']), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('break_start'), branchId: z.string().uuid().optional(), breakMinutes: z.union([z.literal(20), z.literal(40)]) }),
-  z.object({ action: z.literal('break_return_request'), breakId: z.string().uuid(), requestType: z.enum(['customer','urgent']), reason: z.string().trim().min(8).max(500), branchId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('break_return_request'), breakId: z.string().uuid(), requestType: z.enum(['customer','urgent']), reasonCode: z.enum(['customer_waiting','walk_in_waiting','appointment_arrived','queue_backlog','service_recovery','urgent_staffing_need','operational_emergency']), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('break_return_response'), requestId: z.string().uuid(), decision: z.enum(['accepted','declined']) }),
   z.object({ action: z.literal('break_ready'), timeEntryId: z.string().uuid() }),
   z.object({ action: z.literal('break_correction_request'), breakId: z.string().uuid(), proposedEndedAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
-  z.object({ action: z.literal('break_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
+  z.object({ action: z.literal('break_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),\n  z.object({ action: z.literal('break_correction_escalate'), requestId: z.string().uuid(), reasonCode: z.enum(['receptionist_unavailable','evidence_requires_manager','staff_dispute','exceptional_case']) }),
   z.object({ action: z.literal('early_start_request'), branchId: z.string().uuid().optional(), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
@@ -63,14 +63,14 @@ export async function POST(req: Request) {
     const branchId = body.data.branchId ?? g.s.branchId;
     if (!g.s.branchIds.includes(branchId)) return fail(403,'branch_forbidden','You are not assigned to this branch.');
     if (body.data.requestType === 'urgent' && g.s.role !== 'manager') return fail(403,'urgent_manager_only','Only a branch manager can send an urgent return request.');
-    const {data,error}=await db.rpc('request_staff_break_return_for_salon',{
+    const {data,error}=await db.rpc('request_staff_break_return_choice_for_salon',{
       p_actor:g.s.userId,p_salon:g.s.salonId,p_break:body.data.breakId,
-      p_request_type:body.data.requestType,p_reason:body.data.reason
+      p_request_type:body.data.requestType,p_reason_code:body.data.reasonCode
     });
     if(error){const m=String(error.message??'');
       if(m.includes('break_not_active'))return fail(409,'break_not_active','The stylist is no longer on this break.');
-      if(m.includes('urgent_manager_only'))return fail(403,'urgent_manager_only','Only a manager can send an urgent request.');
-      if(m.includes('invalid_request'))return fail(400,'invalid_request','Provide a valid request type and reason of at least eight characters.');
+      if(m.includes('urgent_manager_only'))return fail(403,'urgent_manager_only','Only a manager can send this urgent request.');
+      if(m.includes('invalid_request'))return fail(400,'invalid_request','Choose a valid return-request reason.');
       if(m.includes('duplicate key'))return fail(409,'request_pending','A return request is already pending for this break.');
       if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised for this branch.');
       return dbFail(error);
@@ -120,8 +120,25 @@ export async function POST(req: Request) {
     }
     return ok({id:data,status:'pending'},201);
   }
+  if (body.data.action === 'break_correction_escalate') {
+    if (g.s.role !== 'receptionist') return fail(403,'forbidden','Only the assigned branch receptionist can escalate a break correction.');
+    const {data,error}=await db.rpc('escalate_staff_break_correction_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_request:body.data.requestId,
+      p_reason_code:body.data.reasonCode
+    });
+    if(error){const m=String(error.message??'');
+      if(m.includes('not_found'))return fail(404,'not_found','Break correction request not found.');
+      if(m.includes('invalid_transition'))return fail(409,'invalid_transition','This correction has already been reviewed.');
+      if(m.includes('already_escalated'))return fail(409,'already_escalated','This correction has already been escalated.');
+      if(m.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot escalate your own break correction.');
+      if(m.includes('invalid_escalation_reason'))return fail(400,'invalid_escalation_reason','Choose a valid escalation reason.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised for this branch.');
+      return dbFail(error);
+    }
+    return ok({id:body.data.requestId,status:data});
+  }
   if (body.data.action === 'break_correction_review') {
-    if(!['receptionist','manager'].includes(g.s.role))return fail(403,'forbidden','Only an assigned receptionist or manager can review break corrections.');
+    if(!['receptionist','manager'].includes(g.s.role))return fail(403,'forbidden','Only an assigned receptionist or an escalated branch manager can review break corrections.');
     if(body.data.decision==='rejected'&&body.data.note.trim().length<8)return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
     const {data,error}=await db.rpc('review_staff_break_correction_for_salon',{
       p_actor:g.s.userId,p_salon:g.s.salonId,p_request:body.data.requestId,
@@ -134,7 +151,7 @@ export async function POST(req: Request) {
       if(m.includes('review_note_required'))return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
       if(m.includes('invalid_time_overlap'))return fail(409,'invalid_time_overlap','The proposed break interval now overlaps another recorded break.');
       if(m.includes('invalid_time'))return fail(409,'invalid_time','The proposed time no longer passes shift validation.');
-      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review corrections for this branch.');
+      if(m.includes('manager_escalation_required'))return fail(403,'manager_escalation_required','A manager can review only after the receptionist has escalated this request.');\n      if(m.includes('receptionist_review_required'))return fail(403,'receptionist_review_required','The receptionist must review this request first or formally escalate it.');\n      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review corrections for this branch.');
       return dbFail(error);
     }
     return ok({id:body.data.requestId,status:data});
