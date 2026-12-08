@@ -636,6 +636,7 @@ as $$
         where active_shift.salon_id=p_salon and active_shift.branch_id=p_branch
           and active_shift.staff_id=p_staff and active_shift.clock_out_at is null
           and active_shift.ready_for_bookings_at is null
+          and p_date=(now() at time zone 'Africa/Nairobi')::date
      )
    order by grid.slot;
 $$;
