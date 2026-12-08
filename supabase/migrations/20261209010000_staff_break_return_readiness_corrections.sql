@@ -135,6 +135,7 @@ as $$
 declare
   v_break public.staff_time_breaks%rowtype;
   v_role text;
+  v_entry_id uuid;
   v_id uuid;
 begin
   if p_request_type not in ('customer','urgent')
@@ -142,22 +143,22 @@ begin
     raise exception 'invalid_request';
   end if;
 
-  select role into v_role
-    from public.salon_memberships
+  select role into v_role from public.salon_memberships
    where salon_id = p_salon and user_id = p_actor and active;
-  if v_role not in ('receptionist','manager') or v_role is null then
-    raise exception 'forbidden';
-  end if;
-  if p_request_type = 'urgent' and v_role <> 'manager' then
-    raise exception 'urgent_manager_only';
-  end if;
+  if v_role not in ('receptionist','manager') or v_role is null then raise exception 'forbidden'; end if;
+  if p_request_type = 'urgent' and v_role <> 'manager' then raise exception 'urgent_manager_only'; end if;
 
-  select b.* into v_break
-    from public.staff_time_breaks b
-    join public.staff_time_entries e on e.id = b.time_entry_id
-   where b.id = p_break and b.salon_id = p_salon
-     and e.clock_out_at is null and b.ended_at is null
-   for update of b, e;
+  select time_entry_id into v_entry_id
+    from public.staff_time_breaks
+   where id = p_break and salon_id = p_salon;
+  if not found then raise exception 'break_not_active'; end if;
+  perform 1 from public.staff_time_entries
+   where id = v_entry_id and salon_id = p_salon and clock_out_at is null
+   for update;
+  if not found then raise exception 'break_not_active'; end if;
+  select * into v_break from public.staff_time_breaks
+   where id = p_break and salon_id = p_salon and ended_at is null
+   for update;
   if not found then raise exception 'break_not_active'; end if;
 
   if not exists (
@@ -200,18 +201,32 @@ set search_path = public
 as $$
 declare
   v_request public.staff_break_return_requests%rowtype;
+  v_break_id uuid;
+  v_entry_id uuid;
+  v_break_ended_at timestamptz;
 begin
   if p_decision not in ('accepted','declined') then raise exception 'invalid_decision'; end if;
-  select * into v_request
+
+  select break_id into v_break_id
     from public.staff_break_return_requests
+   where id = p_request and salon_id = p_salon and staff_id = p_actor;
+  if not found then raise exception 'not_found'; end if;
+  select time_entry_id into v_entry_id from public.staff_time_breaks
+   where id = v_break_id and salon_id = p_salon;
+  if not found then raise exception 'not_found'; end if;
+
+  perform 1 from public.staff_time_entries
+   where id = v_entry_id and salon_id = p_salon for update;
+  select ended_at into v_break_ended_at from public.staff_time_breaks
+   where id = v_break_id and salon_id = p_salon for update;
+  if not found then raise exception 'not_found'; end if;
+
+  select * into v_request from public.staff_break_return_requests
    where id = p_request and salon_id = p_salon and staff_id = p_actor
    for update;
   if not found then raise exception 'not_found'; end if;
   if v_request.status <> 'pending' then raise exception 'invalid_transition'; end if;
-  perform 1 from public.staff_time_breaks b
-   where b.id = v_request.break_id and b.ended_at is null
-   for update;
-  if not found then
+  if v_break_ended_at is not null then
     update public.staff_break_return_requests
        set status = 'expired', responded_at = now() where id = p_request;
     insert into public.notifications(user_id, salon_id, title, body)
