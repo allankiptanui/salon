@@ -74,6 +74,7 @@ alter table public.staff_break_return_requests enable row level security;
 alter table public.staff_break_correction_requests enable row level security;
 revoke all on public.staff_break_return_requests from anon, authenticated;
 revoke all on public.staff_break_correction_requests from anon, authenticated;
+grant select on public.staff_break_return_requests, public.staff_break_correction_requests to service_role;
 
 -- Break rows are the source of truth. A newly started break suspends booking readiness;
 -- ending the break expires outstanding return requests but does not restore readiness.
