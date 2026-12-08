@@ -1,6 +1,5 @@
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
-import { ReceptionistOnboarding } from '@/components/receptionist-onboarding';
 import { PageHeader } from '@/components/ui/page-header';
 import { AdminUserDirectory } from '@/components/admin-user-directory';
 import { mediaUrl } from '@/lib/media';
@@ -85,8 +84,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <PageHeader title="User access" description="Find a person, review their account and manage salon permissions." actions={<a className="btn-ghost" href="/api/v1/admin/export/users">Export CSV</a>} />
-      <div className="mb-6"><ReceptionistOnboarding candidates={onboardingCandidates} branches={(branches ?? []) as any[]} /></div>
-      <AdminUserDirectory users={people} currentUserId={me.userId} canPromoteAdmin={me.authority === 'owner'} initialQuery={term} initialRole={role} />
+      <AdminUserDirectory users={people} currentUserId={me.userId} canPromoteAdmin={me.authority === 'owner'} initialQuery={term} initialRole={role} receptionistCandidates={onboardingCandidates} branches={(branches ?? []) as any[]} />
     </>
   );
 }
