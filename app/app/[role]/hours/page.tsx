@@ -2,7 +2,7 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { WEEKDAYS, hhmm } from '@/lib/salon/staff';
 import { PageHeader } from '@/components/ui/page-header';
-import { StaffClockControls } from '@/components/staff-clock-controls';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,10 +10,9 @@ export const dynamic = 'force-dynamic';
 export default async function Hours() {
   const s = await requireRole(['staff']);
   const db = admin();
-  const [{ data: hours, error: hoursError }, { data: svc, error: servicesError }, { data: openShift }, { data: serviceChanges }] = await Promise.all([
+  const [{ data: hours, error: hoursError }, { data: svc, error: servicesError }, { data: serviceChanges }] = await Promise.all([
     db.from('staff_hours').select('weekday,start_time,end_time').eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId),
     db.from('staff_services').select('salon_services!staff_services_service_id_fkey(id,name,duration_min,branch_id)').eq('salon_id', s.salonId).eq('staff_id', s.userId),
-    db.from('staff_time_entries').select('id,clock_in_at,break_started_at,break_minutes').eq('salon_id',s.salonId).eq('staff_id',s.userId).is('clock_out_at',null).maybeSingle(),
     db.from('staff_service_changes').select('id,change_type,reason,created_at,salon_services(name),profiles!staff_service_changes_changed_by_fkey(full_name)').eq('salon_id',s.salonId).eq('staff_id',s.userId).order('created_at',{ascending:false}).limit(10)
   ]);
   const byDay = new Map((hours ?? []).map((h: any) => [h.weekday, h]));
@@ -22,7 +21,7 @@ export default async function Hours() {
   return (
     <>
       <PageHeader title="My hours" description="Your branch schedule, qualified services and recorded working time." />
-      <StaffClockControls openShiftId={openShift?.id ?? null} clockInAt={openShift?.clock_in_at ?? null} breakStartedAt={openShift?.break_started_at ?? null} breakMinutes={openShift?.break_minutes ?? 0} branchId={s.branchId} />
+      <p className="mb-4 text-sm text-muted">Attendance and clock-in/out are managed from <Link className="font-medium text-brand underline underline-offset-2" href="/app/staff/workforce">Workforce</Link> so there is one attendance control.</p>
       <ul className="card mt-6 divide-y divide-fg/10 !p-0">
         {order.map((d) => {
           const h: any = byDay.get(d);
