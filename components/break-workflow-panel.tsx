@@ -41,7 +41,6 @@ export function BreakWorkflowPanel({
   const { toast } = useToast();
   const isStaff = role === 'staff';
   const canRequestReturn = role === 'receptionist' || role === 'manager';
-  const canReview = canRequestReturn;
   const activeBreaks = breaks.filter(item => !item.ended_at);
   const completedBreaks = breaks.filter(item => !!item.ended_at);
   const pendingCorrections = correctionRequests.filter(item => item.status === 'pending');
