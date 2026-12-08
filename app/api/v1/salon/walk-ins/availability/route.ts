@@ -69,7 +69,7 @@ export async function GET(req: Request) {
     db.from('appointments').select('id,staff_id,starts_at,ends_at').eq('salon_id', session.salonId).eq('branch_id', branch)
       .in('staff_id', qualified).in('status', ['pending', 'confirmed', 'arrived', 'waiting', 'in_service'])
       .lt('starts_at', delayedWindowEnd.toISOString()).gt('ends_at', start.toISOString()),
-    db.from('staff_time_off_requests').select('staff_id').eq('salon_id', session.salonId).eq('branch_id', branch)
+    db.from('staff_time_off_requests').select('staff_id,start_at,end_at').eq('salon_id', session.salonId).eq('branch_id', branch)
       .in('staff_id', qualified).eq('status', 'approved')
       .lt('start_at', delayedWindowEnd.toISOString()).gt('end_at', start.toISOString()),
     db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at').eq('salon_id', session.salonId)
