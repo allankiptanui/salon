@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 import { StaffClockControls } from '@/components/staff-clock-controls';
+import { BreakWorkflowPanel } from '@/components/break-workflow-panel';
 import { AttendanceCorrectionForm } from '@/components/attendance-correction-form';
 import { AttendanceCorrectionRequestForm, AttendanceCorrectionReviewActions } from '@/components/attendance-correction-requests';
 import { MissedClockInRequestForm, MissedClockInReviewActions } from '@/components/missed-clock-in-requests';
@@ -65,11 +66,11 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const todayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const todayStart=new Date(`${todayKey}T00:00:00+03:00`).toISOString();
   const {data:ownOpenShift,error:ownOpenShiftError}=await db.from('staff_time_entries')
-    .select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at')
+    .select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,ready_for_bookings_at')
     .eq('salon_id',s.salonId).eq('staff_id',s.userId).is('clock_out_at',null).maybeSingle();
   if(ownOpenShiftError)console.error('[workforce] own open shift lookup failed:',ownOpenShiftError.message);
   const {data:latestOwnShiftRows,error:latestOwnShiftError}=s.role==='staff'
-    ? await db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at').eq('salon_id',s.salonId).eq('staff_id',s.userId).gte('clock_in_at',todayStart).order('clock_in_at',{ascending:false}).limit(1)
+    ? await db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,ready_for_bookings_at').eq('salon_id',s.salonId).eq('staff_id',s.userId).gte('clock_in_at',todayStart).order('clock_in_at',{ascending:false}).limit(1)
     : {data:[] as any[],error:null};
   const ownControlShift=ownOpenShift??latestOwnShiftRows?.[0]??null;
   const shiftWeekdayLabel=ownControlShift?.clock_in_at?new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Nairobi',weekday:'short'}).format(new Date(ownControlShift.clock_in_at)):null;
@@ -110,6 +111,19 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const visibleMissedClockIns=visible(missedClockIns??[]);
   const visibleEntries=visible(entries??[]);
   const visibleEntryIds=visibleEntries.map((x:any)=>x.id);
+  const [breakRowsResult,breakReturnResult,breakCorrectionResult]=await Promise.all([
+    visibleEntryIds.length
+      ? db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes').eq('salon_id',s.salonId).in('time_entry_id',visibleEntryIds).order('started_at',{ascending:false}).limit(500)
+      : Promise.resolve({data:[] as any[],error:null}),
+    scopeWorkforceQuery(db.from('staff_break_return_requests').select('id,staff_id,branch_id,break_id,requested_by,request_type,reason,status,created_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
+    scopeWorkforceQuery(db.from('staff_break_correction_requests').select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
+  ]);
+  const visibleBreakRows=visible(breakRowsResult.data??[]);
+  const visibleBreakReturnRequests=visible(breakReturnResult.data??[]);
+  const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);
+  if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error) {
+    console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error].filter(Boolean).map((error:any)=>error.message));
+  }
   const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
   const {data:workforceProfiles,error:workforceProfilesError}=workforceStaffIds.length
     ? await db.from('profiles').select('id,full_name').in('id',workforceStaffIds)
@@ -150,6 +164,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     </div>
     {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownControlShift?.clock_in_at??null} breakMinutes={ownControlShift?.break_minutes??0} breakStartedAt={ownControlShift?.break_started_at??null} branchId={ownControlShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'} latestShiftId={ownOpenShift?null:ownControlShift?.id??null} latestShiftClockOutAt={ownControlShift?.clock_out_at??null} scheduledStartAt={scheduledStartAt} scheduledEndAt={scheduledEndAt} earlyStartRequest={ownEarlyStartRequest?{id:ownEarlyStartRequest.id,status:ownEarlyStartRequest.status,requested_at:ownEarlyStartRequest.requested_at,early_started_at:ownEarlyStartRequest.early_started_at,scheduled_start_at:ownEarlyStartRequest.scheduled_start_at,reason:ownEarlyStartRequest.reason}:null} overtimeRequest={ownOvertimeRequest?{id:ownOvertimeRequest.id,status:ownOvertimeRequest.status,created_at:ownOvertimeRequest.created_at,overtime_started_at:ownOvertimeRequest.overtime_started_at,overtime_ended_at:ownOvertimeRequest.overtime_ended_at,actual_minutes:ownOvertimeRequest.actual_minutes,requested_minutes:ownOvertimeRequest.requested_minutes}:null}/>}
 
+    <BreakWorkflowPanel role={s.role} branchId={ownControlShift?.branch_id??s.branchId} timeEntryId={ownOpenShift?.id??null} readyForBookingsAt={ownOpenShift?.ready_for_bookings_at??null} breaks={visibleBreakRows} returnRequests={visibleBreakReturnRequests} correctionRequests={visibleBreakCorrectionRequests}/>
     {s.role==='staff'&&<MissedClockInRequestForm/>}
     <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
       {!visibleMissedClockIns.length?<p className="card text-sm text-muted">No missed clock-in reports recorded.</p>:<div className="space-y-2">{visibleMissedClockIns.map((x:any)=><article key={x.id} className="card">
