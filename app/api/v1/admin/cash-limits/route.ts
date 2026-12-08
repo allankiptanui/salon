@@ -3,7 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok, guard, dbFail } from '@/lib/api';
 
 export async function GET() {
- const g=await guard('settings:manage',{limit:30});if('res' in g)return g.res;
+ const g=await guard('policy:manage',{limit:30});if('res' in g)return g.res;
  if(g.s.role!=='admin')return fail(403,'forbidden','Only administrators can view expense approval limits.');
  const {data,error}=await admin().from('cash_expense_limits')
   .select('id,branch_id,category,limit_amount,active,updated_at')
@@ -12,7 +12,7 @@ export async function GET() {
  return ok(data??[]);
 }
 export async function POST(req:Request) {
- const g=await guard('settings:manage',{limit:20});if('res' in g)return g.res;
+ const g=await guard('policy:manage',{limit:20});if('res' in g)return g.res;
  if(g.s.role!=='admin')return fail(403,'forbidden','Only administrators can configure expense approval limits.');
  const body=z.object({branchId:z.string().uuid(),category:z.string().trim().min(2).max(80),limitAmount:z.number().int().min(0).max(10000000),active:z.boolean().default(true)}).safeParse(await req.json().catch(()=>null));
  if(!body.success)return fail(400,'invalid','Enter a valid branch, expense category and KES limit.');
