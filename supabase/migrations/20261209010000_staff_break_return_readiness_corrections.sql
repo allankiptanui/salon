@@ -537,7 +537,7 @@ begin
     select 1 from public.staff_time_entries t
      where t.salon_id=p_salon and t.branch_id=p_branch and t.staff_id=p_staff
        and t.clock_out_at is null and t.ready_for_bookings_at is null
-  ) then raise exception 'stylist_unavailable'; end if;
+  ) then raise exception 'slot_unavailable'; end if;
 
   if p_start<now()-interval '5 minutes' or p_start>now()+interval '2 hours' then raise exception 'walk_in_time_invalid'; end if;
   v_local_start:=p_start at time zone 'Africa/Nairobi';
