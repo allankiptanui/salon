@@ -336,6 +336,7 @@ declare
   v_break_duration integer;
   v_scheduled_start time;
   v_scheduled_start_at timestamptz;
+  v_early_request public.staff_early_start_requests%rowtype;
 begin
   select role into v_role from public.salon_memberships
    where salon_id = p_salon and user_id = p_actor and active;
@@ -367,8 +368,25 @@ begin
     if exists(select 1 from public.staff_time_entries where salon_id=p_salon and staff_id=p_staff and clock_out_at is null) then
       raise exception 'shift_already_open';
     end if;
-    insert into public.staff_time_entries(salon_id,branch_id,staff_id,recorded_by)
-    values(p_salon,p_branch,p_staff,p_actor) returning id into v_id;
+    select * into v_early_request from public.staff_early_start_requests
+     where salon_id=p_salon and branch_id=p_branch and staff_id=p_staff
+       and status='approved' and transitioned_at is null and scheduled_start_at<=now()
+     order by scheduled_start_at desc limit 1 for update;
+    insert into public.staff_time_entries(salon_id,branch_id,staff_id,clock_in_at,recorded_by)
+    values(p_salon,p_branch,p_staff,coalesce(v_early_request.scheduled_start_at,now()),p_actor)
+    returning id into v_id;
+    if v_early_request.id is not null then
+      update public.staff_early_start_requests
+         set status='transitioned',transitioned_at=now(),
+             actual_minutes=greatest(0,floor(extract(epoch from (scheduled_start_at-early_started_at))/60)::integer),
+             time_entry_id=v_id
+       where id=v_early_request.id;
+      insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+      values(p_actor,p_salon,'workforce.early_start_transitioned','staff_early_start_request',v_early_request.id::text,
+        jsonb_build_object('branch_id',p_branch,'time_entry_id',v_id,'scheduled_start_at',v_early_request.scheduled_start_at,
+          'early_overtime_minutes',greatest(0,floor(extract(epoch from (v_early_request.scheduled_start_at-v_early_request.early_started_at))/60)::integer),
+          'transitioned_by_clock_in',true));
+    end if;
 
   elsif p_action = 'clock_out' then
     select * into v_entry from public.staff_time_entries
