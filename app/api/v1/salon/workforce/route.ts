@@ -3,7 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 
 const actionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']) }),
+  z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('attendance_correction'), entryId: z.string().uuid(), clockInAt: z.string().datetime({ offset: true }), clockOutAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
@@ -25,10 +25,12 @@ export async function POST(req: Request) {
   if (!body.success) return fail(400, 'invalid', 'Invalid workforce action.');
   const db = admin();
   if (body.data.action === 'clock_in' || body.data.action === 'clock_out' || body.data.action === 'break_start' || body.data.action === 'break_end') {
-    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only a stylist can clock their own shift from this screen.');
-    const { data, error } = await db.rpc('record_staff_time_for_salon', {
+    if (!['staff','receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Your role cannot record workforce attendance.');
+    const branchId = body.data.branchId ?? g.s.branchId;
+    if (!g.s.branchIds.includes(branchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
+    const { data, error } = await db.rpc('record_workforce_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
-      p_branch: g.s.branchId, p_action: body.data.action, p_reason: null
+      p_branch: branchId, p_action: body.data.action, p_reason: null
     });
     if (error) {
       const message = String(error.message ?? '');
@@ -36,7 +38,9 @@ export async function POST(req: Request) {
       if (message.includes('no_open_shift')) return fail(409, 'no_open_shift', 'There is no open shift to clock out from.');
       if (message.includes('break_still_open')) return fail(409, 'break_still_open', 'End your break before clocking out.');
       if (message.includes('no_open_break')) return fail(409, 'no_open_break', 'There is no active break to end.');
-      if (message.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active staff profile does not match this branch.');
+      if (message.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active workforce assignment does not match this branch.');
+      if (message.includes('forbidden')) return fail(403, 'forbidden', 'Your active salon role or branch assignment does not permit this action.');
+      if (message.includes('break_already_open')) return fail(409, 'break_already_open', 'A break is already in progress.');
       return dbFail(error);
     }
     return ok({ id: data, action: body.data.action });

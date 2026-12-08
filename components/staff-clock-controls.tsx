@@ -13,12 +13,16 @@ export function StaffClockControls({
   openShiftId,
   clockInAt,
   breakStartedAt,
-  breakMinutes
+  breakMinutes,
+  branchId,
+  enableOvertime = true
 }: {
   openShiftId: string | null;
   clockInAt: string | null;
   breakStartedAt: string | null;
   breakMinutes: number;
+  branchId: string;
+  enableOvertime?: boolean;
 }) {
   const [busy,setBusy]=useState(false);
   const open=!!openShiftId;
@@ -47,7 +51,7 @@ export function StaffClockControls({
     if(busy)return;
     setBusy(true);
     try {
-      const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+      const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action, branchId})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok){toast(j.error?.message ?? 'Could not record your time.','error');return;}
       toast(action==='clock_in'?'Shift started.':action==='clock_out'?'Shift clock-out recorded.':action==='break_start'?'Break started.':'Break ended and recorded.');
@@ -94,7 +98,7 @@ export function StaffClockControls({
       {open&&<button type="button" className="btn-ghost" disabled={busy} onClick={()=>send(breakOpen?'break_end':'break_start')}>{breakOpen?'End break':'Start break'}</button>}
     </div>
     {breakOpen&&<p className="text-xs text-muted">Your break is currently running. End it before clocking out.</p>}
-    <div className="border-t border-line pt-4">
+    {enableOvertime&&<div className="border-t border-line pt-4">
       <p className="font-medium text-sm">Request overtime approval</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-[130px_1fr_auto]">
         <label className="text-xs text-muted">Minutes<select className="field mt-1" value={minutes} onChange={e=>setMinutes(e.target.value)}><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
@@ -102,6 +106,6 @@ export function StaffClockControls({
         <button type="button" className="btn-ghost self-end" disabled={busy||!openShiftId||reason.trim().length<8} onClick={requestOvertime}>Submit</button>
       </div>
       <p className="text-xs text-muted">Actual overtime is calculated at clock-out against the scheduled finish, excluding unpaid breaks after that time. Amounts exceeding an approved request are escalated for admin review.</p>
-    </div>
+    </div>}
   </section>;
 }
