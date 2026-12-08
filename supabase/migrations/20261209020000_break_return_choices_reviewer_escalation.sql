@@ -144,6 +144,13 @@ begin
      where a.salon_id=p_salon and a.user_id=p_actor
        and a.branch_id=v_request.branch_id and a.active
   ) then raise exception 'forbidden'; end if;
+  if not exists (
+    select 1
+      from public.salon_branch_assignments a
+      join public.salon_memberships m on m.salon_id=a.salon_id and m.user_id=a.user_id
+     where a.salon_id=p_salon and a.branch_id=v_request.branch_id
+       and a.active and m.active and m.role='manager'
+  ) then raise exception 'manager_unavailable'; end if;
 
   update public.staff_break_correction_requests
      set escalated_at=now(), escalated_by=p_actor, escalation_reason_code=p_reason_code
