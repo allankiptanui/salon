@@ -56,6 +56,7 @@ export function StaffClockControls({
   const [reason, setReason] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [promptOpen, setPromptOpen] = useState(false);
+  const [dismissedPromptForShift, setDismissedPromptForShift] = useState<string | null>(null);
   const [localRequest, setLocalRequest] = useState<OvertimeRequest | null>(null);
   const router = useRouter();
   const { toast } = useToast();
@@ -72,6 +73,7 @@ export function StaffClockControls({
   const requestActive = !!activeRequest && ['pending', 'approved', 'needs_admin_approval'].includes(activeRequest.status)
     && !activeRequest.overtime_ended_at;
   const needsOvertimePrompt = enableOvertime && !!shiftIdForOvertime && !activeRequest
+    && dismissedPromptForShift !== shiftIdForOvertime
     && (open ? scheduledEndReached : latestShiftEndedAtSchedule);
 
   useEffect(() => {
@@ -247,7 +249,7 @@ export function StaffClockControls({
             </label>
           </div>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPromptOpen(false)}>Not required</button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setDismissedPromptForShift(shiftIdForOvertime); setPromptOpen(false); }}>Not required</button>
             <button type="button" className="btn" disabled={busy || reason.trim().length < 8} onClick={requestOvertime}>{busy ? 'Sending…' : 'Send overtime request'}</button>
           </div>
         </div>
