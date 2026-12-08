@@ -16,7 +16,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const s = await requireRole(['staff','manager','admin']);
   const sp = await searchParams;
   const page = Math.max(1, Math.min(10000, Number(sp.page) || 1));
-  const branchId = s.role === 'staff' ? s.branchId : (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : s.role === 'manager' ? s.branchId : '');
+  const branchId = s.role === 'staff' ? s.branchId : (sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : s.role === 'manager' ? s.branchId : '');
   const serviceId = sp.service ?? '';
   const staffId = s.role === 'staff' ? s.userId : (sp.staff ?? '');
   const status = ['completed','no_show','cancelled'].includes(sp.status ?? '') ? sp.status! : '';
@@ -62,7 +62,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
     serviceGroups.set(a.service_id,group);
   }
   const uniqueStaff=[...new Map((staffRows??[]).map((st:any)=>[st.user_id,st])).values()];
-  const historyHref=(nextPage:number)=>`/app/${s.role}/history?page=${nextPage}${branchId&&s.role!=='staff'?`&branch=${branchId}`:''}${serviceId?`&service=${serviceId}`:''}${staffId&&s.role!=='staff'?`&staff=${staffId}`:''}${status?`&status=${status}`:''}`;
+  const historyHref=(nextPage:number)=>`/app/${s.role}/history?page=${nextPage}${s.role!=='staff'?`&branch=${branchId}`:''}${serviceId?`&service=${serviceId}`:''}${staffId&&s.role!=='staff'?`&staff=${staffId}`:''}${status?`&status=${status}`:''}`;
   return <>
     <PageHeader title={s.role==='staff'?'My service history':'Team service history'} description="Completed, cancelled and no-show appointments. Actual duration is shown only when both service timestamps were recorded." />
     {s.role!=='staff'&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-3">
