@@ -82,7 +82,9 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
+declare
+  v_request public.staff_break_return_requests%rowtype;
 begin
   if tg_op = 'INSERT' then
     update public.staff_time_entries
@@ -92,13 +94,26 @@ begin
   end if;
 
   if tg_op = 'UPDATE' and old.ended_at is null and new.ended_at is not null then
-    update public.staff_break_return_requests
-       set status = 'expired', responded_at = now()
-     where break_id = new.id and status = 'pending';
+    for v_request in
+      select * from public.staff_break_return_requests
+       where break_id = new.id and status = 'pending'
+       for update
+    loop
+      update public.staff_break_return_requests
+         set status = 'expired', responded_at = now()
+       where id = v_request.id;
+      insert into public.notifications(user_id, salon_id, title, body)
+      values(v_request.requested_by, new.salon_id, 'Break return request expired',
+        'The stylist ended the break before responding, so the return request expired.');
+      insert into public.audit_logs(actor_id, salon_id, action, entity, entity_id, meta)
+      values(coalesce(new.ended_by,new.staff_id), new.salon_id, 'workforce.break_return_expired',
+        'staff_break_return_request', v_request.id::text,
+        jsonb_build_object('branch_id',new.branch_id,'break_id',new.id,'staff_id',new.staff_id));
+    end loop;
   end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists staff_break_readiness_after_insert on public.staff_time_breaks;
 create trigger staff_break_readiness_after_insert
