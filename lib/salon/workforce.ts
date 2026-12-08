@@ -1,5 +1,13 @@
 export type RecordedBreak = { started_at: string; ended_at: string | null };
 
+/**
+ * Calculates payable shift minutes.
+ *
+ * The first 40 minutes of recorded breaks in a shift are paid and therefore
+ * remain part of working time. Only the portion of actual break time above
+ * that allowance is deducted. Overlapping intervals are merged so the same
+ * minute can never be deducted twice.
+ */
 export function calculateNetShiftMinutes(
   clockInAt: string,
   clockOutAt: string,
@@ -19,7 +27,7 @@ export function calculateNetShiftMinutes(
     .filter((item) => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start)
     .sort((a, b) => a.start - b.start);
 
-  let breakMilliseconds = 0;
+  let actualBreakMilliseconds = 0;
   if (intervals.length) {
     let currentStart = intervals[0].start;
     let currentEnd = intervals[0].end;
@@ -27,16 +35,17 @@ export function calculateNetShiftMinutes(
       if (interval.start <= currentEnd) {
         currentEnd = Math.max(currentEnd, interval.end);
       } else {
-        breakMilliseconds += currentEnd - currentStart;
+        actualBreakMilliseconds += currentEnd - currentStart;
         currentStart = interval.start;
         currentEnd = interval.end;
       }
     }
-    breakMilliseconds += currentEnd - currentStart;
+    actualBreakMilliseconds += currentEnd - currentStart;
   } else {
-    breakMilliseconds = Math.max(0, legacyBreakMinutes) * 60_000;
+    actualBreakMilliseconds = Math.max(0, legacyBreakMinutes) * 60_000;
   }
 
   const shiftMilliseconds = shiftEnd - shiftStart;
-  return Math.max(0, Math.floor((shiftMilliseconds - Math.min(shiftMilliseconds, breakMilliseconds)) / 60_000));
+  const unpaidBreakMilliseconds = Math.max(0, actualBreakMilliseconds - 40 * 60_000);
+  return Math.max(0, Math.floor((shiftMilliseconds - Math.min(shiftMilliseconds, unpaidBreakMilliseconds)) / 60_000));
 }
