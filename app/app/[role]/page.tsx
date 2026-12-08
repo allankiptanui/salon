@@ -15,6 +15,8 @@ import { kes } from '@/lib/salon/format';
 import { RefreshAppointments } from '@/components/refresh-appointments';
 import { FavoriteStylistButton } from '@/components/favorite-stylist-button';
 import { LoyaltySummary } from '@/components/loyalty-summary';
+import { fetchAllPages } from '@/lib/salon/pagination';
+import { summarizeCashOperations } from '@/lib/salon/dashboard-operations';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -143,6 +145,23 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       .eq('salon_id',s.salonId).eq('status','pending');
     if(s.authority!=='owner') approvalsQuery=approvalsQuery.eq('requested_by',s.userId);
     const branchScope = branchId ? [branchId] : s.branchIds;
+    const metricToday = nairobiToday();
+    const metricMonthStart = monthStart(metricToday);
+    const businessMonthStart = `${metricToday.slice(0,7)}-01`;
+    const cashEntriesPromise = fetchAllPages((from,to)=>db.from('cash_drawer_entries')
+      .select('branch_id,entry_type,direction,amount,created_at').eq('salon_id',s.salonId)
+      .in('branch_id',branchScope).gte('created_at',metricMonthStart).lt('created_at',opsEnd)
+      .order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to));
+    const cashReconciliationsPromise = fetchAllPages((from,to)=>db.from('cash_day_reconciliations')
+      .select('branch_id,business_date,collections,expenses,refunds,variance').eq('salon_id',s.salonId)
+      .in('branch_id',branchScope).gte('business_date',businessMonthStart).lte('business_date',metricToday)
+      .order('business_date',{ascending:true}).order('id',{ascending:true}).range(from,to));
+    const replacementQuery = db.from('appointment_replacement_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('branch_id',branchScope).eq('manager_status','pending');
+    const expenseApprovalQuery = db.from('cash_expense_approval_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('branch_id',branchScope).eq('status','pending');
+    const drawerOpeningQuery = db.from('cash_drawer_open_requests').select('id',{count:'exact',head:true})
+      .eq('salon_id',s.salonId).in('branch_id',branchScope).eq('status','pending');
     const overtimeQuery = db.from('staff_overtime_requests').select('id',{count:'exact',head:true})
       .eq('salon_id',s.salonId).in('status',s.role==='admin'?['pending','needs_admin_approval']:['pending']).in('branch_id',branchScope);
     const timeOffQuery = db.from('staff_time_off_requests').select('id',{count:'exact',head:true})
@@ -162,16 +181,22 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       {count:timeOffCount,error:timeOffCountError},
       {count:incidentCount,error:incidentCountError},
       {count:activeShiftCount,error:activeShiftError},
-      {count:activeBreakCount,error:activeBreakError}
-    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery,incidentQuery,activeShiftQuery,activeBreakQuery]);
-    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError||incidentCountError||activeShiftError||activeBreakError) {
-      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message,incidentCountError?.message,activeShiftError?.message,activeBreakError?.message);
+      {count:activeBreakCount,error:activeBreakError},
+      {count:replacementCount,error:replacementError},
+      {count:expenseApprovalCount,error:expenseApprovalError},
+      {count:drawerOpeningCount,error:drawerOpeningError},
+      cashEntriesResult,
+      cashReconciliationsResult
+    ] = await Promise.all([requestsQuery,approvalsQuery,overtimeQuery,timeOffQuery,incidentQuery,activeShiftQuery,activeBreakQuery,
+      replacementQuery,expenseApprovalQuery,drawerOpeningQuery,cashEntriesPromise,cashReconciliationsPromise]);
+    if(requestCountError||approvalCountError||overtimeCountError||timeOffCountError||incidentCountError||activeShiftError||activeBreakError||replacementError||expenseApprovalError||drawerOpeningError) {
+      console.error('[management-dashboard] governance counts failed:',requestCountError?.message,approvalCountError?.message,overtimeCountError?.message,timeOffCountError?.message,incidentCountError?.message,activeShiftError?.message,activeBreakError?.message,replacementError?.message,expenseApprovalError?.message,drawerOpeningError?.message);
     }
+    const cashSummary = cashEntriesResult.error || cashReconciliationsResult.error || cashEntriesResult.truncated || cashReconciliationsResult.truncated
+      ? null : summarizeCashOperations(cashEntriesResult.data??[],cashReconciliationsResult.data??[]);
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
-    const metricToday = nairobiToday();
-    const metricMonthStart = monthStart(metricToday);
     const bookingDrilldown = (filters: Record<string, string>) => {
       const params = new URLSearchParams(filters);
       if (branchId) params.set('branch', branchId);
@@ -240,6 +265,31 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
               <p className="text-xs text-muted">{activeBreakCount ?? 0} currently on a logged break</p>
             </Link>
           </div>
+        </section>
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Workflow control</h2><span className="text-xs text-muted">Pending items · selected branch scope</span></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Link href={`/app/${s.role}/replacements${branchId?`?branch=${branchId}`:''}`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{replacementError?'—':replacementCount??0}</p><p className="text-sm font-medium">Appointment replacements</p><p className="text-xs text-muted">Awaiting customer consent or manager decision</p>
+            </Link>
+            <Link href={`/app/${s.role}/cash${branchId?`?branch=${branchId}`:''}`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{expenseApprovalError?'—':expenseApprovalCount??0}</p><p className="text-sm font-medium">Cash expenses awaiting approval</p><p className="text-xs text-muted">Above-limit cashier expenses</p>
+            </Link>
+            <Link href={`/app/${s.role}/cash${branchId?`?branch=${branchId}`:''}`} className="card block hover:border-brand/40">
+              <p className="text-2xl font-semibold">{drawerOpeningError?'—':drawerOpeningCount??0}</p><p className="text-sm font-medium">Drawer opening requests</p><p className="text-xs text-muted">Receptionist shifts awaiting manager authorisation</p>
+            </Link>
+          </div>
+        </section>
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Cash control · month to date</h2><Link href={`/app/${s.role}/reports${branchId?`?branch=${branchId}`:''}`} className="btn-ghost btn-sm">Open reports</Link></div>
+          {cashSummary ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <StatCard label="Cash collections" value={kes(cashSummary.collections)} hint="Drawer-recorded payment entries" />
+            <StatCard label="Cash expenses" value={kes(cashSummary.expenses)} hint="Approved drawer expenses" />
+            <StatCard label="Cash refunds" value={kes(cashSummary.refunds)} hint="Recorded drawer refunds" />
+            <StatCard label="Reconciled days" value={cashSummary.reconciliationCount} hint="Daily reconciliation records" />
+            <StatCard label="Net variance" value={kes(cashSummary.variance)} hint={`${cashSummary.varianceDays} days with a non-zero variance`} />
+          </div> : <p role="status" className="card text-sm text-muted">Cash control metrics are unavailable. Confirm the Phase I migration is applied and retry; no totals are estimated.</p>}
+          <p className="mt-2 text-xs text-muted">Cash figures are based on recorded drawer entries and reconciliation records, not all electronic payments. They are not interchangeable with completed service value.</p>
         </section>
         <section className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Branch operations · today</h2><span className="text-xs text-muted">Nairobi time · refresh to update</span></div>

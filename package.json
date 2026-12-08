@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:regression": "vitest run tests/phase-j-k-dashboard.test.ts tests/family-age.test.ts tests/nav.test.ts tests/permissions.test.ts tests/workforce-integrity.test.ts tests/phase2-finance.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
