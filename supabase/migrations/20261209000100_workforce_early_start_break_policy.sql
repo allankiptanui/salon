@@ -241,7 +241,7 @@ $$;
 create or replace function public.auto_clock_out_scheduled_staff_shifts()
 returns integer
 language plpgsql security definer set search_path = public
-as $
+as $$
 declare
   v_entry record;
   v_scheduled_end timestamptz;
@@ -313,7 +313,7 @@ begin
   end loop;
   return v_closed;
 end;
-$;
+$$;
 
 -- Schedule the automatic early-start-to-regular-shift transition.
 select cron.schedule('lilland-early-start-transition','* * * * *','select public.transition_approved_staff_early_starts();');
