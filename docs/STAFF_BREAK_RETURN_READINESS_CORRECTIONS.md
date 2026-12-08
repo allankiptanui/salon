@@ -32,7 +32,8 @@ This feature is implemented on `feature/salon-operations-workforce-redesign`. Th
 - [ ] Confirm future service dates remain bookable while the stylist is temporarily on a current-day break.
 - [ ] Confirm correction requests are limited to the stylist's own break and a pending request cannot be duplicated.
 - [ ] Confirm receptionist/manager reviewers are branch-scoped and cannot review their own request.
-- [ ] Confirm approved corrections preserve original/proposed timestamps and recalculate totals without double-counting.
+- [ ] Confirm corrected intervals cannot overlap another break.
+- [ ] Confirm approved corrections preserve original/proposed timestamps and recalculate merged totals without double-counting.
 - [ ] Run `npm test`, `npm run lint` and `npm run build` locally.
 - [ ] Run Supabase security/performance advisors against the local/test project.
 
