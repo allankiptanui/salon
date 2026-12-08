@@ -100,7 +100,7 @@ export function StaffClockControls({
       autoClockoutShift.current = openShiftId;
       void send('clock_out');
     }
-  }, [openShiftId, scheduledEndReached, breakOpen, busy]);
+  }, [openShiftId, scheduledEndReached, breakOpen, busy, send]);
 
   const elapsedMinutes = clockInAt && open
     ? Math.max(0, Math.floor((now - new Date(clockInAt).getTime()) / 60_000) - breakMinutes
@@ -215,12 +215,12 @@ export function StaffClockControls({
       <div className="flex flex-wrap gap-2">
         {!open && !requestActive && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
         {open && !scheduledEndReached && <button type="button" className="btn" disabled={busy || breakOpen} onClick={() => send('clock_out')}>{busy ? 'Saving…' : 'Clock out'}</button>}
-        {open && !scheduledEndReached && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send(breakOpen ? 'break_end' : 'break_start')}>{breakOpen ? 'End break' : 'Start break'}</button>}
+        {open && (!scheduledEndReached || breakOpen) && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send(breakOpen ? 'break_end' : 'break_start')}>{breakOpen ? 'End break to close shift' : 'Start break'}</button>}
         {enableOvertime && needsOvertimePrompt && <button type="button" className="btn" onClick={() => setPromptOpen(true)}>Request overtime</button>}
       </div>
 
       {scheduledEndReached && open && <p role="status" className="text-sm text-muted">
-        Your scheduled shift has reached its end. The system is closing the regular shift automatically.
+        {breakOpen ? 'Your scheduled shift has ended. End your active break so the system can close the regular shift.' : 'Your scheduled shift has reached its end. The system is closing the regular shift automatically.'}
       </p>}
       {breakOpen && !scheduledEndReached && <p className="text-xs text-muted">Your break is currently running. End it before an early clock-out.</p>}
 
