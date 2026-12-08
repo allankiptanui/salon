@@ -91,13 +91,17 @@ export function MobileMenu({ role, items, unread, name }: { role: string; items:
       <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-haspopup="dialog"
         className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card"><Menu size={20} aria-hidden /></button>
       <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} variant="drawer">
-        <div className="flex h-16 items-center justify-between px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
           <span id={titleId} className="sr-only">Menu</span>
           <Logo />
           <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-champagne"><X size={20} aria-hidden /></button>
         </div>
-        <Links role={role} items={items} unread={unread} collapsed={false} onNavigate={() => setOpen(false)} />
-        <p className="mt-6 truncate px-6 pb-6 text-xs text-muted">{name} · {role}</p>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3">
+          <Links role={role} items={items} unread={unread} collapsed={false} onNavigate={() => setOpen(false)} />
+        </div>
+        <div className="shrink-0 border-t border-line px-6 py-4">
+          <p className="truncate text-xs text-muted">{name} · {role}</p>
+        </div>
       </Dialog>
     </div>
   );
