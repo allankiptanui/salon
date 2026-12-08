@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
@@ -58,7 +58,6 @@ export function StaffClockControls({
   const [promptOpen, setPromptOpen] = useState(false);
   const [dismissedPromptForShift, setDismissedPromptForShift] = useState<string | null>(null);
   const [localRequest, setLocalRequest] = useState<OvertimeRequest | null>(null);
-  const autoClockoutShift = useRef<string | null>(null);
   const router = useRouter();
   const { toast } = useToast();
   const titleId = useId();
@@ -90,17 +89,6 @@ export function StaffClockControls({
   useEffect(() => {
     if (needsOvertimePrompt) setPromptOpen(true);
   }, [needsOvertimePrompt]);
-
-  useEffect(() => {
-    if (!openShiftId) {
-      autoClockoutShift.current = null;
-      return;
-    }
-    if (scheduledEndReached && !breakOpen && !busy && autoClockoutShift.current !== openShiftId) {
-      autoClockoutShift.current = openShiftId;
-      void send('clock_out');
-    }
-  }, [openShiftId, scheduledEndReached, breakOpen, busy, send]);
 
   const elapsedMinutes = clockInAt && open
     ? Math.max(0, Math.floor((now - new Date(clockInAt).getTime()) / 60_000) - breakMinutes
