@@ -1,12 +1,31 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Dialog } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
 
+type OvertimeRequest = {
+  id: string;
+  status: string;
+  created_at: string;
+  overtime_started_at: string | null;
+  overtime_ended_at: string | null;
+  actual_minutes: number | null;
+  requested_minutes: number;
+};
+
 function durationLabel(totalMinutes: number) {
-  const hours = Math.floor(Math.max(0, totalMinutes) / 60);
-  const minutes = Math.max(0, totalMinutes) % 60;
+  const safeMinutes = Math.max(0, Math.floor(totalMinutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const minutes = safeMinutes % 60;
   return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
+function clockLabel(value: string) {
+  return new Date(value).toLocaleTimeString('en-KE', {
+    timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false
+  });
 }
 
 export function StaffClockControls({
@@ -15,7 +34,11 @@ export function StaffClockControls({
   breakStartedAt,
   breakMinutes,
   branchId,
-  enableOvertime = true
+  enableOvertime = true,
+  latestShiftId = null,
+  latestShiftClockOutAt = null,
+  scheduledEndAt = null,
+  overtimeRequest = null
 }: {
   openShiftId: string | null;
   clockInAt: string | null;
@@ -23,89 +46,208 @@ export function StaffClockControls({
   breakMinutes: number;
   branchId: string;
   enableOvertime?: boolean;
+  latestShiftId?: string | null;
+  latestShiftClockOutAt?: string | null;
+  scheduledEndAt?: string | null;
+  overtimeRequest?: OvertimeRequest | null;
 }) {
-  const [busy,setBusy]=useState(false);
-  const open=!!openShiftId;
-  const breakOpen=!!breakStartedAt;
-  const [minutes,setMinutes]=useState('60');
-  const [reason,setReason]=useState('');
-  const [now,setNow]=useState(() => Date.now());
-  const router=useRouter();
-  const {toast}=useToast();
+  const [busy, setBusy] = useState(false);
+  const [minutes, setMinutes] = useState('60');
+  const [reason, setReason] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [localRequest, setLocalRequest] = useState<OvertimeRequest | null>(null);
+  const router = useRouter();
+  const { toast } = useToast();
+  const titleId = useId();
+
+  const open = !!openShiftId;
+  const breakOpen = !!breakStartedAt;
+  const shiftIdForOvertime = openShiftId ?? latestShiftId;
+  const activeRequest = overtimeRequest ?? localRequest;
+  const scheduledEndMs = scheduledEndAt ? new Date(scheduledEndAt).getTime() : null;
+  const scheduledEndReached = scheduledEndMs !== null && now >= scheduledEndMs;
+  const latestShiftEndedAtSchedule = !!latestShiftClockOutAt && scheduledEndMs !== null
+    && Math.abs(new Date(latestShiftClockOutAt).getTime() - scheduledEndMs) <= 120_000;
+  const requestActive = !!activeRequest && ['pending', 'approved', 'needs_admin_approval'].includes(activeRequest.status)
+    && !activeRequest.overtime_ended_at;
+  const needsOvertimePrompt = enableOvertime && !!shiftIdForOvertime && !activeRequest
+    && (open ? scheduledEndReached : latestShiftEndedAtSchedule);
 
   useEffect(() => {
-    if (!open) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
-  }, [open]);
+    if (open || requestActive || needsOvertimePrompt) {
+      const interval = window.setInterval(() => setNow(Date.now()), 15_000);
+      return () => window.clearInterval(interval);
+    }
+  }, [open, requestActive, needsOvertimePrompt]);
 
-  const elapsedMinutes = clockInAt
+  useEffect(() => {
+    if (needsOvertimePrompt) setPromptOpen(true);
+  }, [needsOvertimePrompt]);
+
+  const elapsedMinutes = clockInAt && open
     ? Math.max(0, Math.floor((now - new Date(clockInAt).getTime()) / 60_000) - breakMinutes
       - (breakStartedAt ? Math.max(0, Math.floor((now - new Date(breakStartedAt).getTime()) / 60_000)) : 0))
     : 0;
-  const clockInLabel = clockInAt
-    ? new Date(clockInAt).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false })
-    : '';
+  const overtimeStart = activeRequest?.overtime_started_at ?? activeRequest?.created_at;
+  const overtimeStop = activeRequest?.overtime_ended_at;
+  const overtimeElapsed = overtimeStart
+    ? Math.max(0, Math.floor(((overtimeStop ? new Date(overtimeStop).getTime() : now) - new Date(overtimeStart).getTime()) / 60_000))
+    : 0;
 
-  async function send(action: 'clock_in'|'clock_out'|'break_start'|'break_end') {
-    if(busy)return;
+  async function send(action: 'clock_in' | 'clock_out' | 'break_start' | 'break_end') {
+    if (busy) return;
     setBusy(true);
     try {
-      const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action, branchId})});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok){toast(j.error?.message ?? 'Could not record your time.','error');return;}
-      toast(action==='clock_in'?'Shift started.':action==='clock_out'?'Shift clock-out recorded.':action==='break_start'?'Break started.':'Break ended and recorded.');
+      const response = await fetch('/api/v1/salon/workforce', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, branchId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast(result.error?.message ?? 'Could not record your time.', 'error');
+        return;
+      }
+      toast(action === 'clock_in' ? 'Shift started.' : action === 'clock_out' ? 'Shift clock-out recorded.'
+        : action === 'break_start' ? 'Break started.' : 'Break ended and recorded.');
       router.refresh();
     } catch {
-      toast('Network error. Your time record was not confirmed; refresh before retrying.','error');
+      toast('Network error. Your time record was not confirmed; refresh before retrying.', 'error');
     } finally {
       setBusy(false);
     }
   }
 
   async function requestOvertime() {
-    if(busy||!openShiftId)return;
+    if (busy || !shiftIdForOvertime) return;
     setBusy(true);
     try {
-      const r=await fetch('/api/v1/salon/workforce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'overtime_request',minutes:Number(minutes),reason,timeEntryId:openShiftId})});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok){toast(j.error?.message ?? 'Could not submit overtime request.','error');return;}
+      const response = await fetch('/api/v1/salon/workforce', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'overtime_request', minutes: Number(minutes), reason,
+          timeEntryId: shiftIdForOvertime
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast(result.error?.message ?? 'Could not submit overtime request.', 'error');
+        return;
+      }
+      const submittedAt = new Date().toISOString();
+      setLocalRequest({
+        id: result.data?.id, status: 'pending', created_at: submittedAt,
+        overtime_started_at: submittedAt, overtime_ended_at: null,
+        actual_minutes: null, requested_minutes: Number(minutes)
+      });
       setReason('');
-      toast('Overtime request sent to your manager.');
+      setPromptOpen(false);
+      toast('Overtime request sent to reception. The overtime counter has started.');
       router.refresh();
     } catch {
-      toast('Network error. The overtime request was not confirmed; check the workforce page before retrying.','error');
+      toast('Network error. Check Workforce before submitting again.', 'error');
     } finally {
       setBusy(false);
     }
   }
 
-  return <section className="card mt-6 space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p className="font-semibold">Shift time recording</p>
-        <p className="text-xs text-muted">Record actual arrival and departure. If you miss a punch, notify your manager; corrections are retained in the audit log.</p>
+  async function endOvertime() {
+    if (busy || !activeRequest) return;
+    setBusy(true);
+    try {
+      const response = await fetch('/api/v1/salon/workforce', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'overtime_end', requestId: activeRequest.id })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast(result.error?.message ?? 'Could not end overtime.', 'error');
+        return;
+      }
+      toast(result.data?.status === 'needs_admin_approval'
+        ? 'Overtime ended. The additional time has been sent for admin review.'
+        : 'Overtime ended and recorded.');
+      router.refresh();
+    } catch {
+      toast('Network error. Refresh Workforce to confirm the overtime record.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card mt-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Shift time recording</p>
+          <p className="text-xs text-muted">Attendance is recorded once in Workforce. Your branch schedule controls the automatic shift finish.</p>
+        </div>
+        <span className={open ? 'text-ok' : 'text-muted'}>{open ? 'Shift in progress' : 'No open shift'}</span>
       </div>
-      <span className={open?'text-ok':'text-muted'}>{open?'Shift in progress':'No open shift'}</span>
-    </div>
-    {open && <div className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-panel p-3 sm:grid-cols-3">
-      <div><p className="text-xs text-muted">Clocked in</p><p className="font-semibold tabular-nums">{clockInLabel || 'Recorded'}</p></div>
-      <div><p className="text-xs text-muted">Net time on shift</p><p className="font-semibold tabular-nums">{durationLabel(elapsedMinutes)}</p></div>
-      <div><p className="text-xs text-muted">Break</p><p className="font-semibold">{breakOpen?'In progress':`${breakMinutes} min taken`}</p></div>
-    </div>}
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className="btn" disabled={busy||(open&&breakOpen)} onClick={()=>send(open?'clock_out':'clock_in')}>{busy?'Saving…':open?'Clock out':'Clock in'}</button>
-      {open&&<button type="button" className="btn-ghost" disabled={busy} onClick={()=>send(breakOpen?'break_end':'break_start')}>{breakOpen?'End break':'Start break'}</button>}
-    </div>
-    {breakOpen&&<p className="text-xs text-muted">Your break is currently running. End it before clocking out.</p>}
-    {enableOvertime&&<div className="border-t border-line pt-4">
-      <p className="font-medium text-sm">Request overtime approval</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-[130px_1fr_auto]">
-        <label className="text-xs text-muted">Minutes<select className="field mt-1" value={minutes} onChange={e=>setMinutes(e.target.value)}><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
-        <label className="text-xs text-muted">Reason<textarea className="field mt-1 !min-h-10" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why extra time is required" /></label>
-        <button type="button" className="btn-ghost self-end" disabled={busy||!openShiftId||reason.trim().length<8} onClick={requestOvertime}>Submit</button>
+
+      {open && <div className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-panel p-3 sm:grid-cols-3">
+        <div><p className="text-xs text-muted">Clocked in</p><p className="font-semibold tabular-nums">{clockLabel(clockInAt!)}</p></div>
+        <div><p className="text-xs text-muted">Net time on shift</p><p className="font-semibold tabular-nums">{durationLabel(elapsedMinutes)}</p></div>
+        <div><p className="text-xs text-muted">Break</p><p className="font-semibold">{breakOpen ? 'In progress' : `${breakMinutes} min taken`}</p></div>
+      </div>}
+
+      {scheduledEndAt && <p className="text-xs text-muted">
+        Scheduled finish: {clockLabel(scheduledEndAt)} · Africa/Nairobi
+      </p>}
+
+      <div className="flex flex-wrap gap-2">
+        {!open && !requestActive && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
+        {open && !scheduledEndReached && <button type="button" className="btn" disabled={busy || breakOpen} onClick={() => send('clock_out')}>{busy ? 'Saving…' : 'Clock out'}</button>}
+        {open && !scheduledEndReached && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send(breakOpen ? 'break_end' : 'break_start')}>{breakOpen ? 'End break' : 'Start break'}</button>}
+        {enableOvertime && needsOvertimePrompt && <button type="button" className="btn" onClick={() => setPromptOpen(true)}>Request overtime</button>}
       </div>
-      <p className="text-xs text-muted">Actual overtime is calculated at clock-out against the scheduled finish, excluding unpaid breaks after that time. Amounts exceeding an approved request are escalated for admin review.</p>
-    </div>}
-  </section>;
+
+      {scheduledEndReached && open && <p role="status" className="text-sm text-muted">
+        Your scheduled shift has reached its end. The system is closing the regular shift automatically.
+      </p>}
+      {breakOpen && !scheduledEndReached && <p className="text-xs text-muted">Your break is currently running. End it before an early clock-out.</p>}
+
+      {activeRequest && <div className="rounded-xl border border-line bg-panel p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-semibold">Overtime · {durationLabel(overtimeElapsed)}</p>
+            <p className="text-xs text-muted">
+              {activeRequest.status === 'pending' ? 'Waiting for reception approval'
+                : activeRequest.status === 'needs_admin_approval' ? 'Waiting for admin approval'
+                : activeRequest.overtime_ended_at ? 'Overtime session ended'
+                : 'Approved · you may continue working'}
+            </p>
+          </div>
+          {activeRequest.status === 'approved' && !activeRequest.overtime_ended_at && (
+            <button type="button" className="btn" disabled={busy} onClick={endOvertime}>{busy ? 'Saving…' : 'End OVT'}</button>
+          )}
+        </div>
+        {activeRequest.overtime_ended_at && <p className="mt-2 text-xs text-muted">Actual overtime: {activeRequest.actual_minutes ?? durationLabel(overtimeElapsed)} minutes</p>}
+      </div>}
+
+      {enableOvertime && <Dialog open={promptOpen && needsOvertimePrompt} onClose={() => setPromptOpen(false)} labelledBy={titleId}>
+        <div className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand">Scheduled shift complete</p>
+          <h2 id={titleId} className="mt-1 font-display text-2xl font-semibold">Do you need overtime?</h2>
+          <p className="mt-2 text-sm text-muted">Your regular shift is being closed at the branch manager’s scheduled finish. Submit a request if you need to continue working. The overtime timer starts when you send the request.</p>
+          <div className="mt-4 grid gap-3">
+            <label className="text-sm">Requested overtime
+              <select className="field mt-1" value={minutes} onChange={event => setMinutes(event.target.value)}>
+                <option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option>
+                <option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option>
+              </select>
+            </label>
+            <label className="text-sm">Reason
+              <textarea className="field mt-1 !min-h-20" maxLength={500} value={reason} onChange={event => setReason(event.target.value)}
+                placeholder="Explain why additional time is needed" />
+            </label>
+          </div>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPromptOpen(false)}>Not required</button>
+            <button type="button" className="btn" disabled={busy || reason.trim().length < 8} onClick={requestOvertime}>{busy ? 'Sending…' : 'Send overtime request'}</button>
+          </div>
+        </div>
+      </Dialog>}
+    </section>
+  );
 }
