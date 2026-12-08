@@ -444,7 +444,7 @@ begin
          where b.time_entry_id = v_request.time_entry_id
            and b.ended_at is not null
            and least(b.ended_at,coalesce(v_entry.clock_out_at,now())) > greatest(b.started_at,v_entry.clock_in_at)
-      )) as merged_interval;
+      )) as merged(merged_interval);
 
     update public.staff_time_entries
        set break_minutes = v_total,
