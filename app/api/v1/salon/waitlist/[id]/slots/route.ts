@@ -6,7 +6,7 @@ export async function GET(req:Request,ctx:{params:Promise<{id:string}>}){
  const g=await authed();if('res' in g)return g.res;
  if(!['manager','admin'].includes(g.s.role))return fail(403,'forbidden','Only management can view waitlist scheduling options.');
  const {id}=await ctx.params;const url=new URL(req.url);const date=url.searchParams.get('date')??'';const staffId=url.searchParams.get('staff')??'';
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!z.string().uuid().safeParse(staffId).success)
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!z.string().uuid().safeParse(staffId).success)
   return fail(400,'invalid','Choose a date and stylist.');
 
  const db=admin();

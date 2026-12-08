@@ -19,7 +19,7 @@ export default async function WaitlistPage({searchParams}:{searchParams:Promise<
   const activeStaffIds=new Set((memberships??[]).map((x:any)=>x.user_id));
   return <><PageHeader title="Waitlist and last-minute openings" description="Join a branch/service queue and receive an in-app notification when a suitable opening is offered."/><CustomerWaitlist branches={branches??[]} services={services??[]} stylists={(staff??[]).filter((x:any)=>activeStaffIds.has(x.user_id)).map((x:any)=>({id:x.user_id,branch_id:x.branch_id,name:x.profiles?.full_name??'Stylist'}))} links={links??[]}/></>;
  }
- const branchId=sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:s.role==='manager'?s.branchId:'';
+ const branchId=sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:'';
  const scopeBranches=branchId?[branchId]:s.branchIds;
  const {data:expiredOffers}=await db.from('customer_waitlist').update({status:'expired',updated_at:new Date().toISOString()}).eq('salon_id',s.salonId).eq('status','offered').in('branch_id',scopeBranches).lte('offer_expires_at',new Date().toISOString()).select('customer_id');
  if(expiredOffers?.length){const notices=expiredOffers.map((x:any)=>({user_id:x.customer_id,salon_id:s.salonId,title:'Waitlist offer expired',body:'A waitlist offer expired. You can join the waitlist again for another opening.'}));await db.from('notifications').insert(notices);}
@@ -37,7 +37,7 @@ export default async function WaitlistPage({searchParams}:{searchParams:Promise<
  return <>
   <PageHeader title="Branch waitlist" description="Offer a verified available slot to a customer. Offers expire after 30 minutes and do not reserve the slot until accepted."/>
   {(staffError||linksError||membershipError)&&<p role="alert" className="card mb-4 text-sm text-danger">Qualified stylists could not be loaded. Check the staff profile and service-assignment data, then refresh. This is a data lookup error, not confirmation that no stylist is qualified.</p>}
-  {s.role==='admin'&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply</button></form>}
+  {s.branchIds.length>1&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply</button></form>}
   {error?<QueryErrorState title="Waitlist unavailable" message="The waitlist could not be loaded. Retry, or contact an administrator if the problem continues." />:!items?.length?<p className="card text-sm text-muted">No active waitlist requests.</p>:<div className="space-y-3">{items.map((x:any)=>{
    const activeStaffIds=new Set((memberships??[]).map((m:any)=>m.user_id));
    const eligible=(staff??[]).filter((st:any)=>activeStaffIds.has(st.user_id)&&st.branch_id===x.branch_id&&(links??[]).some((l:any)=>l.staff_id===st.user_id&&l.service_id===x.service_id)).map((st:any)=>({id:st.user_id,name:st.profiles?.full_name??'Stylist'}));
