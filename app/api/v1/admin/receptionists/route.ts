@@ -27,7 +27,8 @@ export async function POST(req: Request) {
     if (error.message.includes('authority_required')) return fail(403, 'authority_required', 'Owner and admin accounts cannot be converted into receptionists.');
     if (error.message.includes('cannot_change_self')) return fail(409, 'cannot_change_self', 'You cannot change your own access.');
     if (error.message.includes('has_future_appointments')) return fail(409, 'staff_has_future_appointments', 'Resolve or reassign the stylist’s upcoming appointments before converting this account to receptionist.');
+    if (error.message.includes('not_receptionist')) return fail(409, 'not_receptionist', 'This account does not currently have the receptionist role.');
     return dbFail(error);
   }
-  return ok({ userId: parsed.data.userId, role: 'receptionist', branchIds: [...new Set(parsed.data.branchIds)], active: parsed.data.active });
+  return ok({ userId: parsed.data.userId, role: parsed.data.active ? 'receptionist' : 'customer', branchIds: parsed.data.active ? [...new Set(parsed.data.branchIds)] : [], active: parsed.data.active, salonAccessPreserved: !parsed.data.active });
 }
