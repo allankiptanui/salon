@@ -115,8 +115,8 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     visibleEntryIds.length
       ? db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes').eq('salon_id',s.salonId).in('time_entry_id',visibleEntryIds).order('started_at',{ascending:false}).limit(500)
       : Promise.resolve({data:[] as any[],error:null}),
-    scopeWorkforceQuery(db.from('staff_break_return_requests').select('id,staff_id,branch_id,break_id,requested_by,request_type,reason,status,created_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
-    scopeWorkforceQuery(db.from('staff_break_correction_requests').select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
+    scopeWorkforceQuery(db.from('staff_break_return_requests') .select('id,staff_id,branch_id,break_id,requested_by,request_type,reason,reason_code,status,created_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
+    scopeWorkforceQuery(db.from('staff_break_correction_requests') .select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note,escalated_at,escalation_reason_code').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
   ]);
   let visibleBreakRows=visible(breakRowsResult.data??[]);
   const visibleBreakReturnRequests=visible(breakReturnResult.data??[]);
