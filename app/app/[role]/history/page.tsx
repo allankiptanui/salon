@@ -54,7 +54,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const serviceGroups = new Map<string,{name:string;count:number;duration:number[];value:number}>();
   for (const a of completed) {
     const service = Array.isArray(a.salon_services) ? a.salon_services[0] : a.salon_services;
-    const group = serviceGroups.get(a.service_id) ?? {name:service?.name??'Service',count:0,duration:[],value:0};
+    const group: {name:string;count:number;duration:number[];value:number} = serviceGroups.get(a.service_id) ?? {name:service?.name??'Service',count:0,duration:[],value:0};
     group.count++;
     group.value += Number(a.price??0);
     const duration=minutes(a);
