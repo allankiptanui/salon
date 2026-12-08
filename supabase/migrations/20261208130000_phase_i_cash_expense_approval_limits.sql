@@ -102,7 +102,7 @@ grant all on public.cash_drawer_open_requests to service_role;
 
 create or replace function public.decide_cash_drawer_open_request_for_salon(
  p_actor uuid,p_salon uuid,p_request uuid,p_approve boolean,p_note text default null
-) returns uuid language plpgsql security definer set search_path=public as $
+) returns uuid language plpgsql security definer set search_path=public as $$
 declare r public.cash_drawer_open_requests%rowtype; v_role text; v_session uuid;
 begin
  select role into v_role from public.salon_memberships where salon_id=p_salon and user_id=p_actor and active;
@@ -128,7 +128,7 @@ begin
   'cash_drawer_open_request',r.id::text,jsonb_build_object('branch_id',r.branch_id,'requested_by',r.requested_by,'opening_float',r.opening_float));
  return v_session;
 end;
-$;
+$$;
 revoke all on function public.decide_cash_drawer_open_request_for_salon(uuid,uuid,uuid,boolean,text) from public,anon,authenticated;
 grant execute on function public.decide_cash_drawer_open_request_for_salon(uuid,uuid,uuid,boolean,text) to service_role;
 
