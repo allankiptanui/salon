@@ -10,6 +10,7 @@ type Branch = { id: string; name: string; code: string };
 export function ReceptionistOnboarding({ candidates, branches }: { candidates: Candidate[]; branches: Branch[] }) {
   const router = useRouter();
   const [userId, setUserId] = useState(candidates[0]?.id ?? '');
+  const [accountQuery, setAccountQuery] = useState('');
   const selected = candidates.find(x => x.id === userId);
   const [branchIds, setBranchIds] = useState<string[]>(selected?.branchIds ?? (branches[0] ? [branches[0].id] : []));
   const [busy, setBusy] = useState(false);
@@ -20,6 +21,7 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
 
   function chooseAccount(id: string) {
     setUserId(id);
+    setAccountQuery('');
     const candidate = candidates.find(x => x.id === id);
     setBranchIds(candidate?.branchIds.length ? candidate.branchIds : (branches[0] ? [branches[0].id] : []));
     setActive(candidate?.receptionistAccess ?? false);
@@ -51,11 +53,26 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
       <p className="mt-1 text-sm text-muted">Select an existing salon account and assign the branches it can serve. Receptionist role access is separate from the person’s overall salon account access. Every change is recorded in the audit log.</p>
     </div>
     {!eligible.length || !branches.length ? <p className="text-sm text-muted">{!eligible.length ? 'No eligible salon accounts found.' : 'Create an active branch before granting receptionist access.'}</p> : <>
-      <label className="block text-sm">Existing account
-        <select className="field mt-1 w-full" value={userId} onChange={e => chooseAccount(e.target.value)}>
-          {eligible.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email ?? 'No email'} · {candidate.role}</option>)}
-        </select>
-      </label>
+      <div className="space-y-2">
+        <label className="block text-sm" htmlFor="receptionist-account-search">Find an existing account</label>
+        <input id="receptionist-account-search" className="field w-full" type="search" value={accountQuery}
+          onChange={event => setAccountQuery(event.target.value)} placeholder="Search by name or email…" autoComplete="off" />
+        {selected && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/5 p-3">
+          <div className="min-w-0"><p className="truncate text-sm font-medium">{selected.name}</p><p className="truncate text-xs text-muted">{selected.email ?? 'No email'} · {selected.role}</p></div>
+          <span className="shrink-0 text-xs text-brand">Selected account</span>
+        </div>}
+        {accountQuery.trim() && <div className="max-h-56 overflow-y-auto rounded-xl border border-line bg-card" role="listbox" aria-label="Matching salon accounts">
+          {eligible.filter(candidate => [candidate.name, candidate.email ?? ''].some(value => value.toLocaleLowerCase().includes(accountQuery.trim().toLocaleLowerCase())))
+            .slice(0, 12).map(candidate => <button key={candidate.id} type="button" role="option" aria-selected={candidate.id === userId}
+              onClick={() => chooseAccount(candidate.id)} className={`flex w-full items-center justify-between gap-3 border-b border-line px-3 py-2.5 text-left last:border-b-0 hover:bg-brand/5 ${candidate.id === userId ? 'bg-brand/5' : ''}`}>
+              <span className="min-w-0"><span className="block truncate text-sm font-medium">{candidate.name}</span><span className="block truncate text-xs text-muted">{candidate.email ?? 'No email'}</span></span>
+              <span className="shrink-0 rounded-full bg-fg/5 px-2 py-1 text-[11px] capitalize text-muted">{candidate.role}</span>
+            </button>)}
+          {!eligible.some(candidate => [candidate.name, candidate.email ?? ''].some(value => value.toLocaleLowerCase().includes(accountQuery.trim().toLocaleLowerCase()))) &&
+            <p className="p-3 text-sm text-muted">No matching accounts. Register the person first, then refresh this page.</p>}
+        </div>}
+        <p className="text-xs text-muted">Start typing to find an account. Results are limited to the first 12 matches.</p>
+      </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Assigned branches</legend>
         <div className="grid gap-2 sm:grid-cols-2">
