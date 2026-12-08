@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { UserActions } from '@/components/user-actions';
 import { GlobalAccountControls } from '@/components/global-account-controls';
+import { ReceptionistOnboarding } from '@/components/receptionist-onboarding';
 
 type BranchAccess = { id: string; name: string; active: boolean };
 export type AdminDirectoryUser = {
@@ -39,12 +40,17 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
   canPromoteAdmin: boolean;
   initialQuery?: string;
   initialRole?: string;
+  receptionistCandidates: { id: string; name: string; email: string | null; role: string; receptionistAccess: boolean; branchIds: string[] }[];
+  branches: { id: string; name: string; code: string }[];
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [role, setRole] = useState(initialRole);
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showReceptionistSetup, setShowReceptionistSetup] = useState(false);
+  const [showBranchWorkspace, setShowBranchWorkspace] = useState(false);
+  const [branchUserId, setBranchUserId] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
@@ -63,6 +69,8 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
   const safePage = Math.min(page, pageCount);
   const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const selected = users.find(user => user.id === selectedId) ?? null;
+  const branchUsers = users.filter(user => user.role === 'manager' || user.role === 'receptionist');
+  const branchUser = branchUsers.find(user => user.id === branchUserId) ?? branchUsers[0] ?? null;
 
   function resetPage(action: () => void) {
     action();
@@ -76,7 +84,11 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
           <h2 className="font-semibold">User directory</h2>
           <p className="mt-1 text-sm text-muted">Select a person to review their account and manage access.</p>
         </div>
-        <p className="text-sm text-muted">{filtered.length} of {users.length} users</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-1 text-sm text-muted">{filtered.length} of {users.length} users</p>
+          <button type="button" className="btn-ghost" onClick={() => setShowBranchWorkspace(true)}>Manage branch access</button>
+          <button type="button" className="btn" onClick={() => setShowReceptionistSetup(true)}>Add receptionist</button>
+        </div>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -190,7 +202,7 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
                   <>
                     <UserActions id={selected.id} name={selected.name} role={selected.role} suspended={selected.salonInactive} canPromoteAdmin={canPromoteAdmin} />
                     <div className="border-t border-line pt-3">
-                      <GlobalAccountControls userId={selected.id} role={selected.role} globalSuspended={selected.globalSuspended} canGlobalSuspend={canPromoteAdmin} branches={selected.branches} />
+                      <GlobalAccountControls userId={selected.id} role={selected.role} globalSuspended={selected.globalSuspended} canGlobalSuspend={canPromoteAdmin} branches={selected.branches} showBranchAccess={false} />
                     </div>
                   </>
                 )}
@@ -198,6 +210,39 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
             </div>
           </div>
         )}
+      </Dialog>
+
+      <Dialog open={showReceptionistSetup} onClose={() => setShowReceptionistSetup(false)} labelledBy="receptionist-setup-title" variant="center">
+        <div className="max-h-[90dvh] overflow-y-auto p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div><h2 id="receptionist-setup-title" className="font-display text-xl font-semibold">Receptionist access</h2><p className="text-sm text-muted">Grant or remove the role using an existing salon account.</p></div>
+            <button type="button" className="btn-ghost shrink-0" onClick={() => setShowReceptionistSetup(false)}>Close</button>
+          </div>
+          <ReceptionistOnboarding candidates={receptionistCandidates} branches={branches} />
+        </div>
+      </Dialog>
+
+      <Dialog open={showBranchWorkspace} onClose={() => setShowBranchWorkspace(false)} labelledBy="branch-access-title" variant="drawer">
+        <div className="flex h-full flex-col overflow-y-auto p-5">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div><h2 id="branch-access-title" className="font-display text-xl font-semibold">Branch access</h2><p className="mt-1 text-sm text-muted">Manage branch assignments independently from salon-wide and global account access.</p></div>
+            <button type="button" className="btn-ghost shrink-0" onClick={() => setShowBranchWorkspace(false)}>Close</button>
+          </div>
+          {branchUsers.length ? <>
+            <label className="mb-4 block text-sm font-medium" htmlFor="branch-access-user">Select manager or receptionist</label>
+            <select id="branch-access-user" className="field w-full" value={branchUser?.id ?? ''} onChange={event => setBranchUserId(event.target.value)}>
+              {branchUsers.map(user => <option key={user.id} value={user.id}>{user.name} · {user.role}</option>)}
+            </select>
+            {branchUser && <div className="mt-5 space-y-3">
+              <div><p className="font-medium">{branchUser.name}</p><p className="text-sm text-muted">{branchUser.email ?? 'No email on file'} · {branchUser.role}</p></div>
+              <div className="rounded-xl border border-line p-3">
+                <p className="mb-2 text-sm font-medium">Assigned branches</p>
+                <GlobalAccountControls userId={branchUser.id} role={branchUser.role} globalSuspended={branchUser.globalSuspended} canGlobalSuspend={false} branches={branchUser.branches} showGlobalControls={false} />
+              </div>
+              <p className="text-xs text-muted">Changes are processed through the existing branch-access endpoint and retain the established authorization and audit trail. Removing a branch assignment does not suspend the person’s salon account or global account.</p>
+            </div>}
+          </> : <p className="rounded-xl bg-fg/5 p-3 text-sm text-muted">No manager or receptionist accounts are currently available for branch assignment.</p>}
+        </div>
       </Dialog>
     </section>
   );
