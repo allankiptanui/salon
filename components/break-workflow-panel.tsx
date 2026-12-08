@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 
@@ -44,6 +44,11 @@ export function BreakWorkflowPanel({
   const activeBreaks = breaks.filter(item => !item.ended_at);
   const completedBreaks = breaks.filter(item => !!item.ended_at);
   const pendingCorrections = correctionRequests.filter(item => item.status === 'pending');
+  useEffect(() => {
+    if (!activeBreaks.length) return;
+    const timer = window.setInterval(() => router.refresh(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [activeBreaks.length, router]);
   const ownPendingReturnRequests = returnRequests.filter(item => item.status === 'pending');
 
   async function submit(key: string, payload: Record<string, unknown>, success: string) {
