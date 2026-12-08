@@ -193,12 +193,19 @@ begin
    for update;
   if not found then raise exception 'not_found'; end if;
   if v_request.status <> 'pending' then raise exception 'invalid_transition'; end if;
-  if not exists (
-    select 1 from public.staff_time_breaks b
-     where b.id = v_request.break_id and b.ended_at is null
-  ) then
+  perform 1 from public.staff_time_breaks b
+   where b.id = v_request.break_id and b.ended_at is null
+   for update;
+  if not found then
     update public.staff_break_return_requests
        set status = 'expired', responded_at = now() where id = p_request;
+    insert into public.notifications(user_id, salon_id, title, body)
+    values(v_request.requested_by, p_salon, 'Break return request expired',
+      'The stylist ended the break before responding, so the return request expired.');
+    insert into public.audit_logs(actor_id, salon_id, action, entity, entity_id, meta)
+    values(p_actor, p_salon, 'workforce.break_return_expired',
+      'staff_break_return_request', p_request::text,
+      jsonb_build_object('branch_id',v_request.branch_id,'break_id',v_request.break_id));
     return 'expired';
   end if;
 
