@@ -8,6 +8,7 @@ import { MissedClockInRequestForm, MissedClockInReviewActions } from '@/componen
 import { TimeOffRequestForm } from '@/components/time-off-request-form';
 import { TimeOffReviewActions } from '@/components/time-off-review-actions';
 import { OvertimeReviewActions } from '@/components/overtime-review-actions';
+import { EarlyStartReviewActions } from '@/components/early-start-review-actions';
 import { WorkforceLedgerAction } from '@/components/workforce-ledger-action';
 import { CommissionAdjustmentForm } from '@/components/commission-adjustment-form';
 import { CommissionAdjustmentDecision } from '@/components/commission-adjustment-decision';
@@ -74,13 +75,20 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const shiftWeekdayLabel=ownControlShift?.clock_in_at?new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Nairobi',weekday:'short'}).format(new Date(ownControlShift.clock_in_at)):null;
   const shiftWeekday=shiftWeekdayLabel?({Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6} as Record<string,number>)[shiftWeekdayLabel]:null;
   const {data:scheduledHours,error:scheduledHoursError}=s.role==='staff'&&ownControlShift&&shiftWeekday!==null
-    ? await db.from('staff_hours').select('end_time').eq('salon_id',s.salonId).eq('staff_id',s.userId).eq('branch_id',ownControlShift.branch_id).eq('weekday',shiftWeekday).maybeSingle()
+    ? await db.from('staff_hours').select('start_time,end_time').eq('salon_id',s.salonId).eq('staff_id',s.userId).eq('branch_id',ownControlShift.branch_id).eq('weekday',shiftWeekday).maybeSingle()
     : {data:null,error:null};
   if(latestOwnShiftError)console.error('[workforce] latest shift lookup failed:',latestOwnShiftError.message);
   if(scheduledHoursError)console.error('[workforce] scheduled finish lookup failed:',scheduledHoursError.message);
+  const todayWeekday = new Date(`${todayKey}T12:00:00+03:00`).getDay();
+  const {data:todayScheduledHours,error:todayScheduledHoursError}=s.role==='staff'&&!ownControlShift
+    ? await db.from('staff_hours').select('start_time,end_time').eq('salon_id',s.salonId).eq('staff_id',s.userId).eq('branch_id',s.branchId).eq('weekday',todayWeekday).maybeSingle()
+    : {data:null,error:null};
   const shiftLocalDate=ownControlShift?.clock_in_at?new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ownControlShift.clock_in_at)):null;
-  const scheduledEndAt=scheduledHours?.end_time&&shiftLocalDate?new Date(`${shiftLocalDate}T${scheduledHours.end_time}+03:00`).toISOString():null;
-  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError,ownOpenShiftError,latestOwnShiftError,scheduledHoursError].filter(Boolean);
+  const scheduleLocalDate = shiftLocalDate ?? todayKey;
+  const effectiveSchedule = scheduledHours ?? todayScheduledHours;
+  const scheduledStartAt=effectiveSchedule?.start_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.start_time}+03:00`).toISOString():null;
+  const scheduledEndAt=effectiveSchedule?.end_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.end_time}+03:00`).toISOString():null;
+  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError,ownOpenShiftError,latestOwnShiftError,scheduledHoursError,todayScheduledHoursError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
   const visibleTimeOff=visible(timeOff??[]) as WorkforceTimeOffRequest[];
@@ -112,7 +120,14 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     ? await db.from('staff_time_breaks').select('id,time_entry_id,started_at,ended_at').eq('salon_id',s.salonId).in('time_entry_id',visibleEntryIds).order('started_at',{ascending:true})
     : {data:[] as any[],error:null};
   if(breakRowsError)console.error('[workforce] break history lookup failed:',breakRowsError.message);
+  const {data:earlyStartRows,error:earlyStartRowsError}=scopeWorkforceQuery(
+    db.from('staff_early_start_requests').select('id,staff_id,branch_id,scheduled_start_at,requested_at,status,reason,review_note,reviewed_at,early_started_at,actual_minutes,transitioned_at,time_entry_id')
+      .eq('salon_id',s.salonId).gte('scheduled_start_at',new Date(Date.now()-7*86400000).toISOString())
+  ).order('requested_at',{ascending:false}).limit(200);
+  if(earlyStartRowsError)console.error('[workforce] early-start request lookup failed:',earlyStartRowsError.message);
 
+  const visibleEarlyStartRequests=visible(earlyStartRows??[]);
+  const ownEarlyStartRequest=s.role==='staff'?visibleEarlyStartRequests.find((request:any)=>request.scheduled_start_at.slice(0,10)===todayKey || new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(request.scheduled_start_at))===todayKey)??null:null;
   const visibleOvertime=visible(overtime??[]);
   const ownOvertimeRequest=ownControlShift?visibleOvertime.find((request:any)=>request.time_entry_id===ownControlShift.id)??null:null;
   const visibleTips=visible(tips??[]);
@@ -133,7 +148,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       <div className="card"><p className="label">Tips recorded</p><p className="text-xl font-semibold">{kes(visibleTips.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0))}</p></div>
       <div className="card"><p className="label">Commission ledger</p><p className="text-xl font-semibold">{kes(visibleCommissions.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.commission_amount,0))}</p></div>
     </div>
-    {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownControlShift?.clock_in_at??null} breakMinutes={ownControlShift?.break_minutes??0} breakStartedAt={ownControlShift?.break_started_at??null} branchId={ownControlShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'} latestShiftId={ownOpenShift?null:ownControlShift?.id??null} latestShiftClockOutAt={ownControlShift?.clock_out_at??null} scheduledEndAt={scheduledEndAt} overtimeRequest={ownOvertimeRequest?{id:ownOvertimeRequest.id,status:ownOvertimeRequest.status,created_at:ownOvertimeRequest.created_at,overtime_started_at:ownOvertimeRequest.overtime_started_at,overtime_ended_at:ownOvertimeRequest.overtime_ended_at,actual_minutes:ownOvertimeRequest.actual_minutes,requested_minutes:ownOvertimeRequest.requested_minutes}:null}/>}
+    {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownControlShift?.clock_in_at??null} breakMinutes={ownControlShift?.break_minutes??0} breakStartedAt={ownControlShift?.break_started_at??null} branchId={ownControlShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'} latestShiftId={ownOpenShift?null:ownControlShift?.id??null} latestShiftClockOutAt={ownControlShift?.clock_out_at??null} scheduledStartAt={scheduledStartAt} scheduledEndAt={scheduledEndAt} earlyStartRequest={ownEarlyStartRequest?{id:ownEarlyStartRequest.id,status:ownEarlyStartRequest.status,requested_at:ownEarlyStartRequest.requested_at,early_started_at:ownEarlyStartRequest.early_started_at,scheduled_start_at:ownEarlyStartRequest.scheduled_start_at,reason:ownEarlyStartRequest.reason}:null} overtimeRequest={ownOvertimeRequest?{id:ownOvertimeRequest.id,status:ownOvertimeRequest.status,created_at:ownOvertimeRequest.created_at,overtime_started_at:ownOvertimeRequest.overtime_started_at,overtime_ended_at:ownOvertimeRequest.overtime_ended_at,actual_minutes:ownOvertimeRequest.actual_minutes,requested_minutes:ownOvertimeRequest.requested_minutes}:null}/>}
 
     {s.role==='staff'&&<MissedClockInRequestForm/>}
     <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
@@ -182,6 +197,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
         {!['staff','receptionist'].includes(s.role)&&x.status==='pending'&&<TimeOffReviewActions id={x.id}/>}
       </article>)}</div>}
     </section>
+    <section className="mt-8"><h2 className="label mb-3">Early-start authorisations</h2>{!visibleEarlyStartRequests.length?<p className="card text-sm text-muted">No early-start requests recorded.</p>:<div className="space-y-2">{visibleEarlyStartRequests.map((x:any)=><article key={x.id} className="card"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{staffNameById.get(x.staff_id)??'Staff member'} · {x.status.replaceAll('_',' ')}</p><p className="mt-1 text-sm text-muted">{x.reason}</p><p className="mt-1 text-xs text-muted">Requested {fmtDateTime(x.requested_at)} · Scheduled start {fmtDateTime(x.scheduled_start_at)}{x.actual_minutes!==null? ` · Early overtime ${x.actual_minutes} min`:''}</p>{x.review_note&&<p className="mt-1 text-xs text-muted">Review note: {x.review_note}</p>}</div>{s.role==='receptionist'&&x.status==='pending'&&<EarlyStartReviewActions requestId={x.id}/>}</div></article>)}</div>}</section>
     <section className="mt-8"><h2 className="label mb-3">Overtime requests</h2>{!visibleOvertime.length?<p className="card text-sm text-muted">No overtime requests recorded.</p>:<div className="space-y-2">{visibleOvertime.map((x:any)=><article key={x.id} className="card flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{staffNameById.get(x.staff_id)??'Staff member'} · {x.requested_minutes} minutes</p><p className="text-sm text-muted">{x.reason}</p><p className="text-xs text-muted">{new Date(x.created_at).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})} · Requested {x.requested_minutes} min · {x.overtime_ended_at?'Actual '+(x.actual_minutes??0)+' min':'Elapsed '+Math.max(0,Math.floor((Date.now()-new Date(x.overtime_started_at??x.created_at).getTime())/60000))+' min'} · {x.status.replaceAll('_',' ')}</p>{x.review_note&&<p className="mt-1 text-xs text-muted">Review / escalation note: {x.review_note}</p>}</div>{((s.role==='receptionist'&&x.status==='pending')||(s.role==='admin'&&x.status==='needs_admin_approval'))&&<OvertimeReviewActions id={x.id} />}</article>)}</div>}</section>
     {!['staff','receptionist'].includes(s.role)&&s.role!=='receptionist'&&<section className="mt-8"><h2 className="label mb-3">Branch attendance — today</h2>
       {!todayPresence.length?<p className="card text-sm text-muted">No attendance punches recorded today in the selected branch scope.</p>:<div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{todayPresence.map((entry:any)=>{
