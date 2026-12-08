@@ -303,18 +303,21 @@ as $$
 declare
   v_break public.staff_time_breaks%rowtype;
   v_entry public.staff_time_entries%rowtype;
+  v_entry_id uuid;
   v_id uuid;
 begin
   if length(trim(coalesce(p_reason,''))) < 8 then raise exception 'invalid_reason'; end if;
   if p_proposed_ended_at is null or p_proposed_ended_at > now() then raise exception 'invalid_time'; end if;
 
-  select * into v_break from public.staff_time_breaks
-   where id = p_break and salon_id = p_salon and staff_id = p_actor
+  select time_entry_id into v_entry_id from public.staff_time_breaks
+   where id = p_break and salon_id = p_salon and staff_id = p_actor;
+  if not found then raise exception 'not_found'; end if;
+  select * into v_entry from public.staff_time_entries
+   where id = v_entry_id and salon_id = p_salon and staff_id = p_actor
    for update;
   if not found then raise exception 'not_found'; end if;
-
-  select * into v_entry from public.staff_time_entries
-   where id = v_break.time_entry_id and salon_id = p_salon and staff_id = p_actor
+  select * into v_break from public.staff_time_breaks
+   where id = p_break and salon_id = p_salon and staff_id = p_actor
    for update;
   if not found then raise exception 'not_found'; end if;
 
@@ -363,6 +366,8 @@ declare
   v_role text;
   v_break public.staff_time_breaks%rowtype;
   v_entry public.staff_time_entries%rowtype;
+  v_entry_id uuid;
+  v_break_id uuid;
   v_total integer;
 begin
   if p_decision not in ('approved','rejected') then raise exception 'invalid_decision'; end if;
@@ -374,9 +379,21 @@ begin
    where salon_id = p_salon and user_id = p_actor and active;
   if v_role not in ('receptionist','manager') or v_role is null then raise exception 'forbidden'; end if;
 
+  select time_entry_id,break_id into v_entry_id,v_break_id
+    from public.staff_break_correction_requests
+   where id = p_request and salon_id = p_salon;
+  if not found then raise exception 'not_found'; end if;
+
+  select * into v_entry from public.staff_time_entries
+   where id = v_entry_id and salon_id = p_salon for update;
+  if not found then raise exception 'not_found'; end if;
+  select * into v_break from public.staff_time_breaks
+   where id = v_break_id and salon_id = p_salon for update;
+  if not found then raise exception 'not_found'; end if;
   select * into v_request from public.staff_break_correction_requests
    where id = p_request and salon_id = p_salon for update;
   if not found then raise exception 'not_found'; end if;
+
   if v_request.status <> 'pending' then raise exception 'invalid_transition'; end if;
   if v_request.staff_id = p_actor then raise exception 'self_review_forbidden'; end if;
   if not exists (
@@ -384,11 +401,6 @@ begin
      where a.salon_id = p_salon and a.user_id = p_actor
        and a.branch_id = v_request.branch_id and a.active
   ) then raise exception 'forbidden'; end if;
-
-  select * into v_break from public.staff_time_breaks
-   where id = v_request.break_id and salon_id = p_salon for update;
-  select * into v_entry from public.staff_time_entries
-   where id = v_request.time_entry_id and salon_id = p_salon for update;
 
   if p_decision = 'approved' then
     if v_request.proposed_ended_at <= v_break.started_at
