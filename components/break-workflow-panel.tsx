@@ -27,9 +27,9 @@ function when(value: string | null) {
 }
 
 export function BreakWorkflowPanel({
-  role, branchId, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests, staffNames
+  role, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests, staffNames
 }: {
-  role: string; branchId: string; timeEntryId: string | null; readyForBookingsAt: string | null;
+  role: string; timeEntryId: string | null; readyForBookingsAt: string | null;
   breaks: BreakRow[]; returnRequests: ReturnRequest[]; correctionRequests: CorrectionRequest[]; staffNames: Record<string, string | null>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
