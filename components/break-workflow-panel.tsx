@@ -86,6 +86,9 @@ export function BreakWorkflowPanel({
             </div>
           </article>
         ))}
+        {returnRequests.filter(request => request.status !== 'pending').slice(0, 5).map(request => (
+          <p key={request.id} className="text-xs text-muted">Previous {request.request_type === 'urgent' ? 'urgent' : 'customer'} return request · {request.status.replaceAll('_',' ')} · {when(request.created_at)}</p>
+        ))}
         {timeEntryId && !activeBreaks.length && completedBreaks.length > 0 && !readyForBookingsAt && (
           <div className="rounded-xl border border-line bg-panel p-3">
             <p className="font-medium">Break ended — confirm you are ready</p>
@@ -138,6 +141,12 @@ export function BreakWorkflowPanel({
               </label>
               <button className="btn mt-3" type="button" disabled={!!busy || (reasons[item.id] ?? '').trim().length < 8} onClick={() => submit(item.id, { action: 'break_return_request', breakId: item.id, branchId: item.branch_id, requestType: requestTypes[item.id] ?? 'customer', reason: reasons[item.id] }, 'Return request sent to the stylist. The break has not been changed.')}>Send return request</button>
             </article>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Recent return requests</h3>
+          {!returnRequests.length ? <p className="text-sm text-muted">No return requests have been sent.</p> : returnRequests.slice(0, 10).map(request => (
+            <p key={request.id} className="text-xs text-muted">{staffNames[request.staff_id] ?? 'Stylist'} · {request.request_type === 'urgent' ? 'Urgent' : 'Customer'} request · {request.status.replaceAll('_',' ')} · {when(request.created_at)}</p>
           ))}
         </div>
         <div className="space-y-2">
