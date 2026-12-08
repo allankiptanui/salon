@@ -9,7 +9,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('break_return_response'), requestId: z.string().uuid(), decision: z.enum(['accepted','declined']) }),
   z.object({ action: z.literal('break_ready'), timeEntryId: z.string().uuid() }),
   z.object({ action: z.literal('break_correction_request'), breakId: z.string().uuid(), proposedEndedAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
-  z.object({ action: z.literal('break_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),\n  z.object({ action: z.literal('break_correction_escalate'), requestId: z.string().uuid(), reasonCode: z.enum(['receptionist_unavailable','evidence_requires_manager','staff_dispute','exceptional_case']) }),
+  z.object({ action: z.literal('break_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
+  z.object({ action: z.literal('break_correction_escalate'), requestId: z.string().uuid(), reasonCode: z.enum(['receptionist_unavailable','evidence_requires_manager','staff_dispute','exceptional_case']) }),
   z.object({ action: z.literal('early_start_request'), branchId: z.string().uuid().optional(), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
@@ -151,7 +152,9 @@ export async function POST(req: Request) {
       if(m.includes('review_note_required'))return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
       if(m.includes('invalid_time_overlap'))return fail(409,'invalid_time_overlap','The proposed break interval now overlaps another recorded break.');
       if(m.includes('invalid_time'))return fail(409,'invalid_time','The proposed time no longer passes shift validation.');
-      if(m.includes('manager_escalation_required'))return fail(403,'manager_escalation_required','A manager can review only after the receptionist has escalated this request.');\n      if(m.includes('receptionist_review_required'))return fail(403,'receptionist_review_required','The receptionist must review this request first or formally escalate it.');\n      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review corrections for this branch.');
+      if(m.includes('manager_escalation_required'))return fail(403,'manager_escalation_required','A manager can review only after the receptionist has escalated this request.');
+      if(m.includes('receptionist_review_required'))return fail(403,'receptionist_review_required','The receptionist must review this request first or formally escalate it.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review corrections for this branch.');
       return dbFail(error);
     }
     return ok({id:body.data.requestId,status:data});
