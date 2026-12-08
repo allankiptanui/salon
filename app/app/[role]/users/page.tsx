@@ -49,7 +49,7 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
     const member: any = memberById.get(p.id);
     const customer: any = customerById.get(p.id);
     return { id: p.id, name: p.full_name ?? 'Unnamed account', email: p.email ?? null,
-      role: member?.role ?? 'customer', active: member ? !!member.active : !!customer?.active,
+      role: member?.role ?? 'customer', receptionistAccess: member?.role === 'receptionist' && !!member.active,
       branchIds: branchIdsByUser.get(p.id) ?? [] };
   }).filter((p: any) => p.id !== me.userId);
   const count = people.length;
