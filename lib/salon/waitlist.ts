@@ -2,7 +2,7 @@ export type WaitlistTimePreference = 'morning' | 'afternoon' | 'evening' | 'any'
 
 export function waitlistOfferPreferenceError(
   desiredDate: string | null,
-  timePreference: WaitlistTimePreference,
+  timePreference: string,
   startsAt: string,
 ): 'date_preference_mismatch' | 'time_preference_mismatch' | null {
   const start = new Date(startsAt);
