@@ -69,7 +69,7 @@ export function OvertimeReviewActions({ id }: { id: string }) {
             </button>
             <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
           </div>
-          <p className="mt-2 text-xs text-muted">Requests above the manager approval limit are escalated to an administrator automatically.</p>
+          <p className="mt-2 text-xs text-muted">Requests above the branch approval limit are escalated to an administrator automatically.</p>
         </div>
       )}
     </div>
