@@ -2,7 +2,6 @@ import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { ReceptionistOnboarding } from '@/components/receptionist-onboarding';
 import { PageHeader } from '@/components/ui/page-header';
-import { GlobalAccountControls } from '@/components/global-account-controls';
 import { AdminUserDirectory } from '@/components/admin-user-directory';
 import { mediaUrl } from '@/lib/media';
 
