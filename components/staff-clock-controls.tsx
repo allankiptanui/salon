@@ -129,7 +129,7 @@ export function StaffClockControls({
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'overtime_request', minutes: Number(minutes), reason, branchId,
-          timeEntryId: shiftIdForOvertime, branchId
+          timeEntryId: shiftIdForOvertime
         })
       });
       const result = await response.json().catch(() => ({}));
