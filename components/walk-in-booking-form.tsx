@@ -26,11 +26,35 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [key,setKey]=useState('');
-  const eligible=useMemo(()=>stylists.filter((s)=>s.serviceIds.includes(serviceId)),[stylists,serviceId]);
+  const [availableStaffIds,setAvailableStaffIds]=useState<string[]>([]);
+  const [availabilityLoading,setAvailabilityLoading]=useState(false);
+  const [availabilityError,setAvailabilityError]=useState('');
+  const eligible=useMemo(()=>stylists.filter((s)=>s.serviceIds.includes(serviceId)&&availableStaffIds.includes(s.id)),[stylists,serviceId,availableStaffIds]);
 
   useEffect(()=>{
     if(!recipientName.trim()&&name.trim())setRecipientName(name);
   },[name,recipientName]);
+
+  useEffect(()=>{
+    setStaffId('');
+    setAvailableStaffIds([]);
+    setAvailabilityError('');
+    if(!serviceId||!startsAt)return;
+    const controller=new AbortController();
+    const start=new Date(startsAt);
+    if(Number.isNaN(start.getTime()))return;
+    setAvailabilityLoading(true);
+    const params=new URLSearchParams({branch:branchId,service:serviceId,startsAt:start.toISOString()});
+    fetch('/api/v1/salon/walk-ins/availability?'+params.toString(),{signal:controller.signal,cache:'no-store'})
+      .then(async response=>{
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.error?.message??'Could not check stylist availability.');
+        if(!controller.signal.aborted)setAvailableStaffIds(Array.isArray(result.data)?result.data:[]);
+      })
+      .catch(error=>{if(!controller.signal.aborted)setAvailabilityError(error instanceof Error?error.message:'Could not check stylist availability.');})
+      .finally(()=>{if(!controller.signal.aborted)setAvailabilityLoading(false);});
+    return ()=>controller.abort();
+  },[branchId,serviceId,startsAt]);
 
   useEffect(()=>{
     const age=recipientAge.trim()===''?Number.NaN:Number(recipientAge);
@@ -88,18 +112,22 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
         <label className="text-sm">Service<select className="field mt-1" value={serviceId} onChange={(e)=>{setServiceId(e.target.value);setStaffId('');}} required>
           {availableServices.map((s)=><option key={s.id} value={s.id}>{s.name} · {s.duration_min} min</option>)}
         </select></label>
-        <label className="text-sm">Available stylist<select className="field mt-1" value={staffId} onChange={(e)=>setStaffId(e.target.value)} required>
-          <option value="">Choose stylist</option>{eligible.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
-        </select></label>
-        <label className="text-sm sm:col-span-2">Start time (today, within the next two hours)<input className="field mt-1" type="datetime-local" value={startsAt} onChange={(e)=>setStartsAt(e.target.value)} required /></label>
+        <label className="text-sm">Start time (today, within the next two hours)<input className="field mt-1" type="datetime-local" value={startsAt} onChange={(e)=>setStartsAt(e.target.value)} required /></label>
+        <label className="text-sm">Available stylist<select className="field mt-1" value={staffId} onChange={(e)=>setStaffId(e.target.value)} disabled={!startsAt||availabilityLoading||!!availabilityError||!eligible.length} required>
+          <option value="">{availabilityLoading?'Checking availability…':availabilityError?'Availability unavailable':eligible.length?'Choose an available stylist':'No stylist available at this time'}</option>
+          {eligible.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        {availabilityError&&<span role="alert" className="mt-1 block text-xs text-danger">{availabilityError}</span>}
+        {!availabilityLoading&&!availabilityError&&startsAt&&eligible.length===0&&<span className="mt-1 block text-xs text-muted">All qualified stylists are busy, off shift or unavailable for this time.</span>}
+        </label>
         <label className="text-sm sm:col-span-2">Notes (optional)<textarea className="field mt-1" value={notes} onChange={(e)=>setNotes(e.target.value)} maxLength={300} rows={2} /></label>
       </div>
       <div className="rounded-xl border border-line bg-surface p-3" aria-live="polite">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Age-based service price</p>
         {quoteLoading?<p className="mt-1 text-sm text-muted">Calculating price…</p>:quoteError?<p role="alert" className="mt-1 text-sm text-danger">{quoteError}</p>:quotedPrice!==null?<p className="mt-1 text-lg font-semibold">KES {quotedPrice.toLocaleString()} <span className="text-sm font-normal text-muted">· {priceCategory}</span></p>:<p className="mt-1 text-sm text-muted">Enter the recipient’s age to calculate the correct price.</p>}
       </div>
-      <p className="text-xs text-muted">The booking is created as awaiting deposit. It is not confirmed until the required deposit is recorded. The server rechecks age pricing, the stylist's working hours, branch eligibility and overlapping appointments.</p>
-      <button className="btn" disabled={busy||quoteLoading||quotedPrice===null||!!quoteError}>{busy?'Creating walk-in…':'Create walk-in booking'}</button>
+      <p className="text-xs text-muted">The booking is created as awaiting deposit. It is not confirmed until the required deposit is recorded. The server rechecks age pricing, stylist clock-out, branch eligibility, approved time off and overlapping appointments.</p>
+      <button className="btn" disabled={busy||quoteLoading||quotedPrice===null||!!quoteError||availabilityLoading||!!availabilityError||!eligible.some((s)=>s.id===staffId)}>{busy?'Creating walk-in…':'Create walk-in booking'}</button>
     </>}
     {message&&<p role="status" className="text-sm text-muted">{message}</p>}
   </form>;
