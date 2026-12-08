@@ -48,7 +48,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
   if(serviceChangesError)console.error('[team] service history query failed:',serviceChangesError.message);
   const {data:managerAssignments,error:managerAssignmentError}=await db.from('salon_branch_assignments').select('user_id').eq('salon_id',s.salonId).eq('branch_id',branchId).eq('active',true);
   const assignedManagerIds=[...new Set((managerAssignments??[]).map((x:any)=>x.user_id))];
-  const {data:managerRows,error:managerRowsError}=assignedManagerIds.length?await db.from('salon_memberships').select('user_id,profiles(full_name,email)').eq('salon_id',s.salonId).eq('role','manager').eq('active',true).in('user_id',assignedManagerIds):{data:[] as any[],error:null};
+  const {data:managerRows,error:managerRowsError}=assignedManagerIds.length?await db.from('salon_memberships').select('user_id,profiles!salon_memberships_user_id_fkey(full_name,email)').eq('salon_id',s.salonId).eq('role','manager').eq('active',true).in('user_id',assignedManagerIds):{data:[] as any[],error:null};
   if(managerAssignmentError||managerRowsError) console.error('[team] manager hierarchy query failed:',managerAssignmentError?.message,managerRowsError?.message);
 
   // Receptionist directory is branch-scoped and includes inactive assignments so

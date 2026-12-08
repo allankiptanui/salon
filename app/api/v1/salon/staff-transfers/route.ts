@@ -20,7 +20,7 @@ export async function GET(){
   if('res' in g)return g.res;
   const db=admin();
   let q=db.from('staff_transfer_requests')
-    .select('id,staff_id,source_branch_id,target_branch_id,requested_by,effective_date,reason,status,review_note,created_at,reviewed_at,staff_profiles!staff_transfer_requests_staff_id_fkey(profiles(full_name,email)),source:salon_branches!staff_transfer_requests_source_branch_id_fkey(name),target:salon_branches!staff_transfer_requests_target_branch_id_fkey(name)')
+    .select('id,staff_id,source_branch_id,target_branch_id,requested_by,effective_date,reason,status,review_note,created_at,reviewed_at,staff_profiles!staff_transfer_requests_staff_id_fkey(profiles!staff_profiles_user_id_fkey(full_name,email)),source:salon_branches!staff_transfer_requests_source_branch_id_fkey(name),target:salon_branches!staff_transfer_requests_target_branch_id_fkey(name)')
     .eq('salon_id',g.s.salonId);
   if(g.s.role==='manager')q=q.in('source_branch_id',g.s.branchIds).eq('requested_by',g.s.userId);
   else if(g.s.role!=='admin')return fail(403,'forbidden','You cannot view staff transfer requests.');
