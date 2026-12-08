@@ -22,7 +22,7 @@ export default async function Hours() {
   return (
     <>
       <PageHeader title="My hours" description="Your branch schedule, qualified services and recorded working time." />
-      <StaffClockControls openShiftId={openShift?.id ?? null} clockInAt={openShift?.clock_in_at ?? null} breakStartedAt={openShift?.break_started_at ?? null} breakMinutes={openShift?.break_minutes ?? 0} />
+      <StaffClockControls openShiftId={openShift?.id ?? null} clockInAt={openShift?.clock_in_at ?? null} breakStartedAt={openShift?.break_started_at ?? null} breakMinutes={openShift?.break_minutes ?? 0} branchId={s.branchId} />
       <ul className="card mt-6 divide-y divide-fg/10 !p-0">
         {order.map((d) => {
           const h: any = byDay.get(d);
