@@ -3,7 +3,10 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok, authed, dbFail } from '@/lib/api';
 
 const actionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['clock_in','clock_out','break_start','break_end']), branchId: z.string().uuid().optional() }),
+  z.object({ action: z.enum(['clock_in','clock_out','break_end']), branchId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('break_start'), branchId: z.string().uuid().optional(), breakMinutes: z.union([z.literal(20), z.literal(40)]) }),
+  z.object({ action: z.literal('early_start_request'), branchId: z.string().uuid().optional(), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_end'), requestId: z.string().uuid() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
@@ -31,15 +34,17 @@ export async function POST(req: Request) {
     if (!g.s.branchIds.includes(branchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
     const { data, error } = await db.rpc('record_workforce_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
-      p_branch: branchId, p_action: body.data.action, p_reason: null
+      p_branch: branchId, p_action: body.data.action, p_reason: null,
+      p_break_minutes: body.data.action === 'break_start' ? body.data.breakMinutes : null
     });
     if (error) {
       const message = String(error.message ?? '');
       if (message.includes('shift_already_open')) return fail(409, 'shift_already_open', 'You already have an open shift. Refresh the workforce page.');
       if (message.includes('no_open_shift')) return fail(409, 'no_open_shift', 'There is no open shift to clock out from.');
       if (message.includes('break_still_open')) return fail(409, 'break_still_open', 'End your break before clocking out.');
-      if (message.includes('break_limit_reached')) return fail(409, 'break_limit_reached', 'This shift has used its two permitted break periods or the 40-minute break allowance.');
-      if (message.includes('break_limit_exceeded')) return fail(409, 'break_limit_exceeded', 'The shift break allowance is 40 minutes. End the break within the remaining allowance or ask an administrator to review the record.');
+      if (message.includes('break_allowance_exhausted')) return fail(409, 'break_allowance_exhausted', 'This shift has used its two permitted breaks or its 40-minute total planned break allowance.');
+      if (message.includes('invalid_break_duration')) return fail(400, 'invalid_break_duration', 'Choose either a 20-minute or 40-minute break.');
+      if (message.includes('early_start_authorization_required')) return fail(409, 'early_start_authorization_required', 'Request and receive receptionist approval before clocking in ahead of your scheduled shift.');
       if (message.includes('no_open_break')) return fail(409, 'no_open_break', 'There is no active break to end.');
       if (message.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active workforce assignment does not match this branch.');
       if (message.includes('forbidden')) return fail(403, 'forbidden', 'Your active salon role or branch assignment does not permit this action.');
@@ -47,6 +52,42 @@ export async function POST(req: Request) {
       return dbFail(error);
     }
     return ok({ id: data, action: body.data.action });
+  }
+  if (body.data.action === 'early_start_request') {
+    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only the stylist can request an early start.');
+    const branchId = body.data.branchId ?? g.s.branchId;
+    if (!g.s.branchIds.includes(branchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
+    const { data, error } = await db.rpc('submit_staff_early_start_for_salon', {
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: branchId, p_reason: body.data.reason
+    });
+    if (error) {
+      const m = String(error.message ?? '');
+      if (m.includes('scheduled_hours_missing')) return fail(409, 'scheduled_hours_missing', 'Your scheduled start could not be verified. Contact reception.');
+      if (m.includes('early_start_window_closed')) return fail(409, 'early_start_window_closed', 'Your scheduled shift has already started. Use normal clock-in.');
+      if (m.includes('shift_already_open')) return fail(409, 'shift_already_open', 'You already have an open shift.');
+      if (m.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'Your active staff assignment does not match this branch.');
+      if (m.includes('invalid_reason')) return fail(400, 'invalid_reason', 'Provide a reason of at least eight characters.');
+      if (m.includes('duplicate key')) return fail(409, 'early_start_request_exists', 'An early-start request already exists for this scheduled shift.');
+      return dbFail(error);
+    }
+    return ok({ id: data, status: 'pending' }, 201);
+  }
+  if (body.data.action === 'early_start_review') {
+    if (g.s.role !== 'receptionist') return fail(403, 'forbidden', 'Only an assigned branch receptionist can review early-start requests.');
+    const { data, error } = await db.rpc('review_staff_early_start_for_salon', {
+      p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
+      p_decision: body.data.decision, p_note: body.data.note
+    });
+    if (error) {
+      const m = String(error.message ?? '');
+      if (m.includes('not_found')) return fail(404, 'not_found', 'Early-start request not found.');
+      if (m.includes('invalid_transition')) return fail(409, 'invalid_transition', 'This early-start request has already been reviewed.');
+      if (m.includes('early_start_window_closed')) return fail(409, 'early_start_window_closed', 'The scheduled start has passed. This request can no longer be approved.');
+      if (m.includes('review_note_required')) return fail(400, 'review_note_required', 'Provide a rejection reason of at least eight characters.');
+      if (m.includes('forbidden')) return fail(403, 'forbidden', 'You are not authorised to review requests for this branch.');
+      return dbFail(error);
+    }
+    return ok({ id: body.data.requestId, status: data });
   }
   if (body.data.action === 'overtime_request') {
     if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Overtime requests must be submitted by the staff member.');
