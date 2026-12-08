@@ -281,6 +281,9 @@ begin
     select 1 from public.staff_time_breaks b
      where b.time_entry_id = v_entry.id and b.ended_at is not null
   ) then raise exception 'break_not_completed'; end if;
+  if v_entry.ready_for_bookings_at is not null then
+    return v_entry.ready_for_bookings_at;
+  end if;
 
   v_ready := now();
   update public.staff_time_entries
