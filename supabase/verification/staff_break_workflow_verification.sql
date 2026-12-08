@@ -37,3 +37,15 @@ order by p.proname;
 select
   position('ready_for_bookings_at is null' in pg_get_functiondef('public.get_slots_for_salon(uuid,uuid,uuid,uuid,date)'::regprocedure)) > 0
     as slot_function_enforces_readiness;
+
+select
+  tgname,
+  pg_get_triggerdef(oid) as trigger_definition
+from pg_trigger
+where tgrelid='public.appointments'::regclass
+  and not tgisinternal
+  and tgname='appointments_require_staff_booking_readiness';
+
+select
+  has_table_privilege('service_role','public.staff_break_return_requests','SELECT') as service_role_can_read_return_requests,
+  has_table_privilege('service_role','public.staff_break_correction_requests','SELECT') as service_role_can_read_correction_requests;
