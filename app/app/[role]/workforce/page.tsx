@@ -118,11 +118,16 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     scopeWorkforceQuery(db.from('staff_break_return_requests').select('id,staff_id,branch_id,break_id,requested_by,request_type,reason,status,created_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
     scopeWorkforceQuery(db.from('staff_break_correction_requests').select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
   ]);
-  const visibleBreakRows=visible(breakRowsResult.data??[]);
+  let visibleBreakRows=visible(breakRowsResult.data??[]);
   const visibleBreakReturnRequests=visible(breakReturnResult.data??[]);
   const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);
-  if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error) {
-    console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error].filter(Boolean).map((error:any)=>error.message));
+  const correctionBreakIds=[...new Set(visibleBreakCorrectionRequests.map((request:any)=>request.break_id))];
+  const {data:correctionBreakRows,error:correctionBreakRowsError}=correctionBreakIds.length
+    ? await db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes').eq('salon_id',s.salonId).in('id',correctionBreakIds)
+    : {data:[] as any[],error:null};
+  visibleBreakRows=[...new Map([...visibleBreakRows,...visible(correctionBreakRows??[])].map((item:any)=>[item.id,item])).values()];
+  if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error||correctionBreakRowsError) {
+    console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error,correctionBreakRowsError].filter(Boolean).map((error:any)=>error.message));
   }
   const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visibleBreakReturnRequests,...visibleBreakCorrectionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
   const {data:workforceProfiles,error:workforceProfilesError}=workforceStaffIds.length
