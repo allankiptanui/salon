@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion]
+    branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion, feature/salon-operations-workforce-redesign]
   pull_request:
-    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion]
+    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion, feature/salon-operations-workforce-redesign]
 
 jobs:
   verify:
