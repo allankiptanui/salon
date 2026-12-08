@@ -85,7 +85,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   });
   const totals=rows.reduce((t:any,r:any)=>({bookings:t.bookings+r.assigned,completed:t.completed+r.completed,clients:t.clients+r.clients,revenue:t.revenue+r.revenue}),{bookings:0,completed:0,clients:0,revenue:0});
   return <>
-    <PageHeader title={s.role==='staff'?'My performance':'Team performance'} description="Current month · Nairobi time. Metrics use recorded appointment and time-entry data; duration averages include only completed services with both actual timestamps." />
+    <PageHeader title={s.role==='staff'?'My performance':'Team performance'} description="Current month · Nairobi time. A summary of recorded team activity and service performance." />
     {s.role!=='staff' && <form method="get" className="card mb-5 flex flex-wrap items-end gap-3">
       <label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All authorised branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       <label className="text-sm">Service<select name="service" className="field mt-1" defaultValue={serviceId}><option value="">All services</option>{(services??[]).filter((x:any)=>!branchId||!x.branch_id||x.branch_id===branchId).map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
