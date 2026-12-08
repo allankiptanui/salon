@@ -11,7 +11,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('close'), sessionId: z.string().uuid(), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('reconcile'), branchId: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), counted: z.number().int().min(0).max(10_000_000), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal('refund'), paymentId: z.string().uuid(), sessionId: z.string().uuid().optional(), reason: z.string().trim().min(5).max(500), reference: z.string().trim().max(100).optional(), cashReturned: z.boolean().optional().default(false) }),
-  z.object({ action: z.literal('decide_refund'), requestId: z.string().uuid(), sessionId: z.string().uuid().optional(), approved: z.boolean(), cashReturned: z.boolean().optional().default(false), note: z.string().trim().max(500).optional() }),\n  z.object({ action: z.literal('decide_expense'), requestId: z.string().uuid(), approved: z.boolean(), note: z.string().trim().max(500).optional() })
+  z.object({ action: z.literal('decide_refund'), requestId: z.string().uuid(), sessionId: z.string().uuid().optional(), approved: z.boolean(), cashReturned: z.boolean().optional().default(false), note: z.string().trim().max(500).optional() }),
+  z.object({ action: z.literal('decide_expense'), requestId: z.string().uuid(), approved: z.boolean(), note: z.string().trim().max(500).optional() })
 ]);
 
 export async function POST(req: Request) {
