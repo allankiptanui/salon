@@ -124,7 +124,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error) {
     console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error].filter(Boolean).map((error:any)=>error.message));
   }
-  const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
+  const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visibleBreakReturnRequests,...visibleBreakCorrectionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
   const {data:workforceProfiles,error:workforceProfilesError}=workforceStaffIds.length
     ? await db.from('profiles').select('id,full_name').in('id',workforceStaffIds)
     : {data:[] as any[],error:null};
@@ -164,7 +164,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     </div>
     {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownControlShift?.clock_in_at??null} breakMinutes={ownControlShift?.break_minutes??0} breakStartedAt={ownControlShift?.break_started_at??null} branchId={ownControlShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'} latestShiftId={ownOpenShift?null:ownControlShift?.id??null} latestShiftClockOutAt={ownControlShift?.clock_out_at??null} scheduledStartAt={scheduledStartAt} scheduledEndAt={scheduledEndAt} earlyStartRequest={ownEarlyStartRequest?{id:ownEarlyStartRequest.id,status:ownEarlyStartRequest.status,requested_at:ownEarlyStartRequest.requested_at,early_started_at:ownEarlyStartRequest.early_started_at,scheduled_start_at:ownEarlyStartRequest.scheduled_start_at,reason:ownEarlyStartRequest.reason}:null} overtimeRequest={ownOvertimeRequest?{id:ownOvertimeRequest.id,status:ownOvertimeRequest.status,created_at:ownOvertimeRequest.created_at,overtime_started_at:ownOvertimeRequest.overtime_started_at,overtime_ended_at:ownOvertimeRequest.overtime_ended_at,actual_minutes:ownOvertimeRequest.actual_minutes,requested_minutes:ownOvertimeRequest.requested_minutes}:null}/>}
 
-    <BreakWorkflowPanel role={s.role} branchId={ownControlShift?.branch_id??s.branchId} timeEntryId={ownOpenShift?.id??null} readyForBookingsAt={ownOpenShift?.ready_for_bookings_at??null} breaks={visibleBreakRows} returnRequests={visibleBreakReturnRequests} correctionRequests={visibleBreakCorrectionRequests}/>
+    {['staff','receptionist','manager'].includes(s.role)&&<BreakWorkflowPanel role={s.role} branchId={ownControlShift?.branch_id??s.branchId} timeEntryId={ownOpenShift?.id??null} readyForBookingsAt={ownOpenShift?.ready_for_bookings_at??null} breaks={visibleBreakRows} returnRequests={visibleBreakReturnRequests} correctionRequests={visibleBreakCorrectionRequests} staffNames={Object.fromEntries(staffNameById)}/ >}
     {s.role==='staff'&&<MissedClockInRequestForm/>}
     <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
       {!visibleMissedClockIns.length?<p className="card text-sm text-muted">No missed clock-in reports recorded.</p>:<div className="space-y-2">{visibleMissedClockIns.map((x:any)=><article key={x.id} className="card">
