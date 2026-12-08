@@ -39,7 +39,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const branchId=s.role==='staff'?s.branchId:(sp.branch!==undefined?(sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:''):s.role==='manager'?s.branchId:'');
   const db=admin();
   const scopeWorkforceQuery=(query:any)=>['staff','receptionist'].includes(s.role)
-    ? query.eq('staff_id',s.userId)
+    ? query.eq('staff_id',s.userId).in('branch_id',s.branchIds)
     : query.in('branch_id',branchId?[branchId]:s.branchIds);
   const [
     {data:branches,error:branchesError},
