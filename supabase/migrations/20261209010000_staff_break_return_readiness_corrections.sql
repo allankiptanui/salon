@@ -476,6 +476,8 @@ as $$
    order by grid.slot;
 $$;
 
+revoke all on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) from public, anon, authenticated;
+grant execute on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) to service_role;
 revoke all on function public.sync_staff_break_readiness_and_requests() from public, anon, authenticated;
 revoke all on function public.request_staff_break_return_for_salon(uuid,uuid,uuid,text,text) from public, anon, authenticated;
 revoke all on function public.respond_staff_break_return_for_salon(uuid,uuid,uuid,text) from public, anon, authenticated;
