@@ -87,14 +87,14 @@ export function StaffClockControls({
     && (open ? scheduledEndReached : latestShiftEndedAtSchedule);
 
   useEffect(() => {
-    if (open || requestActive || needsOvertimePrompt) {
+    if (open || requestActive || needsOvertimePrompt || beforeScheduledStart || earlyRequestActive) {
       const interval = window.setInterval(() => {
         setNow(Date.now());
-        if ((activeRequest && ['pending', 'needs_admin_approval'].includes(activeRequest.status)) || (open && scheduledEndReached)) router.refresh();
+        if ((activeRequest && ['pending', 'needs_admin_approval'].includes(activeRequest.status)) || (open && scheduledEndReached) || (beforeScheduledStart && earlyRequestActive)) router.refresh();
       }, 15_000);
       return () => window.clearInterval(interval);
     }
-  }, [open, requestActive, needsOvertimePrompt, scheduledEndReached, activeRequest?.status, router]);
+  }, [open, requestActive, needsOvertimePrompt, scheduledEndReached, beforeScheduledStart, earlyRequestActive, activeRequest?.status, router]);
 
   useEffect(() => {
     if (needsOvertimePrompt) setPromptOpen(true);
@@ -104,6 +104,8 @@ export function StaffClockControls({
     ? Math.max(0, Math.floor((now - new Date(clockInAt).getTime()) / 60_000) - breakMinutes
       - (breakStartedAt ? Math.max(0, Math.floor((now - new Date(breakStartedAt).getTime()) / 60_000)) : 0))
     : 0;
+  const earlyElapsedMinutes = earlyStartRequest?.status === 'approved' && earlyStartRequest.early_started_at
+    ? Math.max(0, Math.floor((now - new Date(earlyStartRequest.early_started_at).getTime()) / 60_000)) : 0;
   const overtimeStart = activeRequest?.overtime_started_at ?? activeRequest?.created_at;
   const overtimeStop = activeRequest?.overtime_ended_at;
   const overtimeElapsed = overtimeStart
