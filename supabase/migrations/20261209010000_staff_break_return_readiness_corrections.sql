@@ -641,6 +641,46 @@ as $$
    order by grid.slot;
 $$;
 
+-- Final database-level guard closes the race between availability lookup and booking insert.
+-- Lock the active attendance row in the same order used by break start/end RPCs.
+create or replace function public.enforce_staff_booking_readiness()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_booking_day date;
+begin
+  v_booking_day := (new.starts_at at time zone 'Africa/Nairobi')::date;
+  if v_booking_day = (now() at time zone 'Africa/Nairobi')::date then
+    perform 1 from public.staff_time_entries t
+     where t.salon_id = new.salon_id and t.branch_id = new.branch_id
+       and t.staff_id = new.staff_id and t.clock_out_at is null
+       and (t.clock_in_at at time zone 'Africa/Nairobi')::date = v_booking_day
+     for update;
+
+    if exists (
+      select 1 from public.staff_time_entries t
+       where t.salon_id = new.salon_id and t.branch_id = new.branch_id
+         and t.staff_id = new.staff_id and t.clock_out_at is null
+         and t.ready_for_bookings_at is null
+         and (t.clock_in_at at time zone 'Africa/Nairobi')::date = v_booking_day
+    ) then
+      raise exception 'slot_unavailable';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists appointments_require_staff_booking_readiness on public.appointments;
+create trigger appointments_require_staff_booking_readiness
+before insert or update of staff_id,branch_id,starts_at on public.appointments
+for each row execute function public.enforce_staff_booking_readiness();
+
+revoke all on function public.enforce_staff_booking_readiness() from public, anon, authenticated;
+
 revoke all on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) from public, anon, authenticated;
 grant execute on function public.get_slots_for_salon(uuid,uuid,uuid,uuid,date) to service_role;
 revoke all on function public.sync_staff_break_readiness_and_requests() from public, anon, authenticated;
