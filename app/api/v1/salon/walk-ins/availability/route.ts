@@ -79,7 +79,6 @@ export async function GET(req: Request) {
   if (timeOffError) return dbFail(timeOffError);
   if (attendanceError) return dbFail(attendanceError);
 
-  const blocked = new Set([...(appointments ?? []).map((row) => row.staff_id), ...(timeOff ?? []).map((row) => row.staff_id)]);
   const latestAttendance = new Map<string, { clock_in_at: string; clock_out_at: string | null }>();
   for (const row of attendance ?? []) if (!latestAttendance.has(row.staff_id)) latestAttendance.set(row.staff_id, row);
 

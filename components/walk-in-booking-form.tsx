@@ -117,7 +117,7 @@ export function WalkInBookingForm({ role, branchId, branchName, services, stylis
         <label className="text-sm">Start time (today, within the next two hours)<input className="field mt-1" type="datetime-local" value={startsAt} onChange={(e)=>setStartsAt(e.target.value)} required /></label>
         <label className="text-sm">Available stylist<select className="field mt-1" value={staffId} onChange={(e)=>{const option=availableStaffOptions.find((item)=>item.id===e.target.value);setStaffId(e.target.value);setEffectiveStartAt(option?.startsAt??'');}} disabled={!startsAt||availabilityLoading||!!availabilityError||!eligible.length} required>
           <option value="">{availabilityLoading?'Checking availability…':availabilityError?'Availability unavailable':eligible.length?'Choose an available stylist':'No stylist available at this time'}</option>
-          {eligible.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
+          {eligible.map((s)=>{const option=availableStaffOptions.find((item)=>item.id===s.id);return <option key={s.id} value={s.id}>{s.name}{option?.delayMinutes?` · starts ${option.delayMinutes} min later`:''}</option>;})}
         </select>
         {availabilityError&&<span role="alert" className="mt-1 block text-xs text-danger">{availabilityError}</span>}
         {!availabilityLoading&&!availabilityError&&startsAt&&eligible.length===0&&<span className="mt-1 block text-xs text-muted">All qualified stylists are busy, off shift or unavailable for this time.</span>}
