@@ -1,10 +1,9 @@
 import { requireRole } from '@/lib/session';
 import { admin } from '@/lib/supabase/admin';
 import { mediaUrl } from '@/lib/media';
-import { StaffEditor } from '@/components/staff-editor';
 import { PageHeader } from '@/components/ui/page-header';
-import { StaffAccessAction } from '@/components/staff-access-action';
 import { StaffTransferRequestForm } from '@/components/staff-transfer-manager';
+import { TeamDirectory } from '@/components/team-directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,23 +98,35 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
       {s.role==='admin'&&<p className="mt-3 border-t border-line pt-3 text-xs text-muted">To grant, change or revoke receptionist access, use User access. Changes are recorded in the salon audit log.</p>}
     </section>
     {s.role==='manager'&&<section className="card mb-6"><h2 className="font-semibold">Cross-branch workforce coordination</h2><p className="mb-4 mt-1 text-sm text-muted">Request a permanent stylist transfer to another active branch. Admin approval is required before any branch assignment changes.</p><StaffTransferRequestForm staff={teamMembers.filter((st:any)=>st.active&&(membershipById.get(st.user_id) as any)?.active).map((st:any)=>({user_id:st.user_id,name:st.profiles?.full_name??'Stylist'}))} branches={(transferBranches??[]).map((b:any)=>({id:b.id,name:b.name}))} sourceBranchId={branchId}/></section>}
-    {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to this branch.</p> : (
-      <div className="space-y-4">
-        {teamMembers.map((st: any) => (
-          <div key={st.user_id} className="space-y-3">
-          {s.role === 'manager' && <StaffAccessAction id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} active={!!(membershipById.get(st.user_id) as any)?.active} />}
-          {(membershipById.get(st.user_id) as any)?.active && <StaffEditor key={st.user_id} id={st.user_id} name={st.profiles?.full_name ?? 'Stylist'} email={st.profiles?.email ?? null}
-            active={st.active} bio={st.bio ?? ''} photoUrl={mediaUrl(st.photo_path)} services={services ?? []}
-            selected={(links ?? []).filter((l: any) => l.staff_id === st.user_id).map((l: any) => l.service_id)}
-            hours={(hours ?? []).filter((h: any) => h.staff_id === st.user_id).map((h: any) => ({ weekday: h.weekday, start: h.start_time.slice(0, 5), end: h.end_time.slice(0, 5) }))} />}
-          <div className="card !py-3"><p className="label">Currently authorised services</p><div className="mt-2 flex flex-wrap gap-2">{(links??[]).filter((l:any)=>l.staff_id===st.user_id).map((l:any)=>{const service=(services??[]).find((x:any)=>x.id===l.service_id);return service?<span key={l.service_id} className="rounded-full border border-fg/15 px-3 py-1 text-xs">{service.name} · {service.duration_min} min</span>:null;})}{!(links??[]).some((l:any)=>l.staff_id===st.user_id)&&<span className="text-xs text-muted">No active services assigned.</span>}</div></div>
-          <details className="card !py-3"><summary className="cursor-pointer text-sm font-medium">Service assignment history ({(serviceChanges??[]).filter((x:any)=>x.staff_id===st.user_id).length})</summary>
-            <ul className="mt-3 space-y-2">{(serviceChanges??[]).filter((x:any)=>x.staff_id===st.user_id).map((x:any)=><li key={x.id} className="border-t border-line pt-2"><p className="text-sm">{x.salon_services?.name??'Service'} · {x.change_type==='assigned'?'Assigned':'Revoked'}</p><p className="text-xs text-muted">{x.reason} · {x.profiles?.full_name??'Manager/admin'} · {new Date(x.created_at).toLocaleString('en-KE')}</p></li>)}
-            {!serviceChanges?.some((x:any)=>x.staff_id===st.user_id)&&<li className="text-xs text-muted">No service changes recorded.</li>}</ul>
-          </details>
-          </div>
-        ))}
-      </div>
-    )}
+    <TeamDirectory
+      canManageAccess={s.role === 'manager'}
+      allServices={(services ?? []).map((service: any) => ({ id: service.id, name: service.name }))}
+      members={teamMembers.map((st: any) => {
+        const memberLinks = (links ?? []).filter((link: any) => link.staff_id === st.user_id);
+        const memberHistory = (serviceChanges ?? []).filter((change: any) => change.staff_id === st.user_id);
+        return {
+          id: st.user_id,
+          name: st.profiles?.full_name ?? 'Stylist',
+          email: st.profiles?.email ?? null,
+          photoUrl: mediaUrl(st.photo_path),
+          active: !!st.active,
+          membershipActive: !!(membershipById.get(st.user_id) as any)?.active,
+          bio: st.bio ?? '',
+          selectedServices: memberLinks.map((link: any) => link.service_id),
+          services: memberLinks.flatMap((link: any) => {
+            const service = (services ?? []).find((item: any) => item.id === link.service_id);
+            return service ? [{ id: service.id, name: service.name, duration_min: service.duration_min }] : [];
+          }),
+          hours: (hours ?? []).filter((item: any) => item.staff_id === st.user_id).map((item: any) => ({
+            weekday: item.weekday, start: item.start_time.slice(0, 5), end: item.end_time.slice(0, 5)
+          })),
+          history: memberHistory.map((item: any) => ({
+            id: item.id, serviceName: item.salon_services?.name ?? 'Service',
+            changeType: item.change_type, reason: item.reason,
+            changedBy: item.profiles?.full_name ?? 'Manager/admin', createdAt: item.created_at
+          }))
+        };
+      })}
+    />
   </>;
 }
