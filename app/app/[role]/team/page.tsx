@@ -50,6 +50,28 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
   const assignedManagerIds=[...new Set((managerAssignments??[]).map((x:any)=>x.user_id))];
   const {data:managerRows,error:managerRowsError}=assignedManagerIds.length?await db.from('salon_memberships').select('user_id,profiles(full_name,email)').eq('salon_id',s.salonId).eq('role','manager').eq('active',true).in('user_id',assignedManagerIds):{data:[] as any[],error:null};
   if(managerAssignmentError||managerRowsError) console.error('[team] manager hierarchy query failed:',managerAssignmentError?.message,managerRowsError?.message);
+
+  // Receptionist directory is branch-scoped and includes inactive assignments so
+  // managers/admins can distinguish revoked access from a missing account.
+  const {data:receptionistAssignments,error:receptionistAssignmentError}=await db.from('salon_branch_assignments')
+    .select('user_id,assigned_by,active,created_at').eq('salon_id',s.salonId).eq('branch_id',branchId)
+    .order('created_at',{ascending:false});
+  const receptionistIds=[...new Set((receptionistAssignments??[]).map((x:any)=>x.user_id))];
+  const [{data:receptionistMemberships,error:receptionistMembershipError},{data:receptionistProfiles,error:receptionistProfileError}]=await Promise.all([
+    receptionistIds.length?db.from('salon_memberships').select('user_id,active,role').eq('salon_id',s.salonId).eq('role','receptionist').in('user_id',receptionistIds):Promise.resolve({data:[],error:null}),
+    receptionistIds.length?db.from('profiles').select('id,full_name,email').in('id',receptionistIds):Promise.resolve({data:[],error:null})
+  ]);
+  const grantorIds=[...new Set((receptionistAssignments??[]).map((x:any)=>x.assigned_by).filter(Boolean))];
+  const {data:grantorProfiles,error:grantorError}=grantorIds.length
+    ?await db.from('profiles').select('id,full_name,email').in('id',grantorIds)
+    :{data:[] as any[],error:null};
+  if(receptionistAssignmentError||receptionistMembershipError||receptionistProfileError||grantorError)
+    console.error('[team] receptionist directory lookup failed:',receptionistAssignmentError?.message,receptionistMembershipError?.message,receptionistProfileError?.message,grantorError?.message);
+  const receptionistMembershipById=new Map((receptionistMemberships??[]).map((x:any)=>[x.user_id,x]));
+  const receptionistProfileById=new Map((receptionistProfiles??[]).map((x:any)=>[x.id,x]));
+  const grantorById=new Map((grantorProfiles??[]).map((x:any)=>[x.id,x]));
+  const receptionistRows=(receptionistAssignments??[]).filter((x:any)=>receptionistMembershipById.has(x.user_id))
+    .map((x:any)=>({ ...x, membership:receptionistMembershipById.get(x.user_id), profile:receptionistProfileById.get(x.user_id), grantor:grantorById.get(x.assigned_by) }));
   const membershipById = new Map((staffMemberships ?? []).map((m: any) => [m.user_id,m]));
   const teamMembers = (staff ?? []).filter((st: any) => membershipById.has(st.user_id));
 
@@ -61,6 +83,21 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ b
       </select></label><button className="btn-ghost">Switch branch</button>
     </form>}
     {s.role==='admin'&&<section className="mb-8"><h2 className="label mb-3">Branch management hierarchy</h2>{!managerRows?.length?<p className="card text-sm text-muted">No branch manager is currently assigned. Assign a manager to establish branch accountability.</p>:<div className="grid gap-3 md:grid-cols-2">{managerRows.map((m:any)=><article key={m.user_id} className="card"><p className="font-semibold">{m.profiles?.full_name??m.profiles?.email??'Branch manager'}</p><p className="text-xs text-muted">Branch manager · {teamMembers.length} branch team members</p><ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">{teamMembers.map((member:any)=><li key={member.user_id} className="flex justify-between gap-2"><span>{member.profiles?.full_name??'Stylist'}</span><span className="text-xs text-muted">{member.active?'Active':'Inactive'}</span></li>)}</ul></article>)}</div>}</section>}
+    <section className="card mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-semibold">Receptionist directory</h2><p className="mt-1 text-sm text-muted">Reception access assigned to this branch, including deactivated assignments and who granted access.</p></div>
+        <span className="text-xs text-muted">{receptionistRows.filter((x:any)=>x.active&&x.membership?.active).length} active</span>
+      </div>
+      {(receptionistAssignmentError||receptionistMembershipError||receptionistProfileError||grantorError)
+        ?<p role="alert" className="mt-3 text-sm text-danger">Receptionist access records could not be loaded. Refresh before making access decisions.</p>
+        :!receptionistRows.length?<p className="mt-3 text-sm text-muted">No receptionist accounts have been assigned to this branch.</p>
+        :<div className="mt-3 divide-y divide-line">{receptionistRows.map((x:any)=><div key={x.user_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div><p className="text-sm font-medium">{x.profile?.full_name??'Unnamed receptionist'}</p><p className="text-xs text-muted">{x.profile?.email??'No email on file'}</p>
+            <p className="mt-1 text-xs text-muted">Access granted by {x.grantor?.full_name??x.grantor?.email??'Unknown'} · {x.created_at?new Date(x.created_at).toLocaleDateString('en-KE'):'Date unavailable'}</p></div>
+          <span className={`rounded-full px-2 py-1 text-xs ${x.active&&x.membership?.active?'bg-ok/10 text-ok':'bg-danger/10 text-danger'}`}>{x.active&&x.membership?.active?'Active':'Inactive'}</span>
+        </div>)}</div>}
+      {s.role==='admin'&&<p className="mt-3 border-t border-line pt-3 text-xs text-muted">To grant, change or revoke receptionist access, use User access. Changes are recorded in the salon audit log.</p>}
+    </section>
     {s.role==='manager'&&<section className="card mb-6"><h2 className="font-semibold">Cross-branch workforce coordination</h2><p className="mb-4 mt-1 text-sm text-muted">Request a permanent stylist transfer to another active branch. Admin approval is required before any branch assignment changes.</p><StaffTransferRequestForm staff={teamMembers.filter((st:any)=>st.active&&(membershipById.get(st.user_id) as any)?.active).map((st:any)=>({user_id:st.user_id,name:st.profiles?.full_name??'Stylist'}))} branches={(transferBranches??[]).map((b:any)=>({id:b.id,name:b.name}))} sourceBranchId={branchId}/></section>}
     {!teamMembers.length ? <p className="card text-sm text-muted">No stylists are assigned to this branch.</p> : (
       <div className="space-y-4">
