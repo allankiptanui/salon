@@ -27,10 +27,10 @@ function when(value: string | null) {
 }
 
 export function BreakWorkflowPanel({
-  role, branchId, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests
+  role, branchId, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests, staffNames
 }: {
   role: string; branchId: string; timeEntryId: string | null; readyForBookingsAt: string | null;
-  breaks: BreakRow[]; returnRequests: ReturnRequest[]; correctionRequests: CorrectionRequest[];
+  breaks: BreakRow[]; returnRequests: ReturnRequest[]; correctionRequests: CorrectionRequest[]; staffNames: Record<string, string | null>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -126,7 +126,7 @@ export function BreakWorkflowPanel({
           <h3 className="text-sm font-semibold">Stylists currently on break</h3>
           {!activeBreaks.length ? <p className="text-sm text-muted">There are no active breaks in the selected branch scope.</p> : activeBreaks.map(item => (
             <article key={item.id} className="rounded-xl border border-line p-3">
-              <p className="font-medium">Stylist {item.staff_id.slice(0, 8)} · {item.planned_minutes}-minute break</p>
+              <p className="font-medium">{staffNames[item.staff_id] ?? 'Stylist'} · {item.planned_minutes}-minute break</p>
               <p className="mt-1 text-xs text-muted">Started {when(item.started_at)}</p>
               <label className="mt-3 block text-xs text-muted">Request type
                 <select className="field mt-1" value={requestTypes[item.id] ?? 'customer'} onChange={event => setRequestTypes(prev => ({ ...prev, [item.id]: event.target.value as 'customer' | 'urgent' }))}>
@@ -145,7 +145,7 @@ export function BreakWorkflowPanel({
           <h3 className="text-sm font-semibold">Break corrections awaiting review</h3>
           {!pendingCorrections.length ? <p className="text-sm text-muted">No pending break corrections.</p> : pendingCorrections.map(item => (
             <article key={item.id} className="rounded-xl border border-line p-3">
-              <p className="font-medium">Stylist {item.staff_id.slice(0, 8)} · Break timestamp correction</p>
+              <p className="font-medium">{staffNames[item.staff_id] ?? 'Stylist'} · Break timestamp correction</p>
               <p className="mt-1 text-sm text-muted">{item.reason}</p>
               <p className="mt-1 text-xs text-muted">Original end: {when(item.original_ended_at)} · Proposed end: {when(item.proposed_ended_at)}</p>
               <label className="mt-2 block text-xs text-muted">Review note
