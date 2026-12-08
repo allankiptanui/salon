@@ -27,7 +27,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   ]);
   if(staffError||linksError){ console.error('[performance] staff lookup failed:',staffError?.message,linksError?.message); return <><PageHeader title="Performance" /><p role="alert" className="card text-sm text-danger">Performance data could not be loaded. Refresh the page; if the problem continues, contact an administrator.</p></>; }
   const eligible = serviceId ? new Set((links??[]).filter((x:any)=>x.service_id===serviceId).map((x:any)=>x.staff_id)) : null;
-  const visibleStaff=(staffRows??[]).filter((x:any)=>!eligible||eligible.has(x.user_id));
+  const visibleStaff=[...new Map((staffRows??[]).filter((x:any)=>!eligible||eligible.has(x.user_id)).map((x:any)=>[x.user_id,x])).values()];
   const staffIds=visibleStaff.map((x:any)=>x.user_id);
   const start=monthStart(nairobiToday());
   let apptQuery=db.from('appointments').select('id,customer_id,staff_id,service_id,status,price,starts_at,service_started_at,service_ended_at,cancellation_source,salon_services!appointments_service_id_fkey(name,duration_min)')
@@ -42,8 +42,8 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     appointmentResult,timeResult,commissionResult,tipResult,overtimeResult
   ] = await Promise.all([
     fetchAllPages((from,to)=>apptQuery.range(from,to)),
-    staffIds.length?fetchAllPages((from,to)=>db.from('staff_time_entries').select('id,staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('clock_in_at',start).not('clock_out_at','is',null).order('clock_in_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
-    staffIds.length?fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
+    staffIds.length?fetchAllPages((from,to)=>db.from('staff_time_entries').select('id,staff_id,clock_in_at,clock_out_at,break_minutes').eq('salon_id',s.salonId).in('staff_id',staffIds).in('branch_id',branchId?[branchId]:s.branchIds).gte('clock_in_at',start).not('clock_out_at','is',null).order('clock_in_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
+    staffIds.length?fetchAllPages((from,to)=>db.from('staff_commission_ledger').select('id,staff_id,commission_amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).in('branch_id',branchId?[branchId]:s.branchIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
     staffIds.length?fetchAllPages((from,to)=>db.from('appointment_tips').select('id,staff_id,amount,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows),
     staffIds.length?fetchAllPages((from,to)=>db.from('staff_overtime_requests').select('id,staff_id,requested_minutes,actual_minutes,status').eq('salon_id',s.salonId).in('staff_id',staffIds).gte('created_at',start).order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to)):Promise.resolve(emptyRows)
   ]);
