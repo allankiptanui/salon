@@ -29,6 +29,8 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const [serviceReload, setServiceReload] = useState(0);
   const [service, setService] = useState<Service | null>(null);
   const [staffId, setStaffId] = useState('');
+  const [availableStaffIds, setAvailableStaffIds] = useState<string[]>([]);
+  const [staffAvailabilityLoading, setStaffAvailabilityLoading] = useState(false);
   const [date, setDate] = useState(addDays(today, 1));
   const [slots, setSlots] = useState<string[] | null>(null);
   const [slotsError, setSlotsError] = useState('');
@@ -49,6 +51,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const head = useRef<HTMLHeadingElement>(null);
 
   const stylist = service?.staff.find((s) => s.id === staffId);
+  const availableStaff = service?.staff.filter((staff) => availableStaffIds.includes(staff.id)) ?? [];
   const selectedBranch = branches.find((branch) => branch.id === branchId);
   const selectedFamilyMember = familyMembers.find((member) => member.id === familyMemberId);
   useEffect(() => {
@@ -133,12 +136,37 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     loadSlots(service.id, staffId, date, controller.signal);
     return () => controller.abort();
   }, [service, staffId, date, step, loadSlots]);
+
+  // Only offer stylists who have at least one valid slot on the selected day.
+  // The slot endpoint enforces branch, working-hours, clock-out, time-off and
+  // existing-appointment rules on the server.
+  useEffect(() => {
+    if (!service || !branchId || step !== 1) return;
+    const controller = new AbortController();
+    setStaffAvailabilityLoading(true);
+    setAvailableStaffIds([]);
+    Promise.all(service.staff.map(async (staff) => {
+      const params = new URLSearchParams({ branch: branchId, service: service.id, staff: staff.id, date });
+      try {
+        const response = await fetch('/api/v1/salon/slots?' + params.toString(), { signal: controller.signal, cache: 'no-store' });
+        const result = await response.json().catch(() => ({}));
+        return response.ok && Array.isArray(result.data) && result.data.length > 0 ? staff.id : null;
+      } catch {
+        return null;
+      }
+    })).then((ids) => {
+      if (!controller.signal.aborted) setAvailableStaffIds(ids.filter((id): id is string => !!id));
+    }).finally(() => {
+      if (!controller.signal.aborted) setStaffAvailabilityLoading(false);
+    });
+    return () => controller.abort();
+  }, [service, branchId, date, step]);
   // move focus to the step heading so keyboard and screen-reader users land in the right place
   useEffect(() => { head.current?.focus(); }, [step, done]);
 
   function pickService(s: Service) {
     setService(s); setSlot(''); setError(''); key.current = crypto.randomUUID();
-    if (s.staff.length === 1) { setStaffId(s.staff[0].id); setStep(2); } else { setStaffId(''); setStep(1); }
+    setStaffId(''); setAvailableStaffIds([]); setStep(1);
   }
 
   async function confirm() {
@@ -288,9 +316,9 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
         <section>
           <h2 ref={head} tabIndex={-1} className="mb-1 font-display text-3xl font-semibold outline-none">Choose your stylist</h2>
           <p className="mb-5 text-sm text-muted">For {service.name}</p>
-          {service.staff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No active stylist is currently listed for this service at the selected branch. You can join the waitlist and receive an in-app offer when a suitable opening becomes available.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : (
+          {service.staff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No active stylist is currently listed for this service at the selected branch. You can join the waitlist and receive an in-app offer when a suitable opening becomes available.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : staffAvailabilityLoading ? <p className="card text-sm text-muted">Checking which stylists have availability on {fmtDay(date)}…</p> : availableStaff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No qualified stylist has an available time on {fmtDay(date)}. Choose another date or join the waitlist.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {service.staff.map((st) => (
+              {availableStaff.map((st) => (
                 <li key={st.id}>
                   <button type="button" aria-pressed={staffId === st.id} onClick={() => { setStaffId(st.id); setSlot(''); setStep(2); }}
                     className={`card card-hover flex w-full items-center gap-4 text-left ${staffId === st.id ? '!border-brand ring-2 ring-brand/30' : ''}`}>
