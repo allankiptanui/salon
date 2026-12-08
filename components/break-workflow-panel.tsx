@@ -58,7 +58,7 @@ export function BreakWorkflowPanel({
         toast(result.error?.message ?? 'The break workflow action could not be completed.', 'error');
         return;
       }
-      toast(success);
+      toast(result.data?.status === 'expired' ? 'The return request expired because the break ended before you responded.' : success);
       router.refresh();
     } catch {
       toast('Network error. Refresh Workforce before retrying.', 'error');
@@ -102,12 +102,15 @@ export function BreakWorkflowPanel({
         {breaks.map(item => {
           const value = proposedTimes[item.id] ?? dateTimeLocalNow();
           const reason = reasons[item.id] ?? '';
-          const request = correctionRequests.find(row => row.break_id === item.id && row.status === 'pending');
+          const latestRequest = correctionRequests.find(row => row.break_id === item.id);
+          const request = latestRequest?.status === 'pending' ? latestRequest : null;
           return (
             <article key={item.id} className="rounded-xl border border-line p-3">
               <p className="font-medium">{item.planned_minutes}-minute planned break · {item.ended_at ? 'Completed' : 'End time not recorded'}</p>
               <p className="mt-1 text-xs text-muted">Started {when(item.started_at)} · Ended {when(item.ended_at)}</p>
               {request ? <p className="mt-2 text-sm text-warning">Correction awaiting branch review · Proposed end {when(request.proposed_ended_at)}</p> : (
+                <>
+                {latestRequest && <p className="mt-2 text-xs text-muted">Previous correction: {latestRequest.status}{latestRequest.review_note ? ` · ${latestRequest.review_note}` : ''}</p>}
                 <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   <label className="text-xs text-muted">Correct break end time
                     <input className="field mt-1" type="datetime-local" value={value} onChange={event => setProposedTimes(prev => ({ ...prev, [item.id]: event.target.value }))}/>
@@ -117,6 +120,7 @@ export function BreakWorkflowPanel({
                   </label>
                   <button className="btn-ghost self-end" type="button" disabled={!!busy || reason.trim().length < 8 || !value} onClick={() => submit(item.id, { action: 'break_correction_request', breakId: item.id, proposedEndedAt: new Date(value).toISOString(), reason }, 'Break correction submitted for branch review.')}>Request correction</button>
                 </div>
+                </>
               )}
             </article>
           );
