@@ -21,8 +21,22 @@ export async function POST(req:Request){
  const {data:service,error:serviceError}=await db.from('salon_services').select('id,branch_id').eq('salon_id',g.s.salonId).eq('id',b.data.serviceId).eq('active',true).is('deleted_at',null).maybeSingle();
  if(serviceError)return dbFail(serviceError);if(!service||(service.branch_id&&service.branch_id!==b.data.branchId))return fail(400,'invalid_service','Service is not available at this branch.');
  if(b.data.preferredStaffId){
-  const {data:link,error:linkError}=await db.from('staff_services').select('staff_id').eq('salon_id',g.s.salonId).eq('staff_id',b.data.preferredStaffId).eq('service_id',b.data.serviceId).maybeSingle();
-  if(linkError)return dbFail(linkError);if(!link)return fail(400,'invalid_stylist','The preferred stylist does not offer this service.');
+  const [
+   {data:staffProfile,error:staffProfileError},
+   {data:membership,error:membershipError},
+   {data:link,error:linkError}
+  ]=await Promise.all([
+   db.from('staff_profiles').select('user_id').eq('salon_id',g.s.salonId).eq('branch_id',b.data.branchId)
+    .eq('user_id',b.data.preferredStaffId).eq('active',true).maybeSingle(),
+   db.from('salon_memberships').select('user_id').eq('salon_id',g.s.salonId)
+    .eq('user_id',b.data.preferredStaffId).eq('role','staff').eq('active',true).maybeSingle(),
+   db.from('staff_services').select('staff_id').eq('salon_id',g.s.salonId)
+    .eq('staff_id',b.data.preferredStaffId).eq('service_id',b.data.serviceId).maybeSingle()
+  ]);
+  if(staffProfileError)return dbFail(staffProfileError);
+  if(membershipError)return dbFail(membershipError);
+  if(linkError)return dbFail(linkError);
+  if(!staffProfile||!membership||!link)return fail(400,'invalid_stylist','Choose an active stylist assigned to this branch and qualified for this service.');
  }
  const {data:item,error}=await db.from('customer_waitlist').insert({
   salon_id:g.s.salonId,branch_id:b.data.branchId,customer_id:g.s.userId,service_id:b.data.serviceId,
@@ -46,8 +60,12 @@ export async function DELETE(req:Request){
  const {data:item,error}=await db.from('customer_waitlist').select('id,branch_id,status').eq('id',b.data.id).eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId).maybeSingle();
  if(error)return dbFail(error);if(!item)return fail(404,'not_found','Waitlist request not found.');
  if(!['waiting','offered'].includes(item.status))return fail(409,'invalid_transition','This waitlist request can no longer be cancelled.');
- const {error:updateError}=await db.from('customer_waitlist').update({status:'cancelled',updated_at:new Date().toISOString()}).eq('id',item.id).eq('salon_id',g.s.salonId);
+ const {data:changed,error:updateError}=await db.from('customer_waitlist').update({status:'cancelled',updated_at:new Date().toISOString()})
+  .eq('id',item.id).eq('salon_id',g.s.salonId).eq('customer_id',g.s.userId)
+  .in('status',['waiting','offered']).select('id').maybeSingle();
  if(updateError)return dbFail(updateError);
- await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'waitlist.customer_cancelled',entity:'customer_waitlist',entity_id:item.id,meta:{branch_id:item.branch_id}});
+ if(!changed)return fail(409,'invalid_transition','This waitlist request has already been accepted or changed.');
+ const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'waitlist.customer_cancelled',entity:'customer_waitlist',entity_id:item.id,meta:{branch_id:item.branch_id}});
+ if(auditError)console.error('[waitlist] customer cancellation audit failed:',auditError.message);
  return ok({id:item.id,status:'cancelled'});
 }
