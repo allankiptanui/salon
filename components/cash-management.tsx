@@ -54,8 +54,8 @@ export function CashManagement({ role, branch, branches, drawer, entries, pendin
   async function openDrawer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await post({ action: 'open', branchId: branch.id, openingFloat: Number(openingFloat) });
-      setMessage('Branch cash drawer opened. Record all cash collections and expenses against this shift.');
+      const result = await post({ action: 'open', branchId: branch.id, openingFloat: Number(openingFloat) });
+      setMessage(result?.status === 'pending_approval' ? 'Drawer opening request sent to the branch manager. The drawer will become available after approval.' : 'Branch cash drawer opened. Record all cash collections and expenses against this shift.');
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open drawer.'); }
   }
