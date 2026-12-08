@@ -62,7 +62,11 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     scopeWorkforceQuery(db.from('staff_attendance_correction_requests').select('id,staff_id,branch_id,time_entry_id,proposed_clock_in_at,proposed_clock_out_at,reason,status,review_note,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
     scopeWorkforceQuery(db.from('staff_missed_clock_in_requests').select('id,staff_id,branch_id,claimed_clock_in_at,claimed_clock_out_at,reason,status,review_note,created_time_entry_id,created_at,reviewed_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300)
   ]);
-  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError].filter(Boolean);
+  const {data:ownOpenShift,error:ownOpenShiftError}=await db.from('staff_time_entries')
+    .select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at')
+    .eq('salon_id',s.salonId).eq('staff_id',s.userId).is('clock_out_at',null).maybeSingle();
+  if(ownOpenShiftError)console.error('[workforce] own open shift lookup failed:',ownOpenShiftError.message);
+  const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError,ownOpenShiftError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(['staff','receptionist'].includes(s.role)?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
   const visibleTimeOff=visible(timeOff??[]) as WorkforceTimeOffRequest[];
@@ -101,9 +105,9 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const visibleAdjustments=(adjustments??[]).filter((x:any)=>s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id)));
   const openHours=visibleEntries.filter((x:any)=>!x.clock_out_at);
   const todayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  const todayPresence=[...new Map(visibleEntries
-    .filter((x:any)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x.clock_in_at))===todayKey)
-    .map((x:any)=>[x.staff_id,x])).values()];
+  const todayRows=visibleEntries.filter((x:any)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x.clock_in_at))===todayKey);
+  const seenPresence=new Set<string>();
+  const todayPresence=todayRows.filter((x:any)=>{if(seenPresence.has(x.staff_id))return false;seenPresence.add(x.staff_id);return true;});
   const pending=visibleOvertime.filter((x:any)=>x.status==='pending'||x.status==='needs_admin_approval');
   return <>
     <PageHeader title={s.role==='staff'?'My work records':'Workforce operations'} description="Attendance, overtime, tips and commission records. These are operational records, not payroll advice." />
@@ -115,7 +119,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
       <div className="card"><p className="label">Tips recorded</p><p className="text-xl font-semibold">{kes(visibleTips.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.amount,0))}</p></div>
       <div className="card"><p className="label">Commission ledger</p><p className="text-xl font-semibold">{kes(visibleCommissions.filter((x:any)=>x.status!=='reversed').reduce((n:number,x:any)=>n+x.commission_amount,0))}</p></div>
     </div>
-    {<StaffClockControls openShiftId={visibleEntries.find((x:any)=>x.staff_id===s.userId)?.id??null} clockInAt={visibleEntries.find((x:any)=>x.staff_id===s.userId)?.clock_in_at??null} breakMinutes={visibleEntries.find((x:any)=>x.staff_id===s.userId)?.break_minutes??0} breakStartedAt={visibleEntries.find((x:any)=>x.staff_id===s.userId)?.break_started_at??null} branchId={s.branchId} enableOvertime={s.role==='staff'}/>}
+    {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownOpenShift?.clock_in_at??null} breakMinutes={ownOpenShift?.break_minutes??0} breakStartedAt={ownOpenShift?.break_started_at??null} branchId={ownOpenShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'}/>}
 
     {s.role==='staff'&&<MissedClockInRequestForm/>}
     <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
