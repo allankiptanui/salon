@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-type Candidate = { id: string; name: string; email: string | null; role: string; active: boolean; branchIds: string[] };
+type Candidate = { id: string; name: string; email: string | null; role: string; receptionistAccess: boolean; branchIds: string[] };
 type Branch = { id: string; name: string; code: string };
 
 export function ReceptionistOnboarding({ candidates, branches }: { candidates: Candidate[]; branches: Branch[] }) {
@@ -15,14 +15,14 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(candidates[0]?.receptionistAccess ?? false);
   const eligible = useMemo(() => candidates.filter(x => x.role !== 'owner' && x.role !== 'admin'), [candidates]);
 
   function chooseAccount(id: string) {
     setUserId(id);
     const candidate = candidates.find(x => x.id === id);
     setBranchIds(candidate?.branchIds.length ? candidate.branchIds : (branches[0] ? [branches[0].id] : []));
-    setActive(candidate?.active ?? true);
+    setActive(candidate?.receptionistAccess ?? false);
     setMessage('');
     setError('');
   }
@@ -38,7 +38,7 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error?.message ?? 'Could not update receptionist access.');
-      setMessage(active ? 'Receptionist access granted and branch assignments saved.' : 'Receptionist access deactivated.');
+      setMessage(active ? 'Receptionist role enabled and branch assignments saved.' : 'Receptionist role removed. The account remains a salon customer.');
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update access.');
@@ -47,8 +47,8 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
 
   return <section className="card space-y-4">
     <div>
-      <h2 className="font-semibold">Receptionist access</h2>
-      <p className="mt-1 text-sm text-muted">Select an existing salon account, assign one or more branches and activate or deactivate its receptionist access. Every change is recorded in the audit log.</p>
+      <h2 className="font-semibold">Receptionist role &amp; branch access</h2>
+      <p className="mt-1 text-sm text-muted">Select an existing salon account and assign the branches it can serve. Receptionist role access is separate from the person’s overall salon account access. Every change is recorded in the audit log.</p>
     </div>
     {!eligible.length || !branches.length ? <p className="text-sm text-muted">{!eligible.length ? 'No eligible salon accounts found.' : 'Create an active branch before granting receptionist access.'}</p> : <>
       <label className="block text-sm">Existing account
@@ -67,10 +67,10 @@ export function ReceptionistOnboarding({ candidates, branches }: { candidates: C
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} />
-        Active receptionist access
+        Receptionist role active
       </label>
-      <p className="text-xs text-muted">When active, at least one branch must be selected. Deactivating access removes all active branch assignments without deleting the account or its history.</p>
-      <div><button type="button" className="btn" disabled={busy || !userId || (active && branchIds.length === 0)} onClick={() => void save()}>{busy ? 'Saving…' : active ? 'Grant / update access' : 'Deactivate access'}</button></div>
+      <p className="text-xs text-muted">Turn this off to remove receptionist permissions and return the account to customer access in this salon. It does not disable the person’s salon account. To block all access to this salon, use “Deactivate salon access” in the user list.</p>
+      <div><button type="button" className="btn" disabled={busy || !userId || (active && branchIds.length === 0) || (!active && selected?.role !== 'receptionist')} onClick={() => void save()}>{busy ? 'Saving…' : active ? (selected?.role === 'receptionist' ? 'Update receptionist access' : 'Grant receptionist access') : 'Remove receptionist role'}</button></div>
     </>}
     {message && <p role="status" className="text-sm text-success">{message}</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
