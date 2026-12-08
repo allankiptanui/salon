@@ -3,6 +3,8 @@ begin;
 
 alter table public.staff_time_entries
   add column if not exists ready_for_bookings_at timestamptz;
+alter table public.staff_time_entries
+  alter column ready_for_bookings_at set default now();
 
 -- Existing open shifts that are not currently on a break remain ready.
 update public.staff_time_entries e
@@ -197,7 +199,7 @@ begin
   ) then
     update public.staff_break_return_requests
        set status = 'expired', responded_at = now() where id = p_request;
-    raise exception 'break_not_active';
+    return 'expired';
   end if;
 
   update public.staff_break_return_requests
