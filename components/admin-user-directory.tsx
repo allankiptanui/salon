@@ -34,7 +34,7 @@ function joinedDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, initialQuery = '', initialRole = '' }: {
+export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, initialQuery = '', initialRole = '', receptionistCandidates, branches }: {
   users: AdminDirectoryUser[];
   currentUserId: string;
   canPromoteAdmin: boolean;
