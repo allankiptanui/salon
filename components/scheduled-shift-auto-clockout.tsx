@@ -22,6 +22,7 @@ export function ScheduledShiftAutoClockout({ shiftId, branchId, scheduledEndAt, 
     }
     if (!branchId || !scheduledEndAt) return;
     let cancelled = false;
+    const scheduledEndMs = new Date(scheduledEndAt).getTime();
 
     async function post(action: 'break_end' | 'clock_out') {
       const response = await fetch('/api/v1/salon/workforce', {
@@ -36,7 +37,7 @@ export function ScheduledShiftAutoClockout({ shiftId, branchId, scheduledEndAt, 
     }
 
     async function closeShiftWhenDue() {
-      if (cancelled || Date.now() < new Date(scheduledEndAt).getTime() || inFlightShift.current === shiftId) return;
+      if (cancelled || Date.now() < scheduledEndMs || inFlightShift.current === shiftId) return;
       inFlightShift.current = shiftId;
       try {
         if (breakStartedAt && breakEndedShift.current !== shiftId) {
