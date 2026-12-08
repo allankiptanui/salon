@@ -39,6 +39,7 @@ export async function GET(req: Request) {
   if (!serviceRow) return fail(404, 'service_not_available', 'That service is not offered at the selected branch.');
 
   const end = new Date(start.getTime() + serviceRow.duration_min * 60_000);
+  const delayedWindowEnd = new Date(start.getTime() + serviceRow.duration_min * 60_000 + 10 * 60_000);
   const local = nairobiParts(start);
   const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(local.weekday);
   const localDate = `${local.year}-${local.month}-${local.day}`;
@@ -65,12 +66,12 @@ export async function GET(req: Request) {
   if (!qualified.length) return ok([]);
 
   const [{ data: appointments, error: appointmentError }, { data: timeOff, error: timeOffError }, { data: attendance, error: attendanceError }] = await Promise.all([
-    db.from('appointments').select('staff_id').eq('salon_id', session.salonId).eq('branch_id', branch)
+    db.from('appointments').select('id,staff_id,starts_at,ends_at').eq('salon_id', session.salonId).eq('branch_id', branch)
       .in('staff_id', qualified).in('status', ['pending', 'confirmed', 'arrived', 'waiting', 'in_service'])
-      .lt('starts_at', end.toISOString()).gt('ends_at', start.toISOString()),
+      .lt('starts_at', delayedWindowEnd.toISOString()).gt('ends_at', start.toISOString()),
     db.from('staff_time_off_requests').select('staff_id').eq('salon_id', session.salonId).eq('branch_id', branch)
       .in('staff_id', qualified).eq('status', 'approved')
-      .lt('start_at', end.toISOString()).gt('end_at', start.toISOString()),
+      .lt('start_at', delayedWindowEnd.toISOString()).gt('end_at', start.toISOString()),
     db.from('staff_time_entries').select('staff_id,clock_in_at,clock_out_at').eq('salon_id', session.salonId)
       .eq('branch_id', branch).in('staff_id', qualified).gte('clock_in_at', dayStart).lt('clock_in_at', dayEnd).order('clock_in_at', { ascending: false })
   ]);
@@ -82,14 +83,37 @@ export async function GET(req: Request) {
   const latestAttendance = new Map<string, { clock_in_at: string; clock_out_at: string | null }>();
   for (const row of attendance ?? []) if (!latestAttendance.has(row.staff_id)) latestAttendance.set(row.staff_id, row);
 
-  const startTime = `${local.hour}:${local.minute}:00`;
-  const available = qualified.filter((staffId) => {
+  const available = qualified.flatMap((staffId) => {
     const shift = (hours ?? []).find((row) => row.staff_id === staffId);
-    if (!shift || startTime < shift.start_time || end.toISOString() > new Date(`${localDate}T${shift.end_time}+03:00`).toISOString()) return false;
-    if (blocked.has(staffId)) return false;
+    if (!shift) return [];
+    const overlaps = (appointments ?? []).filter((row) =>
+      row.staff_id === staffId && new Date(row.starts_at) < end && new Date(row.ends_at) > start
+    );
+    let candidateStart = start;
+    let delayedAppointmentId: string | null = null;
+    if (overlaps.length) {
+      if (overlaps.length !== 1) return [];
+      const busyAppointment = overlaps[0];
+      const finishesAt = new Date(busyAppointment.ends_at);
+      const delay = finishesAt.getTime() - start.getTime();
+      if (delay <= 0 || delay > 10 * 60_000) return [];
+      candidateStart = finishesAt;
+      delayedAppointmentId = busyAppointment.id;
+    }
+    const candidateEnd = new Date(candidateStart.getTime() + serviceRow.duration_min * 60_000);
+    const candidateLocal = nairobiParts(candidateStart);
+    const candidateTime = `${candidateLocal.hour}:${candidateLocal.minute}:00`;
+    const shiftEnd = new Date(`${localDate}T${shift.end_time}+03:00`);
+    const shiftStart = shift.start_time;
+    if (candidateTime < shiftStart || candidateEnd > shiftEnd) return [];
     const last = latestAttendance.get(staffId);
-    if (last?.clock_out_at && end > new Date(last.clock_out_at)) return false;
-    return true;
+    if (last?.clock_out_at && candidateEnd > new Date(last.clock_out_at)) return [];
+    if ((timeOff ?? []).some((row) => row.staff_id === staffId
+      && new Date(row.start_at) < candidateEnd && new Date(row.end_at) > candidateStart)) return [];
+    if ((appointments ?? []).some((row) => row.staff_id === staffId && row.id !== delayedAppointmentId
+      && new Date(row.starts_at) < candidateEnd && new Date(row.ends_at) > candidateStart)) return [];
+    const delayMinutes = Math.round((candidateStart.getTime() - start.getTime()) / 60_000);
+    return [{ id: staffId, startsAt: candidateStart.toISOString(), delayMinutes }];
   });
   return ok(available);
 }
