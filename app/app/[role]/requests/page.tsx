@@ -30,8 +30,10 @@ export default async function RequestsPage() {
 
   if (s.role === 'customer') {
     await Promise.all([
-      add('Stylist change requests', 'Requests you submitted or need to respond to.', '/app/customer/replacements',
+      add('Stylist change requests', 'Requests you submitted and stylist changes awaiting your response.', '/app/customer/replacements',
         db.from('appointment_replacement_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('requested_by', user).eq('customer_status', 'pending'), 'customer replacements'),
+      add('Stylist changes awaiting your response', 'A stylist has requested a change to one of your appointments.', '/app/customer/replacements',
+        db.from('appointment_replacement_requests').select('id,appointments!inner(customer_id)', { count: 'exact', head: true }).eq('salon_id', salon).eq('appointments.customer_id', user).neq('requested_by', user).eq('customer_status', 'pending'), 'customer replacement responses'),
       add('Family profile requests', 'Family profile links awaiting your response.', '/app/customer/family',
         db.from('customer_family_link_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('guardian_user_id', user).eq('status', 'pending'), 'customer family links')
     ]);
@@ -44,7 +46,7 @@ export default async function RequestsPage() {
       add('Break requests', 'Break extensions, returns and corrections awaiting a response.', '/app/staff/workforce', db.from('staff_break_extension_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff break extensions'),
       add('Attendance corrections', 'Your clock-in or clock-out records awaiting review.', '/app/staff/workforce', db.from('staff_attendance_correction_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff attendance corrections'),
       add('Missed clock-in requests', 'Attendance exceptions awaiting a decision.', '/app/staff/workforce', db.from('staff_missed_clock_in_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff missed clock-ins'),
-      add('Branch transfer requests', 'Your branch transfer requests awaiting review.', '/app/staff-transfers', db.from('staff_transfer_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff transfers')
+      add('Branch transfer requests', 'Your branch transfer requests awaiting review.', '/app/staff/workforce', db.from('staff_transfer_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff transfers')
     ]);
   }
 
