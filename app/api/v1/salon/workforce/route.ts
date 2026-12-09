@@ -49,6 +49,7 @@ export async function POST(req: Request) {
     if (error) {
       const message = String(error.message ?? '');
       if (message.includes('shift_already_open')) return fail(409, 'shift_already_open', 'You already have an open shift. Refresh the workforce page.');
+      if (message.includes('scheduled_shift_already_recorded')) return fail(409, 'scheduled_shift_already_recorded', 'A clock-in is already recorded for this scheduled shift today. Contact reception if a correction is needed.');
       if (message.includes('no_open_shift')) return fail(409, 'no_open_shift', 'There is no open shift to clock out from.');
       if (message.includes('break_still_open')) return fail(409, 'break_still_open', 'End your break before clocking out.');
       if (message.includes('break_allowance_exhausted')) return fail(409, 'break_allowance_exhausted', 'This shift has used its two permitted breaks or its 40-minute total planned break allowance.');
