@@ -121,7 +121,8 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   ]);
   let visibleBreakRows=visible(breakRowsResult.data??[]);
   const visibleBreakReturnRequests=visible(breakReturnResult.data??[]);
-  const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);\n  const visibleBreakExtensionRequests=visible(breakExtensionResult.data??[]);
+  const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);
+  const visibleBreakExtensionRequests=visible(breakExtensionResult.data??[]);
   const correctionBreakIds=[...new Set(visibleBreakCorrectionRequests.map((request:any)=>request.break_id))];
   const {data:correctionBreakRows,error:correctionBreakRowsError}=correctionBreakIds.length
     ? await db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes,expected_end_at').eq('salon_id',s.salonId).in('id',correctionBreakIds)
