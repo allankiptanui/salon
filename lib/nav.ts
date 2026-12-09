@@ -77,7 +77,8 @@ export const NAV: Record<Role, NavItem[]> = {
   manager: [
     home(),
     ...management,
-      ...account
+    item('/requests', 'Requests & approvals', 'inbox', 'Business setup'),
+    ...account
   ],
   admin: [
     home(),
@@ -90,7 +91,6 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/settings', 'Business settings', 'settings', 'Business setup'),
     item('/approvals', 'Approvals', 'inbox', 'Business setup'),
     item('/requests', 'Requests & approvals', 'inbox', 'Business setup'),
-    item('/requests', 'Manager requests', 'inbox', 'Business setup'),
     item('/audit', 'Audit log', 'scroll', 'Business setup'),
     item('/customer-feed', 'Customer engagement', 'image', 'Customer experience'),
     ...account
