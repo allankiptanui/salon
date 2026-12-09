@@ -37,6 +37,7 @@ export function StaffClockControls({
   enableOvertime = true,
   canClockIn = true,
   enableEarlyStart = true,
+  overtimeReviewerLabel = 'reception',
   latestShiftId = null,
   latestShiftClockOutAt = null,
   scheduledEndAt = null,
@@ -52,6 +53,7 @@ export function StaffClockControls({
   enableOvertime?: boolean;
   canClockIn?: boolean;
   enableEarlyStart?: boolean;
+  overtimeReviewerLabel?: string;
   latestShiftId?: string | null;
   latestShiftClockOutAt?: string | null;
   scheduledEndAt?: string | null;
@@ -188,7 +190,7 @@ export function StaffClockControls({
       });
       setReason('');
       setPromptOpen(false);
-      toast('Overtime request sent to reception. The overtime counter has started.');
+      toast(`Overtime request sent to ${overtimeReviewerLabel}. The overtime counter has started.`);
       router.refresh();
     } catch {
       toast('Network error. Check Workforce before submitting again.', 'error');
@@ -264,7 +266,7 @@ export function StaffClockControls({
           <div>
             <p className="font-semibold">Overtime · {durationLabel(overtimeElapsed)}</p>
             <p className="text-xs text-muted">
-              {activeRequest.status === 'pending' ? 'Waiting for reception approval'
+              {activeRequest.status === 'pending' ? `Waiting for ${overtimeReviewerLabel} approval`
                 : activeRequest.status === 'needs_admin_approval' ? 'Waiting for admin approval'
                 : activeRequest.status === 'rejected' ? 'Request rejected'
                 : activeRequest.overtime_ended_at ? 'Overtime session ended'
