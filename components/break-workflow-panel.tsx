@@ -12,7 +12,8 @@ type ReturnRequest = {
   id: string; staff_id: string; branch_id: string; break_id: string;
   requested_by: string; request_type: string; reason: string; reason_code: string; status: string; created_at: string;
 };
-type ExtensionRequest = { id:string; staff_id:string; branch_id:string; time_entry_id:string; break_id:string; request_kind:'extension'|'emergency_exception'; request_minutes:number; reviewer_role:'receptionist'|'manager'; reason:string; emergency_impossibility_reason:string|null; status:string; requested_at:string; review_note:string|null; };\ntype CorrectionRequest = {
+type ExtensionRequest = { id:string; staff_id:string; branch_id:string; time_entry_id:string; break_id:string; request_kind:'extension'|'emergency_exception'; request_minutes:number; reviewer_role:'receptionist'|'manager'; reason:string; emergency_impossibility_reason:string|null; status:string; requested_at:string; review_note:string|null; };
+type CorrectionRequest = {
   id: string; staff_id: string; branch_id: string; break_id: string;
   original_ended_at: string | null; proposed_ended_at: string; reason: string;
   status: string; requested_at: string; review_note: string | null; escalated_at: string | null; escalation_reason_code: string | null;
@@ -38,7 +39,12 @@ export function BreakWorkflowPanel({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [requestTypes, setRequestTypes] = useState<Record<string, 'customer' | 'urgent'>>({});
   const [requestReasons, setRequestReasons] = useState<Record<string, string>>({});
-  const [escalationReasons, setEscalationReasons] = useState<Record<string, string>>({});\n  const [extensionMinutes, setExtensionMinutes] = useState<Record<string, '20'|'40'>>({});\n  const [extensionReasons, setExtensionReasons] = useState<Record<string, string>>({});\n  const [emergencyReasons, setEmergencyReasons] = useState<Record<string, string>>({});\n  const [emergencyImpossibilityReasons, setEmergencyImpossibilityReasons] = useState<Record<string, string>>({});\n  const [now, setNow] = useState(() => Date.now());
+  const [escalationReasons, setEscalationReasons] = useState<Record<string, string>>({});
+  const [extensionMinutes, setExtensionMinutes] = useState<Record<string, '20'|'40'>>({});
+  const [extensionReasons, setExtensionReasons] = useState<Record<string, string>>({});
+  const [emergencyReasons, setEmergencyReasons] = useState<Record<string, string>>({});
+  const [emergencyImpossibilityReasons, setEmergencyImpossibilityReasons] = useState<Record<string, string>>({});
+  const [now, setNow] = useState(() => Date.now());
   const router = useRouter();
   const { toast } = useToast();
   const isStaff = role === 'staff';
