@@ -31,6 +31,8 @@ export async function GET() {
     .select('id,origin_branch_id,submitted_by,assigned_admin_id,request_type,priority,title,description,status,response,incident_category,incident_occurred_at,resolution_summary,resolved_at,closed_by,created_at,updated_at,salon_branches!manager_requests_branch_fk(name,code)')
     .eq('salon_id', g.s.salonId);
   if (g.s.role === 'manager') q = q.in('origin_branch_id', g.s.branchIds).eq('submitted_by', g.s.userId);
+  else if (g.s.role === 'admin') q = q.in('status', ['submitted', 'under_review', 'awaiting_information', 'in_progress'])
+    .or(`assigned_admin_id.is.null,assigned_admin_id.eq.${g.s.userId}`);
   const { data, error } = await q.order('created_at', { ascending: false }).limit(200);
   if (error) return dbFail(error);
   return ok({ requests: data ?? [] });
