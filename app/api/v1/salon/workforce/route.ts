@@ -479,6 +479,9 @@ export async function POST(req: Request) {
     if(message.includes('review_staff_overtime_with_status_for_salon'))return fail(503,'overtime_review_unavailable','The overtime review update is pending. Please contact an administrator before retrying.');
     if(message.includes('not_found'))return fail(404,'not_found','Overtime request not found.');
     if(message.includes('invalid_decision'))return fail(409,'invalid_decision','This overtime request has already been reviewed or the decision is invalid.');
+    if(message.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot approve your own overtime request.');
+    if(message.includes('admin_approval_required'))return fail(403,'admin_approval_required','Manager overtime must be approved by an admin.');
+    if(message.includes('manager_approval_required'))return fail(403,'manager_approval_required','Receptionist overtime must be approved by a manager or admin.');
     if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
     return dbFail(error);
   }
