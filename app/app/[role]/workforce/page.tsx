@@ -93,8 +93,8 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const shiftClockTime=ownControlShift?.clock_in_at
     ? new Date(ownControlShift.clock_in_at).toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})
     : localNow;
-  const managerSchedule = (managerScheduleRows??[]).find((row:any)=>row.start_time<=shiftClockTime&&row.end_time>shiftClockTime)
-    ?? (managerScheduleRows??[]).find((row:any)=>row.start_time>shiftClockTime)
+  const managerSchedule = (managerScheduleRows??[]).find((row:any)=>String(row.start_time).slice(0,5)<=shiftClockTime&&String(row.end_time).slice(0,5)>shiftClockTime)
+    ?? (managerScheduleRows??[]).find((row:any)=>String(row.start_time).slice(0,5)>shiftClockTime)
     ?? (managerScheduleRows??[])[0]
     ?? null;
   const {data:todayScheduledHours,error:todayScheduledHoursError}=s.role==='staff'&&!ownControlShift
@@ -106,7 +106,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const scheduledStartAt=effectiveSchedule?.start_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.start_time}+03:00`).toISOString():null;
   const scheduledEndAt=effectiveSchedule?.end_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.end_time}+03:00`).toISOString():null;
   const controlBranchId=ownOpenShift?.branch_id??(s.role==='staff'?s.branchId:managerSchedule?.branch_id??s.branchId);
-  const canClockIn=['staff','admin'].includes(s.role)||!!managerSchedule&&localNow>=managerSchedule.start_time&&localNow<managerSchedule.end_time;
+  const canClockIn=['staff','admin'].includes(s.role)||!!managerSchedule&&localNow>=String(managerSchedule.start_time).slice(0,5)&&localNow<String(managerSchedule.end_time).slice(0,5);
   const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError,ownOpenShiftError,latestOwnShiftError,scheduledHoursError,managerScheduleError,todayScheduledHoursError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
