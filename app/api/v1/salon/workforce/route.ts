@@ -44,10 +44,14 @@ export async function POST(req: Request) {
     if (body.data.action === 'clock_in' && ['manager','receptionist'].includes(g.s.role)) {
       const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const weekday = new Date(`${localDate}T12:00:00+03:00`).getDay();
+      const localTime = new Date().toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false});
       const { data: scheduled, error: scheduleError } = await db.from('workforce_schedules')
-        .select('id').eq('salon_id',g.s.salonId).eq('user_id',g.s.userId).eq('branch_id',branchId).eq('weekday',weekday).limit(1);
+        .select('id,branch_id,start_time,end_time').eq('salon_id',g.s.salonId).eq('user_id',g.s.userId)
+        .eq('weekday',weekday).lte('start_time',localTime).gt('end_time',localTime).limit(2);
       if (scheduleError) return dbFail(scheduleError);
-      if (!scheduled?.length) return fail(403,'scheduled_branch_required','Clock in only at the branch assigned on your schedule for today.');
+      if (!scheduled?.length || scheduled.length !== 1 || scheduled[0].branch_id !== branchId) {
+        return fail(403,'scheduled_branch_required','Clock in only at the branch and time assigned on your active schedule.');
+      }
     }
     const { data, error } = await db.rpc('record_workforce_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
