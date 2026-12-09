@@ -219,8 +219,8 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
-          actions={<div className="flex items-center gap-2"><RefreshAppointments />
-        {s.role === 'manager' && <AttendanceDashboardAction role="manager" />}<Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
+          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
+        {s.role === 'manager' && <AttendanceDashboardAction role="manager" />}
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
