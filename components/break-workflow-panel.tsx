@@ -6,13 +6,13 @@ import { useToast } from '@/components/ui/toast';
 
 type BreakRow = {
   id: string; staff_id: string; branch_id: string; time_entry_id: string;
-  started_at: string; ended_at: string | null; planned_minutes: number;
+  started_at: string; ended_at: string | null; planned_minutes: number; expected_end_at: string | null;
 };
 type ReturnRequest = {
   id: string; staff_id: string; branch_id: string; break_id: string;
   requested_by: string; request_type: string; reason: string; reason_code: string; status: string; created_at: string;
 };
-type CorrectionRequest = {
+type ExtensionRequest = { id:string; staff_id:string; branch_id:string; time_entry_id:string; break_id:string; request_kind:'extension'|'emergency_exception'; request_minutes:number; reviewer_role:'receptionist'|'manager'; reason:string; emergency_impossibility_reason:string|null; status:string; requested_at:string; review_note:string|null; };\ntype CorrectionRequest = {
   id: string; staff_id: string; branch_id: string; break_id: string;
   original_ended_at: string | null; proposed_ended_at: string; reason: string;
   status: string; requested_at: string; review_note: string | null; escalated_at: string | null; escalation_reason_code: string | null;
@@ -27,10 +27,10 @@ function when(value: string | null) {
 }
 
 export function BreakWorkflowPanel({
-  role, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests, staffNames
+  role, timeEntryId, readyForBookingsAt, breaks, returnRequests, correctionRequests, extensionRequests, staffNames
 }: {
   role: string; timeEntryId: string | null; readyForBookingsAt: string | null;
-  breaks: BreakRow[]; returnRequests: ReturnRequest[]; correctionRequests: CorrectionRequest[]; staffNames: Record<string, string | null>;
+  breaks: BreakRow[]; returnRequests: ReturnRequest[]; correctionRequests: CorrectionRequest[]; extensionRequests: ExtensionRequest[]; staffNames: Record<string, string | null>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -38,7 +38,7 @@ export function BreakWorkflowPanel({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [requestTypes, setRequestTypes] = useState<Record<string, 'customer' | 'urgent'>>({});
   const [requestReasons, setRequestReasons] = useState<Record<string, string>>({});
-  const [escalationReasons, setEscalationReasons] = useState<Record<string, string>>({});
+  const [escalationReasons, setEscalationReasons] = useState<Record<string, string>>({});\n  const [extensionMinutes, setExtensionMinutes] = useState<Record<string, '20'|'40'>>({});\n  const [extensionReasons, setExtensionReasons] = useState<Record<string, string>>({});\n  const [emergencyReasons, setEmergencyReasons] = useState<Record<string, string>>({});\n  const [emergencyImpossibilityReasons, setEmergencyImpossibilityReasons] = useState<Record<string, string>>({});\n  const [now, setNow] = useState(() => Date.now());
   const router = useRouter();
   const { toast } = useToast();
   const isStaff = role === 'staff';
@@ -49,7 +49,7 @@ export function BreakWorkflowPanel({
   const reviewableCorrections = pendingCorrections.filter(item => role === 'receptionist' ? !item.escalated_at : role === 'manager' ? !!item.escalated_at : false);
   useEffect(() => {
     if (!activeBreaks.length) return;
-    const timer = window.setInterval(() => router.refresh(), 15_000);
+    const timer = window.setInterval(() => { setNow(Date.now()); router.refresh(); }, 1_000);
     return () => window.clearInterval(timer);
   }, [activeBreaks.length, router]);
   const ownPendingReturnRequests = returnRequests.filter(item => item.status === 'pending');
@@ -116,6 +116,31 @@ export function BreakWorkflowPanel({
             <article key={item.id} className="rounded-xl border border-line p-3">
               <p className="font-medium">{item.planned_minutes}-minute planned break · {item.ended_at ? 'Completed' : 'End time not recorded'}</p>
               <p className="mt-1 text-xs text-muted">Started {when(item.started_at)} · Ended {when(item.ended_at)}</p>
+              {!item.ended_at && <div className="mt-3 rounded-xl border border-line bg-panel p-3">
+                <p className="text-sm font-medium">Break timer · {Math.max(0,Math.ceil(((item.expected_end_at ? new Date(item.expected_end_at).getTime() : new Date(item.started_at).getTime()+item.planned_minutes*60_000)-now)/60_000))} min remaining</p>
+                <p className="mt-1 text-xs text-muted">{now >= (item.expected_end_at ? new Date(item.expected_end_at).getTime() : new Date(item.started_at).getTime()+item.planned_minutes*60_000) ? 'Planned break time has ended. Request an extension for additional time; your break remains active until you end it.' : 'You may return early at any time by ending your break.'}</p>
+                {extensionRequests.some(row=>row.break_id===item.id&&row.status==='pending') ? <p className="mt-2 text-sm text-warning">A break extension request is awaiting {extensionRequests.find(row=>row.break_id===item.id&&row.status==='pending')?.reviewer_role} approval.</p> : <div className="mt-2 grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+                  <label className="text-xs text-muted">Additional time
+                    <select className="field mt-1" value={extensionMinutes[item.id]??'20'} onChange={event=>setExtensionMinutes(prev=>({...prev,[item.id]:event.target.value as '20'|'40'}))}><option value="20">20 minutes</option><option value="40">40 minutes</option></select>
+                  </label>
+                  <label className="text-xs text-muted">Reason
+                    <input className="field mt-1" value={extensionReasons[item.id]??''} maxLength={500} onChange={event=>setExtensionReasons(prev=>({...prev,[item.id]:event.target.value}))} placeholder="Why is more break time needed?"/>
+                  </label>
+                  <button className="btn self-end" type="button" disabled={!!busy||(extensionReasons[item.id]??'').trim().length<8} onClick={()=>submit(item.id,{action:'break_extension_request',breakId:item.id,minutes:Number(extensionMinutes[item.id]??'20'),reason:extensionReasons[item.id]},'Break extension request sent for approval.')}>{now >= (item.expected_end_at ? new Date(item.expected_end_at).getTime() : new Date(item.started_at).getTime()+item.planned_minutes*60_000) ? 'Request break' : 'Request extension'}</button>
+                </div>}
+              </div>}
+              {!!item.ended_at && (() => {
+                const totalActual = breaks.filter(row=>row.time_entry_id===item.time_entry_id&&row.ended_at).reduce((sum,row)=>sum+Math.max(0,(new Date(row.ended_at!).getTime()-new Date(row.started_at).getTime())/60_000),0);
+                return totalActual>60 ? <div className="mt-3 rounded-xl border border-warning/30 bg-warning/5 p-3">
+                  <p className="text-sm font-medium">Emergency exception review</p>
+                  <p className="mt-1 text-xs text-muted">Recorded break absence exceeded 60 minutes. Use this only when prior manager approval was genuinely impossible. Actual time above the 40-minute paid allowance remains unpaid.</p>
+                  {extensionRequests.some(row=>row.time_entry_id===item.time_entry_id&&row.request_kind==='emergency_exception') ? <p className="mt-2 text-xs text-muted">Emergency exception submitted or reviewed.</p> : <div className="mt-2 space-y-2">
+                    <input className="field" value={emergencyReasons[item.id]??''} maxLength={500} onChange={event=>setEmergencyReasons(prev=>({...prev,[item.id]:event.target.value}))} placeholder="Reason for the overrun"/>
+                    <textarea className="field" value={emergencyImpossibilityReasons[item.id]??''} maxLength={1000} onChange={event=>setEmergencyImpossibilityReasons(prev=>({...prev,[item.id]:event.target.value}))} placeholder="Explain why prior manager approval was genuinely impossible (minimum 30 characters)"/>
+                    <button className="btn-ghost" type="button" disabled={!!busy||(emergencyReasons[item.id]??'').trim().length<8||(emergencyImpossibilityReasons[item.id]??'').trim().length<30} onClick={()=>submit(item.id,{action:'break_emergency_exception',breakId:item.id,reason:emergencyReasons[item.id],emergencyImpossibilityReason:emergencyImpossibilityReasons[item.id]},'Emergency exception submitted to the manager for audit review.')}>Submit emergency exception</button>
+                  </div>}
+                </div> : null;
+              })()}
               {request ? <p className="mt-2 text-sm text-warning">Correction awaiting branch review · Proposed end {when(request.proposed_ended_at)}</p> : (
                 <>
                 {latestRequest && <p className="mt-2 text-xs text-muted">Previous correction: {latestRequest.status}{latestRequest.review_note ? ` · ${latestRequest.review_note}` : ''}</p>}
@@ -170,6 +195,24 @@ export function BreakWorkflowPanel({
           <h3 className="text-sm font-semibold">Recent return requests</h3>
           {!returnRequests.length ? <p className="text-sm text-muted">No return requests have been sent.</p> : returnRequests.slice(0, 10).map(request => (
             <p key={request.id} className="text-xs text-muted">{staffNames[request.staff_id] ?? 'Stylist'} · {request.request_type === 'urgent' ? 'Urgent' : 'Customer'} request · {request.status.replaceAll('_',' ')} · {when(request.created_at)}</p>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Break extensions and emergency exceptions</h3>
+          {extensionRequests.filter(item=>item.status==='pending'&&item.reviewer_role===role).length===0 ? <p className="text-sm text-muted">No break extension or emergency exception requests are awaiting your review.</p> : extensionRequests.filter(item=>item.status==='pending'&&item.reviewer_role===role).map(item=>(
+            <article key={item.id} className="rounded-xl border border-line p-3">
+              <p className="font-medium">{staffNames[item.staff_id]??'Stylist'} · {item.request_kind==='emergency_exception'?'Emergency exception':'Additional '+item.request_minutes+' minutes'}</p>
+              <p className="mt-1 text-sm text-muted">{item.reason}</p>
+              {item.emergency_impossibility_reason&&<p className="mt-1 text-sm text-warning">Why prior approval was impossible: {item.emergency_impossibility_reason}</p>}
+              <p className="mt-1 text-xs text-muted">Requested {when(item.requested_at)} · {item.reviewer_role} review</p>
+              <label className="mt-2 block text-xs text-muted">Review note
+                <input className="field mt-1" value={notes[item.id]??''} maxLength={500} onChange={event=>setNotes(prev=>({...prev,[item.id]:event.target.value}))} placeholder="Required when rejecting"/>
+              </label>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button className="btn" type="button" disabled={!!busy} onClick={()=>submit(item.id,{action:'break_extension_review',requestId:item.id,decision:'approved',note:notes[item.id]??''},item.request_kind==='emergency_exception'?'Emergency exception approved and audited.':'Break extension approved; timer extended.')}>Approve</button>
+                <button className="btn-ghost" type="button" disabled={!!busy||(notes[item.id]??'').trim().length<8} onClick={()=>submit(item.id,{action:'break_extension_review',requestId:item.id,decision:'rejected',note:notes[item.id]},'Break request rejected.')}>Reject</button>
+              </div>
+            </article>
           ))}
         </div>
         <div className="space-y-2">
