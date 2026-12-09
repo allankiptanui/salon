@@ -36,7 +36,7 @@ alter table public.workforce_schedules
     salon_id with =,
     user_id with =,
     weekday with =,
-    tsrange((date '2000-01-01' + start_time), (date '2000-01-01' + end_time), '[)') with &&
+    (tsrange((date '2000-01-01' + start_time), (date '2000-01-01' + end_time), '[)')) with &&
   );
 
 create or replace function public.auto_clock_out_scheduled_staff_shifts()
