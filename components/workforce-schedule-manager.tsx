@@ -31,7 +31,7 @@ export function WorkforceScheduleManager({ people, branches, schedules }: {
         body: JSON.stringify({ userId, branchId, weekday: Number(weekday), startTime, endTime })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? 'Could not assign this shift.');
+      if (!response.ok) throw new Error(result.error?.message ?? 'Could not assign this shift.');
       setMessage('Shift assigned.');
       router.refresh();
     } catch (error) {
@@ -45,7 +45,7 @@ export function WorkforceScheduleManager({ people, branches, schedules }: {
     try {
       const response = await fetch('/api/v1/salon/workforce-schedules?id=' + encodeURIComponent(id), { method: 'DELETE' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? 'Could not remove this shift.');
+      if (!response.ok) throw new Error(result.error?.message ?? 'Could not remove this shift.');
       setMessage('Shift removed.');
       router.refresh();
     } catch (error) {
