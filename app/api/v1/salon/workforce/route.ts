@@ -11,6 +11,9 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('break_correction_request'), breakId: z.string().uuid(), proposedEndedAt: z.string().datetime({ offset: true }), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('break_correction_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('break_correction_escalate'), requestId: z.string().uuid(), reasonCode: z.enum(['receptionist_unavailable','evidence_requires_manager','staff_dispute','exceptional_case']) }),
+  z.object({ action: z.literal('break_extension_request'), breakId: z.string().uuid(), minutes: z.union([z.literal(20),z.literal(40)]), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal('break_emergency_exception'), breakId: z.string().uuid(), reason: z.string().trim().min(8).max(500), emergencyImpossibilityReason: z.string().trim().min(30).max(1000) }),
+  z.object({ action: z.literal('break_extension_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('early_start_request'), branchId: z.string().uuid().optional(), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
@@ -58,6 +61,44 @@ export async function POST(req: Request) {
       return dbFail(error);
     }
     return ok({ id: data, action: body.data.action });
+  }
+  if (body.data.action === 'break_extension_request' || body.data.action === 'break_emergency_exception') {
+    if (g.s.role !== 'staff') return fail(403,'forbidden','Only the stylist can request additional break time or an emergency exception.');
+    const emergency = body.data.action === 'break_emergency_exception';
+    const {data,error}=await db.rpc('request_staff_break_extension_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_break:body.data.breakId,
+      p_minutes:emergency?0:body.data.minutes,p_reason:body.data.reason,
+      p_emergency_impossibility_reason:emergency?body.data.emergencyImpossibilityReason:null
+    });
+    if(error){const m=String(error.message??'');
+      if(m.includes('break_not_found'))return fail(404,'break_not_found','Break record not found.');
+      if(m.includes('break_not_active'))return fail(409,'break_not_active','Only an active break can be extended.');
+      if(m.includes('emergency_exception_after_break_only'))return fail(409,'emergency_exception_after_break_only','An emergency exception can only be submitted after the break has ended.');
+      if(m.includes('emergency_reason_required'))return fail(400,'emergency_reason_required','Explain why prior manager approval was genuinely impossible (at least 30 characters).');
+      if(m.includes('invalid_extension_minutes'))return fail(400,'invalid_extension_minutes','Choose a 20- or 40-minute extension.');
+      if(m.includes('request_pending')||m.includes('duplicate key'))return fail(409,'request_pending','A break request is already awaiting review.');
+      if(m.includes('staff_branch_mismatch')||m.includes('forbidden'))return fail(403,'forbidden','You are not authorised for this break.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'pending'},201);
+  }
+  if (body.data.action === 'break_extension_review') {
+    if (!['receptionist','manager'].includes(g.s.role)) return fail(403,'forbidden','Only assigned reception or management can review break extensions.');
+    if (body.data.decision==='rejected' && body.data.note.trim().length<8) return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
+    const {data,error}=await db.rpc('review_staff_break_extension_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_request:body.data.requestId,
+      p_decision:body.data.decision,p_note:body.data.note
+    });
+    if(error){const m=String(error.message??'');
+      if(m.includes('request_not_found'))return fail(404,'request_not_found','Break request not found.');
+      if(m.includes('invalid_transition'))return fail(409,'invalid_transition','This request has already been reviewed.');
+      if(m.includes('wrong_reviewer_role'))return fail(403,'wrong_reviewer_role','This request must be reviewed by the role selected by the break policy.');
+      if(m.includes('break_not_active'))return fail(409,'break_not_active','The break ended before the extension was approved.');
+      if(m.includes('review_note_required'))return fail(400,'review_note_required','Provide a rejection reason.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
+      return dbFail(error);
+    }
+    return ok({id:body.data.requestId,status:data});
   }
   if (body.data.action === 'break_return_request') {
     if (!['receptionist','manager'].includes(g.s.role)) return fail(403,'forbidden','Only an assigned receptionist or manager can request an early return from break.');
