@@ -168,7 +168,11 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const visibleEarlyStartRequests=visible(earlyStartRows??[]);
   const ownEarlyStartRequest=s.role==='staff'?visibleEarlyStartRequests.find((request:any)=>request.scheduled_start_at.slice(0,10)===todayKey || new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(request.scheduled_start_at))===todayKey)??null:null;
   const visibleOvertime=visible(overtime??[]);
-  const ownOvertimeRequest=ownControlShift?visibleOvertime.find((request:any)=>request.time_entry_id===ownControlShift.id)??null:null;
+  const {data:ownOvertimeRequest,error:ownOvertimeRequestError}=ownControlShift
+    ? await db.from('staff_overtime_requests').select('id,status,created_at,overtime_started_at,overtime_ended_at,actual_minutes,requested_minutes,time_entry_id')
+      .eq('salon_id',s.salonId).eq('staff_id',s.userId).eq('time_entry_id',ownControlShift.id).maybeSingle()
+    : {data:null,error:null};
+  if(ownOvertimeRequestError)console.error('[workforce] own overtime lookup failed:',ownOvertimeRequestError.message);
   const visibleTips=visible(tips??[]);
   const visibleCommissions=(commissions??[]).filter((x:any)=>s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id)));
   const visibleAdjustments=(adjustments??[]).filter((x:any)=>s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id)));
