@@ -38,7 +38,7 @@ export const dynamic='force-dynamic';
 export default async function Workforce({searchParams}:{searchParams:Promise<{branch?:string}>}){
   const s=await requireRole(['staff','receptionist','manager','admin']);
   const sp=await searchParams;
-  const branchId=s.role==='staff'?s.branchId:(sp.branch!==undefined?(sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:''):s.role==='manager'?s.branchId:'');
+  const branchId=s.role==='staff'?s.branchId:(sp.branch!==undefined?(sp.branch&&s.branchIds.includes(sp.branch)?sp.branch:''):s.role==='manager'?'':'');
   const db=admin();
   const scopeWorkforceQuery=(query:any)=>s.role==='staff'
     ? query.eq('staff_id',s.userId).in('branch_id',s.branchIds)
