@@ -36,7 +36,7 @@ export async function getRoleRequestCount(db: any, session: Session): Promise<nu
     counts.push(count(db.from('staff_break_correction_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff break corrections'));
     counts.push(count(db.from('staff_attendance_correction_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff attendance corrections'));
     counts.push(count(db.from('staff_missed_clock_in_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff missed clock-ins'));
-    counts.push(count(db.from('staff_early_start_requests').select('id', { count: 'exact, head: true }).eq('salon_id', salon).eq('staff_id', user).in('status', ['pending', 'needs_review']), 'staff early starts'));
+    counts.push(count(db.from('staff_early_start_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).in('status', ['pending', 'needs_review']), 'staff early starts'));
     counts.push(count(db.from('staff_transfer_requests').select('id', { count: 'exact', head: true }).eq('salon_id', salon).eq('staff_id', user).eq('status', 'pending'), 'staff transfers'));
   }
 
