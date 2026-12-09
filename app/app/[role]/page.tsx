@@ -17,6 +17,7 @@ import { FavoriteStylistButton } from '@/components/favorite-stylist-button';
 import { LoyaltySummary } from '@/components/loyalty-summary';
 import { fetchAllPages } from '@/lib/salon/pagination';
 import { summarizeCashOperations } from '@/lib/salon/dashboard-operations';
+import { AttendanceDashboardAction } from '@/components/attendance-dashboard-action';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -31,6 +32,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
   if (s.role === 'receptionist') {
     return <>
       <PageHeader title={`Welcome${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Reception workspace · manage branch bookings and cash collections." />
+      <AttendanceDashboardAction role="receptionist" />
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         <Link href="/app/receptionist/bookings" className="card block hover:border-brand/40"><p className="font-semibold">Bookings and cash deposits</p><p className="mt-1 text-sm text-muted">Find customer appointments, collect deposits and settle cash balances.</p></Link>
         <Link href="/app/receptionist/calendar" className="card block hover:border-brand/40"><p className="font-semibold">Appointment calendar</p><p className="mt-1 text-sm text-muted">View today's and upcoming appointments across your assigned branches.</p></Link>
@@ -147,8 +149,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     const branchScope = branchId ? [branchId] : s.branchIds;
     const metricToday = nairobiToday();
     const metricMonthStart = monthStart(metricToday);
-    const businessMonthStart = `${metricToday.slice(0,7)}-01`;
-    const cashEntriesPromise = fetchAllPages((from,to)=>db.from('cash_drawer_entries')
+    const businessMonthStart = `${metricToday.slice(0,7)}-01`;    const cashEntriesPromise = fetchAllPages((from,to)=>db.from('cash_drawer_entries')
       .select('branch_id,entry_type,direction,amount,created_at').eq('salon_id',s.salonId)
       .in('branch_id',branchScope).gte('created_at',metricMonthStart).lt('created_at',opsEnd)
       .order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to));
@@ -218,7 +219,8 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
-          actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
+          actions={<div className="flex items-center gap-2"><RefreshAppointments />
+        {s.role === 'manager' && <AttendanceDashboardAction role="manager" />}<Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -297,8 +299,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <div className="grid gap-3 md:grid-cols-2">
               {branchOperations.map((branch: any) => <div className="card" key={branch.id}>
                 <div className="flex items-center justify-between gap-3"><p className="font-semibold">{branch.name}</p><span className="text-xs text-muted">{branch.code}</span></div>
-                <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                  <div><p className="text-lg font-semibold">{branch.total}</p><p className="text-xs text-muted">Appointments</p></div>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">                  <div><p className="text-lg font-semibold">{branch.total}</p><p className="text-xs text-muted">Appointments</p></div>
                   <div><p className="text-lg font-semibold">{branch.pending}</p><p className="text-xs text-muted">Pending</p></div>
                   <div><p className="text-lg font-semibold">{branch.confirmed}</p><p className="text-xs text-muted">Confirmed</p></div>
                   <div><p className="text-lg font-semibold">{branch.depositOutstanding}</p><p className="text-xs text-muted">Unpaid</p></div>
@@ -365,6 +366,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/staff/bookings" className="btn-ghost">All bookings</Link><Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link></div>} />
+        <AttendanceDashboardAction role="staff" />
         {dashboardErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{dashboardErrorMessage}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {stats.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
