@@ -238,9 +238,15 @@ export async function POST(req: Request) {
     return ok({ id: body.data.requestId, status: data });
   }
   if (body.data.action === 'overtime_request') {
-    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Overtime requests must be submitted by the staff member.');
-    const overtimeBranchId = body.data.branchId ?? g.s.branchId;
-    if (!g.s.branchIds.includes(overtimeBranchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
+    if (!['staff','receptionist','manager'].includes(g.s.role)) return fail(403, 'forbidden', 'Only an assigned workforce member can request overtime.');
+    if (!body.data.timeEntryId) return fail(400, 'scheduled_shift_required', 'A completed scheduled shift is required before requesting overtime.');
+    const { data: overtimeEntry, error: overtimeEntryError } = await db.from('staff_time_entries')
+      .select('id,branch_id').eq('id', body.data.timeEntryId).eq('salon_id', g.s.salonId)
+      .eq('staff_id', g.s.userId).maybeSingle();
+    if (overtimeEntryError) return dbFail(overtimeEntryError);
+    if (!overtimeEntry) return fail(404, 'scheduled_shift_required', 'The scheduled shift could not be found.');
+    const overtimeBranchId = overtimeEntry.branch_id;
+    if ((body.data.branchId && body.data.branchId !== overtimeBranchId) || !g.s.branchIds.includes(overtimeBranchId)) return fail(403, 'branch_forbidden', 'Overtime must use the branch recorded on your scheduled shift.');
     const { data, error } = await db.rpc('submit_staff_overtime_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: overtimeBranchId,
       p_minutes: body.data.minutes, p_reason: body.data.reason, p_time_entry: body.data.timeEntryId ?? null
@@ -258,7 +264,7 @@ export async function POST(req: Request) {
     return ok({ id: data, status: 'pending' });
   }
   if (body.data.action === 'overtime_end') {
-    if (g.s.role !== 'staff') return fail(403, 'forbidden', 'Only the stylist can end their own overtime session.');
+    if (!['staff','receptionist','manager'].includes(g.s.role)) return fail(403, 'forbidden', 'Only the workforce member can end their own overtime session.');
     const { data: actualMinutes, error } = await db.rpc('finish_staff_overtime_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId
     });
@@ -351,7 +357,10 @@ export async function POST(req: Request) {
       if(message.includes('invalid_transition'))return fail(409,'invalid_transition','This request has already been reviewed.');
       if(message.includes('appointments_conflict'))return fail(409,'appointments_conflict','The stylist has existing appointments during these dates. Reschedule or reassign them before approving leave.');
       if(message.includes('time_off_overlap'))return fail(409,'time_off_overlap','This request overlaps another approved time-off period.');
-      if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
+      if(message.includes('self_review_forbidden'))return fail(403,'self_review_forbidden','You cannot approve your own overtime request.');
+    if(message.includes('admin_approval_required'))return fail(403,'admin_approval_required','Manager overtime must be approved by an admin.');
+    if(message.includes('manager_approval_required'))return fail(403,'manager_approval_required','Receptionist overtime must be approved by a manager or admin.');
+    if(message.includes('forbidden'))return fail(403,'forbidden','You are not authorised to review this branch request.');
       return dbFail(error);
     }
     return ok({id:data,status:body.data.decision});
@@ -447,7 +456,7 @@ export async function POST(req: Request) {
     return ok({id:data,status:'corrected'});
   }
   if (body.data.action !== 'overtime_review') return fail(400,'invalid_action','Unsupported workforce action.');
-  if (!['receptionist','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only assigned branch reception can approve overtime; administrators handle escalated requests.');
+  if (!['receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Only the assigned reviewer or an administrator can approve overtime.');
   if (body.data.decision === 'rejected' && body.data.note.trim().length < 8) return fail(400,'review_note_required','Provide a rejection reason of at least eight characters.');
   const { data: finalStatus, error } = await db.rpc('review_staff_overtime_with_status_for_salon', {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
