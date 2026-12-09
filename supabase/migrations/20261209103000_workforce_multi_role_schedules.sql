@@ -66,6 +66,8 @@ begin
               and ws.user_id = e.staff_id
               and ws.branch_id = e.branch_id
               and ws.weekday = extract(dow from (e.clock_in_at at time zone 'Africa/Nairobi'))::integer
+              and ws.start_time <= (e.clock_in_at at time zone 'Africa/Nairobi')::time
+              and ws.end_time > (e.clock_in_at at time zone 'Africa/Nairobi')::time
             order by ws.end_time
             limit 1),
           (select sh.end_time
@@ -167,6 +169,8 @@ begin
     (select ws.end_time from public.workforce_schedules ws
       where ws.salon_id=p_salon and ws.user_id=p_actor and ws.branch_id=p_branch
         and ws.weekday=extract(dow from (v_entry.clock_in_at at time zone 'Africa/Nairobi'))::integer
+        and ws.start_time <= (v_entry.clock_in_at at time zone 'Africa/Nairobi')::time
+        and ws.end_time > (v_entry.clock_in_at at time zone 'Africa/Nairobi')::time
       order by ws.end_time limit 1),
     (select sh.end_time from public.staff_hours sh
       where sh.salon_id=p_salon and sh.staff_id=p_actor and sh.branch_id=p_branch
