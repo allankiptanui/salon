@@ -35,6 +35,7 @@ export function StaffClockControls({
   breakMinutes,
   branchId,
   enableOvertime = true,
+  canClockIn = true,
   latestShiftId = null,
   latestShiftClockOutAt = null,
   scheduledEndAt = null,
@@ -48,6 +49,7 @@ export function StaffClockControls({
   breakMinutes: number;
   branchId: string;
   enableOvertime?: boolean;
+  canClockIn?: boolean;
   latestShiftId?: string | null;
   latestShiftClockOutAt?: string | null;
   scheduledEndAt?: string | null;
@@ -234,6 +236,7 @@ export function StaffClockControls({
       </div>}
 
       {scheduledStartAt && !open && <p className="text-xs text-muted">Scheduled start: {clockLabel(scheduledStartAt)} · Africa/Nairobi</p>}
+      {!open && !canClockIn && <p role="status" className="text-sm text-warning">No shift is scheduled for you at this branch today. Contact the admin to confirm your assigned schedule.</p>}
       {beforeScheduledStart && <p role="status" className="text-sm text-muted">Your scheduled shift has not started. Reception must authorise any early working time.</p>}
       {earlyRequestActive && <div className="rounded-xl border border-line bg-panel p-3"><p className="font-semibold">Early-start request · {earlyStartRequest!.status.replaceAll('_',' ')}</p><p className="mt-1 text-xs text-muted">Requested {clockLabel(earlyStartRequest!.requested_at)} · Scheduled start {clockLabel(earlyStartRequest!.scheduled_start_at)}</p>{earlyStartRequest!.status === 'pending' && <p className="mt-1 text-sm text-muted">Waiting for receptionist approval. Do not begin work yet.</p>}{earlyStartRequest!.status === 'approved' && <p className="mt-1 text-sm text-muted">Approved. Early overtime began at {earlyStartRequest!.early_started_at ? clockLabel(earlyStartRequest!.early_started_at) : 'approval'}; {durationLabel(earlyElapsedMinutes)} elapsed. Your regular shift will open automatically at the scheduled start.</p>}{earlyStartRequest!.status === 'needs_review' && <p className="mt-1 text-sm text-warning">Automatic shift transition needs reception review.</p>}</div>}
       {scheduledEndAt && <p className="text-xs text-muted">
@@ -241,7 +244,7 @@ export function StaffClockControls({
       </p>}
 
       <div className="flex flex-wrap gap-2">
-        {!open && !requestActive && !beforeScheduledStart && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
+        {!open && !requestActive && !beforeScheduledStart && canClockIn && <button type="button" className="btn" disabled={busy} onClick={() => send('clock_in')}>{busy ? 'Saving…' : 'Clock in'}</button>}
         {!open && beforeScheduledStart && !earlyRequestActive && <button type="button" className="btn" disabled={busy} onClick={() => setEarlyDialogOpen(true)}>Request early start</button>}
         {open && !scheduledEndReached && <button type="button" className="btn" disabled={busy || breakOpen} onClick={() => send('clock_out')}>{busy ? 'Saving…' : 'Clock out'}</button>}
         {open && breakOpen && <button type="button" className="btn-ghost" disabled={busy} onClick={() => send('break_end')}>End break</button>}
