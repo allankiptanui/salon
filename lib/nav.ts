@@ -2,7 +2,7 @@ import type { Role } from '@/lib/permissions';
 
 export type NavIcon = 'home' | 'book' | 'calendar' | 'bell' | 'user' | 'users' | 'scissors' | 'clipboard' | 'chart' | 'settings' | 'scroll' | 'image' | 'clock' | 'history' | 'building' | 'inbox';
 export type NavSection = 'Overview' | 'Appointments' | 'Daily operations' | 'Customer experience' | 'Finance' | 'People' | 'Insights' | 'Business setup' | 'Account' | 'Your salon' | 'My work' | 'Performance';
-export type NavItem = { path: string; label: string; icon: NavIcon; section?: NavSection };
+export type NavItem = { path: string; label: string; icon: NavIcon; section?: NavSection; badgeCount?: number };
 const item = (path: string, label: string, icon: NavIcon, section: NavSection): NavItem => ({ path, label, icon, section });
 const home = (label = 'Dashboard'): NavItem => item('', label, 'home', 'Overview');
 const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account')];
@@ -41,6 +41,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/appointments', 'My appointments', 'calendar', 'Appointments'),
     item('/waitlist', 'Waiting list', 'clock', 'Appointments'),
     item('/replacements', 'Stylist changes', 'clipboard', 'Appointments'),
+    item('/requests', 'My requests', 'inbox', 'Your salon'),
     item('/family', 'Family profiles', 'users', 'Your salon'),
     item('/rewards', 'Rewards', 'history', 'Your salon'),
     item('/policies', 'Salon policies', 'scroll', 'Your salon'),
@@ -55,6 +56,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/history', 'Service history', 'history', 'My work'),
     item('/hours', 'Working hours', 'clock', 'My work'),
     item('/workforce', 'Attendance & overtime', 'clock', 'My work'),
+    item('/requests', 'My requests', 'inbox', 'My work'),
     item('/performance', 'My performance', 'chart', 'Performance'),
     ...account
   ],
@@ -68,14 +70,14 @@ export const NAV: Record<Role, NavItem[]> = {
     handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
     item('/workforce', 'Workforce & overtime', 'clock', 'People'),
+    item('/requests', 'Requests', 'inbox', 'People'),
     cash,
     ...account
   ],
   manager: [
     home(),
     ...management,
-    item('/requests', 'Requests & approvals', 'inbox', 'Business setup'),
-    ...account
+      ...account
   ],
   admin: [
     home(),
@@ -87,6 +89,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/policies', 'Policies', 'scroll', 'Business setup'),
     item('/settings', 'Business settings', 'settings', 'Business setup'),
     item('/approvals', 'Approvals', 'inbox', 'Business setup'),
+    item('/requests', 'Requests & approvals', 'inbox', 'Business setup'),
     item('/requests', 'Manager requests', 'inbox', 'Business setup'),
     item('/audit', 'Audit log', 'scroll', 'Business setup'),
     item('/customer-feed', 'Customer engagement', 'image', 'Customer experience'),
