@@ -70,9 +70,10 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     .select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,ready_for_bookings_at')
     .eq('salon_id',s.salonId).eq('staff_id',s.userId).is('clock_out_at',null).maybeSingle();
   if(ownOpenShiftError)console.error('[workforce] own open shift lookup failed:',ownOpenShiftError.message);
-  const {data:latestOwnShiftRows,error:latestOwnShiftError}=s.role==='staff'
-    ? await db.from('staff_time_entries').select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,ready_for_bookings_at').eq('salon_id',s.salonId).eq('staff_id',s.userId).gte('clock_in_at',todayStart).order('clock_in_at',{ascending:false}).limit(1)
-    : {data:[] as any[],error:null};
+  const {data:latestOwnShiftRows,error:latestOwnShiftError}=await db.from('staff_time_entries')
+    .select('id,staff_id,branch_id,clock_in_at,clock_out_at,break_minutes,break_started_at,ready_for_bookings_at')
+    .eq('salon_id',s.salonId).eq('staff_id',s.userId).in('branch_id',s.branchIds)
+    .gte('clock_in_at',todayStart).order('clock_in_at',{ascending:false}).limit(1);
   const ownControlShift=ownOpenShift??latestOwnShiftRows?.[0]??null;
   const shiftWeekdayLabel=ownControlShift?.clock_in_at?new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Nairobi',weekday:'short'}).format(new Date(ownControlShift.clock_in_at)):null;
   const shiftWeekday=shiftWeekdayLabel?({Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6} as Record<string,number>)[shiftWeekdayLabel]:null;
@@ -89,8 +90,11 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   if(latestOwnShiftError)console.error('[workforce] latest shift lookup failed:',latestOwnShiftError.message);
   if(scheduledHoursError)console.error('[workforce] scheduled finish lookup failed:',scheduledHoursError.message);
   if(managerScheduleError)console.error('[workforce] manager/receptionist schedule lookup failed:',managerScheduleError.message);
-  const managerSchedule = (managerScheduleRows??[]).find((row:any)=>row.start_time<=localNow&&row.end_time>localNow)
-    ?? (managerScheduleRows??[]).find((row:any)=>row.start_time>localNow)
+  const shiftClockTime=ownControlShift?.clock_in_at
+    ? new Date(ownControlShift.clock_in_at).toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})
+    : localNow;
+  const managerSchedule = (managerScheduleRows??[]).find((row:any)=>row.start_time<=shiftClockTime&&row.end_time>shiftClockTime)
+    ?? (managerScheduleRows??[]).find((row:any)=>row.start_time>shiftClockTime)
     ?? (managerScheduleRows??[])[0]
     ?? null;
   const {data:todayScheduledHours,error:todayScheduledHoursError}=s.role==='staff'&&!ownControlShift
