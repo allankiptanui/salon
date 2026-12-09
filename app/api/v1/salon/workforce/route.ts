@@ -64,7 +64,6 @@ export async function POST(req: Request) {
   }
   if (body.data.action === 'break_extension_request' || body.data.action === 'break_emergency_exception') {
     if (g.s.role !== 'staff') return fail(403,'forbidden','Only the stylist can request additional break time or an emergency exception.');
-    const emergency = body.data.action === 'break_emergency_exception';
     const {data,error}=await db.rpc('request_staff_break_extension_for_salon',{
       p_actor:g.s.userId,p_salon:g.s.salonId,p_break:body.data.breakId,
       p_minutes:body.data.action === 'break_extension_request' ? body.data.minutes : 0,p_reason:body.data.reason,
