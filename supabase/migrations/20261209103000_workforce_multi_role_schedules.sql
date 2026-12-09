@@ -20,6 +20,8 @@ create table if not exists public.workforce_schedules (
     references public.salon_branches(salon_id, id) on delete cascade
 );
 
+create unique index if not exists workforce_schedules_one_shift_per_day_idx
+  on public.workforce_schedules(salon_id, user_id, weekday);
 create index if not exists workforce_schedules_user_weekday_idx
   on public.workforce_schedules(salon_id, user_id, weekday, start_time);
 create index if not exists workforce_schedules_branch_weekday_idx
