@@ -56,7 +56,8 @@ export function BreakWorkflowPanel({
   useEffect(() => {
     if (!activeBreaks.length) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
+    const refresh = window.setInterval(() => router.refresh(), 15_000);
+    return () => { window.clearInterval(timer); window.clearInterval(refresh); };
   }, [activeBreaks.length, router]);
   const ownPendingReturnRequests = returnRequests.filter(item => item.status === 'pending');
 
