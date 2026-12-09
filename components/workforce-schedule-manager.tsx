@@ -55,7 +55,7 @@ export function WorkforceScheduleManager({ people, branches, schedules }: {
 
   return <section className="space-y-4">
     <div className="card space-y-3">
-      <div><h2 className="font-semibold">Assign a weekly shift</h2><p className="mt-1 text-sm text-muted">Only active manager and receptionist branch assignments are eligible. A person cannot be scheduled in overlapping shifts at different branches.</p></div>
+      <div><h2 className="font-semibold">Assign a weekly shift</h2><p className="mt-1 text-sm text-muted">Only active manager and receptionist branch assignments are eligible. Each person has one scheduled shift per weekday. The assigned branch determines where they clock in.</p></div>
       {!people.length ? <p className="text-sm text-muted">No active managers or receptionists with branch assignments were found.</p> : <>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Team member<select className="field mt-1 w-full" value={userId} onChange={e => { setUserId(e.target.value); const p=people.find(x=>x.id===e.target.value); setBranchId(p?.branchIds[0]??''); }}><option value="">Choose a person</option>{people.map(p=><option key={p.id} value={p.id}>{p.label} · {p.role}</option>)}</select></label>
