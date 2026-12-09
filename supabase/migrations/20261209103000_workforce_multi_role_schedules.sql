@@ -16,8 +16,8 @@ create table if not exists public.workforce_schedules (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint workforce_schedules_valid_range check (end_time > start_time),
-  constraint workforce_schedules_branch_fk foreign key (branch_id, salon_id)
-    references public.salon_branches(id, salon_id) on delete cascade
+  constraint workforce_schedules_branch_fk foreign key (salon_id, branch_id)
+    references public.salon_branches(salon_id, id) on delete cascade
 );
 
 create index if not exists workforce_schedules_user_weekday_idx
