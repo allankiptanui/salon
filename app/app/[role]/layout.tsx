@@ -5,6 +5,7 @@ import { admin } from '@/lib/supabase/admin';
 import { NAV } from '@/lib/nav';
 import { Shell } from '@/components/shell/shell';
 import { ScheduledShiftAutoClockout } from '@/components/scheduled-shift-auto-clockout';
+import { getRoleRequestCount } from '@/lib/salon/request-inbox-count';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +16,11 @@ export default async function AreaLayout({ children, params }: { children: React
   const s = await requireRole(allowed);
 
   const db = admin();
-  const { count } = await db.from('notifications')
-    .select('id', { count: 'exact', head: true }).eq('user_id', s.userId).eq('salon_id', s.salonId).is('read_at', null);
+  const [{ count }, requestCount] = await Promise.all([
+    db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', s.userId).eq('salon_id', s.salonId).is('read_at', null),
+    getRoleRequestCount(db, s)
+  ]);
+  const navItems = NAV[role].map(item => item.path === '/requests' ? { ...item, badgeCount: requestCount } : item);
 
   let scheduledShift: { id: string; branchId: string; scheduledEndAt: string; breakStartedAt: string | null } | null = null;
   if (role === 'staff') {
@@ -45,6 +49,6 @@ export default async function AreaLayout({ children, params }: { children: React
   return <>
     {scheduledShift && <ScheduledShiftAutoClockout shiftId={scheduledShift.id} branchId={scheduledShift.branchId}
       scheduledEndAt={scheduledShift.scheduledEndAt} breakStartedAt={scheduledShift.breakStartedAt} />}
-    <Shell role={role} userId={s.userId} items={NAV[role]} unread={count ?? 0} name={s.fullName ?? ''} email={s.email ?? ''}>{children}</Shell>
+    <Shell role={role} userId={s.userId} items={navItems} unread={count ?? 0} name={s.fullName ?? ''} email={s.email ?? ''}>{children}</Shell>
   </>;
 }
