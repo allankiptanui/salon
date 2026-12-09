@@ -38,12 +38,13 @@ function Links({ role, items, unread, onNavigate }: { role: string; items: NavIt
             {expanded && <div className="mt-1 flex flex-col gap-1">
               {sectionItems.map((it) => {
                 const active = isActive(pathname, role, it);
+                const badgeCount = it.path === '/notifications' ? unread : (it.badgeCount ?? 0);
                 return (
                   <Link key={it.path} href={`/app/${role}${it.path}`} onClick={onNavigate} aria-current={active ? 'page' : undefined}
                     className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${active ? 'bg-champagne font-medium text-fg shadow-sm' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
                     {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-brand" />}
                     <NavGlyph name={it.icon} /><span className="min-w-0 truncate">{it.label}</span>
-                    {it.path === '/notifications' && unread > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg">{unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span></span>}
+                    {badgeCount > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg">{badgeCount > 99 ? '99+' : badgeCount}<span className="sr-only"> outstanding</span></span>}
                   </Link>
                 );
               })}
