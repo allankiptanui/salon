@@ -111,25 +111,26 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const visibleMissedClockIns=visible(missedClockIns??[]);
   const visibleEntries=visible(entries??[]);
   const visibleEntryIds=visibleEntries.map((x:any)=>x.id);
-  const [breakRowsResult,breakReturnResult,breakCorrectionResult]=await Promise.all([
+  const [breakRowsResult,breakReturnResult,breakCorrectionResult,breakExtensionResult]=await Promise.all([
     visibleEntryIds.length
       ? db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes').eq('salon_id',s.salonId).in('time_entry_id',visibleEntryIds).order('started_at',{ascending:false}).limit(500)
       : Promise.resolve({data:[] as any[],error:null}),
     scopeWorkforceQuery(db.from('staff_break_return_requests') .select('id,staff_id,branch_id,break_id,requested_by,request_type,reason,reason_code,status,created_at').eq('salon_id',s.salonId)).order('created_at',{ascending:false}).limit(300),
-    scopeWorkforceQuery(db.from('staff_break_correction_requests') .select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note,escalated_at,escalation_reason_code').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
+    scopeWorkforceQuery(db.from('staff_break_correction_requests') .select('id,staff_id,branch_id,break_id,original_ended_at,proposed_ended_at,reason,status,requested_at,review_note,escalated_at,escalation_reason_code').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300),
+    scopeWorkforceQuery(db.from('staff_break_extension_requests').select('id,staff_id,branch_id,time_entry_id,break_id,request_kind,request_minutes,reviewer_role,reason,emergency_impossibility_reason,status,requested_at,reviewed_by,reviewed_at,review_note').eq('salon_id',s.salonId)).order('requested_at',{ascending:false}).limit(300)
   ]);
   let visibleBreakRows=visible(breakRowsResult.data??[]);
   const visibleBreakReturnRequests=visible(breakReturnResult.data??[]);
-  const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);
+  const visibleBreakCorrectionRequests=visible(breakCorrectionResult.data??[]);\n  const visibleBreakExtensionRequests=visible(breakExtensionResult.data??[]);
   const correctionBreakIds=[...new Set(visibleBreakCorrectionRequests.map((request:any)=>request.break_id))];
   const {data:correctionBreakRows,error:correctionBreakRowsError}=correctionBreakIds.length
     ? await db.from('staff_time_breaks').select('id,staff_id,branch_id,time_entry_id,started_at,ended_at,planned_minutes').eq('salon_id',s.salonId).in('id',correctionBreakIds)
     : {data:[] as any[],error:null};
   visibleBreakRows=[...new Map([...visibleBreakRows,...visible(correctionBreakRows??[])].map((item:any)=>[item.id,item])).values()];
-  if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error||correctionBreakRowsError) {
+  if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error||breakExtensionResult.error||correctionBreakRowsError) {
     console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error,correctionBreakRowsError].filter(Boolean).map((error:any)=>error.message));
   }
-  const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visibleBreakReturnRequests,...visibleBreakCorrectionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
+  const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visibleBreakReturnRequests,...visibleBreakCorrectionRequests,...visibleBreakExtensionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
   const {data:workforceProfiles,error:workforceProfilesError}=workforceStaffIds.length
     ? await db.from('profiles').select('id,full_name').in('id',workforceStaffIds)
     : {data:[] as any[],error:null};
@@ -169,7 +170,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     </div>
     {<StaffClockControls openShiftId={ownOpenShift?.id??null} clockInAt={ownControlShift?.clock_in_at??null} breakMinutes={ownControlShift?.break_minutes??0} breakStartedAt={ownControlShift?.break_started_at??null} branchId={ownControlShift?.branch_id??s.branchId} enableOvertime={s.role==='staff'} latestShiftId={ownOpenShift?null:ownControlShift?.id??null} latestShiftClockOutAt={ownControlShift?.clock_out_at??null} scheduledStartAt={scheduledStartAt} scheduledEndAt={scheduledEndAt} earlyStartRequest={ownEarlyStartRequest?{id:ownEarlyStartRequest.id,status:ownEarlyStartRequest.status,requested_at:ownEarlyStartRequest.requested_at,early_started_at:ownEarlyStartRequest.early_started_at,scheduled_start_at:ownEarlyStartRequest.scheduled_start_at,reason:ownEarlyStartRequest.reason}:null} overtimeRequest={ownOvertimeRequest?{id:ownOvertimeRequest.id,status:ownOvertimeRequest.status,created_at:ownOvertimeRequest.created_at,overtime_started_at:ownOvertimeRequest.overtime_started_at,overtime_ended_at:ownOvertimeRequest.overtime_ended_at,actual_minutes:ownOvertimeRequest.actual_minutes,requested_minutes:ownOvertimeRequest.requested_minutes}:null}/>}
 
-    {['staff','receptionist','manager'].includes(s.role)&&<BreakWorkflowPanel role={s.role} timeEntryId={ownOpenShift?.id??null} readyForBookingsAt={ownOpenShift?.ready_for_bookings_at??null} breaks={visibleBreakRows} returnRequests={visibleBreakReturnRequests} correctionRequests={visibleBreakCorrectionRequests} staffNames={Object.fromEntries(staffNameById)}/>}
+    {['staff','receptionist','manager'].includes(s.role)&&<BreakWorkflowPanel role={s.role} timeEntryId={ownOpenShift?.id??null} readyForBookingsAt={ownOpenShift?.ready_for_bookings_at??null} breaks={visibleBreakRows} returnRequests={visibleBreakReturnRequests} correctionRequests={visibleBreakCorrectionRequests} extensionRequests={visibleBreakExtensionRequests} staffNames={Object.fromEntries(staffNameById)}/>}
     {s.role==='staff'&&<MissedClockInRequestForm/>}
     <section className="mt-8"><h2 className="label mb-3">Missed clock-in reports</h2>
       {!visibleMissedClockIns.length?<p className="card text-sm text-muted">No missed clock-in reports recorded.</p>:<div className="space-y-2">{visibleMissedClockIns.map((x:any)=><article key={x.id} className="card">
