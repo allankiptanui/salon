@@ -84,7 +84,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     : {data:null,error:null};
   const managerScheduleWeekday=ownControlShift?.clock_in_at?shiftWeekday:todayWeekday;
   const {data:managerScheduleRows,error:managerScheduleError}=['manager','receptionist'].includes(s.role)&&managerScheduleWeekday!==null
-    ? await db.from('workforce_schedules').select('id,branch_id,start_time,end_time').eq('salon_id',s.salonId).eq('user_id',s.userId).eq('weekday',managerScheduleWeekday)
+    ? await db.from('workforce_schedules').select('id,branch_id,start_time,end_time').eq('salon_id',s.salonId).eq('user_id',s.userId).eq('weekday',managerScheduleWeekday).in('branch_id',s.branchIds)
       .eq(ownControlShift?'branch_id':'salon_id',ownControlShift?ownControlShift.branch_id:s.salonId).order('start_time')
     : {data:[] as any[],error:null};
   if(latestOwnShiftError)console.error('[workforce] latest shift lookup failed:',latestOwnShiftError.message);
