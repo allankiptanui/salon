@@ -34,6 +34,7 @@ export function StaffClockControls({
   breakStartedAt,
   breakMinutes,
   branchId,
+  branchLabel = null,
   enableOvertime = true,
   canClockIn = true,
   enableEarlyStart = true,
@@ -50,6 +51,7 @@ export function StaffClockControls({
   breakStartedAt: string | null;
   breakMinutes: number;
   branchId: string;
+  branchLabel?: string | null;
   enableOvertime?: boolean;
   canClockIn?: boolean;
   enableEarlyStart?: boolean;
@@ -228,7 +230,7 @@ export function StaffClockControls({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-semibold">Shift time recording</p>
-          <p className="text-xs text-muted">Attendance is recorded once in Workforce. Your branch schedule controls the automatic shift finish.</p>
+          <p className="text-xs text-muted">Attendance is recorded once in Workforce. Your branch schedule controls the automatic shift finish.{branchLabel ? ` Assigned branch: ${branchLabel}.` : ''}</p>
         </div>
         <span className={open ? 'text-ok' : 'text-muted'}>{open ? 'Shift in progress' : 'No open shift'}</span>
       </div>
