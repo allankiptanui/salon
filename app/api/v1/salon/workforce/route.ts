@@ -41,6 +41,14 @@ export async function POST(req: Request) {
     if (!['staff','receptionist','manager','admin'].includes(g.s.role)) return fail(403, 'forbidden', 'Your role cannot record workforce attendance.');
     const branchId = body.data.branchId ?? g.s.branchId;
     if (!g.s.branchIds.includes(branchId)) return fail(403, 'branch_forbidden', 'You are not assigned to this branch.');
+    if (body.data.action === 'clock_in' && ['manager','receptionist'].includes(g.s.role)) {
+      const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const weekday = new Date(`${localDate}T12:00:00+03:00`).getDay();
+      const { data: scheduled, error: scheduleError } = await db.from('workforce_schedules')
+        .select('id').eq('salon_id',g.s.salonId).eq('user_id',g.s.userId).eq('branch_id',branchId).eq('weekday',weekday).limit(1);
+      if (scheduleError) return dbFail(scheduleError);
+      if (!scheduled?.length) return fail(403,'scheduled_branch_required','Clock in only at the branch assigned on your schedule for today.');
+    }
     const { data, error } = await db.rpc('record_workforce_time_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_staff: g.s.userId,
       p_branch: branchId, p_action: body.data.action, p_reason: null,
