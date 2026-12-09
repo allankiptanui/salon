@@ -25,7 +25,7 @@ export async function getRoleRequestCount(db: any, session: Session): Promise<nu
     counts.push(count(db.from('appointment_replacement_requests').select('id', { count: 'exact', head: true })
       .eq('salon_id', salon).eq('requested_by', user).eq('customer_status', 'pending'), 'customer replacement requests'));
     counts.push(count(db.from('appointment_replacement_requests').select('id,appointments!inner(customer_id)', { count: 'exact', head: true })
-      .eq('salon_id', salon).eq('appointments.customer_id', user).eq('customer_status', 'pending'), 'customer replacement responses'));
+      .eq('salon_id', salon).eq('appointments.customer_id', user).neq('requested_by', user).eq('customer_status', 'pending'), 'customer replacement responses'));
   }
 
   if (session.role === 'staff') {
