@@ -67,8 +67,8 @@ export async function POST(req: Request) {
     const emergency = body.data.action === 'break_emergency_exception';
     const {data,error}=await db.rpc('request_staff_break_extension_for_salon',{
       p_actor:g.s.userId,p_salon:g.s.salonId,p_break:body.data.breakId,
-      p_minutes:emergency?0:body.data.minutes,p_reason:body.data.reason,
-      p_emergency_impossibility_reason:emergency?body.data.emergencyImpossibilityReason:null
+      p_minutes:body.data.action === 'break_extension_request' ? body.data.minutes : 0,p_reason:body.data.reason,
+      p_emergency_impossibility_reason:body.data.action === 'break_emergency_exception' ? body.data.emergencyImpossibilityReason : null
     });
     if(error){const m=String(error.message??'');
       if(m.includes('break_not_found'))return fail(404,'break_not_found','Break record not found.');
