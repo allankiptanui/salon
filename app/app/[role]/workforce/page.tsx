@@ -17,6 +17,7 @@ import { CommissionPayoutForm } from '@/components/commission-payout-form';
 import { kes } from '@/lib/salon/format';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { calculateNetShiftMinutes } from '@/lib/salon/workforce';
+import Link from 'next/link';
 
 type Relation<T> = T | T[] | null;
 type WorkforceTimeOffRequest = {
@@ -161,6 +162,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const pending=visibleOvertime.filter((x:any)=>x.status==='pending'||x.status==='needs_admin_approval');
   return <>
     <PageHeader title={['staff','receptionist'].includes(s.role)?'My work records':'Workforce operations'} description="Attendance, overtime, tips and commission records. These are operational records, not payroll advice." />
+    {s.role==='admin'&&<p className="mb-4 text-sm"><Link className="text-brand underline underline-offset-2" href="/app/admin/workforce-schedules">Manage manager and receptionist schedules</Link></p>}
     {!!workforceErrors.length&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">Some workforce records could not be loaded. Empty sections may be incomplete; refresh or contact an administrator.</p>}
     {!['staff','receptionist'].includes(s.role)&&<form method="get" className="card mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">All authorised branches</option>{(branches??[]).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply</button></form>}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
