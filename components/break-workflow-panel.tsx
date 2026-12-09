@@ -55,7 +55,7 @@ export function BreakWorkflowPanel({
   const reviewableCorrections = pendingCorrections.filter(item => role === 'receptionist' ? !item.escalated_at : role === 'manager' ? !!item.escalated_at : false);
   useEffect(() => {
     if (!activeBreaks.length) return;
-    const timer = window.setInterval(() => { setNow(Date.now()); router.refresh(); }, 1_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [activeBreaks.length, router]);
   const ownPendingReturnRequests = returnRequests.filter(item => item.status === 'pending');
