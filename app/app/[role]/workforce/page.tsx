@@ -106,7 +106,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
   const scheduledStartAt=effectiveSchedule?.start_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.start_time}+03:00`).toISOString():null;
   const scheduledEndAt=effectiveSchedule?.end_time&&scheduleLocalDate?new Date(`${scheduleLocalDate}T${effectiveSchedule.end_time}+03:00`).toISOString():null;
   const controlBranchId=ownOpenShift?.branch_id??(s.role==='staff'?s.branchId:managerSchedule?.branch_id??s.branchId);
-  const canClockIn=['staff','admin'].includes(s.role)||!!managerSchedule;
+  const canClockIn=['staff','admin'].includes(s.role)||!!managerSchedule&&localNow>=managerSchedule.start_time&&localNow<managerSchedule.end_time;
   const workforceErrors=[branchesError,entriesError,overtimeError,tipsError,commissionsError,adjustmentsError,timeOffError,correctionRequestsError,missedClockInsError,ownOpenShiftError,latestOwnShiftError,scheduledHoursError,managerScheduleError,todayScheduledHoursError].filter(Boolean);
   if(workforceErrors.length) console.error('[workforce] one or more workforce queries failed:',workforceErrors.map((error:any)=>error.message));
   const visible=(rows:any[])=> (rows??[]).filter((x:any)=>(s.role==='staff'?x.staff_id===s.userId:(!branchId||x.branch_id===branchId)&&(s.role==='admin'||s.branchIds.includes(x.branch_id))));
