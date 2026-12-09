@@ -33,7 +33,8 @@ export async function POST(req: Request) {
     assigned_by: g.s.userId
   }).select('id').single();
   if (error) {
-    if (error.code === '23P01') return fail(409, 'schedule_overlap', 'This shift overlaps another scheduled shift for the same person, including at another branch.');
+    if (error.code === '23P01') return fail(409, 'schedule_overlap', 'This shift overlaps another scheduled shift for the same person.');
+    if (error.code === '23505') return fail(409, 'schedule_exists', 'This person already has a scheduled shift for that weekday. Remove it before assigning a different branch or time.');
     return dbFail(error);
   }
   return ok({ id: data.id }, 201);
