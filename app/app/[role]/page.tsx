@@ -30,12 +30,12 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
   const sp = searchParams ? await searchParams : {};
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const db = admin();
-  const requestCount = await getRoleRequestCount(db, s);
+  const roleRequestCount = await getRoleRequestCount(db, s);
 
   if (s.role === 'receptionist') {
     return <>
       <PageHeader title={`Welcome${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Reception workspace · manage branch bookings and cash collections." />
-      <RequestsDashboardAction role={s.role} count={requestCount} />
+      <RequestsDashboardAction role={s.role} count={roleRequestCount} />
       <AttendanceDashboardAction role="receptionist" />
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         <Link href="/app/receptionist/bookings" className="card block hover:border-brand/40"><p className="font-semibold">Bookings and cash deposits</p><p className="mt-1 text-sm text-muted">Find customer appointments, collect deposits and settle cash balances.</p></Link>
