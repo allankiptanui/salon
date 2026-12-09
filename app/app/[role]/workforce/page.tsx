@@ -129,7 +129,7 @@ export default async function Workforce({searchParams}:{searchParams:Promise<{br
     : {data:[] as any[],error:null};
   visibleBreakRows=[...new Map([...visibleBreakRows,...visible(correctionBreakRows??[])].map((item:any)=>[item.id,item])).values()];
   if(breakRowsResult.error||breakReturnResult.error||breakCorrectionResult.error||breakExtensionResult.error||correctionBreakRowsError) {
-    console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error,correctionBreakRowsError].filter(Boolean).map((error:any)=>error.message));
+    console.error('[workforce] break workflow queries failed:',[breakRowsResult.error,breakReturnResult.error,breakCorrectionResult.error,breakExtensionResult.error,correctionBreakRowsError].filter(Boolean).map((error:any)=>error.message));
   }
   const workforceStaffIds=[...new Set([...visibleMissedClockIns,...visibleCorrectionRequests,...visibleBreakReturnRequests,...visibleBreakCorrectionRequests,...visibleBreakExtensionRequests,...visible(overtime??[]),...visible(tips??[]),...visible(commissions??[]),...visible(adjustments??[]),...visible(timeOff??[])].map((x:any)=>x.staff_id))];
   const {data:workforceProfiles,error:workforceProfilesError}=workforceStaffIds.length
