@@ -18,6 +18,8 @@ import { LoyaltySummary } from '@/components/loyalty-summary';
 import { fetchAllPages } from '@/lib/salon/pagination';
 import { summarizeCashOperations } from '@/lib/salon/dashboard-operations';
 import { AttendanceDashboardAction } from '@/components/attendance-dashboard-action';
+import { RequestsDashboardAction } from '@/components/requests-dashboard-action';
+import { getRoleRequestCount } from '@/lib/salon/request-inbox-count';
 
 const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -28,10 +30,12 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
   const sp = searchParams ? await searchParams : {};
   const branchId = sp.branch !== undefined ? (sp.branch && s.branchIds.includes(sp.branch) ? sp.branch : '') : (s.role === 'manager' ? s.branchId : '');
   const db = admin();
+  const requestCount = await getRoleRequestCount(db, s);
 
   if (s.role === 'receptionist') {
     return <>
       <PageHeader title={`Welcome${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Reception workspace · manage branch bookings and cash collections." />
+      <RequestsDashboardAction role={s.role} count={requestCount} />
       <AttendanceDashboardAction role="receptionist" />
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         <Link href="/app/receptionist/bookings" className="card block hover:border-brand/40"><p className="font-semibold">Bookings and cash deposits</p><p className="mt-1 text-sm text-muted">Find customer appointments, collect deposits and settle cash balances.</p></Link>
@@ -70,6 +74,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your appointments and bookings in one place."
           actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/customer/calendar-settings" className="btn-ghost">Calendar sync</Link><Link href="/app/customer/book" className="btn">Book an appointment</Link></div>} />
+        <RequestsDashboardAction role={s.role} count={requestCount} />
         {nextErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{nextErrorMessage}</p>}
         <h2 className="label">Your next appointment</h2>
         {nextErrorMessage ? null : a ? (
@@ -220,6 +225,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Live from your bookings. Month figures use Nairobi time."
           actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href={`/app/${s.role}/calendar`} className="btn-ghost">Open calendar</Link></div>} />
+        <RequestsDashboardAction role={s.role} count={requestCount} />
         {s.role === 'manager' && <AttendanceDashboardAction role="manager" />}
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
@@ -366,6 +372,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
     return (
       <>
         <PageHeader title={`${greeting()}${s.fullName ? `, ${s.fullName.split(' ')[0]}` : ''}`} description="Your day at a glance." actions={<div className="flex items-center gap-2"><RefreshAppointments /><Link href="/app/staff/bookings" className="btn-ghost">All bookings</Link><Link href="/app/staff/calendar" className="btn-ghost">Open calendar</Link></div>} />
+        <RequestsDashboardAction role={s.role} count={requestCount} />
         <AttendanceDashboardAction role="staff" />
         {dashboardErrorMessage && <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{dashboardErrorMessage}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
