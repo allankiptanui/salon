@@ -82,3 +82,39 @@ Issues to correct before using it as an implementation specification:
 - [ ] Build safe synthetic seed tooling and 100-service catalogue.
 - [ ] Run acceptance suite.
 - [ ] Deploy after explicit approval.
+
+
+## Live Supabase audit — read-only, 2026-12-11
+
+Connected projects discovered:
+- `lilland-salon` (`tqcrorcnawcdlvscztfr`): active, PostgreSQL 17, 108 recorded migration entries, no Supabase development branches.
+- `lilland` (`btbifhstsaqcyvwpdozg`): active but has no recorded migrations and contains unrelated starter tables/data. It is not an established Lilland Salon staging environment and must not be assumed safe for bulk seeding.
+
+The current `lilland-salon` database read-only snapshot:
+- 9 Auth users and 9 profiles.
+- 4 customer profiles, 2 active stylist profiles, 1 receptionist, 1 manager, 1 admin.
+- Memberships: 1 owner, 1 manager, 1 receptionist, 2 staff.
+- 2 active branches: Main Branch (primary) and Rongai.
+- 6 active services.
+- 1 salon customer association row (investigate before any seed or tenant count assumptions).
+
+The repository contains 122 migration files. The live migration ledger contains 108 entries. The 14 legacy files `0002`–`0014` are not in the current ledger, consistent with the repository's historic SQL-editor migration workflow. Their tables and payment structures already exist in the live database. **Do not replay those legacy migrations**; reconcile their effects against the actual schema and preserve the existing `salon_payments` ledger.
+
+Supabase security/performance advisors returned four warnings:
+- Leaked-password protection is disabled in Auth.
+- The appointments RLS policy has an auth-function init-plan performance warning.
+- `public.can_read_salon_branch(uuid,uuid)` is a SECURITY DEFINER function executable by authenticated users. Its current definition uses `auth.uid()` and only returns whether the caller has an active manager/receptionist assignment to the requested branch; this appears intentional for the appointments RLS policy, but its exposure should be explicitly documented and retained only if required.
+- `btree_gist` is installed in `public`.
+
+No critical advisor findings were returned in this warning-level query. These warnings remain release-gate items, not permission to change live settings during this audit.
+
+## Further UI audit findings
+
+- Receptionist production home already links to the walk-in route, but the shared sidebar omitted it. The integration branch now adds `/walk-ins` and a regression assertion.
+- The customer home already renders favourites, stylist discovery, verified-review recommendations, loyalty summary and up to five active branch-targeted feed items. This is a useful foundation, but it is not yet a dedicated For You experience with a clear ranking model, service cards, saved interests, content provenance and recommendation explanations.
+- Account personalisation already lives under Profile & preferences and is correctly distinct from Business settings. Current persisted display preferences cover theme, text size, contrast, reduced motion and link underlining. The wider app-personalisation scope should add density, navigation/sidebar behaviour, locale, date/time/number formats and role-aware dashboard layout without leaking into salon-wide settings.
+- The Business settings page is admin-only and links to branches, policies, deposit waiver, loyalty/referrals, commissions, workforce, reviews, reports and engagement. It should be reorganised into explicit business domains rather than one mixed configuration screen.
+
+## Data provisioning decision gate
+
+Do not create 1,133 synthetic Auth accounts or 100 services in either connected project yet. The first project is the existing salon database; the second project is not a clean staging environment. A dedicated Supabase development branch or separate staging project must be selected and any additional compute cost approved before seed execution. Seed tooling can be prepared in Git without touching live data.
