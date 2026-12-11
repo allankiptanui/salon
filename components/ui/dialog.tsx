@@ -3,8 +3,8 @@ import { useEffect, useId, useRef } from 'react';
 
 // Built on the native <dialog> element: focus is trapped, Escape closes, the page behind is inert,
 // and focus returns to the button that opened it. No dependency needed.
-export function Dialog({ open, onClose, labelledBy, variant = 'center', children, closeOnBackdrop = true }: {
-  open: boolean; onClose: () => void; labelledBy: string; variant?: 'center' | 'drawer' | 'full'; children: React.ReactNode; closeOnBackdrop?: boolean;
+export function Dialog({ open, onClose, labelledBy, describedBy, variant = 'center', children, closeOnBackdrop = true }: {
+  open: boolean; onClose: () => void; labelledBy: string; describedBy?: string; variant?: 'center' | 'drawer' | 'full'; children: React.ReactNode; closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -23,7 +23,7 @@ export function Dialog({ open, onClose, labelledBy, variant = 'center', children
     : 'm-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-line bg-card p-0 shadow-lifted open:animate-pop';
 
   return (
-    <dialog ref={ref} aria-labelledby={labelledBy} className={cls} onClose={onClose}
+    <dialog ref={ref} aria-labelledby={labelledBy} aria-describedby={describedBy} className={cls} onClose={onClose}
       onClick={(e) => { if (closeOnBackdrop && e.target === ref.current) onClose(); }}>
       {open ? children : null}
     </dialog>
@@ -35,11 +35,12 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
   danger?: boolean; busy?: boolean; onConfirm: () => void; onCancel: () => void; children?: React.ReactNode;
 }) {
   const id = useId();
+  const descriptionId = useId();
   return (
-    <Dialog open={open} onClose={onCancel} labelledBy={id}>
+    <Dialog open={open} onClose={onCancel} labelledBy={id} describedBy={description ? descriptionId : undefined}>
       <div className="p-6">
         <h3 id={id} className="font-display text-2xl font-semibold">{title}</h3>
-        {description && <p className="mt-2 text-sm text-muted">{description}</p>}
+        {description && <p id={descriptionId} className="mt-2 text-sm text-muted">{description}</p>}
         {children}
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>{cancelLabel}</button>

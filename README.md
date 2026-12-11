@@ -2,11 +2,19 @@
 
 Own project, own database. Stack: Next.js 15 (App Router) · TypeScript · Tailwind · Supabase (Auth + Postgres).
 
-## Setup (clean machine)
-1. `npm install`
-2. Create a Supabase project. SQL Editor: run `supabase/migrations/0001_profiles.sql`, then `0002_salon_core.sql`, then `supabase/seed.sql`.
-3. `copy .env.example .env.local` (Windows) and fill the 3 Supabase keys. Auth → Providers → Email: turn off "Confirm email" for local dev.
-4. `npm run dev` → http://localhost:3000 → create an account (you are a *customer*).
+## Local development (existing salon database)
+
+Use the existing Supabase project already connected to the `phase-2-payment-completion` branch. Do **not** create another Supabase project and do not replay the migrations against the existing database.
+
+1. Check out the working branch: `git fetch origin` then `git checkout phase-2-payment-completion` and `git pull origin phase-2-payment-completion`.
+2. Install the locked dependencies with `npm ci` (Node.js 20 or newer recommended).
+3. Copy `.env.example` to `.env.local` (`Copy-Item .env.example .env.local` in PowerShell).
+4. In `.env.local`, use the existing project's values from Vercel/Supabase for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`. Keep `.env.local` private and never commit it.
+5. Do not add live Daraja credentials or attempt real STK Push callbacks from localhost. M-Pesa integration is being handled as the final implementation stage; localhost cannot receive Safaricom callbacks without a separately configured secure HTTPS callback endpoint.
+6. Start the app with `npm run dev` and open `http://localhost:3000`. Use the existing test accounts and current database records. Do not run seed scripts or destructive SQL against the shared database.
+7. Optional checks: `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`.
+
+For a fresh, isolated installation only, create a separate Supabase project and follow the migration instructions in the dedicated deployment documentation. That is not the workflow for this branch.
 5. Make yourself admin, and create a stylist (SQL Editor; replace emails; the stylist must sign up first):
 ```sql
 update public.profiles set role='admin' where email='YOU@EXAMPLE.COM';

@@ -1,7 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
-import { can } from '@/lib/permissions';
+import { appointmentReadBranchScope } from '@/lib/permissions';
 import { getSession } from '@/lib/session';
 
 // Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
@@ -12,15 +12,59 @@ export async function POST(req: Request) {
   if (!body.success) return fail(400, 'invalid', 'Invalid booking details.');
   const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
 
-  const { data, error } = await admin().rpc('book_appointment_for_salon', {
-    p_salon: g.s.salonId, p_branch: g.s.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
-    p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key
+  const db = admin();
+  let recipientAge = body.data.recipientAge;
+  let recipientName = body.data.recipientName;
+  if (body.data.familyMemberId) {
+    if (g.s.role !== 'customer') return fail(403, 'forbidden', 'Only the signed-in customer can book using their saved family profiles.');
+    const { data: familyMember, error: familyError } = await db.from('customer_family_members')
+      .select('id,display_name,date_of_birth')
+      .eq('id', body.data.familyMemberId)
+      .eq('salon_id', g.s.salonId)
+      .eq('guardian_user_id', g.s.userId)
+      .eq('active', true)
+      .maybeSingle();
+    if (familyError) return dbFail(familyError);
+    if (!familyMember) return fail(404, 'family_member_not_found', 'That family profile is unavailable. Refresh your family profiles and try again.');
+    recipientName = familyMember.display_name;
+    if (familyMember.date_of_birth) {
+      const birth = new Date(`${familyMember.date_of_birth}T00:00:00.000Z`);
+      const appointment = new Date(`${body.data.startsAt.slice(0, 10)}T00:00:00.000Z`);
+      if (Number.isNaN(birth.getTime()) || birth > appointment) return fail(400, 'invalid_family_date_of_birth', 'The family profile date of birth is invalid for this appointment date.');
+      recipientAge = appointment.getUTCFullYear() - birth.getUTCFullYear();
+      const birthdayPending = appointment.getUTCMonth() < birth.getUTCMonth()
+        || (appointment.getUTCMonth() === birth.getUTCMonth() && appointment.getUTCDate() < birth.getUTCDate());
+      if (birthdayPending) recipientAge -= 1;
+      if (recipientAge < 0 || recipientAge > 120) return fail(400, 'invalid_family_age', 'The calculated age is outside the supported range. Update the family profile date of birth.');
+    }
+  }
+  const { data: branch, error: branchError } = await db.from('salon_branches').select('id').eq('id', body.data.branchId).eq('salon_id', g.s.salonId).eq('active', true).maybeSingle();
+  if (branchError) return dbFail(branchError);
+  if (!branch) return fail(404, 'branch_not_found', 'That branch is unavailable.');
+  const { data: service, error: serviceError } = await db.from('salon_services').select('id').eq('id', body.data.serviceId).eq('salon_id', g.s.salonId).or(`branch_id.is.null,branch_id.eq.${body.data.branchId}`).eq('active', true).is('deleted_at', null).maybeSingle();
+  if (serviceError) return dbFail(serviceError);
+  if (!service) return fail(404, 'service_not_available', 'That service is not offered at the selected branch.');
+  const { error: expiryError } = await db.rpc('expire_unpaid_appointment_holds', {
+    p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: body.data.branchId
   });
-  if (error) return dbFail(error);
+  if (expiryError) return dbFail(expiryError);
+  const { data, error } = await db.rpc('book_appointment_for_salon_with_age', {
+    p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
+    p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,
+    p_recipient_age: recipientAge, p_recipient_name: recipientName
+  });
+  if (error) {
+    const message = String(error.message ?? '');
+    if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous') || message.includes('child_service_price_not_configured')) return fail(409, 'age_price_not_configured', 'The salon has not configured a valid price for this age and service. Please ask reception for assistance.');
+    if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This booking request key was already used with different recipient details. Start a new booking.');
+    if (message.includes('slot_held')) return fail(409, 'slot_held', 'This time is temporarily held for another customer. Please choose another slot.');
+    return dbFail(error);
+  }
   return ok({ id: data }, 201);
 }
 
-// List. Customers see their own; staff their assigned; managers/admins everything. Paginated.
+// List. Customers see their own; staff see assigned bookings; managers/admins
+// see only branches resolved by the server-side session.
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
@@ -28,12 +72,18 @@ export async function GET(req: Request) {
   const from = (q.page - 1) * q.pageSize;
 
   let query = admin().from('appointments')
-    .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services(name)', { count: 'exact' })
+    .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services!appointments_service_id_fkey(name)', { count: 'exact' })
     .eq('salon_id', s.salonId).order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
-  if (!can(s.role, 'appointment:read_all')) {
-    query = s.role === 'staff' ? query.eq('staff_id', s.userId).eq('branch_id', s.branchId) : query.eq('customer_id', s.userId);
+  const branchScope = appointmentReadBranchScope(s.role, s.branchIds);
+  if (branchScope !== null) {
+    // Admin sessions resolve all active salon branches; manager sessions resolve assigned branches only.
+    query = query.in('branch_id', branchScope);
+  } else if (s.role === 'staff') {
+    query = query.eq('staff_id', s.userId).eq('branch_id', s.branchId);
+  } else {
+    query = query.eq('customer_id', s.userId);
   }
   const { data, count, error } = await query;
-  if (error) return fail(500, 'server_error', 'Could not load appointments.');
+  if (error) return dbFail(error);
   return Response.json({ data, page: q.page, pageSize: q.pageSize, total: count ?? 0 });
 }

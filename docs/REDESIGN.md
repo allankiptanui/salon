@@ -1,146 +1,90 @@
-# Frontend redesign: summary
+# Lilland Salon — Frontend Design System
 
-## 1. Audit (what the app was)
-- Working backend and portals for four roles, but a utilitarian look: one shared header with text links, no public website (a single landing block), a plain list-style booking form, hand-made modal dialogs duplicated in five places, tables and cards styled ad hoc, and bare login pages.
-- No images anywhere, no design tokens beyond a few colours, no breadcrumbs, no calendar views, no customer profile page.
+This document describes the design system currently implemented in `app/globals.css` and `components/ui/`. The CSS source is authoritative; update this document whenever those tokens or shared components change.
 
-## 2. Design direction
-- **Mood:** warm, calm, premium. Ivory page, white surfaces, champagne highlights, charcoal text, restrained gold. Dark mode supported.
-- **Type:** Cormorant Garamond for headings (editorial serif), Inter for the interface.
-- **Gold is decorative only** (hairlines, rings, progress). Text and controls use darker colours; every text and control pair was checked against WCAG AA.
-- **Motion:** short fades and rises; everything is switched off for visitors who prefer reduced motion.
-- **No invented content:** sections without data hide; no testimonials, stock photos or fake staff.
+## Visual direction
 
-## 3. What was built
-| Phase | Delivered |
+- Premium, calm salon identity: ivory, champagne, charcoal and restrained gold.
+- Operational clarity takes priority over decoration.
+- Desktop dashboards use a collapsible sidebar; mobile/tablet use a drawer and stacked content.
+- The system supports light, dark, high-contrast, larger-text, underlined-link and reduced-motion preferences.
+
+## Typography
+
+| Use | Current implementation |
 |---|---|
-| R1 | Tokens, components (Dialog/ConfirmDialog, Toast, StatusBadge, StatCard, PageHeader, EmptyState, Skeleton, Pagination, Logo), dashboard shell (collapsible sidebar, mobile drawer, breadcrumbs, bell, profile menu, skip link), `/app` noindex |
-| R2 | Public site (home, services, gallery with lightbox, sitemap, robots, JSON-LD), photo uploads (gallery, service, stylist), opening hours setting, migration 0007 |
-| R3 | Four-step booking (service, stylist, calendar + grouped time slots, review) with confirmation screen and add-to-calendar file |
-| R4 | Redesigned dashboards for every role, calendar (day, week, month), bookings table, customer list and customer profile page, reports summary, restyled appointments and headers |
-| R5 | Split-screen auth pages, show/hide password, inline validation, password strength hint, safe "return to where you were" after sign-in |
+| Display/headings | Georgia, Times New Roman, serif |
+| Interface/body | Inter with system UI fallbacks |
+| Body copy | Usually 14–16px |
+| Labels/helper text | Usually 11–13px |
+| Page headings | 30px base, 36px from the small breakpoint |
 
-## 4. Backend
-Unchanged in behaviour. Additions only: migration `0007_media.sql`, `/api/v1/salon/manage/media` (upload/delete), a stylist introduction route, extra fields (image, photo) on the services API. Booking, status rules and permissions are untouched, apart from the new `media:manage` permission for managers and admins.
+No build-time Google Fonts download is required. The browser uses the configured system stacks.
 
-## 5. Dependencies
-None added or changed.
+## Colour tokens
 
-## 6. Tests
-Logic tests (vitest): permissions, portal, staff, manager, admin, nav, media (upload rules), redesign (calendar maths, slot grouping, .ics, auth helpers, customer stats). SQL: migrations 0001 to 0007 applied on Postgres 16, 0007 re-run safely.
+Values are RGB channels in CSS custom properties so Tailwind opacity utilities remain available.
 
-## 7. Known limits and next steps
-- Visual checks were done on plain-CSS previews, not in the real app. Run it and look at every role.
-- Fonts download at build time (`next/font/google`), so the build machine needs internet access.
-- There are no automated browser (end-to-end) or accessibility scans yet. Planned with the later testing module.
-- M-Pesa payments, email/SMS notifications, load tests and deployment docs are the next modules.
-- Testimonials: add when there are real reviews to show.
+| Token | Light value | Purpose |
+|---|---|---|
+| `--bg` | 250 247 242 | Ivory page background |
+| `--card` | 255 255 255 | Cards and form surfaces |
+| `--champagne` | 241 232 214 | Active navigation and soft highlights |
+| `--line` | 228 218 203 | Borders and dividers |
+| `--fg` | 36 33 30 | Primary text |
+| `--muted` | 106 97 87 | Secondary text |
+| `--brand` | 128 97 46 | Links and high-contrast brand actions |
+| `--brand-fg` | 255 255 255 | Text on brand surfaces |
+| `--gold` | 169 133 71 | Decorative accents only |
+| `--ink` | 28 25 23 | Primary buttons |
+| `--danger` | 180 35 24 | Errors and destructive actions |
+| `--ok` | 27 115 69 | Success states |
 
-## 8. Run it
-```
-npm install
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run dev
-```
-Run `supabase/migrations/0007_media.sql` in the Supabase SQL Editor first and set `NEXT_PUBLIC_SITE_URL` in `.env.local`.
+Dark mode and high-contrast overrides are defined in `app/globals.css`. Gold is decorative and must not be used as the only text/control contrast colour.
 
-## 9. Files
-**Created (49):**
-- `app/(site)/gallery/page.tsx`
-- `app/(site)/layout.tsx`
-- `app/(site)/page.tsx`
-- `app/(site)/services/page.tsx`
-- `app/api/v1/salon/manage/media/[id]/route.ts`
-- `app/api/v1/salon/manage/media/route.ts`
-- `app/app/[role]/calendar/page.tsx`
-- `app/app/[role]/customers/[id]/page.tsx`
-- `app/app/[role]/gallery/page.tsx`
-- `app/app/layout.tsx`
-- `app/robots.ts`
-- `app/sitemap.ts`
-- `components/auth/auth-layout.tsx`
-- `components/auth/password-input.tsx`
-- `components/media/gallery-manager.tsx`
-- `components/media/image-field.tsx`
-- `components/media/upload.ts`
-- `components/shell/icons.tsx`
-- `components/shell/shell.tsx`
-- `components/shell/sidebar.tsx`
-- `components/shell/topbar.tsx`
-- `components/site/footer.tsx`
-- `components/site/gallery-grid.tsx`
-- `components/site/header.tsx`
-- `components/site/photo.tsx`
-- `components/ui/date-picker.tsx`
-- `components/ui/dialog.tsx`
-- `components/ui/empty-state.tsx`
-- `components/ui/logo.tsx`
-- `components/ui/page-header.tsx`
-- `components/ui/pagination.tsx`
-- `components/ui/skeleton.tsx`
-- `components/ui/stat-card.tsx`
-- `components/ui/status-badge.tsx`
-- `components/ui/toast.tsx`
-- `lib/media.ts`
-- `lib/nav.ts`
-- `lib/salon/auth.ts`
-- `lib/salon/calendar.ts`
-- `lib/salon/crm.ts`
-- `lib/salon/format.ts`
-- `lib/salon/ics.ts`
-- `lib/site-const.ts`
-- `lib/site-url.ts`
-- `lib/site.ts`
-- `supabase/migrations/0007_media.sql`
-- `tests/media.test.ts`
-- `tests/nav.test.ts`
-- `tests/redesign.test.ts`
+## Shared component contracts
 
-**Modified (42):**
-- `README.md`
-- `app/api/v1/salon/manage/staff/[id]/route.ts`
-- `app/api/v1/salon/services/route.ts`
-- `app/app/[role]/appointments/page.tsx`
-- `app/app/[role]/audit/page.tsx`
-- `app/app/[role]/book/page.tsx`
-- `app/app/[role]/bookings/page.tsx`
-- `app/app/[role]/customers/page.tsx`
-- `app/app/[role]/history/page.tsx`
-- `app/app/[role]/hours/page.tsx`
-- `app/app/[role]/layout.tsx`
-- `app/app/[role]/notifications/page.tsx`
-- `app/app/[role]/page.tsx`
-- `app/app/[role]/profile/page.tsx`
-- `app/app/[role]/reports/page.tsx`
-- `app/app/[role]/schedule/page.tsx`
-- `app/app/[role]/services/page.tsx`
-- `app/app/[role]/settings/page.tsx`
-- `app/app/[role]/team/page.tsx`
-- `app/app/[role]/users/page.tsx`
-- `app/forgot-password/page.tsx`
-- `app/globals.css`
-- `app/layout.tsx`
-- `app/login/page.tsx`
-- `app/reset-password/page.tsx`
-- `app/signup/page.tsx`
-- `components/auth-form.tsx`
-- `components/booking-wizard.tsx`
-- `components/cancel-button.tsx`
-- `components/profile-forms.tsx`
-- `components/service-manager.tsx`
-- `components/settings-forms.tsx`
-- `components/staff-editor.tsx`
-- `components/status-actions.tsx`
-- `components/user-actions.tsx`
-- `env.example`
-- `lib/permissions.ts`
-- `lib/salon-schemas.ts`
-- `lib/settings.ts`
-- `middleware.ts`
-- `next.config.mjs`
-- `tailwind.config.ts`
+| Component | Responsibility |
+|---|---|
+| `PageHeader` | Consistent page title, description and action alignment |
+| `StatusBadge` | One shared status label/tone mapping for appointment, payment, queue and account states |
+| `StatCard` | KPI label, value, hint and optional trend |
+| `EmptyState` | Clear no-data explanation and optional next action |
+| `Skeleton` / `CardSkeleton` | Loading placeholders with an accessible loading status |
+| `Dialog` / `ConfirmDialog` | Native dialog, focus containment, Escape handling and confirmation |
+| `ToastProvider` | Short-lived success/error feedback |
+| `Pagination` | Server-rendered pagination that preserves caller filters |
+| `DatePicker` | Keyboard-operable day selection with min/max constraints |
 
-**Removed:** `app/page.tsx` (replaced by `app/(site)/page.tsx`), `components/sign-out.tsx` (replaced by the profile menu).
+## Interaction standards
+
+- Buttons use `.btn`, `.btn-gold`, `.btn-ghost` and `.btn-danger`.
+- Inputs use `.field`; labels use `.label`; helper/error text use `.help` and `.error-text`.
+- Interactive controls target at least 44px height unless a compact secondary control is appropriate.
+- Focus is visible through the global `:focus-visible` rule.
+- Disabled controls communicate their state and cannot submit.
+- Destructive actions require explicit confirmation.
+- Loading, empty, error and success states should be present for every data-dependent operation.
+- Status is never communicated by colour alone; a readable label is always rendered.
+- Reduced-motion settings disable animation and smooth scrolling.
+
+## Responsive layout rules
+
+- Below 640px: single-column content, stacked cards, mobile drawer and agenda/list versions of dense schedules.
+- 640–1023px: compact multi-column layouts where content remains readable.
+- 1024px and above: collapsible sidebar and desktop scheduling/reporting layouts.
+- Tables may scroll horizontally; critical actions must not be hidden off-screen.
+- Calendars should become agenda lists on narrow screens rather than compressing desktop columns.
+
+## Accessibility target
+
+Target WCAG 2.2 AA. Existing foundations include keyboard focus styling, native dialogs, reduced-motion support, accessible date buttons, semantic navigation and text-labelled status badges. Remaining acceptance must include keyboard-only, screen-reader, contrast, touch-target, zoom and responsive testing.
+
+## Engineering rules
+
+1. Keep tokens in `app/globals.css`; avoid new one-off colours when an existing semantic token applies.
+2. Reuse shared UI components instead of implementing a role-specific variant without a concrete need.
+3. Keep business status semantics in `lib/salon/status-presentation.ts`, not scattered inline class maps.
+4. Do not add visual effects that slow reception, scheduling or cash operations.
+5. Do not add font or icon dependencies without a demonstrated benefit.
+6. Validate shared component changes with unit tests and role-by-role browser checks.

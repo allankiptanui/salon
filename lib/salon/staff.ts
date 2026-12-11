@@ -1,20 +1,25 @@
 // Pure helpers for the staff screens (no server imports, unit tested).
-export type Action = { status: 'confirmed' | 'completed' | 'no_show' | 'cancelled'; label: string; destructive: boolean };
+export type Action = { status: 'confirmed' | 'arrived' | 'waiting' | 'in_service' | 'completed' | 'no_show' | 'cancelled'; label: string; destructive: boolean };
 
-// Which buttons a stylist sees for an appointment. Mirrors the database rules (the database is the authority).
-export function nextActions(status: string, startsAtIso: string, now: Date = new Date()): Action[] {
+// These transitions mirror the database workflow. The database remains authoritative.
+export function nextActions(status: string, startsAtIso: string, paymentStatus = 'unpaid', now: Date = new Date()): Action[] {
   const started = new Date(startsAtIso).getTime() <= now.getTime();
   if (status === 'pending') {
-    return [{ status: 'confirmed', label: 'Confirm', destructive: false }, { status: 'cancelled', label: 'Decline', destructive: true }];
+    const out: Action[] = [];
+    if (paymentStatus === 'deposit_paid' || paymentStatus === 'paid') out.push({ status: 'confirmed', label: 'Confirm', destructive: false });
+    out.push({ status: 'cancelled', label: 'Decline', destructive: true });
+    return out;
   }
   if (status === 'confirmed') {
-    const out: Action[] = [];
-    if (started) {
-      out.push({ status: 'completed', label: 'Complete', destructive: false });
-      out.push({ status: 'no_show', label: 'No-show', destructive: true });
-    }
+    const out: Action[] = [{ status: 'arrived', label: 'Mark arrived', destructive: false }];
+    if (started) out.push({ status: 'no_show', label: 'No-show', destructive: true });
     out.push({ status: 'cancelled', label: 'Cancel', destructive: true });
     return out;
+  }
+  if (status === 'arrived') return [{ status: 'waiting', label: 'Move to waiting', destructive: false }];
+  if (status === 'waiting') return [{ status: 'in_service', label: 'Start service', destructive: false }];
+  if (status === 'in_service' && paymentStatus === 'paid') {
+    return [{ status: 'completed', label: 'Complete service', destructive: false }];
   }
   return [];
 }

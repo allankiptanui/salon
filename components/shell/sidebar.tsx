@@ -2,31 +2,54 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
-import { Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Menu, X, PanelLeftClose, PanelLeftOpen, ChevronDown } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { NavGlyph } from './icons';
-import { isActive, type NavItem } from '@/lib/nav';
+import { isActive, type NavItem, type NavSection } from '@/lib/nav';
+
+const SECTION_ORDER: NavSection[] = ['Overview', 'Appointments', 'Daily operations', 'Customer experience', 'Finance', 'People', 'My work', 'Performance', 'Insights', 'Your salon', 'Business setup', 'Account'];
 
 function Links({ role, items, unread, collapsed, onNavigate }: { role: string; items: NavItem[]; unread: number; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const grouped = SECTION_ORDER.map((section) => ({ section, items: items.filter((navItem) => (navItem.section ?? 'Account') === section) })).filter((group) => group.items.length > 0);
+  const activeSection = items.find((navItem) => isActive(pathname, role, navItem))?.section;
+  const [expandedSections, setExpandedSections] = useState<NavSection[]>(() => activeSection ? [activeSection] : ['Overview']);
+
+  useEffect(() => {
+    setExpandedSections(activeSection ? [activeSection] : []);
+  }, [activeSection]);
+
+  function toggleSection(section: NavSection) {
+    setExpandedSections(current => current.includes(section) ? current.filter(value => value !== section) : [...current, section]);
+  }
+
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {items.map((it) => {
-        const active = isActive(pathname, role, it);
+      {grouped.map(({ section, items: sectionItems }) => {
+        const expanded = expandedSections.includes(section);
         return (
-          <Link key={it.path} href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined}
-            aria-current={active ? 'page' : undefined}
-            className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
-            {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-gold" />}
-            <NavGlyph name={it.icon} />
-            <span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
-            {it.path === '/notifications' && unread > 0 && (
-              <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>
-                {unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span>
-              </span>
-            )}
-          </Link>
+          <section key={section} className="mb-1">
+            <button type="button" onClick={() => toggleSection(section)} aria-expanded={expanded}
+              title={collapsed ? section : undefined}
+              className={`flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/75 hover:bg-champagne/50 focus-visible:outline-2 focus-visible:outline-brand ${collapsed ? 'justify-center px-1' : ''}`}>
+              <span className={collapsed ? 'sr-only' : ''}>{section}</span>
+              <ChevronDown size={14} aria-hidden className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
+            </button>
+            {expanded && <div className="mt-1 flex flex-col gap-1">
+              {sectionItems.map((it) => {
+                const active = isActive(pathname, role, it);
+                return (
+                  <Link key={it.path} href={`/app/${role}${it.path}`} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-current={active ? 'page' : undefined}
+                    className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg shadow-sm' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
+                    {active && <span aria-hidden className="absolute left-0 top-2.5 h-6 w-0.5 rounded-full bg-brand" />}
+                    <NavGlyph name={it.icon} /><span className={collapsed ? 'sr-only' : ''}>{it.label}</span>
+                    {it.path === '/notifications' && unread > 0 && <span className={`rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-fg ${collapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'}`}>{unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span></span>}
+                  </Link>
+                );
+              })}
+            </div>}
+          </section>
         );
       })}
     </nav>

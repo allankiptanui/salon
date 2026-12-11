@@ -1,0 +1,64 @@
+# Phase E — Reception and Queue Operations
+
+**Target branch:** `phase-2-payment-completion`  
+**Scope:** Reception walk-in creation, QR queue, appointment offers and queue-state integrity  
+**Deployment:** No manual deployment, promotion or merge  
+**Database:** Existing Supabase project only; no migration applied by this assistant
+
+## Verified in source
+
+- Receptionists, managers and admins have branch-scoped walk-in and QR queue access.
+- Public QR check-in validates Kenyan mobile numbers, recipient age, selected service and transactional-message consent.
+- Queue access tokens are random, hashed at rest and time-limited.
+- Customers can see only their own queue entry through the private access token.
+- Staff queue refreshes automatically and exposes call, return-to-queue, leave, cancel and appointment-offer workflows.
+- Appointment offers validate stylist/service/branch eligibility and use temporary database slot holds.
+- The appointment invitation is single-use; acceptance creates a normal pending appointment and leaves payment confirmation to the existing deposit workflow.
+
+## Hardening completed during review
+
+- Reception walk-in service discovery now includes both salon-wide services and branch-specific services.
+- Reception and queue stylist lists now require an active staff membership as well as an active branch staff profile.
+- Existing staff/admin profiles are rejected as walk-in customers even when no active membership exists in the current salon.
+- Queue positions now count only customers whose status is `waiting`; called and offered entries are not shown as waiting positions.
+- Staff queue pages and queue API are scoped to the current Nairobi queue date. A customer opening a prior-day active queue link sees an expired state rather than a misleading live position.
+- Reception queue API omits guest email addresses because the staff queue workflow does not require them.
+- Public queue position is calculated from the branch/day queue number, avoiding timestamp tie ambiguity.
+- Added a transactional queue transition RPC migration. A return-to-queue, leave or cancellation of an offered entry now releases its active slot hold and invalidates unconsumed invitations in the same database transaction as the status change and audit record.
+
+## Database migration requirement
+
+The source change to `PATCH /api/v1/salon/queue` depends on:
+
+- `supabase/migrations/20261207234000_atomic_walkin_queue_transitions.sql`
+
+This migration has now been applied to the existing Supabase project. Read-only verification confirmed the RPC exists, is executable by `service_role`, and is not executable by `anon` or `authenticated`.
+
+A fresh read-only snapshot found 74 migration records, with latest version `20261207170808`. The eight latest recorded versions map by their ledger `name` values to SQL sources present in this branch: migrations 0055–0060, `20261207234000_atomic_walkin_queue_transitions.sql`, and `20261207235000_return_overtime_review_status.sql`. Their recorded version timestamps differ from the filename prefixes, so this is a version-prefix convention mismatch rather than missing source. Confirm how the existing migration tooling interprets these version/name pairs before using the standard CLI workflow; do not rename files or replay migrations just to align timestamps.
+
+The Phase E queue transition RPC is now present in the live database and the queue PATCH route can use it. End-to-end branch permission and concurrent-transition acceptance tests are still outstanding.
+
+## Acceptance outstanding
+
+- Verify receptionist/manager users cannot read or mutate unassigned branch queues.
+- Verify admin can monitor all active branches.
+- Verify salon-wide services and branch-specific overrides both appear at reception.
+- Verify only active, branch-assigned stylists qualified for the selected service are offered.
+- Verify positions are branch/day scoped and waiting-only.
+- Verify called/offered entries show their correct state without a misleading queue position.
+- Verify QR check-in replay returns the same queue entry and changed-payload replay is rejected.
+- Verify queue transitions are conflict-aware under two reception users acting simultaneously.
+- Verify cancelling/leaving/returning an offered customer releases the hold and invalidates the invitation atomically.
+- Verify expired offers release holds and return queue entries to waiting.
+- Verify a held slot cannot be booked by another customer.
+- Verify public queue links expose no other customer's name, phone or queue details.
+- Verify manual invitation copying remains available when no notification provider is configured.
+- Verify the customer is never told an estimated wait time unless a reliable estimate is actually calculated.
+
+## Limitations
+
+- Physical QR print/scan testing remains outstanding.
+- Live SMS/WhatsApp/email delivery remains blocked on provider setup and explicit transactional consent.
+- Prior-day queue rows remain in the database for history; the current-day operational view hides them and the public status endpoint presents them as expired. A scheduled database cleanup/expiry process is not implemented.
+- No offline mode is claimed; the queue requires a working network connection.
+- M-Pesa remains on hold.

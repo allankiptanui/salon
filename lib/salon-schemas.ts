@@ -1,20 +1,26 @@
 import { z } from 'zod';
 
 export const slotsQuery = z.object({
+  branch: z.string().uuid(),
   service: z.string().uuid(),
   staff: z.string().uuid(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
 export const bookBody = z.object({
+  branchId: z.string().uuid(),
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startsAt: z.string().datetime({ offset: true }),
+  recipientAge: z.number().int().min(0).max(120),
+  recipientName: z.string().trim().min(2).max(80),
+  familyMemberId: z.string().uuid().optional(),
   notes: z.string().trim().max(500).optional()
 });
 
 export const statusBody = z.object({
-  status: z.enum(['confirmed', 'completed', 'cancelled', 'no_show'])
+  status: z.enum(['confirmed', 'arrived', 'waiting', 'in_service', 'completed', 'cancelled', 'no_show']),
+  reason: z.string().trim().max(500).optional()
 });
 
 export const pageQuery = z.object({
@@ -27,8 +33,15 @@ export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   slot_unavailable: { status: 409, message: 'That time is no longer available. Please pick another.' },
   service_unavailable: { status: 404, message: 'Service not available.' },
   forbidden: { status: 403, message: 'You are not allowed to do that.' },
+  authority_required: { status: 403, message: 'This action requires salon owner authority.' },
+  approval_not_pending: { status: 409, message: 'This approval request has already been decided.' },
+  cannot_self_approve: { status: 409, message: 'You cannot approve your own request.' },
+  unsupported_approval_action: { status: 400, message: 'This approval action is not supported yet.' },
+  branch_in_use: { status: 409, message: 'Resolve active stylists and future appointments before deactivating this branch.' },
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },
+  deposit_required: { status: 409, message: 'Receive the required deposit before confirming this booking.' },
+  full_payment_required: { status: 409, message: 'Record the full remaining balance before completing this service.' },
   invalid_hours: { status: 400, message: 'Working hours are invalid (end must be after start, one entry per day).' },
   unknown_service: { status: 400, message: 'One of the selected services does not exist.' },
   too_early: { status: 409, message: 'You can only mark an appointment completed or no-show after it has started.' },
@@ -64,7 +77,8 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const staffBody = z.object({
   active: z.boolean(),
   serviceIds: z.array(z.string().uuid()).max(50),
-  hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(7)
+  hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(7),
+  serviceChangeReason: z.string().trim().max(200).optional()
 }).refine((b) => new Set(b.hours.map((h) => h.weekday)).size === b.hours.length, 'duplicate weekday')
   .refine((b) => b.hours.every((h) => h.end > h.start), 'end after start');
 
@@ -75,7 +89,7 @@ export const rangeQuery = z.object({
   .refine((r) => (Date.parse(r.to) - Date.parse(r.from)) / 86400000 <= 366, 'range too long');
 
 export const userPatch = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
+  role: z.enum(['customer', 'staff', 'receptionist', 'manager', 'admin']).optional(),
   suspended: z.boolean().optional()
 }).refine((b) => b.role !== undefined || b.suspended !== undefined, 'nothing to change');
 
@@ -85,7 +99,11 @@ export const settingsBody = z.object({
   salon_address: z.string().trim().max(120),
   opening_hours: z.string().trim().max(200).default(''),
   lead_minutes: z.number().int().min(0).max(1440),
-  cancel_hours: z.number().int().min(0).max(72)
+  cancel_hours: z.number().int().min(0).max(72),
+  deposit_percent: z.number().int().min(1).max(100).default(30),
+  payment_hold_minutes: z.number().int().min(1).max(60).default(10),
+  manager_refund_limit: z.number().int().min(0).max(1000000).default(0),
+  policy_reason: z.string().trim().max(1000).optional().default('')
 });
 
 export const broadcastBody = z.object({

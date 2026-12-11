@@ -4,19 +4,27 @@ import { dayRange, monthStart, nextActions } from '../lib/salon/staff';
 describe('staff actions mirror database rules', () => {
   const past = '2026-12-01T08:00:00Z', future = '2026-12-09T08:00:00Z', now = new Date('2026-12-01T10:00:00Z');
   it('pending can be confirmed or declined', () => {
-    expect(nextActions('pending', future, now).map((a) => a.status)).toEqual(['confirmed', 'cancelled']);
+    expect(nextActions('pending', future, 'unpaid', now).map((a) => a.status)).toEqual(['cancelled']);
+    expect(nextActions('pending', future, 'deposit_paid', now).map((a) => a.status)).toEqual(['confirmed', 'cancelled']);
   });
-  it('confirmed future can only be cancelled', () => {
-    expect(nextActions('confirmed', future, now).map((a) => a.status)).toEqual(['cancelled']);
+  it('confirmed future can be marked arrived or cancelled', () => {
+    expect(nextActions('confirmed', future, 'deposit_paid', now).map((a) => a.status)).toEqual(['arrived', 'cancelled']);
   });
-  it('confirmed started can be completed, no-show or cancelled', () => {
-    expect(nextActions('confirmed', past, now).map((a) => a.status)).toEqual(['completed', 'no_show', 'cancelled']);
+  it('confirmed started can be marked arrived, no-show or cancelled', () => {
+    expect(nextActions('confirmed', past, 'deposit_paid', now).map((a) => a.status)).toEqual(['arrived', 'no_show', 'cancelled']);
   });
-  it('finished appointments have no actions; destructive ones are flagged', () => {
-    expect(nextActions('completed', past, now)).toEqual([]);
-    expect(nextActions('cancelled', past, now)).toEqual([]);
-    expect(nextActions('confirmed', past, now).find((a) => a.status === 'completed')?.destructive).toBe(false);
-    expect(nextActions('confirmed', past, now).find((a) => a.status === 'no_show')?.destructive).toBe(true);
+  it('moves appointments through arrival, waiting and service', () => {
+    expect(nextActions('arrived', past, 'paid', now).map((a) => a.status)).toEqual(['waiting']);
+    expect(nextActions('waiting', past, 'paid', now).map((a) => a.status)).toEqual(['in_service']);
+  });
+  it('requires full payment before showing complete action', () => {
+    expect(nextActions('in_service', past, 'deposit_paid', now)).toEqual([]);
+    expect(nextActions('in_service', past, 'paid', now).map((a) => a.status)).toEqual(['completed']);
+  });
+  it('terminal appointments have no actions; destructive actions are flagged', () => {
+    expect(nextActions('completed', past, 'paid', now)).toEqual([]);
+    expect(nextActions('cancelled', past, 'paid', now)).toEqual([]);
+    expect(nextActions('confirmed', past, 'deposit_paid', now).find((a) => a.status === 'no_show')?.destructive).toBe(true);
   });
 });
 

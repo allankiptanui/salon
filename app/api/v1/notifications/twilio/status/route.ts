@@ -1,0 +1,34 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { admin } from '@/lib/supabase/admin';
+import { fail, ok } from '@/lib/api';
+
+export const runtime='nodejs';
+
+export async function POST(req:Request){
+  const token=process.env.TWILIO_AUTH_TOKEN;
+  if(!token)return fail(503,'provider_not_configured','Twilio status callbacks are not configured.');
+  const form=new URLSearchParams(await req.text());
+  const signature=req.headers.get('x-twilio-signature')??'';
+  const url=process.env.TWILIO_STATUS_CALLBACK_URL;
+  if(!url)return fail(503,'callback_url_not_configured','Twilio callback URL is not configured.');
+  let data=url;
+  for(const [key,value] of [...form.entries()].sort(([a],[b])=>a.localeCompare(b)))data+=key+value;
+  const expected=createHmac('sha1',token).update(data).digest('base64');
+  const a=Buffer.from(signature),b=Buffer.from(expected);
+  if(a.length!==b.length||!timingSafeEqual(a,b))return fail(401,'invalid_signature','Invalid provider signature.');
+  const sid=form.get('MessageSid'),status=form.get('MessageStatus');
+  if(!sid||!status)return fail(400,'invalid_callback','Missing provider message status.');
+  const normalized=status==='delivered'||status==='read'?'delivered':status==='failed'||status==='undelivered'?'failed':null;
+  if(!normalized)return ok({ignored:true});
+  const db=admin();
+  const patch={
+    status:normalized,last_error:normalized==='failed'?'provider_delivery_failed':null,
+    delivered_at:normalized==='delivered'?new Date().toISOString():null,locked_at:null,updated_at:new Date().toISOString()
+  };
+  const [{error},{error:guestError}]=await Promise.all([
+    db.from('notification_delivery_jobs').update(patch).eq('provider_reference',sid),
+    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
+  ]);
+  if(error||guestError)return fail(500,'callback_update_failed','Could not update delivery status.');
+  return ok({updated:true});
+}

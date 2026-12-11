@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, LogOut, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 import { crumbs, type NavItem } from '@/lib/nav';
+import { CommandMenu } from './command-menu';
 
 export function Topbar({ role, items, unread, name, email, menuButton }: { role: string; items: NavItem[]; unread: number; name: string; email: string; menuButton: React.ReactNode }) {
   const pathname = usePathname();
@@ -40,6 +41,8 @@ export function Topbar({ role, items, unread, name, email, menuButton }: { role:
         </ol>
       </nav>
 
+      <CommandMenu role={role} items={items} />
+
       <Link href={`/app/${role}/notifications`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-champagne">
         <Bell size={19} aria-hidden />
@@ -59,6 +62,7 @@ export function Topbar({ role, items, unread, name, email, menuButton }: { role:
               <span className="badge mt-2 bg-champagne text-brand">{role}</span></div>
             <hr className="my-1 border-line" />
             <Link role="menuitem" href={`/app/${role}/profile`} className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne"><User size={16} aria-hidden /> Profile</Link>
+            <Link role="menuitem" href={`/app/${role}/profile#accessibility`} className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne">Accessibility &amp; display</Link>
             <button role="menuitem" type="button" onClick={signOut} className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-champagne"><LogOut size={16} aria-hidden /> Sign out</button>
           </div>
         )}

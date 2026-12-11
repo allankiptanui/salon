@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, phase-1-foundation-hardening]
+    branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion]
   pull_request:
-    branches: [main]
+    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion]
 
 jobs:
   verify:
@@ -15,10 +15,16 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Audit all dependencies (high severity gate)
+        run: npm audit --audit-level=high
+      - name: Report development dependency advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(v.severity+' '+name+' direct='+v.isDirect+' fix='+JSON.stringify(v.fixAvailable))"
       - name: Type check
         run: npm run typecheck
       - name: Lint
