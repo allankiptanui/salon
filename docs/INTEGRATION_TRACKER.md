@@ -118,3 +118,51 @@ No critical advisor findings were returned in this warning-level query. These wa
 ## Data provisioning decision gate
 
 Do not create 1,133 synthetic Auth accounts or 100 services in either connected project yet. The first project is the existing salon database; the second project is not a clean staging environment. A dedicated Supabase development branch or separate staging project must be selected and any additional compute cost approved before seed execution. Seed tooling can be prepared in Git without touching live data.
+
+
+## Service catalogue draft
+
+- Drafted `supabase/seed/service-catalogue.json`: exactly 100 fixed-price services across 12 categories, in KES.
+- Each row has a unique slug, customer-facing description, 15-minute-grid duration, integer price, image alt text and a service-specific image-generation brief.
+- Existing service names and their current prices/durations are represented in the catalogue (Signature Haircut, Beard Trim & Shape, Braiding, Deep Conditioning, Glow Facial and Beard trimming) to avoid accidental duplicate offerings during reconciliation.
+- Draft price range: KES 500–12,000. These are proposed launch prices, not approved business prices. Public Kenyan salon menus vary substantially by location, product inclusion, length and stylist level; validate the Lilland price book before activating all 100 services.
+- The current service table has `image_path` but no category/slug/featured/sort-order columns. Additive schema work is required before category-aware catalogue management can be fully implemented.
+- `tests/service-catalogue.test.ts` validates 100 records, 12 categories, unique slugs/names, valid durations, positive integer KES prices and complete image briefs.
+
+## For You experience — target behaviour
+
+Build a dedicated customer route rather than stretching the dashboard into an endless feed. Use first-party salon content and operational data only:
+- Editorial cards: approved care tips, aftercare, seasonal guidance, salon announcements and real offers with start/end dates.
+- Service cards: the 100-service catalogue, actual KES price/duration, real service image, branch availability and direct booking CTA.
+- Stylist cards: active stylists at the customer's selected branch, real bio/photo, favourite control and verified-review summaries only when sufficient published reviews exist.
+- Personal relevance: recent completed service history, saved stylists, selected branch, explicitly chosen interests and service availability.
+- Discovery sections: popular services from real completed bookings, new services, recently viewed/saved services and relevant aftercare.
+- Ranking should be explainable and deterministic (relevance, branch availability, recency and verified engagement), with no fake ratings, fabricated testimonials, invented scarcity or paid placement disguised as organic recommendations.
+- Add first-party impression/click/save/book events only after a privacy and retention review. Enforce content expiry, branch audience, customer consent and frequency caps.
+
+## Settings information architecture
+
+**Business settings** are salon-owned configuration and require business authority:
+1. Salon identity and public profile.
+2. Branches, contacts, location, operating hours and holidays.
+3. Service catalogue, categories, durations, prices, add-ons and staff eligibility.
+4. Deposits, booking holds, M-Pesa, balance settlement, refunds and manager limits.
+5. Workforce rules: attendance, breaks, overtime, leave, staff schedules and transfers.
+6. Customer experience: waitlist, walk-ins, referrals, loyalty, offers and reviews.
+7. Policies: booking, cancellation, deposit, refund, privacy, accessibility, staff conduct and incident escalation; versioning, effective dates and acknowledgement.
+8. Notifications and integrations: email, SMS, WhatsApp, Google Calendar and analytics.
+9. Roles, branch assignments, approval thresholds, audit and data retention.
+
+**App / personalisation settings** are account-owned and available according to role:
+1. Appearance: system/light/dark theme, accent palette, density and compact/comfortable layout.
+2. Accessibility: text scale, contrast, reduced motion, keyboard focus and link emphasis.
+3. Workspace: dashboard widgets, sidebar collapse, preferred landing page, saved filters and calendar defaults.
+4. Locale: English/Kiswahili, Africa/Nairobi timezone, date/time/number formats and KES display.
+5. Communication: transactional channel preferences and separate marketing consent.
+6. Account: profile, password, active sessions and privacy controls.
+
+Business settings must never overwrite a user's personal preferences. A salon-wide theme may set the default, but each user can retain an allowed personal override. Existing `user_workspace_preferences` JSONB is the persistence foundation; extend its validated schema deliberately rather than storing arbitrary client JSON.
+
+## Population targets
+
+The target dataset is 1,133 synthetic identities: 1,000 customers, 100 stylists, 20 receptionists, 10 managers, 2 admins and 1 owner, plus 100 active services. The initial branch distribution proposal is 50 stylists, 10 receptionists and 5 managers per branch; admins and owner have salon-wide authority. Final provisioning must reconcile the existing owner and account records in the isolated staging environment rather than duplicate them.
