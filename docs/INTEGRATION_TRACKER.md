@@ -166,3 +166,17 @@ Business settings must never overwrite a user's personal preferences. A salon-wi
 ## Population targets
 
 The target dataset is 1,133 synthetic identities: 1,000 customers, 100 stylists, 20 receptionists, 10 managers, 2 admins and 1 owner, plus 100 active services. The initial branch distribution proposal is 50 stylists, 10 receptionists and 5 managers per branch; admins and owner have salon-wide authority. Final provisioning must reconcile the existing owner and account records in the isolated staging environment rather than duplicate them.
+
+
+## Divergent branch reconciliation disposition
+
+- `main` is 15 commits ahead of the operations/workforce base but the base is 1,662 commits ahead of `main`. The main-only file set is `.env.example`, `FETCH_HEAD`, three legacy M-Pesa routes, `app/welcome/page.tsx`, `components/booking-wizard.tsx` and `lib/mpesa/daraja.ts`.
+- The `FETCH_HEAD` file is a local Git artifact and must not be committed.
+- The operations/workforce base already has the more complete tenant-scoped payment ledger, payment creation and balance-settlement routes, callback inbox/replay, provider query handling and migrations `0012`–`0014`. Do not import the parallel main-side Daraja implementation without a focused compatibility review; it would duplicate the current payment surface.
+- The feature branch already contains the welcome route and a more developed booking wizard. Preserve those versions. Reconcile any missing environment variable names individually, not by replacing the full file.
+- The Vercel Analytics branch is 3 commits ahead of the feature base but 1,662 commits behind it. Its package manifest would downgrade Next.js from 15.5.29 to 15.5.10 and Zod from 4.6.7 to 3.23.8. Do not merge its stale lockfile. Reimplement only the analytics component/dependency later and regenerate the lockfile against the current dependency graph.
+- The older Phase 1 and Phase 2 branches are behind the operations/workforce base; their changes are already represented in the broader branch history. Existing PRs #1, #2, #5 and #6 are review artifacts and will not be merged or closed automatically.
+
+## Integration CI
+
+The CI workflow now includes `integration/lilland-real-world-platform` for push and pull-request checks. The run on the navigation and workflow change completed successfully, including dependency audit, typecheck, lint, unit tests and production build. Catalogue commits also completed the same checks successfully. Subsequent documentation-only audit changes are still being checked.
