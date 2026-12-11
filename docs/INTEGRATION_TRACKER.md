@@ -180,3 +180,14 @@ The target dataset is 1,133 synthetic identities: 1,000 customers, 100 stylists,
 ## Integration CI
 
 The CI workflow now includes `integration/lilland-real-world-platform` for push and pull-request checks. The run on the navigation and workflow change completed successfully, including dependency audit, typecheck, lint, unit tests and production build. Catalogue commits also completed the same checks successfully. Subsequent documentation-only audit changes are still being checked.
+
+
+## Demo-seed safety re-audit — 2026-12-11
+
+The live database trigger was inspected directly. `public.handle_new_user()` creates a `profiles` row and automatically inserts every new Auth user into `salon_customers` for the tenant whose slug is `lilland-salon`. This includes users created through the Auth Admin API unless the trigger is changed first. Creating demo Auth users in the shared Supabase project without a trigger safeguard would contaminate the real salon's customer list.
+
+**Hard gate before any demo seed:** add and verify a migration that explicitly identifies demo users (using trusted Auth metadata and/or a dedicated profile flag) and skips the automatic association with `lilland-salon`. The demo seed must then associate users only with the `lilland-demo` tenant. The profile trigger currently defaults every new profile to global role `customer`; the seeder must assign the intended global role through a trusted service-side operation after profile creation, and use salon memberships for tenant roles. The `profiles.role` check does not include `owner`; ownership is represented by the salon membership role, while the global profile role remains an allowed value such as `admin`.
+
+No demo users, demo salon, branches, services, or migrations have been written to the live database. No Vercel deployment has been made. Existing production Auth users, customer associations, appointments, payments, and services remain out of scope for the seed.
+
+The demo catalogue's `beard-trimming` image alt text was corrected from an unrelated scalp-fade description to beard trimming.
