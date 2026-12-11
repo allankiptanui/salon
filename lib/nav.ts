@@ -63,6 +63,7 @@ export const NAV: Record<Role, NavItem[]> = {
   receptionist: [
     home('Reception'),
     item('/arrivals', 'Arrivals workspace', 'inbox', 'Daily operations'),
+    item('/walk-ins', 'Walk-in registration', 'book', 'Daily operations'),
     item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
     item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
     item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
