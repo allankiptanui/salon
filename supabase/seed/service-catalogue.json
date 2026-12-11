@@ -18,11 +18,11 @@
   ],
   "services": [
     {
-      "slug": "classic-haircut",
+      "slug": "signature-haircut",
       "category": "Haircuts & barbering",
-      "name": "Classic haircut",
-      "description": "A consultation-led cut, wash and finish for a clean everyday style.",
-      "durationMin": 45,
+      "name": "Signature Haircut",
+      "description": "Consultation, wash, cut and style.",
+      "durationMin": 60,
       "priceKes": 1200,
       "currency": "KES",
       "imageAlt": "Classic haircut at Lilland Salon",
@@ -95,12 +95,12 @@
       "imagePrompt": "Premium editorial salon service photograph illustrating haircut & beard combo; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
     },
     {
-      "slug": "scalp-fade-design",
+      "slug": "beard-trimming",
       "category": "Haircuts & barbering",
-      "name": "Scalp fade design",
-      "description": "A fade with a simple custom line or geometric detail.",
+      "name": "Beard trimming",
+      "description": "Classic beard trimming and tidy-up.",
       "durationMin": 60,
-      "priceKes": 1800,
+      "priceKes": 500,
       "currency": "KES",
       "imageAlt": "Scalp fade design at Lilland Salon",
       "imagePrompt": "Premium editorial salon service photograph illustrating scalp fade design; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
@@ -128,12 +128,12 @@
       "imagePrompt": "Premium editorial salon service photograph illustrating fringe & layer trim; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
     },
     {
-      "slug": "simple-cornrows",
+      "slug": "braiding",
       "category": "Braids & protective styles",
-      "name": "Simple cornrows",
-      "description": "Neat straight-back or simple patterned cornrows; extensions excluded.",
-      "durationMin": 60,
-      "priceKes": 1200,
+      "name": "Braiding",
+      "description": "A tailored braiding appointment; exact style and extension requirements confirmed at consultation.",
+      "durationMin": 180,
+      "priceKes": 2500,
       "currency": "KES",
       "imageAlt": "Simple cornrows at Lilland Salon",
       "imagePrompt": "Premium editorial salon service photograph illustrating simple cornrows; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
@@ -471,10 +471,10 @@
     {
       "slug": "deep-conditioning",
       "category": "Hair treatments & scalp care",
-      "name": "Deep conditioning",
-      "description": "Moisture-focused conditioning treatment for dry hair.",
+      "name": "Deep Conditioning",
+      "description": "Repair and restore for dry or damaged hair.",
       "durationMin": 60,
-      "priceKes": 2200,
+      "priceKes": 1800,
       "currency": "KES",
       "imageAlt": "Deep conditioning at Lilland Salon",
       "imagePrompt": "Premium editorial salon service photograph illustrating deep conditioning; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
@@ -876,12 +876,12 @@
       "imagePrompt": "Premium editorial salon service photograph illustrating nail removal & care; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
     },
     {
-      "slug": "express-facial",
+      "slug": "glow-facial",
       "category": "Facials & skin",
-      "name": "Express facial",
-      "description": "Quick cleanse, exfoliation and hydration.",
-      "durationMin": 30,
-      "priceKes": 1500,
+      "name": "Glow Facial",
+      "description": "Cleanse, exfoliate, mask and moisturise.",
+      "durationMin": 60,
+      "priceKes": 2000,
       "currency": "KES",
       "imageAlt": "Express facial at Lilland Salon",
       "imagePrompt": "Premium editorial salon service photograph illustrating express facial; authentic East African beauty and grooming context, inclusive Black Kenyan adult client where a person is shown, tasteful ivory, champagne and charcoal interior, soft natural window light, refined professional salon, realistic skin and hair texture, clean composition, no text, no logo, no watermark, vertical 4:5 crop."
