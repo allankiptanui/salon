@@ -429,6 +429,7 @@ begin
          guest_name=null,
          guest_email=null,
          guest_phone=null,
+         idempotency_key=guest_idempotency_key,
          guest_idempotency_key=null,
          payment_hold_expires_at=now()+make_interval(mins=>v_hold_minutes),
          updated_at=now()
