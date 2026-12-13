@@ -88,3 +88,14 @@ Target WCAG 2.2 AA. Existing foundations include keyboard focus styling, native 
 4. Do not add visual effects that slow reception, scheduling or cash operations.
 5. Do not add font or icon dependencies without a demonstrated benefit.
 6. Validate shared component changes with unit tests and role-by-role browser checks.
+
+
+## Redesign R6: role-responsive settings and compact workspaces
+
+- Forest luxury is the default theme (forest green, warm cream and restrained gold); Soft ivory, Evergreen dark and system themes are available per user.
+- Personal preferences include compact / comfortable density, text size, contrast, reduced motion and link underlining. Preferences sync through the existing per-user workspace-preferences API and never change another user's display.
+- Every role has a Settings & policies hub. It exposes personal preferences to everyone and filters business settings by role. Admin configuration, policy editing and integration guidance sit in collapsible panels.
+- The mobile shell has a four-item role-specific bottom navigation; the existing drawer retains access to the full menu. Desktop retains the grouped sidebar and tighter page spacing.
+- Management dashboards keep KPIs, decision queues and recent appointments visible while secondary exceptions, cash controls, branch details and charts are collapsed by default.
+- Guest booking requires acceptance of the published booking and cancellation policy versions. Marketing consent is separate, optional and unchecked by default. A transactionally wrapped booking RPC records accepted policy versions and carries the consent records onto the customer account when the guest claims it.
+- Do not publish generic generated legal wording without review for Kenyan consumer, privacy, employment and tax requirements.

@@ -13,12 +13,18 @@ type Staff = { id: string; name: string; photo: string | null; branchId: string 
 type Service = { id: string; name: string; description: string | null; duration_min: number; price: number; image: string | null; branch_id: string | null; staff: Staff[] };
 type Branch = { id: string; name: string; address: string | null; is_primary: boolean };
 type Catalog = { branches: Branch[]; services: Service[]; settings: { salonName:string;cancelHours:number;depositPercent:number;paymentHoldMinutes:number } };
+type PolicyVersion = { id: string; policy_key: string; version: number; title: string; content: string; effective_from: string; published_at: string | null };
 const steps=['Service','Stylist','Date and time','Review'];
 
 export function GuestBookingWizard(){
  const submitting=useRef(false);
  const today=nairobiToday();
  const [catalog,setCatalog]=useState<Catalog|null>(null);
+ const [policyVersions,setPolicyVersions]=useState<PolicyVersion[]>([]);
+ const [policyLoading,setPolicyLoading]=useState(true);
+ const [policyLoadError,setPolicyLoadError]=useState('');
+ const [acceptedPolicyIds,setAcceptedPolicyIds]=useState<string[]>([]);
+ const [marketingConsent,setMarketingConsent]=useState(false);
  const [loadError,setLoadError]=useState('');
  const [step,setStep]=useState(0);
  const [branchId,setBranchId]=useState('');
@@ -44,6 +50,14 @@ export function GuestBookingWizard(){
  const service=catalog?.services.find(x=>x.id===serviceId);
  const stylist=service?.staff.find(x=>x.id===staffId);
  const staff=useMemo(()=>service?.staff.filter(x=>x.branchId===branchId)||[],[service,branchId]);
+ const bookingPolicy=policyVersions.find(p=>p.policy_key==='booking');
+ const cancellationPolicy=policyVersions.find(p=>p.policy_key==='cancellations_refunds');
+ const marketingPolicy=policyVersions.find(p=>p.policy_key==='marketing_consent');
+ const requiredPolicies=[bookingPolicy,cancellationPolicy].filter((p):p is PolicyVersion=>Boolean(p));
+ const policiesReady=Boolean(bookingPolicy&&cancellationPolicy&&!policyLoading&&!policyLoadError);
+ const policiesAccepted=policiesReady&&requiredPolicies.every(p=>acceptedPolicyIds.includes(p.id));
+
+ useEffect(()=>{let active=true;fetch('/api/v1/public/booking/policies',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error?.message||'Could not load current salon policies.');return j.data;}).then(data=>{if(active)setPolicyVersions([...(data.required??[]),...(data.marketing?[data.marketing]:[])]);}).catch(e=>{if(active)setPolicyLoadError(e instanceof Error?e.message:'Could not load current salon policies.');}).finally(()=>{if(active)setPolicyLoading(false);});return()=>{active=false;};},[]);
 
  useEffect(()=>{let active=true;fetch('/api/v1/public/booking/catalog',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error?.message||'Could not load booking details.');return j.data as Catalog;}).then(data=>{if(active){setCatalog(data);const primary=data.branches.find(x=>x.is_primary)||data.branches[0];if(primary)setBranchId(primary.id);}}).catch(e=>{if(active)setLoadError(e instanceof Error?e.message:'Could not load booking details.');});return()=>{active=false;};},[]);
 
@@ -62,10 +76,13 @@ export function GuestBookingWizard(){
  async function confirm(){
   if(submitting.current||busy||!service||!staffId||!slot||price===null)return;
   if(recipientName.trim().length<2||fullName.trim().length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setError('Enter your name, a valid email address, and the service recipient name.');return;}
+  if(!policiesReady){setError('Online booking is unavailable until the salon publishes its booking and cancellation terms. Please contact reception.');return;}
+  if(!policiesAccepted){setError('Please read and accept the current booking and cancellation terms to continue.');return;}
+  if(marketingConsent&&!marketingPolicy){setError('The optional marketing notice is not available. Leave marketing consent unchecked and try again.');return;}
   submitting.current=true;
   setBusy(true);setError('');
   try{
-   const response=await fetch('/api/v1/public/booking',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({branchId,serviceId,staffId,startsAt:slot,fullName:fullName.trim(),email:email.trim(),phone:phone.trim(),recipientAge:Number(age),recipientName:recipientName.trim(),notes:notes.trim()})});
+   const response=await fetch('/api/v1/public/booking',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({branchId,serviceId,staffId,startsAt:slot,fullName:fullName.trim(),email:email.trim(),phone:phone.trim(),recipientAge:Number(age),recipientName:recipientName.trim(),notes:notes.trim(),acceptedPolicyVersionIds:requiredPolicies.map(p=>p.id),marketingConsent,marketingPolicyVersionId:marketingConsent?marketingPolicy?.id??null:null})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok){setError(result.error?.message||'Booking could not be created.');if(response.status===409){setStep(2);setKey(crypto.randomUUID());}return;}
    setBookingId(result.data.id);setDone(true);return;
@@ -125,8 +142,22 @@ export function GuestBookingWizard(){
     <div><label className="label" htmlFor="guest-email">Email address</label><input id="guest-email" className="field" type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/><p className="mt-1 text-xs text-muted">We use this address to verify your account and attach the booking to it.</p></div>
     <div><label className="label" htmlFor="guest-phone">Phone (optional)</label><input id="guest-phone" className="field" type="tel" autoComplete="tel" maxLength={24} value={phone} onChange={e=>setPhone(e.target.value)}/></div>
     <div><label className="label" htmlFor="guest-notes">Notes (optional)</label><textarea id="guest-notes" className="field min-h-20" maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)}/></div>
+    <section className="rounded-xl border border-line bg-champagne/20 p-4" aria-labelledby="booking-consent-heading">
+     <h3 id="booking-consent-heading" className="text-sm font-semibold">Booking terms and privacy</h3>
+     {policyLoading?<p className="mt-2 text-xs text-muted">Loading the salon’s current policy versions…</p>:policyLoadError?<p role="alert" className="mt-2 text-xs text-danger">{policyLoadError}</p>:!policiesReady?<p role="alert" className="mt-2 text-xs text-danger">Online booking is not ready yet. The salon must publish its booking terms and cancellation policy before customers can confirm appointments. Please contact reception.</p>:<>
+      <p className="mt-1 text-xs text-muted">Please review and accept both current policy versions. Your acceptance is recorded against this booking.</p>
+      {requiredPolicies.map(policy=><div key={policy.id} className="mt-3 rounded-lg border border-line bg-card p-3">
+       <label className="flex items-start gap-2 text-sm"><input className="mt-1 h-4 w-4 shrink-0 accent-brand" type="checkbox" checked={acceptedPolicyIds.includes(policy.id)} onChange={e=>setAcceptedPolicyIds(current=>e.target.checked?[...current.filter(id=>id!==policy.id),policy.id]:current.filter(id=>id!==policy.id))}/><span><span className="font-medium">{policy.title}</span><span className="block text-xs text-muted">Version {policy.version} · Effective {new Date(policy.effective_from).toLocaleDateString('en-KE')}</span><span className="block text-xs">I have read and accept this policy.</span></span></label>
+       <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand">Read policy</summary><p className="mt-2 whitespace-pre-wrap leading-5 text-muted">{policy.content}</p></details>
+      </div>)}
+      {marketingPolicy?<div className="mt-3 border-t border-line pt-3">
+       <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={marketingConsent} onChange={e=>setMarketingConsent(e.target.checked)}/><span><b>Optional:</b> I agree to receive Lilland promotional offers and marketing updates. This is not required to book.</span></label>
+       <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand">Read marketing notice · version {marketingPolicy.version}</summary><p className="mt-2 whitespace-pre-wrap text-muted">{marketingPolicy.content}</p></details>
+      </div>:<p className="mt-3 text-xs text-muted">Promotional messages are not enabled for consent until the salon publishes a separate marketing notice. You will not be enrolled in marketing by booking.</p>}
+     </>}
+    </section>
     {error&&<p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-    <button type="button" onClick={confirm} className="btn w-full" disabled={busy||price===null||!slot}>{busy?'Saving booking…':'Confirm booking'}</button>
+    <button type="button" onClick={confirm} className="btn w-full" disabled={busy||price===null||!slot||!policiesReady||!policiesAccepted}>{busy?'Saving booking…':'Confirm booking'}</button>
     <p className="text-xs text-muted">Your appointment is reserved for up to 48 hours while you create and verify your customer account. After the booking is linked to your account, the {catalog.settings.depositPercent}% deposit payment window of {catalog.settings.paymentHoldMinutes} minutes begins.</p>
    </div>
   </section>}

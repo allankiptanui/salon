@@ -18,7 +18,10 @@ const bodySchema = z.object({
   phone: z.string().trim().max(24).optional().default(''),
   recipientAge: z.number().int().min(0).max(120),
   recipientName: z.string().trim().min(2).max(80),
-  notes: z.string().trim().max(500).optional().default('')
+  notes: z.string().trim().max(500).optional().default(''),
+  acceptedPolicyVersionIds: z.array(z.string().uuid()).length(2),
+  marketingConsent: z.boolean().default(false),
+  marketingPolicyVersionId: z.string().uuid().nullable().optional()
 });
 
 export async function POST(req: Request) {
@@ -38,7 +41,7 @@ export async function POST(req: Request) {
   if (!salonId) return fail(503, 'booking_unavailable', 'Online booking is temporarily unavailable.');
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { data: bookingId, error } = await admin().rpc('book_guest_appointment_for_salon_with_age', {
+  const { data: bookingId, error } = await admin().rpc('book_guest_appointment_with_policy_consent_for_salon', {
     p_salon: salonId,
     p_branch: input.branchId,
     p_guest_name: input.fullName,
@@ -51,13 +54,19 @@ export async function POST(req: Request) {
     p_key: key,
     p_recipient_age: input.recipientAge,
     p_recipient_name: input.recipientName,
-    p_token_hash: tokenHash
+    p_token_hash: tokenHash,
+    p_accepted_policy_ids: input.acceptedPolicyVersionIds,
+    p_marketing_consent: input.marketingConsent,
+    p_marketing_policy_id: input.marketingPolicyVersionId ?? null
   });
   if (error) {
     const message = String(error.message ?? '');
     if (message.includes('slot_unavailable') || message.includes('stylist_unavailable')) return fail(409, 'slot_unavailable', 'That time is no longer available. Please select another time.');
     if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous') || message.includes('child_service_price_not_configured')) return fail(409, 'age_price_not_configured', 'The salon has not configured a valid price for this age and service. Please contact reception.');
     if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This booking request has already been used with different details. Refresh and start again.');
+    if (message.includes('required_policy_unavailable')) return fail(503, 'policy_setup_required', 'Online booking is not yet available because the salon has not published its booking and cancellation terms.');
+    if (message.includes('policy_acceptance_invalid')) return fail(409, 'policy_changed', 'The salon policies changed while you were booking. Review and accept the current versions, then try again.');
+    if (message.includes('marketing_policy_unavailable')) return fail(409, 'marketing_policy_unavailable', 'The marketing notice changed. Please refresh the booking page and review the optional consent again.');
     if (message.includes('guest_booking_expired') || message.includes('guest_booking_not_pending')) return fail(410, 'guest_booking_expired', 'This booking hold has expired. Please select another time.');
     if (message.includes('service_unavailable') || message.includes('branch_unavailable')) return fail(404, 'service_unavailable', 'That service or branch is no longer available.');
     return dbFail(error);

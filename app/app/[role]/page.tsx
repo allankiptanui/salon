@@ -244,7 +244,10 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <p className="text-xs text-muted">{s.authority==='owner'?'High-risk actions awaiting your decision':'Requests awaiting owner decision'}</p>
           </Link>}
         </section>
-        <section className="mt-8">
+        <details className="mt-6 rounded-2xl border border-line bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">More operations · exceptions, workflow, cash and branches</summary>
+          <div className="mt-4 space-y-6">
+        <section className="mt-0">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Operational exceptions</h2><Link href={`/app/${s.role}/workforce`} className="btn-ghost btn-sm">Open workforce</Link></div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <Link href={`/app/${s.role}/workforce`} className="card block hover:border-brand/40">
@@ -314,7 +317,9 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             </div>
           )}
         </section>
-        <section className="mt-8">
+          </div>
+        </details>
+        <section className="mt-6">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="label">Recent appointments</h2><Link href={`/app/${s.role}/bookings`} className="btn-ghost btn-sm">View all bookings</Link></div>
           {recentErrorMessage && <QueryErrorState title="Recent appointments unavailable" message="The recent appointment list could not be loaded. Retry the dashboard or open the appointments page." />}
           {!recentErrorMessage && !recent?.length ? <EmptyState title="No appointments yet" text="Customer bookings will appear here as soon as they are submitted." /> : (
@@ -325,7 +330,10 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             </li>)}</ul>
           )}
         </section>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <details className="mt-6 rounded-2xl border border-line bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Performance trends and team summary</summary>
+          <div className="mt-4 space-y-5">
+        <div className="grid gap-4 md:grid-cols-2">
           <BarChart title="Bookings per day (last 14 days)" data={m.daily.map((x) => ({ label: short(x.day), value: x.bookings }))} />
           <BarChart title="Completed service value per day (KES)" data={m.daily.map((x) => ({ label: short(x.day), value: x.revenue }))} format={(n) => `KES ${n.toLocaleString()}`} />
         </div>
@@ -344,6 +352,8 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             </table>
           </div>
         )}
+          </div>
+        </details>
       </>
     );
   }
