@@ -17,6 +17,7 @@ type Service = { id: string; name: string; description: string | null; duration_
 type Me = { name: string; email: string; phone: string };
 type Branch = { id: string; name: string; address: string | null };
 type FamilyMember = { id: string; display_name: string; date_of_birth: string | null; relationship: 'child' | 'dependent' | 'other' };
+type PolicyVersion = { id: string; policy_key: string; version: number; title: string; content: string; effective_from: string; published_at: string | null };
 const STEPS = ['Service', 'Stylist', 'Date and time', 'Review'] as const;
 
 export function BookingWizard({ branches, initialBranchId = '', familyMembers = [], cancelHours = 2, depositPercent = 30, paymentHoldMinutes = 10, me, salonName = 'Lilland Salon', address = '' }: { branches: Branch[]; initialBranchId?: string; familyMembers?: FamilyMember[]; cancelHours?: number; depositPercent?: number; paymentHoldMinutes?: number; me?: Me; salonName?: string; address?: string }) {
@@ -26,6 +27,11 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const [branchId, setBranchId] = useState(initialBranchId);
   const [services, setServices] = useState<Service[] | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [policyVersions, setPolicyVersions] = useState<PolicyVersion[]>([]);
+  const [policyLoading, setPolicyLoading] = useState(true);
+  const [policyLoadError, setPolicyLoadError] = useState('');
+  const [acceptedPolicyIds, setAcceptedPolicyIds] = useState<string[]>([]);
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [serviceReload, setServiceReload] = useState(0);
   const [service, setService] = useState<Service | null>(null);
   const [staffId, setStaffId] = useState('');
@@ -54,6 +60,12 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   const availableStaff = service?.staff.filter((staff) => availableStaffIds.includes(staff.id)) ?? [];
   const selectedBranch = branches.find((branch) => branch.id === branchId);
   const selectedFamilyMember = familyMembers.find((member) => member.id === familyMemberId);
+  const bookingPolicy = policyVersions.find(policy => policy.policy_key === 'booking');
+  const cancellationPolicy = policyVersions.find(policy => policy.policy_key === 'cancellations_refunds');
+  const marketingPolicy = policyVersions.find(policy => policy.policy_key === 'marketing_consent');
+  const requiredPolicies = [bookingPolicy, cancellationPolicy].filter((policy): policy is PolicyVersion => Boolean(policy));
+  const policiesReady = Boolean(bookingPolicy && cancellationPolicy && !policyLoading && !policyLoadError);
+  const policiesAccepted = policiesReady && requiredPolicies.every(policy => acceptedPolicyIds.includes(policy.id));
   useEffect(() => {
     if (!familyMemberId || !selectedFamilyMember?.date_of_birth) return;
     const age = calculateAgeOnDate(selectedFamilyMember.date_of_birth, date);
@@ -73,6 +85,20 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   );
 
 
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/public/booking/policies', { cache: 'no-store' })
+      .then(async response => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error?.message ?? 'Current salon policies could not be loaded.');
+        return result.data;
+      })
+      .then(data => { if (active) setPolicyVersions([...(data.required ?? []), ...(data.marketing ? [data.marketing] : [])]); })
+      .catch(error => { if (active) setPolicyLoadError(error instanceof Error ? error.message : 'Current salon policies could not be loaded.'); })
+      .finally(() => { if (active) setPolicyLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!branchId) { setServices(null); return; }
@@ -172,11 +198,14 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   async function confirm() {
     if (!service || !staffId || !slot || quotedPrice === null || quoteLoading || quoteError) return;
     if ((recipientName.trim() || me?.name?.trim() || 'Customer').length < 2) { setError('Enter the name of the person receiving the service.'); return; }
+    if (!policiesReady) { setError('Booking is unavailable until the salon publishes its booking and cancellation terms. Please contact reception.'); return; }
+    if (!policiesAccepted) { setError('Please review and accept the current booking and cancellation terms.'); return; }
+    if (marketingConsent && !marketingPolicy) { setError('The optional marketing notice is unavailable. Leave marketing consent unchecked and try again.'); return; }
     setBusy(true); setError('');
     try {
       const r = await fetch('/api/v1/salon/appointments', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-        body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes.trim() || undefined })
+        body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes.trim() || undefined, acceptedPolicyVersionIds: requiredPolicies.map(policy => policy.id), marketingConsent, marketingPolicyVersionId: marketingConsent ? marketingPolicy?.id ?? null : null })
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) { setBookingId(typeof j.data?.id === 'string' ? j.data.id : ''); setDone(true); router.refresh(); return; }
@@ -391,9 +420,23 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
             )}
             <div><label className="label" htmlFor="notes">Anything we should know? (optional)</label>
               <textarea id="notes" className="field !min-h-20" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            <section className="rounded-xl border border-line bg-champagne/20 p-4" aria-labelledby="signed-booking-consent-heading">
+              <h3 id="signed-booking-consent-heading" className="text-sm font-semibold">Booking terms and privacy</h3>
+              {policyLoading ? <p className="mt-2 text-xs text-muted">Loading current salon policies…</p> : policyLoadError ? <p role="alert" className="mt-2 text-xs text-danger">{policyLoadError}</p> : !policiesReady ? <p role="alert" className="mt-2 text-xs text-danger">Online booking is unavailable until the salon publishes its booking terms and cancellation policy. Please contact reception.</p> : <>
+                <p className="mt-1 text-xs text-muted">Review and accept both current policy versions. Your acceptance is recorded against this booking.</p>
+                {requiredPolicies.map(policy => <div key={policy.id} className="mt-3 rounded-lg border border-line bg-card p-3">
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-brand" checked={acceptedPolicyIds.includes(policy.id)} onChange={event => setAcceptedPolicyIds(current => event.target.checked ? [...current.filter(id => id !== policy.id), policy.id] : current.filter(id => id !== policy.id))}/><span><span className="font-medium">{policy.title}</span><span className="block text-xs text-muted">Version {policy.version} · Effective {new Date(policy.effective_from).toLocaleDateString('en-KE')}</span><span className="block text-xs">I have read and accept this policy.</span></span></label>
+                  <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand">Read policy</summary><p className="mt-2 whitespace-pre-wrap leading-5 text-muted">{policy.content}</p></details>
+                </div>)}
+                {marketingPolicy ? <div className="mt-3 border-t border-line pt-3">
+                  <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)}/><span><b>Optional:</b> I agree to receive Lilland promotional offers and marketing updates. This is not required to book.</span></label>
+                  <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand">Read marketing notice · version {marketingPolicy.version}</summary><p className="mt-2 whitespace-pre-wrap text-muted">{marketingPolicy.content}</p></details>
+                </div> : <p className="mt-3 text-xs text-muted">Promotional consent is not enabled until a separate marketing notice is published. Booking does not enrol you in marketing.</p>}
+              </>}
+            </section>
             {quoteError && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{quoteError}</p>}
             {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
-            <button type="button" onClick={confirm} disabled={busy || quoteLoading || quotedPrice === null || !!quoteError} className="btn w-full">{busy ? 'Booking…' : 'Confirm booking'}</button>
+            <button type="button" onClick={confirm} disabled={busy || quoteLoading || quotedPrice === null || !!quoteError || !policiesReady || !policiesAccepted} className="btn w-full">{busy ? 'Booking…' : 'Confirm booking'}</button>
             <p className="text-center text-xs text-muted">A {depositPercent}% deposit is required within {paymentHoldMinutes} minutes to hold this time. Free cancellation is available up to {cancelHours} hour{cancelHours === 1 ? '' : 's'} before.</p>
           </div>
         </section>

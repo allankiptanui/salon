@@ -3,7 +3,7 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok, guard, dbFail } from '@/lib/api';
 
 const schema=z.object({
- policyKey:z.enum(['booking','deposits','cancellations_refunds','no_show','privacy_notice','data_retention','customer_communications','marketing_consent','tips','staff_hours_overtime','commissions','complaints','promotions_referrals']),
+ policyKey:z.enum(['booking','deposits','cancellations_refunds','no_show','privacy_notice','data_retention','customer_communications','marketing_consent','tips','staff_hours_overtime','commissions','complaints','promotions_referrals','cookie_notice','incident_response']),
  title:z.string().trim().min(3).max(120),
  content:z.string().min(20).max(20000),
  publish:z.boolean().default(false),

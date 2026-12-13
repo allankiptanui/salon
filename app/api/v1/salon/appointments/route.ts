@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
@@ -8,8 +9,15 @@ import { getSession } from '@/lib/session';
 export async function POST(req: Request) {
   const g = await guard('appointment:book', { limit: 10 });
   if ('res' in g) return g.res;
-  const body = bookBody.safeParse(await req.json().catch(() => null));
+  const payload = await req.json().catch(() => null);
+  const body = bookBody.safeParse(payload);
   if (!body.success) return fail(400, 'invalid', 'Invalid booking details.');
+  const consent = z.object({
+    acceptedPolicyVersionIds: z.array(z.string().uuid()).length(2),
+    marketingConsent: z.boolean().default(false),
+    marketingPolicyVersionId: z.string().uuid().nullable().optional()
+  }).safeParse(payload);
+  if (!consent.success) return fail(400, 'policy_consent_required', 'Review and accept the current booking and cancellation policies.');
   const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
 
   const db = admin();
@@ -49,13 +57,20 @@ export async function POST(req: Request) {
     p_actor: g.s.userId, p_salon: g.s.salonId, p_branch: body.data.branchId
   });
   if (expiryError) return dbFail(expiryError);
-  const { data, error } = await db.rpc('book_appointment_for_salon_with_age', {
-    p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
+  const { data, error } = await db.rpc('book_appointment_with_policy_consent_for_salon', {
+    p_salon: g.s.salonId, p_branch: body.data.branchId, p_customer: g.s.userId,
+    p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key,
-    p_recipient_age: recipientAge, p_recipient_name: recipientName
+    p_recipient_age: recipientAge, p_recipient_name: recipientName,
+    p_accepted_policy_ids: consent.data.acceptedPolicyVersionIds,
+    p_marketing_consent: consent.data.marketingConsent,
+    p_marketing_policy_id: consent.data.marketingPolicyVersionId ?? null
   });
   if (error) {
     const message = String(error.message ?? '');
+    if (message.includes('required_policy_unavailable')) return fail(503, 'policy_setup_required', 'Booking is unavailable because the salon has not published its booking and cancellation terms.');
+    if (message.includes('policy_acceptance_invalid')) return fail(409, 'policy_changed', 'The salon policies changed while you were booking. Review and accept the current versions again.');
+    if (message.includes('marketing_policy_unavailable')) return fail(409, 'marketing_policy_unavailable', 'The marketing notice changed. Refresh and review the optional consent again.');
     if (message.includes('age_category_not_configured') || message.includes('age_category_ambiguous') || message.includes('child_service_price_not_configured')) return fail(409, 'age_price_not_configured', 'The salon has not configured a valid price for this age and service. Please ask reception for assistance.');
     if (message.includes('idempotency_key_conflict')) return fail(409, 'idempotency_key_conflict', 'This booking request key was already used with different recipient details. Start a new booking.');
     if (message.includes('slot_held')) return fail(409, 'slot_held', 'This time is temporarily held for another customer. Please choose another slot.');
