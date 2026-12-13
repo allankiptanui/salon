@@ -6,18 +6,18 @@ import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { BOOK_HREF } from '@/lib/site-const';
 
-const LINKS = [['/services', 'Services'], ['/#team', 'Team'], ['/gallery', 'Gallery'], ['/#visit', 'Visit us']] as const;
+const LINKS = [['/services', 'Services'], ['/#about', 'About'], ['/gallery', 'Gallery'], ['/#visit', 'Visit us']] as const;
 
 export function SiteHeader({ name, hasTeam, hasGallery }: { name: string; hasTeam: boolean; hasGallery: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const links = LINKS.filter(([h]) => (h === '/#team' ? hasTeam : h === '/gallery' ? hasGallery : true));
+  const links = LINKS.filter(([href]) => (href === '/gallery' ? hasGallery : true));
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" aria-label={`${name} home`}><Logo name={name} /></Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {links.map(([h, l]) => <Link key={h} href={h} className="rounded-full px-4 py-2 text-sm text-muted transition hover:bg-champagne hover:text-fg">{l}</Link>)}
+          {links.map(([href, label]) => <Link key={href} href={href} className="rounded-full px-4 py-2 text-sm text-muted transition hover:bg-champagne hover:text-fg">{label}</Link>)}
         </nav>
         <div className="flex items-center gap-2">
           <Link href="/login" className="hidden px-3 text-sm text-muted hover:text-fg sm:inline">Sign in</Link>
@@ -31,7 +31,7 @@ export function SiteHeader({ name, hasTeam, hasGallery }: { name: string; hasTea
           <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-champagne"><X size={20} aria-hidden /></button>
         </div>
         <nav aria-label="Mobile" className="flex flex-col gap-1 px-3">
-          {links.map(([h, l]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-xl px-3 font-display text-xl hover:bg-champagne">{l}</Link>)}
+          {links.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-xl px-3 font-display text-xl hover:bg-champagne">{label}</Link>)}
           <Link href="/login" onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-xl px-3 text-sm text-muted hover:bg-champagne">Sign in</Link>
         </nav>
       </Dialog>
