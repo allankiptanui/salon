@@ -11,7 +11,7 @@ create table public.marketing_subscribers (
   confirmation_expires_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((status = 'subscribed') = (consent_at is not null))
+  check (status <> 'subscribed' or consent_at is not null)
 );
 create index marketing_subscribers_status on public.marketing_subscribers(status, created_at);
 
