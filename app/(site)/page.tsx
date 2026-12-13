@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { BOOK_HREF, getPublicSite } from '@/lib/site';
 import { duration, kes } from '@/lib/salon/format';
+import { Photo } from '@/components/site/photo';
 import { siteUrl } from '@/lib/site-url';
 
 export const revalidate = 300;
