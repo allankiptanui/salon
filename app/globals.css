@@ -11,16 +11,16 @@
   /* System font stacks avoid build-time Google Fonts fetches and remain deterministic offline. */
   --font-display: Georgia, 'Times New Roman', serif;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --bg: 246 242 232;        /* warm cream */
+  --bg: 250 246 237;        /* warm cream */
   --card: 255 253 248;      /* soft paper */
-  --champagne: 235 225 205; /* quiet champagne highlight */
-  --line: 224 216 200;      /* warm hairline borders */
+  --champagne: 239 228 207; /* quiet champagne highlight */
+  --line: 226 216 198;      /* warm hairline borders */
   --fg: 31 42 35;           /* forest charcoal */
   --muted: 93 105 95;       /* accessible secondary text */
-  --brand: 25 61 49;        /* Lilland forest green */
+  --brand: 8 65 34;        /* Lilland forest green */
   --brand-fg: 255 255 255;
-  --gold: 177 141 85;       /* decorative gold only */
-  --ink: 25 61 49;          /* primary buttons */
+  --gold: 195 145 38;       /* decorative gold only */
+  --ink: 8 65 34;          /* primary buttons */
   --ink-fg: 255 253 248;
   --danger: 180 35 24;
   --ok: 27 115 69;
@@ -37,9 +37,9 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: 250 247 242; --card: 255 255 255; --champagne: 241 232 214; --line: 228 218 203;
+  --bg: 250 246 237; --card: 255 255 255; --champagne: 239 228 207; --line: 226 216 198;
   --fg: 36 33 30; --muted: 106 97 87;
-  --brand: 25 61 49; --brand-fg: 255 255 255; --gold: 169 133 71;
+  --brand: 25 61 49; --brand-fg: 255 255 255; --gold: 195 145 38;
   --ink: 25 61 49; --ink-fg: 255 255 255;
   --danger: 180 35 24; --ok: 27 115 69;
 }
@@ -222,3 +222,10 @@ html[data-contrast="high"] :focus-visible {
   html[data-density="compact"] main { padding-top: 1.25rem; padding-bottom: 1.25rem; }
 }
 html[data-density="compact"] .section-heading { gap: .5rem; }
+
+
+/* Lilland public storefront: cream paper, forest green and warm gold. */
+.site-header { box-shadow: 0 1px 8px rgb(60 48 24 / .035); }
+.site-header a { text-decoration: none; }
+.lilland-home-hero { min-height: 25rem; background: #fbf6e9; }
+@media (min-width: 768px) { .lilland-home-hero { min-height: 28rem; } }
