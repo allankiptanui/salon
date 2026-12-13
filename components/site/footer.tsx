@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui/logo';
+import { NewsletterSignup } from '@/components/site/newsletter-signup';
 import { mapsLink, telLink } from '@/lib/site';
 import type { SalonSettings } from '@/lib/settings';
 
 export function SiteFooter({ s }: { s: SalonSettings }) {
   return (
     <footer className="mt-24 border-t border-line bg-card/50">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
         <div><Logo name={s.salonName} /><p className="mt-4 max-w-xs text-sm text-muted">Book online, choose your stylist and pick a time that suits you.</p></div>
         <nav aria-label="Footer" className="text-sm">
           <p className="label">Explore</p>
@@ -21,6 +22,7 @@ export function SiteFooter({ s }: { s: SalonSettings }) {
             {!s.phone && !s.address && !s.openingHours && <li>Contact details are coming soon.</li>}
           </ul>
         </div>
+        <NewsletterSignup />
       </div>
       <p className="border-t border-line py-5 text-center text-xs text-muted">© {new Date().getFullYear()} {s.salonName}. All rights reserved.</p>
     </footer>
