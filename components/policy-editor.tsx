@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 
-const keys=[['booking','Booking terms'],['deposits','Deposits and priority'],['cancellations_refunds','Cancellations and refunds'],['no_show','No-show policy'],['privacy_notice','Privacy notice'],['data_retention','Data retention'],['customer_communications','Customer communications'],['marketing_consent','Marketing consent'],['tips','Tips policy'],['staff_hours_overtime','Staff hours and overtime'],['commissions','Commission policy'],['complaints','Complaints and service recovery'],['promotions_referrals','Promotions and referrals']];
+const keys=[['booking','Booking terms & conditions'],['deposits','Deposits and priority'],['cancellations_refunds','Cancellations and refunds'],['no_show','No-show policy'],['privacy_notice','Privacy notice'],['data_retention','Data retention'],['customer_communications','Customer communications'],['marketing_consent','Marketing consent'],['cookie_notice','Cookie and analytics notice'],['incident_response','Data incident and breach response'],['tips','Tips policy'],['staff_hours_overtime','Staff hours and overtime'],['commissions','Commission policy'],['complaints','Complaints and service recovery'],['promotions_referrals','Promotions and referrals']];
 export function PolicyEditor(){
  const [key,setKey]=useState('booking');const [title,setTitle]=useState('');const [content,setContent]=useState('');const [publish,setPublish]=useState(false);const [busy,setBusy]=useState(false);
  const router=useRouter();const {toast}=useToast();
