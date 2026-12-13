@@ -34,14 +34,6 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     if (Object.keys(fe).length) { (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(); return; }
     setBusy(true);
     const supabase = createClient();
-    if (mode === 'signup' && marketingConsent) {
-      const response = await fetch('/api/marketing/subscribe', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: v.email, source: 'account_signup' })
-      });
-      if (!response.ok) { setBusy(false); return setError('Your account can be created, but we could not record the optional marketing preference. Please try again later.'); }
-    }
-
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
         email: v.email, password: v.password,
@@ -49,7 +41,19 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       });
       setBusy(false);
       if (error) return setError(error.message);
-      if (!data.session) return setNotice('Check your email and click the confirmation link to finish.');
+      if (marketingConsent) {
+        try {
+          const response = await fetch('/api/marketing/subscribe', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: v.email, source: 'account_signup' })
+          });
+          if (response.ok) setNotice('Account created. Please check your inbox for account verification and a separate marketing subscription confirmation.');
+          else setNotice('Account created. You can subscribe to salon updates using the form on our website.');
+        } catch {
+          setNotice('Account created. You can subscribe to salon updates using the form on our website.');
+        }
+      }
+      if (!data.session) return setNotice((current) => current || 'Check your email and click the confirmation link to finish.');
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
       setBusy(false);
