@@ -227,5 +227,5 @@ html[data-density="compact"] .section-heading { gap: .5rem; }
 /* Lilland public storefront: cream paper, forest green and warm gold. */
 .site-header { box-shadow: 0 1px 8px rgb(60 48 24 / .035); }
 .site-header a { text-decoration: none; }
-.lilland-home-hero { min-height: 25rem; background: #fbf6e9; }
-@media (min-width: 768px) { .lilland-home-hero { min-height: 28rem; } }
+.lilland-home-hero { min-height: 21rem; background: #fbf6e9; }
+@media (min-width: 768px) { .lilland-home-hero { min-height: 22.5rem; } }

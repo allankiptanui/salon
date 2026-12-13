@@ -22,19 +22,28 @@ export const metadata: Metadata = {
   }
 };
 
-const fallbackPositions = ['0% 25%', '100% 25%', '0% 75%', '100% 75%'];
+const fallbackPositions = ['0% 0%', '100% 0%', '0% 100%', '100% 100%'];
 
 function serviceImagePosition(name: string, index: number) {
   const value = name.toLowerCase();
-  if (/(men|barber|beard|groom)/.test(value)) return '100% 25%';
-  if (/(facial|skin|spa)/.test(value)) return '0% 75%';
-  if (/(nail|mani|pedi)/.test(value)) return '100% 75%';
-  if (/(hair|braid|weav|loc|style|cut)/.test(value)) return '0% 25%';
+  if (/(men|barber|beard|groom)/.test(value)) return '100% 0%';
+  if (/(facial|skin|spa)/.test(value)) return '0% 100%';
+  if (/(nail|mani|pedi)/.test(value)) return '100% 100%';
+  if (/(hair|braid|weav|loc|style|cut)/.test(value)) return '0% 0%';
   return fallbackPositions[index % fallbackPositions.length];
 }
 
 export default async function Home() {
   const { settings: s, services } = await getPublicSite(8);
+  const servicePriority = (name: string) => {
+    const value = name.toLowerCase();
+    if (/(hair|braid|weav|loc|style|cut)/.test(value)) return 0;
+    if (/(men|barber|beard|groom)/.test(value)) return 1;
+    if (/(facial|skin|spa)/.test(value)) return 2;
+    if (/(nail|mani|pedi)/.test(value)) return 3;
+    return 4;
+  };
+  const featuredServices = [...services].sort((a, b) => servicePriority(a.name) - servicePriority(b.name) || services.indexOf(a) - services.indexOf(b)).slice(0, 4);
   const ld = {
     '@context': 'https://schema.org',
     '@type': 'BeautySalon',
@@ -101,7 +110,7 @@ export default async function Home() {
 
         {services.length ? (
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-3.5">
-            {services.slice(0, 4).map((service, index) => (
+            {featuredServices.map((service, index) => (
               <li key={service.id} className="group min-w-0 overflow-hidden rounded-[1.05rem] border border-[#e8dfce] bg-[#fffdf8] shadow-[0_3px_13px_rgba(48,39,20,.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_10px_22px_rgba(48,39,20,.12)]">
                 <Link href={BOOK_HREF} className="block h-full">
                   <div className="relative aspect-[1.62/1] overflow-hidden bg-[#eee4d2]">
@@ -114,7 +123,7 @@ export default async function Home() {
                         className="h-full w-full bg-no-repeat transition duration-500 group-hover:scale-105"
                         style={{
                           backgroundImage: "url('/images/lilland-service-atlas.webp')",
-                          backgroundSize: '200% auto',
+                          backgroundSize: '200% 200%',
                           backgroundPosition: serviceImagePosition(service.name, index)
                         }}
                       />
@@ -148,8 +157,8 @@ export default async function Home() {
         <div className="mx-auto grid max-w-7xl overflow-hidden rounded-[1.35rem] border border-[#e4d9c4] bg-[#fffdf8] shadow-[0_4px_16px_rgba(48,39,20,.075)] md:grid-cols-[.78fr_1.25fr_.72fr]">
           <div className="relative min-h-[8.8rem] sm:min-h-[10rem]">
             <Image
-              src="/images/lilland-salon-hero.webp"
-              alt="Warm salon interior with emerald styling chairs and greenery"
+              src="/images/lilland-about-interior.webp"
+              alt="Warm Lilland Salon interior with emerald styling chairs and gold-framed mirrors"
               fill
               sizes="(min-width:768px) 26vw, 100vw"
               className="object-cover object-[12%_center]"
