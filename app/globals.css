@@ -11,22 +11,22 @@
   /* System font stacks avoid build-time Google Fonts fetches and remain deterministic offline. */
   --font-display: Georgia, 'Times New Roman', serif;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --bg: 250 247 242;        /* ivory page */
-  --card: 255 255 255;      /* surfaces */
-  --champagne: 241 232 214; /* soft highlight, active nav, hovers */
-  --line: 228 218 203;      /* hairline borders */
-  --fg: 36 33 30;           /* charcoal text */
-  --muted: 106 97 87;       /* secondary text (5.7:1) */
-  --brand: 128 97 46;       /* deep gold: links, prices, selected states (5.4:1) */
+  --bg: 246 242 232;        /* warm cream */
+  --card: 255 253 248;      /* soft paper */
+  --champagne: 235 225 205; /* quiet champagne highlight */
+  --line: 224 216 200;      /* warm hairline borders */
+  --fg: 31 42 35;           /* forest charcoal */
+  --muted: 93 105 95;       /* accessible secondary text */
+  --brand: 25 61 49;        /* Lilland forest green */
   --brand-fg: 255 255 255;
-  --gold: 169 133 71;       /* decorative accents only */
-  --ink: 28 25 23;          /* primary buttons */
-  --ink-fg: 250 247 242;
+  --gold: 177 141 85;       /* decorative gold only */
+  --ink: 25 61 49;          /* primary buttons */
+  --ink-fg: 255 253 248;
   --danger: 180 35 24;
   --ok: 27 115 69;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --bg: 20 17 15; --card: 29 25 22; --champagne: 42 36 30; --line: 46 40 34;
     --fg: 243 237 228; --muted: 168 159 146;
@@ -34,6 +34,14 @@
     --ink: 243 237 228; --ink-fg: 20 17 15;
     --danger: 242 139 130; --ok: 111 211 154;
   }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: 250 247 242; --card: 255 255 255; --champagne: 241 232 214; --line: 228 218 203;
+  --fg: 36 33 30; --muted: 106 97 87;
+  --brand: 25 61 49; --brand-fg: 255 255 255; --gold: 169 133 71;
+  --ink: 25 61 49; --ink-fg: 255 255 255;
+  --danger: 180 35 24; --ok: 27 115 69;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -204,3 +212,13 @@ html[data-contrast="high"] :focus-visible {
   :focus-visible { outline: 2px solid CanvasText; }
   .badge { border: 1px solid currentColor; }
 }
+
+
+/* Compact workspaces reduce vertical chrome without shrinking touch targets. */
+@media (min-width: 640px) {
+  html[data-density="compact"] .card { padding: 1rem; border-radius: 1rem; }
+  html[data-density="compact"] .table-clean th,
+  html[data-density="compact"] .table-clean td { padding-top: .55rem; padding-bottom: .55rem; }
+  html[data-density="compact"] main { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+}
+html[data-density="compact"] .section-heading { gap: .5rem; }

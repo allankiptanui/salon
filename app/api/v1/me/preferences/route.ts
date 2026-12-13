@@ -3,7 +3,8 @@ import { admin } from '@/lib/supabase/admin';
 import { authed, fail, ok, dbFail } from '@/lib/api';
 
 const preferencesSchema = z.object({
-  theme: z.enum(['system', 'light', 'dark']),
+  theme: z.enum(['system', 'forest', 'light', 'dark']),
+  density: z.enum(['comfortable', 'compact']),
   textSize: z.enum(['default', 'large', 'larger']),
   contrast: z.enum(['normal', 'high']),
   reducedMotion: z.boolean(),

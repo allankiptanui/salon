@@ -3,6 +3,7 @@ import type { NavItem } from '@/lib/nav';
 import { MobileMenu, Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { WorkspacePreferenceHydrator } from '@/components/workspace-preference-hydrator';
+import { MobileBottomNav } from './mobile-bottom-nav';
 
 export function Shell({ role, userId, items, unread, name, email, children }: { role: string; userId: string; items: NavItem[]; unread: number; name: string; email: string; children: React.ReactNode }) {
   const label = name || email;
@@ -14,7 +15,8 @@ export function Shell({ role, userId, items, unread, name, email, children }: { 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar role={role} items={items} unread={unread} name={name} email={email}
           menuButton={<MobileMenu role={role} items={items} unread={unread} name={label} />} />
-        <main id="main" aria-label={`${role} workspace`} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
+        <main id="main" aria-label={`${role} workspace`} className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+        <MobileBottomNav role={role} items={items} />
       </div>
     </div>
   );

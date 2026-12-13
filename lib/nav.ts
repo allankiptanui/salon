@@ -5,7 +5,7 @@ export type NavSection = 'Overview' | 'Appointments' | 'Daily operations' | 'Cus
 export type NavItem = { path: string; label: string; icon: NavIcon; section?: NavSection; badgeCount?: number };
 const item = (path: string, label: string, icon: NavIcon, section: NavSection): NavItem => ({ path, label, icon, section });
 const home = (label = 'Dashboard'): NavItem => item('', label, 'home', 'Overview');
-const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account')];
+const account: NavItem[] = [item('/notifications', 'Notifications', 'bell', 'Account'), item('/profile', 'Profile & preferences', 'user', 'Account'), item('/settings', 'Settings & policies', 'settings', 'Account')];
 const cash = item('/cash', 'Cash desk', 'history', 'Finance');
 const handover = item('/handover', 'Shift handover', 'clipboard', 'Daily operations');
 
@@ -90,7 +90,6 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/age-pricing', 'Age-based pricing', 'settings', 'Business setup'),
     item('/waiver-policy', 'Deposit waiver policy', 'scroll', 'Business setup'),
     item('/policies', 'Policies', 'scroll', 'Business setup'),
-    item('/settings', 'Business settings', 'settings', 'Business setup'),
     item('/approvals', 'Approvals', 'inbox', 'Business setup'),
     item('/requests', 'Requests & approvals', 'inbox', 'Business setup'),
     item('/audit', 'Audit log', 'scroll', 'Business setup'),

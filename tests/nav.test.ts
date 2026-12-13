@@ -23,9 +23,12 @@ describe('nav', () => {
     expect(NAV.admin.some((item) => item.section === 'People')).toBe(true);
     expect(NAV.staff.some((item) => item.path === '/workforce')).toBe(true);
   });
-  it('only admin sees users, audit and settings', () => {
-    const has = (r: 'manager' | 'admin', p: string) => NAV[r].some((i) => i.path === p);
-    for (const p of ['/users', '/audit', '/settings']) { expect(has('admin', p)).toBe(true); expect(has('manager', p)).toBe(false); }
+  it('all roles have a personal settings hub while privileged controls stay admin-only', () => {
+    for (const role of Object.keys(NAV) as (keyof typeof NAV)[]) expect(NAV[role].some((i) => i.path === '/settings')).toBe(true);
+    expect(NAV.admin.some((i) => i.path === '/users')).toBe(true);
+    expect(NAV.admin.some((i) => i.path === '/audit')).toBe(true);
+    expect(NAV.manager.some((i) => i.path === '/users')).toBe(false);
+    expect(NAV.manager.some((i) => i.path === '/audit')).toBe(false);
   });
   it('no duplicate paths per role', () => {
     for (const items of Object.values(NAV)) expect(new Set(items.map((i) => i.path)).size).toBe(items.length);
