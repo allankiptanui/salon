@@ -38,10 +38,8 @@ export async function POST(req: Request) {
     ? 'email.bounced.soft' : type;
 
   const db = admin();
-  const { error: inserted } = await db.from('resend_webhook_events')
-    .insert({ event_id: eventId, event_type: storedType, email });
-  if (inserted?.code === '23505') return NextResponse.json({ received: true, duplicate: true });
-  if (inserted) return new NextResponse('Could not record event', { status: 500 });
+  const { data: seen } = await db.from('resend_webhook_events').select('event_id').eq('event_id', eventId).maybeSingle();
+  if (seen) return NextResponse.json({ received: true, duplicate: true });
 
   if (type === 'email.bounced' && email) {
     if (bounceType === 'permanent' || bounceType === 'hard') {
@@ -56,7 +54,7 @@ export async function POST(req: Request) {
         .select('event_id', { count: 'exact', head: true })
         .eq('email', email).eq('event_type', 'email.bounced.soft').gte('created_at', since);
       if (error) return new NextResponse('Could not count soft bounces', { status: 500 });
-      if ((count ?? 0) >= 3) {
+      if ((count ?? 0) >= 2) {
         const { error: suppressionError } = await db.from('email_suppressions').upsert({
           email, reason: 'soft_bounce_limit', source_event_id: eventId,
           details: { type, bounceType, count, windowDays: 30 }
@@ -75,5 +73,9 @@ export async function POST(req: Request) {
     await db.from('marketing_subscribers').update({ status: 'unsubscribed', updated_at: new Date().toISOString() }).eq('email', email);
     await db.from('marketing_consent_events').insert({ email, action: 'suppressed', source: 'resend_complaint' });
   }
+  const { error: inserted } = await db.from('resend_webhook_events')
+    .insert({ event_id: eventId, event_type: storedType, email });
+  if (inserted?.code === '23505') return NextResponse.json({ received: true, duplicate: true });
+  if (inserted) return new NextResponse('Could not record event', { status: 500 });
   return NextResponse.json({ received: true });
 }
