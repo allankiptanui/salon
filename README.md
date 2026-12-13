@@ -5,9 +5,10 @@ Own project, own database. Stack: Next.js 15 (App Router) · TypeScript · Tailw
 ## Setup (clean machine)
 1. `npm install`
 2. Create a Supabase project. SQL Editor: run `supabase/migrations/0001_profiles.sql`, then `0002_salon_core.sql`, then `supabase/seed.sql`.
-3. `copy .env.example .env.local` (Windows) and fill the 3 Supabase keys. Auth → Providers → Email: turn off "Confirm email" for local dev.
-4. `npm run dev` → http://localhost:3000 → create an account (you are a *customer*).
-5. Make yourself admin, and create a stylist (SQL Editor; replace emails; the stylist must sign up first):
+3. `copy .env.example .env.local` (Windows) and fill the Supabase keys. Auth → Providers → Email: turn off "Confirm email" for local dev.
+4. For Resend, set `RESEND_API_KEY` and `EMAIL_FROM` in `.env.local`. `EMAIL_FROM` must use a domain verified in Resend. Optionally set `SALON_NOTIFICATION_EMAIL` to receive new-booking alerts.
+5. `npm run dev` → http://localhost:3000 → create an account (you are a *customer*).
+6. Make yourself admin, and create a stylist (SQL Editor; replace emails; the stylist must sign up first):
 ```sql
 update public.profiles set role='admin' where email='YOU@EXAMPLE.COM';
 
@@ -16,59 +17,20 @@ insert into public.staff_profiles (user_id) select id from public.profiles where
 insert into public.staff_services select sp.user_id, s.id from public.staff_profiles sp, public.salon_services s;
 insert into public.staff_hours select sp.user_id, d, '09:00', '18:00' from public.staff_profiles sp, generate_series(1,6) d;
 ```
-6. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+7. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+
+## Email notifications (Resend)
+- New bookings send a confirmation to the customer, an alert to the assigned stylist, and (optionally) a copy to `SALON_NOTIFICATION_EMAIL`.
+- Appointment status changes email the customer; cancellations also notify the assigned stylist.
+- Email delivery is best-effort and never rolls back a successful booking or status update.
+- The existing admin broadcast remains an in-app notification. Marketing email campaigns are intentionally not sent through that endpoint: add explicit marketing consent, unsubscribe links, and suppression handling before enabling bulk email.
+- For local development, Resend's `onboarding@resend.dev` sender is restricted to the email address associated with your Resend account. For real customer delivery, verify a domain and use an address on that domain.
 
 ## What exists (Module 1: foundation)
 - Roles: customer / staff / manager / admin, one permission map (`lib/permissions.ts`), enforced server-side.
 - Auth: sign up, sign in, sign out, email-confirm callback, suspended accounts blocked.
-- Booking engine in Postgres: slots by stylist hours, 30-min grid, 1h lead time, **database-level double-booking guard**, idempotent booking, status rules + audit log + notifications.
-- API v1: `GET /api/v1/salon/services`, `GET /api/v1/salon/slots?service&staff&date`, `POST /api/v1/salon/appointments` (header `Idempotency-Key`), `GET /api/v1/salon/appointments?page&pageSize`, `PATCH /api/v1/salon/appointments/:id` `{status}`.
-- Home page per role listing real appointments.
-
-## Module 2: customer portal (done)
-Booking wizard (service → stylist → date → time → confirm), my appointments (upcoming/past, paginated, cancel with confirmation), notifications (unread badge, mark all read), profile (name/phone), change password, forgot/reset password. API: `PATCH /api/v1/me`, `GET /api/v1/notifications`, `POST /api/v1/notifications/read`.
-
-## Module 3: staff portal (done)
-Run `supabase/migrations/0003_staff_rules.sql`. Stylist home (today, awaiting confirmation, month totals, next up), day schedule with customer name/phone/notes and Confirm / Decline / Complete / No-show / Cancel (confirmation dialog on destructive actions), history + recent activity, read-only working hours, notifications, profile. Rule: complete/no-show only after the start time.
-
-## Setup note: grants (0004)
-Run `0004_grants.sql` after 0002/0003: some Supabase projects don't give the server role access to new tables, which shows up as "permission denied for table profiles".
-
-## Module 4: manager dashboard (done)
-Run `supabase/migrations/0005_manager.sql`. Dashboard computed inside Postgres (revenue vs last month, completed, bookings, no-show rate, avg ticket, customers new/active/retention, 14-day charts, team table). Bookings (filters + status actions + pagination), Services (add / edit / hide / soft-delete), Team (services + weekly hours + active, saved atomically), Customers (search, visits, spend, last visit), Reports (CSV export with formula-injection protection). Admins can use all manager pages too.
-
-## Module 5: admin centre (done)
-Run `supabase/migrations/0006_admin.sql`. Admin-only pages: Users (search, filter, change role, suspend / restore with confirmation dialogs, CSV export), Audit log (filter, paginate, CSV export by date range), Settings (salon details, minimum booking notice, customer cancellation window, notify a group of people, security overview). Rules enforced in the database: only admins act, never on yourself, a stylist with upcoming bookings cannot be demoted or suspended, suspending a customer frees their upcoming slots, every change is audited. Suspending also bans the login in Supabase Auth.
-
-## Roadmap (next modules)
-Frontend redesign R1 to R5 done · 6 M-Pesa payments (STK Push) · 7 email/SMS notifications · 8 end-to-end + load tests · 9 deployment docs.
+- Booking engine in Postgres: slots by stylist hours, 30-min grid, 1h lead time, database-level double-booking guard, idempotent booking, status rules + audit log + notifications.
+- API v1: salon services, slots, appointments, profile, notifications, payments, reports and admin operations.
 
 ## Security notes
-Browser never writes to the database; every write goes through an API route using the server-only service key. Never put `SUPABASE_SERVICE_ROLE_KEY` in a `NEXT_PUBLIC_` variable.
-
-
-## Redesign R1: design system and app shell
-
-- **Tokens** (`app/globals.css`, `tailwind.config.ts`): ivory / champagne / charcoal with restrained gold, light and dark. Gold is decorative only; text and controls use the darker `brand` and `ink` colours (all pairs checked against WCAG AA). Existing class names (`btn`, `field`, `card`, `label`, `bg-brand` ...) are kept, so every page picks up the new look.
-- **Fonts**: Cormorant Garamond (headings) + Inter (UI) through `next/font`, self-hosted at build time.
-- **Components** (`components/ui/`): Dialog and ConfirmDialog (native `<dialog>`: focus trap, Esc, backdrop), Toast (`useToast()`), StatusBadge, StatCard, PageHeader, EmptyState, Skeleton, Pagination, Logo. Utility classes: `btn`, `btn-gold`, `btn-ghost`, `btn-danger`, `btn-sm`, `field`, `card`, `badge`, `skeleton`, `table-clean`, `eyebrow`.
-- **Shell** (`components/shell/`, `lib/nav.ts`): collapsible sidebar on desktop, drawer on mobile, header with breadcrumbs, unread bell and profile menu, skip-to-content link. `/app/*` is `noindex`.
-- All five hand-made confirmation dialogs now use `ConfirmDialog`.
-- Removed the temporary `api/v1/debug-session` route and the unused `components/sign-out.tsx`.
-
-## Redesign R2: public website and photos
-
-1. Run `supabase/migrations/0007_media.sql` in the Supabase SQL Editor (creates the `salon-media` Storage bucket, photo columns, `gallery_images`, and the "opening hours" setting). Safe to run twice.
-2. Add `NEXT_PUBLIC_SITE_URL` to `.env.local` (your real address in production).
-3. Sign in as manager or admin: **Gallery** (menu) to upload photos, **Services** for a photo per service, **Team** for a photo and short introduction per stylist, **Settings** (admin) for phone, address and opening hours.
-
-Public pages: `/` (hero, services, team, gallery preview, why book with us, visit us), `/services`, `/gallery` (lightbox), plus `sitemap.xml` and `robots.txt`. Sections hide themselves when they have no data, and nothing is invented: no testimonials exist in the system, so there is no testimonials section. Pages refresh every 5 minutes.
-
-Uploads: only managers/admins, JPG/PNG/WebP up to 5 MB, file type checked from the file's bytes, random file names, old photo deleted on replace, every change audited. Visitors can only read public image URLs; the browser never writes to the database or storage.
-
-## Redesign R3 to R5
-
-- **Booking:** four steps (service, stylist, date and time, review), calendar picker, time slots grouped into morning/afternoon/evening, confirmation screen with an "Add to calendar" file. Same API as before.
-- **Dashboards:** new greeting, stat cards and empty states for every role. **Calendar** (day/week/month; managers see all stylists, stylists see their own). **Customers** list and a customer profile page with history and totals. **Reports** shows the month at a glance plus the CSV download.
-- **Sign-in and sign-up:** split-screen layout, show/hide password, inline validation, strength hint. After login you return to the page you wanted (`?next=`, same-site paths only).
-- Full summary, file list and remaining issues: `docs/REDESIGN.md`.
+Browser never writes to the database; every write goes through an API route using the server-only service key. Never put `SUPABASE_SERVICE_ROLE_KEY` or `RESEND_API_KEY` in a `NEXT_PUBLIC_` variable. Never commit `.env.local`.
