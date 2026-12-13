@@ -16,11 +16,17 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ message: 'Enter a valid email address.' }, { status: 400 });
 
   const email = normalizeEmail(parsed.data.email);
+  if (!rateLimit(`marketing-subscribe-email:${email}`, 3, 60 * 60_000)) {
+    return NextResponse.json({ message: 'Please wait before trying again.' }, { status: 429 });
+  }
   const db = admin();
   const { data: existingSuppression } = await db.from('email_suppressions').select('email').eq('email', email).maybeSingle();
   if (existingSuppression) return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
 
-  const { data: existing } = await db.from('marketing_subscribers').select('id,status').eq('email', email).maybeSingle();
+  const { data: existing } = await db.from('marketing_subscribers').select('id,status,confirmation_expires_at').eq('email', email).maybeSingle();
+  if (existing?.status === 'pending' && existing.confirmation_expires_at && new Date(existing.confirmation_expires_at).getTime() > Date.now() - 60_000) {
+    return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
+  }
   if (existing?.status === 'subscribed') return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
 
   const token = createConfirmationToken();
