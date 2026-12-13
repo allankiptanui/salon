@@ -2,12 +2,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import {
-  ArrowRight, CalendarDays, Clock3, Gem, Gift, Heart, Leaf, MapPin, Phone,
+  ArrowRight, CalendarDays, Gem, Gift, Heart, Leaf,
   Scissors, ShieldCheck, Sparkles
 } from 'lucide-react';
-import { BOOK_HREF, getPublicSite, mapsLink, telLink } from '@/lib/site';
+import { BOOK_HREF, getPublicSite } from '@/lib/site';
 import { duration, kes } from '@/lib/salon/format';
-import { Photo } from '@/components/site/photo';
 import { siteUrl } from '@/lib/site-url';
 
 export const revalidate = 300;
@@ -170,7 +169,7 @@ export default async function Home() {
             <p className="mt-2 max-w-xl text-[11px] leading-[1.6] text-[#646358] sm:text-xs">
               We are a premier beauty destination committed to helping you look and feel your best. With expert stylists, premium products and a relaxing atmosphere, you’re in the right place.
             </p>
-            <Link href="/services" className="mt-3 inline-flex min-h-8 w-fit items-center gap-2 rounded-full bg-[#07502a] px-4 text-[10px] font-semibold text-white transition hover:bg-[#0b6336]">
+            <Link href="/about" className="mt-3 inline-flex min-h-8 w-fit items-center gap-2 rounded-full bg-[#07502a] px-4 text-[10px] font-semibold text-white transition hover:bg-[#0b6336]">
               Learn More <ArrowRight size={13}/>
             </Link>
           </div>
@@ -210,11 +209,6 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="visit" className="sr-only" aria-label="Salon contact information">
-        {s.phone && <a href={telLink(s.phone)}>{s.phone}</a>}
-        {s.address && <a href={mapsLink(s.address)}>{s.address}</a>}
-        {s.openingHours && <span>{s.openingHours}</span>}
-      </section>
     </>
   );
 }

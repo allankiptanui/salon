@@ -5,11 +5,20 @@ import { CalendarDays, Menu, UserRound, X } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { BOOK_HREF } from '@/lib/site-const';
-const LINKS = [['/', 'Home'], ['/services', 'Services'], ['/#about', 'About'], ['/gallery', 'Gallery'], ['/#visit', 'Contact']] as const;
-export function SiteHeader({ name, hasTeam, hasGallery }: { name: string; hasTeam: boolean; hasGallery: boolean }) {
+
+const LINKS = [
+  ['/', 'Home'],
+  ['/services', 'Services'],
+  ['/about', 'About'],
+  ['/gallery', 'Gallery'],
+  ['/contact', 'Contact']
+] as const;
+
+export function SiteHeader({ name, hasGallery }: { name: string; hasGallery: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const links = LINKS.filter(([href]) => href !== '/gallery' || hasGallery);
+
   return (
     <header className="site-header sticky top-0 z-40 border-b border-[#eadfc9] bg-[#fffdf8]/95 backdrop-blur-xl">
       <div className="mx-auto flex h-[4.1rem] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-9">
