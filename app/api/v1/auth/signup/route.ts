@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto';
+import { cookies } from 'next/headers';
 import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/salon/signup';
+import { isValidGuestClaimToken } from '@/lib/salon/guest-booking';
+import { siteUrl } from '@/lib/site-url';
 
 export async function POST(request: Request) {
   const parsed = signupSchema.safeParse(await request.json().catch(() => null));
@@ -10,58 +13,64 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
   const email = input.email.toLowerCase();
-  const emailRateKey = createHash('sha256').update(email).digest('hex');
-  if (!(await rateLimit(`customer-signup:email:${emailRateKey}`, 5, 60 * 60_000))) {
+  const emailHash = createHash('sha256').update(email).digest('hex');
+  if (!(await rateLimit('customer-signup:email:' + emailHash, 5, 60 * 60_000))) {
     return fail(429, 'rate_limited', 'Too many account creation attempts. Try again later.');
   }
 
-  const clientIp = request.headers.get('x-real-ip')
+  const ip = request.headers.get('x-real-ip')
     ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     ?? '';
-  if (clientIp) {
-    const ipRateKey = createHash('sha256').update(clientIp).digest('hex');
-    if (!(await rateLimit(`customer-signup:ip:${ipRateKey}`, 20, 60 * 60_000))) {
-      return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
-    }
+  if (ip && !(await rateLimit('customer-signup:ip:' + createHash('sha256').update(ip).digest('hex'), 20, 60 * 60_000))) {
+    return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
+  }
+
+  if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL) {
+    return fail(503, 'signup_unavailable', 'Email verification is not configured yet. Please contact the salon.');
   }
 
   const db = admin();
-  const { data: salons, error: salonError } = await db.from('salons')
-    .select('id').eq('active', true).limit(2);
-  if (salonError || salons?.length !== 1) {
-    console.error('[signup] active salon resolution failed:', salonError?.code ?? 'unexpected_active_salon_count');
+  const { data: salon, error: salonError } = await db.from('salons')
+    .select('id').eq('slug', 'lilland-salon').eq('active', true).maybeSingle();
+  if (salonError || !salon) {
+    console.error('[signup] salon lookup failed:', salonError?.code ?? 'not_found');
     return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable. Please contact the salon.');
   }
 
-  // Temporary approved mode: email/password only, with no confirmation email or SMS OTP.
-  // Email ownership verification must be restored when the salon domain and sender are ready.
-  const { data: created, error: createError } = await db.auth.admin.createUser({
-    email,
-    password: input.password,
-    email_confirm: true,
-    user_metadata: {
+  // Carry the claim token only inside the email verification redirect. The
+  // server database stores its SHA-256 hash only; it is never exposed to client
+  // JavaScript at booking time and the claim endpoint remains single-use.
+  const cookieStore = await cookies();
+  const cookieToken = cookieStore.get('lilland_guest_claim')?.value;
+  const redirectUrl = new URL('/auth/complete', siteUrl());
+  redirectUrl.searchParams.set('next', '/app/customer/appointments');
+  if (isValidGuestClaimToken(cookieToken)) redirectUrl.searchParams.set('claim', cookieToken);
+
+  const { data: invited, error: inviteError } = await db.auth.admin.inviteUserByEmail(email, {
+    data: {
       full_name: input.full_name,
       ...(input.phone ? { phone: input.phone } : {})
-    }
+    },
+    redirectTo: redirectUrl.toString()
   });
 
-  if (createError || !created.user) {
-    // Keep the response generic so account existence is not disclosed.
-    console.error('[signup] account creation failed:', createError?.code ?? 'unknown');
-    return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or reset your password.');
+  if (inviteError || !invited.user) {
+    console.error('[signup] invitation failed:', inviteError?.code ?? 'unknown');
+    return fail(400, 'signup_unavailable', 'We could not start registration. If you already have an account, sign in instead.');
   }
 
-  const { error: customerLinkError } = await db.from('salon_customers').upsert({
-    salon_id: salons[0].id,
-    customer_id: created.user.id,
-    active: true
-  }, { onConflict: 'salon_id,customer_id' });
-
-  if (customerLinkError) {
-    await db.auth.admin.deleteUser(created.user.id);
-    console.error('[signup] salon customer link failed:', customerLinkError.code ?? 'unknown');
-    return fail(500, 'signup_unavailable', 'Your account could not be linked to the salon. Please try again or contact reception.');
+  // Set the chosen password without marking the email as confirmed. The user
+  // remains unverified until they complete the Supabase invitation link.
+  const { error: passwordError } = await db.auth.admin.updateUserById(invited.user.id, {
+    password: input.password
+  });
+  if (passwordError) {
+    // Do not delete the invitation or the guest appointment on a partial failure.
+    console.error('[signup] password setup failed:', passwordError.code ?? 'unknown');
+    return fail(503, 'password_setup_pending', 'Your account invitation was created, but password setup needs assistance. Your booking remains saved; please contact the salon.');
   }
 
-  return ok({ created: true }, 201);
+  // The claim transaction creates the salon_customers link after verification.
+  // Avoid an upsert here because it could inadvertently reactivate a disabled link.
+  return ok({ created: true, emailVerificationRequired: true }, 201);
 }

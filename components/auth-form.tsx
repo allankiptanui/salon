@@ -1,4 +1,5 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -6,7 +7,9 @@ import { createClient } from '@/lib/supabase/browser';
 import { PasswordInput } from '@/components/auth/password-input';
 import { passwordStrength, safeNext, validateAuth, type FieldErrors } from '@/lib/salon/auth';
 
-function Err({ id, msg }: { id: string; msg?: string }) { return msg ? <p id={id} role="alert" className="error-text">{msg}</p> : null; }
+function Err({ id, msg }: { id: string; msg?: string }) {
+  return msg ? <p id={id} role="alert" className="error-text">{msg}</p> : null;
+}
 
 export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
@@ -19,91 +22,139 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [pw, setPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const strength = passwordStrength(pw);
-  useEffect(() => setReady(true), []);   // the button stays disabled until the page is interactive (no native GET submit)
+  useEffect(() => setReady(true), []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(''); setNotice('');
+    setError('');
+    setNotice('');
     const f = new FormData(e.currentTarget);
-    const v = {
-      full_name: String(f.get('full_name') ?? ''), phone: String(f.get('phone') ?? ''),
-      email: String(f.get('email') ?? '').trim(), password: String(f.get('password') ?? ''),
+    const values = {
+      full_name: String(f.get('full_name') ?? ''),
+      phone: String(f.get('phone') ?? ''),
+      email: String(f.get('email') ?? '').trim(),
+      password: String(f.get('password') ?? ''),
       confirm_password: String(f.get('confirm_password') ?? '')
     };
-    const fe = validateAuth(mode, v);
-    setErrs(fe);
-    if (Object.keys(fe).length) { (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(); return; }
-    setBusy(true);
-    const supabase = createClient();
+    const fieldErrors = validateAuth(mode, values);
+    setErrs(fieldErrors);
+    if (Object.keys(fieldErrors).length) {
+      (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus();
+      return;
+    }
 
+    setBusy(true);
     if (mode === 'signup') {
       try {
         const response = await fetch('/api/v1/auth/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(v)
+          body: JSON.stringify(values)
         });
         const body = await response.json().catch(() => ({}));
+        setBusy(false);
         if (!response.ok) {
-          setBusy(false);
-          return setError(body.error?.message ?? 'Could not create your account. Please try again.');
+          setError(body.error?.message ?? 'Could not create your account. Please try again.');
+          return;
         }
+        setNotice('Your verification invitation has been sent. Open it to verify your email and attach your saved booking to your customer account.');
       } catch {
         setBusy(false);
-        return setError('Network error. Your account was not confirmed as created. Check your connection and try again.');
+        setError('Network error. Your account was not confirmed as created. Your booking remains saved.');
       }
-
-      const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
-      setBusy(false);
-      if (error) return setNotice('Your account was created. Sign in using your email address and password to continue.');
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
-      setBusy(false);
-      if (error) return setError('Wrong email or password.');
+      return;
     }
+
+    const supabase = createClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: values.email,
+      password: values.password
+    });
+    if (signInError) {
+      setBusy(false);
+      setError('Wrong email or password, or your email address has not yet been verified.');
+      return;
+    }
+
+    // A guest booking started in this browser can be claimed immediately after
+    // login. The verification-email route can also pass its token cross-device.
+    try {
+      const response = await fetch('/api/v1/public/guest-booking/claim', { method: 'POST' });
+      if (response.ok) {
+        setBusy(false);
+        router.replace('/app/customer/appointments');
+        router.refresh();
+        return;
+      }
+      if (response.status !== 404) {
+        const body = await response.json().catch(() => ({}));
+        setBusy(false);
+        setError(body.error?.message ?? 'You are signed in, but the guest booking could not be claimed. It remains saved.');
+        return;
+      }
+    } catch {
+      setBusy(false);
+      setError('You are signed in, but the booking claim could not be checked. Sign in again to retry; your booking remains saved.');
+      return;
+    }
+
+    setBusy(false);
     router.replace(next);
     router.refresh();
   }
-  const mark = (k: keyof FieldErrors) => (errs[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${k}-err` } : {});
+
+  const mark = (key: keyof FieldErrors) => errs[key]
+    ? { 'aria-invalid': true as const, 'aria-describedby': key + '-err' }
+    : {};
 
   return (
     <form onSubmit={onSubmit} method="post" noValidate className="space-y-5">
-      {mode === 'signup' && (
-        <>
-          <div><label className="label" htmlFor="full_name">Full name</label>
-            <input id="full_name" name="full_name" required maxLength={80} autoComplete="name" className="field" {...mark('full_name')} /><Err id="full_name-err" msg={errs.full_name} /></div>
-          <div><label className="label" htmlFor="phone">Phone (optional)</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="0712 345 678" className="field" {...mark('phone')} /><Err id="phone-err" msg={errs.phone} /></div>
-        </>
-      )}
-      <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} /><Err id="email-err" msg={errs.email} /></div>
+      {mode === 'signup' && <>
+        <div>
+          <label className="label" htmlFor="full_name">Full name</label>
+          <input id="full_name" name="full_name" required maxLength={80} autoComplete="name" className="field" {...mark('full_name')} />
+          <Err id="full_name-err" msg={errs.full_name} />
+        </div>
+        <div>
+          <label className="label" htmlFor="phone">Phone (optional)</label>
+          <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="0712 345 678" className="field" {...mark('phone')} />
+          <Err id="phone-err" msg={errs.phone} />
+        </div>
+      </>}
       <div>
-        <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
-          {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}</div>
-        <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined}
-          value={pw} onChange={setPw} describedBy={errs.password ? 'password-err' : mode === 'signup' ? 'pw-hint' : undefined} invalid={!!errs.password} />
-        <Err id="password-err" msg={errs.password} />
-        {mode === 'signup' && (
-          <div id="pw-hint" className="mt-2">
-            <div className="flex gap-1" aria-hidden>{[1, 2, 3, 4].map((i) => <span key={i} className={`h-1 flex-1 rounded-full ${i <= strength.score ? (strength.score < 3 ? 'bg-danger' : 'bg-ok') : 'bg-line'}`} />)}</div>
-            <p className="help" aria-live="polite">{pw ? `${strength.label}. ` : ''}Use at least 8 characters. A longer phrase is stronger.</p>
-          </div>
-        )}
+        <label className="label" htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} />
+        <Err id="email-err" msg={errs.email} />
       </div>
-      {mode === 'signup' && <div><label className="label" htmlFor="confirm_password">Confirm password</label>
+      <div>
+        <div className="flex items-end justify-between">
+          <label className="label" htmlFor="password">Password</label>
+          {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}
+        </div>
+        <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+          minLength={mode === 'signup' ? 8 : undefined} value={pw} onChange={setPw}
+          describedBy={errs.password ? 'password-err' : mode === 'signup' ? 'pw-hint' : undefined} invalid={!!errs.password} />
+        <Err id="password-err" msg={errs.password} />
+        {mode === 'signup' && <div id="pw-hint" className="mt-2">
+          <div className="flex gap-1" aria-hidden>{[1, 2, 3, 4].map((i) => <span key={i} className={'h-1 flex-1 rounded-full ' + (i <= strength.score ? (strength.score < 3 ? 'bg-danger' : 'bg-ok') : 'bg-line')} />)}</div>
+          <p className="help" aria-live="polite">{pw ? strength.label + '. ' : ''}Use at least 8 characters. A longer phrase is stronger.</p>
+        </div>}
+      </div>
+      {mode === 'signup' && <div>
+        <label className="label" htmlFor="confirm_password">Confirm password</label>
         <PasswordInput id="confirm_password" name="confirm_password" autoComplete="new-password" minLength={8}
-          value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined} invalid={!!errs.confirm_password} />
+          value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined}
+          invalid={!!errs.confirm_password} />
         <Err id="confirm_password-err" msg={errs.confirm_password} />
       </div>}
-      {mode === 'signup' && <p className="help">Email confirmation and SMS verification are temporarily disabled. Use an email address you control; ownership verification will be restored before production launch.</p>}
+      {mode === 'signup' && <p className="help">We will email you a secure verification invitation. You must verify an email address you control before the guest booking can be linked to your account.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
       <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
-          ? <>Have an account? <Link href={`/login${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Sign in</Link></>
-          : <>New here? <Link href={`/signup${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Create an account</Link></>}
+          ? <>Have an account? <Link href={'/login' + (next !== '/app' ? '?next=' + encodeURIComponent(next) : '')} className="text-brand underline underline-offset-4">Sign in</Link></>
+          : <>New here? <Link href={'/signup' + (next !== '/app' ? '?next=' + encodeURIComponent(next) : '')} className="text-brand underline underline-offset-4">Create an account</Link></>}
       </p>
     </form>
   );

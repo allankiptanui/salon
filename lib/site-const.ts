@@ -1,1 +1,1 @@
-export const BOOK_HREF = '/app/customer/book';
+export const BOOK_HREF = '/book';
