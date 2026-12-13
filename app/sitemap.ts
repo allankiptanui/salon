@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/terms', priority: 0.3 }
   ];
   return pages.map(({ path, priority }) => ({
-    url: \`\${u}\${path}\`,
+    url: u + path,
     changeFrequency: 'weekly',
     priority
   }));
