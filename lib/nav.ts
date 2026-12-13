@@ -66,7 +66,6 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
     item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
-    item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/replacements', 'Appointment replacements', 'clipboard', 'Daily operations'),
     handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
