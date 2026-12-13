@@ -4,7 +4,7 @@ Own project, own database. Stack: Next.js 15 (App Router) · TypeScript · Tailw
 
 ## Setup (clean machine)
 1. `npm install`
-2. Create a Supabase project. SQL Editor: run `supabase/migrations/0001_profiles.sql`, then `0002_salon_core.sql`, then `supabase/seed.sql`.
+2. Create a Supabase project. SQL Editor: run migrations `0001` through `0008` in order, then `supabase/seed.sql`.
 3. `copy .env.example .env.local` (Windows) and fill the Supabase keys. Auth → Providers → Email: turn off "Confirm email" for local dev.
 4. For Resend, set `RESEND_API_KEY` and `EMAIL_FROM` in `.env.local`. `EMAIL_FROM` must use a domain verified in Resend. Optionally set `SALON_NOTIFICATION_EMAIL` to receive new-booking alerts.
 5. `npm run dev` → http://localhost:3000 → create an account (you are a *customer*).
@@ -23,7 +23,11 @@ insert into public.staff_hours select sp.user_id, d, '09:00', '18:00' from publi
 - New bookings send a confirmation to the customer, an alert to the assigned stylist, and (optionally) a copy to `SALON_NOTIFICATION_EMAIL`.
 - Appointment status changes email the customer; cancellations also notify the assigned stylist.
 - Email delivery is best-effort and never rolls back a successful booking or status update.
-- The existing admin broadcast remains an in-app notification. Marketing email campaigns are intentionally not sent through that endpoint: add explicit marketing consent, unsubscribe links, and suppression handling before enabling bulk email.
+- The public footer and signup form offer optional marketing opt-in. Subscriptions are pending until the recipient confirms a 24-hour double-opt-in link.
+- Admin marketing campaigns send only to currently subscribed addresses, include a per-recipient unsubscribe link and RFC 8058 one-click headers, and require the salon postal address to be configured.
+- Unsubscribing removes marketing eligibility but does not stop essential transactional booking/account email. Hard bounces and spam complaints are globally suppressed; repeated soft bounces are suppressed after three events in 30 days.
+- Resend webhook endpoint: `/api/webhooks/resend`. Configure it in Resend and set `RESEND_WEBHOOK_SECRET`. Webhook signatures are verified and event IDs are idempotent.
+- Apply `supabase/migrations/0008_marketing_consent.sql` after migration 0007 before using newsletter signup or campaigns. Set `MARKETING_TOKEN_SECRET` to a random secret of at least 32 characters.
 - For local development, Resend's `onboarding@resend.dev` sender is restricted to the email address associated with your Resend account. For real customer delivery, verify a domain and use an address on that domain.
 
 ## What exists (Module 1: foundation)
