@@ -44,17 +44,22 @@ create index appointments_guest_email_lookup_idx
   on public.appointments (salon_id, lower(guest_email))
   where customer_id is null and guest_email is not null;
 
+create unique index appointments_id_salon_uidx
+  on public.appointments (id, salon_id);
+
 create table public.guest_booking_claims (
   id uuid primary key default gen_random_uuid(),
   salon_id uuid not null references public.salons(id) on delete cascade,
-  appointment_id uuid not null unique
-    references public.appointments(id) on delete cascade,
+  appointment_id uuid not null unique,
   token_hash bytea not null,
   expires_at timestamptz not null,
   claimed_at timestamptz,
   claimed_by uuid references public.profiles(id) on delete restrict,
   created_at timestamptz not null default now(),
 
+  constraint guest_booking_claims_appointment_salon_fk
+    foreign key (appointment_id, salon_id)
+    references public.appointments(id, salon_id) on delete cascade,
   constraint guest_booking_claims_token_hash_length_check
     check (octet_length(token_hash) = 32),
   constraint guest_booking_claims_expiry_check
