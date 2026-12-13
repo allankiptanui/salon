@@ -18,9 +18,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4">
         {items.map((t) => (
-          <div key={t.id} className="pointer-events-auto flex max-w-md animate-rise items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-sm shadow-lifted">
+          <div key={t.id} role={t.tone === "error" ? "alert" : "status"} aria-live={t.tone === "error" ? "assertive" : "polite"} aria-atomic="true" className="pointer-events-auto flex max-w-md animate-rise items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-sm shadow-lifted">
             {t.tone === 'success' ? <CheckCircle2 size={18} className="shrink-0 text-ok" aria-hidden /> : <AlertCircle size={18} className="shrink-0 text-danger" aria-hidden />}
             <span>{t.text}</span>
           </div>

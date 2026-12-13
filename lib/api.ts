@@ -23,8 +23,10 @@ export async function guard(perm: Permission, opts?: { limit?: number }): Promis
 export function dbFail(error: { message?: string } | null) {
   const code = Object.keys(DB_ERRORS).find((k) => error?.message?.includes(k));
   if (code) return fail(DB_ERRORS[code].status, code, DB_ERRORS[code].message);
-  console.error('db_error', error?.message);
-  return fail(500, 'server_error', 'Something went wrong.');
+  console.error('[database] request failed:', error?.message ?? 'unknown database error');
+  return fail(500, 'server_error', process.env.NODE_ENV === 'development'
+    ? (error?.message ?? 'Unknown database error.')
+    : 'Something went wrong. Please try again.');
 }
 
 // For routes any signed-in person may use (profile, notifications). Returns the session or an error response.

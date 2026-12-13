@@ -67,9 +67,9 @@ describe('auth helpers', () => {
     expect(Object.keys(validateAuth('login', { email: 'a@b.co', password: 'x' })).length).toBe(0);
     expect(validateAuth('login', { email: 'nope', password: '' }).email !== undefined).toBe(true);
     const e = validateAuth('signup', { full_name: 'A', phone: '12ab', email: 'a@b', password: 'short' });
-    expect(Object.keys(e).sort().join(',')).toBe('email,full_name,password,phone');
-    expect(Object.keys(validateAuth('signup', { full_name: 'Faith W', phone: '0712 345 678', email: 'f@x.co', password: 'longenough1' })).length).toBe(0);
-    expect(Object.keys(validateAuth('signup', { full_name: 'Faith W', phone: '', email: 'f@x.co', password: 'longenough1' })).length).toBe(0);
+    expect(Object.keys(e).sort().join(',')).toBe('confirm_password,email,full_name,password,phone');
+    expect(Object.keys(validateAuth('signup', { full_name: 'Faith W', phone: '0712 345 678', email: 'f@x.co', password: 'longenough1', confirm_password: 'longenough1' })).length).toBe(0);
+    expect(Object.keys(validateAuth('signup', { full_name: 'Faith W', phone: '', email: 'f@x.co', password: 'longenough1', confirm_password: 'longenough1' })).length).toBe(0);
   });
   it('scores passwords from 0 to 4', () => {
     expect(passwordStrength('').score).toBe(0); expect(passwordStrength('abc').score).toBe(1);

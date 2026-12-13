@@ -4,13 +4,14 @@ import { admin } from '@/lib/supabase/admin';
 import { MarkAllRead } from '@/components/mark-read';
 import { fmtDateTime } from '@/lib/salon/dates';
 import { PageHeader } from '@/components/ui/page-header';
+import { NotificationPreferences } from '@/components/notification-preferences';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 20;
 
 export default async function Notifications({ searchParams, params }: { searchParams: Promise<{ page?: string }>; params: Promise<{ role: string }> }) {
   const { role } = await params;
-  const s = await requireRole(['customer', 'staff', 'manager', 'admin']);
+  const s = await requireRole(['customer', 'staff', 'receptionist', 'manager', 'admin']);
   const page = Math.max(1, Math.min(1000, Number((await searchParams).page) || 1));
   const { data, count } = await admin().from('notifications')
     .select('id,title,body,read_at,created_at', { count: 'exact' })
@@ -24,6 +25,7 @@ export default async function Notifications({ searchParams, params }: { searchPa
         <PageHeader title="Notifications" />
         {hasUnread && <MarkAllRead />}
       </div>
+      <NotificationPreferences />
       {!data?.length ? <p className="card mt-6 text-sm text-muted">You're all caught up.</p> : (
         <ul className="mt-6 space-y-2">
           {data.map((n: any) => (
