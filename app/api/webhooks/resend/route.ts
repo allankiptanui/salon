@@ -1,0 +1,58 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { admin } from '@/lib/supabase/admin';
+import { normalizeEmail } from '@/lib/marketing';
+
+function verifySvix(raw: string, headers: Headers): boolean {
+  const secret = process.env.RESEND_WEBHOOK_SECRET;
+  const id = headers.get('svix-id');
+  const timestamp = headers.get('svix-timestamp');
+  const signature = headers.get('svix-signature');
+  if (!secret || !id || !timestamp || !signature) return false;
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || Math.abs(Date.now()/1000 - ts) > 5*60) return false;
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const expected = createHmac('sha256', key).update(`${id}.${timestamp}.${raw}`).digest();
+  return signature.split(' ').some((part) => {
+    const [version, value] = part.split(',');
+    if (version !== 'v1' || !value) return false;
+    let supplied: Buffer;
+    try { supplied = Buffer.from(value, 'base64'); } catch { return false; }
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  });
+}
+
+export async function POST(req: Request) {
+  const raw = await req.text();
+  if (!verifySvix(raw, req.headers)) return new NextResponse('Invalid signature', { status: 401 });
+  let event: any;
+  try { event = JSON.parse(raw); } catch { return new NextResponse('Invalid JSON', { status: 400 }); }
+  const eventId = req.headers.get('svix-id')!;
+  const type = String(event.type ?? '');
+  const data = event.data ?? {};
+  const recipient = data.to;
+  const emails = Array.isArray(recipient) ? recipient : (typeof recipient === 'string' ? [recipient] : []);
+  const email = emails.length ? normalizeEmail(String(emails[0])) : null;
+  const db = admin();
+  const { error: inserted } = await db.from('resend_webhook_events').insert({ event_id:eventId,event_type:type,email });
+  if (inserted?.code === '23505') return NextResponse.json({ received:true, duplicate:true });
+  if (inserted) return new NextResponse('Could not record event', { status: 500 });
+
+  if (type === 'email.bounced' && email) {
+    const bounceType = data.bounce?.type ?? data.bounce_type ?? data.type;
+    if (bounceType === 'Permanent' || bounceType === 'hard') {
+      await db.from('email_suppressions').upsert({
+        email, reason:'hard_bounce', source_event_id:eventId, details:{type}
+      },{onConflict:'email'});
+      await db.from('marketing_subscribers').update({status:'unsubscribed',updated_at:new Date().toISOString()}).eq('email',email);
+    }
+  }
+  if (type === 'email.complained' && email) {
+    await db.from('email_suppressions').upsert({
+      email, reason:'complaint', source_event_id:eventId, details:{type}
+    },{onConflict:'email'});
+    await db.from('marketing_subscribers').update({status:'unsubscribed',updated_at:new Date().toISOString()}).eq('email',email);
+    await db.from('marketing_consent_events').insert({email,action:'suppressed',source:'resend_complaint'});
+  }
+  return NextResponse.json({received:true});
+}
