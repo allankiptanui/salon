@@ -88,7 +88,10 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
             <Link href="/app/customer/appointments" className="btn-ghost">Manage</Link>
           </div>
         ) : <EmptyState title="Nothing booked yet" text="Pick a service, a stylist and a time. It takes about a minute." action={<Link href="/app/customer/book" className="btn">Book now</Link>} />}
-        <section className="mt-8">
+        <details className="mt-6 rounded-2xl border border-line bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Explore stylists, rewards and salon updates</summary>
+          <div className="mt-4 space-y-6">
+        <section>
           <div className="mb-3 flex items-center justify-between"><h2 className="label">Your favourite stylists</h2><Link href="/app/customer/book" className="btn-ghost btn-sm">Book a visit</Link></div>
           {favouriteStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{favouriteStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Your saved stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial /></div>)}</div> : <p className="card text-sm text-muted">Save a stylist after browsing the team so you can find them quickly next time.</p>}
         </section>
@@ -96,7 +99,7 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
           <h2 className="label mb-3">Discover stylists</h2>
           {suggestedStaff.length ? <div className="grid gap-3 sm:grid-cols-2">{suggestedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">{st.bio??'Available stylist'}</p></div><FavoriteStylistButton staffId={st.user_id} initial={false} /></div>)}</div> : <p className="text-sm text-muted">No additional stylists to show right now.</p>}
         </section>
-        <LoyaltySummary />
+        <div className="rounded-xl border border-line bg-card p-4"><LoyaltySummary /></div>
         <section className="mt-8">
           <h2 className="label mb-3">Recommended by verified reviews</h2>
           {!recommendedStaff.length?<p className="card text-sm text-muted">We need at least three published verified reviews before highlighting a stylist by rating. You can still browse and favourite any active stylist.</p>:<div className="grid gap-3 sm:grid-cols-2">{recommendedStaff.map((st:any)=><div key={st.user_id} className="card flex items-center justify-between gap-3"><div><p className="font-medium">{st.profiles?.full_name??'Stylist'}</p><p className="text-xs text-muted">★ {(st.rating.sum/st.rating.count).toFixed(2)} / 5 · {st.rating.count} verified reviews</p></div><FavoriteStylistButton staffId={st.user_id} initial={favouriteIds.has(st.user_id)}/></div>)}</div>}
@@ -105,6 +108,8 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
           <h2 className="label mb-3">Updates and recommendations</h2>
           {!feed?.length ? <p className="card text-sm text-muted">There are no new salon updates right now. Check back for care tips, offers and announcements.</p> : <div className="grid gap-3 sm:grid-cols-2">{feed.map((item:any)=><article key={item.id} className="card"><p className="text-xs uppercase tracking-wide text-muted">{item.category}</p><h3 className="mt-1 font-semibold">{item.title}</h3><p className="mt-2 text-sm text-muted">{item.body}</p></article>)}</div>}
         </section>
+          </div>
+        </details>
       </>
     );
   }
@@ -230,8 +235,14 @@ export default async function RoleHome({ searchParams }: { searchParams?: Promis
         {(branchRows ?? []).length > 1 && <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><label className="text-sm">Branch<select name="branch" className="field mt-1" defaultValue={branchId}><option value="">{s.role === 'admin' ? 'All branches' : 'All assigned branches'}</option>{(branchRows ?? []).map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-ghost">Apply branch</button></form>}
         <p className="mb-2 text-xs text-muted">{branchId ? 'All KPIs, charts and appointment lists below are filtered to the selected branch.' : 'KPIs and charts are consolidated across all authorised branches.'}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {kpis.map(([label, value, sub, href]) => href ? <Link key={label} href={href} aria-label={`Open records for ${label}`} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><StatCard label={label} value={value} hint={sub} /></Link> : <StatCard key={label} label={label} value={value} hint={sub} />)}
+          {kpis.slice(0, 5).map(([label, value, sub, href]) => href ? <Link key={label} href={href} aria-label={`Open records for ${label}`} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><StatCard label={label} value={value} hint={sub} /></Link> : <StatCard key={label} label={label} value={value} hint={sub} />)}
         </div>
+        <details className="mt-3 rounded-xl border border-line bg-card p-3">
+          <summary className="cursor-pointer text-xs font-semibold">More business metrics · customers, average ticket and retention</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {kpis.slice(5).map(([label, value, sub, href]) => href ? <Link key={label} href={href} aria-label={`Open records for ${label}`} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><StatCard label={label} value={value} hint={sub} /></Link> : <StatCard key={label} label={label} value={value} hint={sub} />)}
+          </div>
+        </details>
         <section className="mt-8 grid gap-3 md:grid-cols-2">
           <Link href={`/app/${s.role}/requests`} className="card block hover:border-brand/40">
             <p className="font-semibold">{s.role==='admin'?'Manager request inbox':'Your manager requests'}</p>
