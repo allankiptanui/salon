@@ -11,6 +11,7 @@ const handover = item('/handover', 'Shift handover', 'clipboard', 'Daily operati
 
 const management: NavItem[] = [
   item('/arrivals', 'Arrivals workspace', 'inbox', 'Daily operations'),
+  item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
   item('/calendar', 'Team calendar', 'calendar', 'Daily operations'),
   item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
   item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
@@ -63,6 +64,7 @@ export const NAV: Record<Role, NavItem[]> = {
   receptionist: [
     home('Reception'),
     item('/arrivals', 'Arrivals workspace', 'inbox', 'Daily operations'),
+    item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
     item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
     item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
