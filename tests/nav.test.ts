@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { NAV, isActive, crumbs } from '@/lib/nav';
 import { can } from '@/lib/permissions';
+import { canSeeSettingsCard } from '@/lib/nav';
 
 describe('nav', () => {
   it('every role has a home item first and a profile item', () => {
@@ -23,12 +24,29 @@ describe('nav', () => {
     expect(NAV.admin.some((item) => item.section === 'People')).toBe(true);
     expect(NAV.staff.some((item) => item.path === '/workforce')).toBe(true);
   });
+  it('settings shortcuts are hidden when their destination is not permitted', () => {
+    expect(canSeeSettingsCard('staff','Customer experience')).toBe(false);
+    expect(canSeeSettingsCard('manager','Customer experience')).toBe(true);
+    expect(canSeeSettingsCard('receptionist','Customer experience')).toBe(true);
+    expect(canSeeSettingsCard('staff','Team & workforce')).toBe(true);
+    expect(canSeeSettingsCard('staff','Payments & cash control')).toBe(false);
+    expect(canSeeSettingsCard('manager','Integrations & data')).toBe(false);
+    expect(canSeeSettingsCard('admin','Integrations & data')).toBe(true);
+  });
   it('all roles have a personal settings hub while privileged controls stay admin-only', () => {
     for (const role of Object.keys(NAV) as (keyof typeof NAV)[]) expect(NAV[role].some((i) => i.path === '/settings')).toBe(true);
     expect(NAV.admin.some((i) => i.path === '/users')).toBe(true);
     expect(NAV.admin.some((i) => i.path === '/audit')).toBe(true);
     expect(NAV.manager.some((i) => i.path === '/users')).toBe(false);
     expect(NAV.manager.some((i) => i.path === '/audit')).toBe(false);
+  });
+  it('exposes only pages that match their role access', () => {
+    expect(NAV.manager.some((item) => item.path === '/staff-transfers')).toBe(false);
+    expect(NAV.admin.some((item) => item.path === '/staff-transfers')).toBe(true);
+    expect(NAV.receptionist.some((item) => item.path === '/waitlist')).toBe(false);
+    expect(NAV.customer.some((item) => item.path === '/waitlist')).toBe(true);
+    expect(NAV.manager.some((item) => item.path === '/waitlist')).toBe(true);
+    expect(NAV.admin.some((item) => item.path === '/waitlist')).toBe(true);
   });
   it('no duplicate paths per role', () => {
     for (const items of Object.values(NAV)) expect(new Set(items.map((i) => i.path)).size).toBe(items.length);

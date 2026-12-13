@@ -28,7 +28,6 @@ const management: NavItem[] = [
   item('/commissions', 'Commissions', 'chart', 'Finance'),
   item('/services', 'Services & pricing', 'scissors', 'Business setup'),
   item('/team', 'Team', 'users', 'People'),
-  item('/staff-transfers', 'Staff transfers', 'users', 'People'),
   item('/workforce', 'Availability & hours', 'clock', 'People'),
   item('/performance', 'Staff performance', 'chart', 'Insights'),
   item('/history', 'Service history', 'history', 'Insights'),
@@ -67,7 +66,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
     item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
-    item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
+    item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/replacements', 'Appointment replacements', 'clipboard', 'Daily operations'),
     handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
@@ -85,6 +84,7 @@ export const NAV: Record<Role, NavItem[]> = {
   admin: [
     home(),
     ...management,
+    item('/staff-transfers', 'Staff transfers', 'users', 'People'),
     item('/branches', 'Branches', 'building', 'Business setup'),
     item('/users', 'User access', 'users', 'Business setup'),
     item('/age-pricing', 'Age-based pricing', 'settings', 'Business setup'),
@@ -115,4 +115,13 @@ export function crumbs(pathname: string, role: string, items: NavItem[]): { labe
     out.push({ label, href: i === rest.length - 1 ? undefined : acc });
   });
   return out;
+}
+
+export function canSeeSettingsCard(role: Role, title: string): boolean {
+  if (title === 'Payments & cash control') return ['receptionist', 'manager', 'admin'].includes(role);
+  if (title === 'Salon profile & branches') return ['manager', 'admin'].includes(role);
+  if (title === 'Team & workforce') return role !== 'customer';
+  if (title === 'Customer experience') return role !== 'staff';
+  if (title === 'Integrations & data') return role === 'admin';
+  return true;
 }

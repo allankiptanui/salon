@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireRole } from '@/lib/session';
+import { canSeeSettingsCard } from '@/lib/nav';
 import { getSettings } from '@/lib/settings';
 import { SettingsForm, BroadcastForm } from '@/components/settings-forms';
 import { PageHeader } from '@/components/ui/page-header';
@@ -24,13 +25,7 @@ export default async function Settings() {
   {title:'Customer experience',description:'Loyalty, reviews, feedback, family profiles and preferences.',href:role==='customer'?'/app/customer/rewards':'/app/'+role+'/customers',icon:HeartHandshake,group:'People & experience'},
   {title:'Integrations & data',description:'M-Pesa, messaging providers, calendar sync, exports and backups.',href:'#integrations',icon:Plug,access:'Privileged configuration',group:'Governance & security'}
  ];
- const visible=cards.filter(card=>{
-  if(card.title==='Payments & cash control')return ['receptionist','manager','admin'].includes(role);
-  if(card.title==='Salon profile & branches')return ['manager','admin'].includes(role);
-  if(card.title==='Team & workforce')return role!=='customer';
-  if(card.title==='Integrations & data')return adminUser;
-  return true;
- });
+ const visible=cards.filter(card=>canSeeSettingsCard(role,card.title));
  const groups=['Personal workspace','Salon operations','People & experience','Governance & security'];
  return <>
   <PageHeader title="Settings" description="A clear home for your personal preferences and the salon controls available to your role."/>
