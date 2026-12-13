@@ -17,6 +17,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
   const [pw, setPw] = useState('');
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const strength = passwordStrength(pw);
   useEffect(() => setReady(true), []);   // the button stays disabled until the page is interactive (no native GET submit)
 
@@ -33,6 +34,13 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     if (Object.keys(fe).length) { (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(); return; }
     setBusy(true);
     const supabase = createClient();
+    if (mode === 'signup' && marketingConsent) {
+      const response = await fetch('/api/marketing/subscribe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: v.email, source: 'account_signup' })
+      });
+      if (!response.ok) { setBusy(false); return setError('Your account can be created, but we could not record the optional marketing preference. Please try again later.'); }
+    }
 
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
@@ -64,6 +72,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       )}
       <div><label className="label" htmlFor="email">Email</label>
         <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} /><Err id="email-err" msg={errs.email} /></div>
+      {mode === 'signup' && <label className="flex items-start gap-2 text-sm text-muted"><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} className="mt-1" /><span>I agree to receive occasional Lilland Salon news and promotional offers by email. This is optional. I can unsubscribe at any time.</span></label>}
       <div>
         <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
           {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}</div>
