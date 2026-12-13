@@ -6,23 +6,32 @@ type SendEmailInput = {
   text: string;
   html?: string;
   headers?: Record<string, string>;
+  /** When present, verify the recipient remains opted in immediately before sending. */
+  marketingSubscriberId?: string;
 };
 
 /** Server-only Resend transport. Provider outages never roll back a booking. */
-export async function sendSalonEmail(input: SendEmailInput): Promise<void> {
+export async function sendSalonEmail(input: SendEmailInput): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) {
     console.warn('[email] Resend is not configured; skipping email.');
-    return;
+    return false;
   }
 
   const recipients = Array.isArray(input.to) ? input.to : [input.to];
   const normalized = recipients.map((email) => email.trim().toLowerCase());
-  const { data: blocked } = await admin().from('email_suppressions').select('email').in('email', normalized);
-  if (blocked?.length) {
-    console.warn('[email] Suppressed recipient; skipping send.');
-    return;
+  const db = admin();
+  const { data: blocked, error: suppressionError } = await db.from('email_suppressions').select('email').in('email', normalized);
+  if (suppressionError || blocked?.length) {
+    if (suppressionError) console.error('[email] Could not check suppression list:', suppressionError.message);
+    return false;
+  }
+
+  if (input.marketingSubscriberId) {
+    const { data: subscriber, error } = await db.from('marketing_subscribers')
+      .select('status,email').eq('id', input.marketingSubscriberId).maybeSingle();
+    if (error || subscriber?.status !== 'subscribed' || !normalized.includes(subscriber.email.toLowerCase())) return false;
   }
 
   try {
@@ -39,9 +48,12 @@ export async function sendSalonEmail(input: SendEmailInput): Promise<void> {
     if (!response.ok) {
       const detail = await response.text();
       console.error('[email] Resend request failed:', response.status, detail.slice(0, 500));
+      return false;
     }
+    return true;
   } catch (error) {
     console.error('[email] Resend request error:', error instanceof Error ? error.message : 'unknown error');
+    return false;
   }
 }
 
