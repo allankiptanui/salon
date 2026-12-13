@@ -8,19 +8,29 @@ import { PageHeader } from '@/components/ui/page-header';
 export const dynamic = 'force-dynamic';
 
 export default async function Settings() {
-  await requireRole(['admin']);
+  const session = await requireRole(['admin']);
   const db = admin();
-  const s = await getSettings();
-  const count = async (role?: string, suspended?: boolean) => {
-    let q = db.from('profiles').select('id', { count: 'exact', head: true }).is('deleted_at', null);
-    if (role) q = q.eq('role', role);
-    if (suspended) q = q.not('suspended_at', 'is', null);
+  const s = await getSettings(session.salonId);
+  const memberCount = async (roles: string[], active?: boolean) => {
+    let q = db.from('salon_memberships').select('id', { count: 'exact', head: true })
+      .eq('salon_id', session.salonId).in('role', roles);
+    if (active !== undefined) q = q.eq('active', active);
     return (await q).count ?? 0;
   };
-  const [customers, staff, managers, admins, suspended, { data: changes }] = await Promise.all([
-    count('customer'), count('staff'), count('manager'), count('admin'), count(undefined, true),
-    db.from('audit_logs').select('id,created_at,actor_id,action,entity_id,meta').in('action', ['user.role', 'user.suspend', 'user.restore']).order('created_at', { ascending: false }).limit(5)
+  const customerCount = async (active?: boolean) => {
+    let q = db.from('salon_customers').select('customer_id', { count: 'exact', head: true }).eq('salon_id', session.salonId);
+    if (active !== undefined) q = q.eq('active', active);
+    return (await q).count ?? 0;
+  };
+  const [customers, staff, managers, admins, inactiveMembers, inactiveCustomers, { data: changes }] = await Promise.all([
+    customerCount(true), memberCount(['staff'], true), memberCount(['manager'], true),
+    memberCount(['owner','admin'], true), memberCount(['owner','admin','manager','staff'], false),
+    customerCount(false),
+    db.from('audit_logs').select('id,created_at,actor_id,action,entity_id,meta').eq('salon_id', session.salonId)
+      .in('action', ['membership.role', 'membership.suspend', 'membership.restore', 'customer.suspend', 'customer.restore'])
+      .order('created_at', { ascending: false }).limit(5)
   ]);
+  const suspended = inactiveMembers + inactiveCustomers;
   const ids = [...new Set((changes ?? []).flatMap((c: any) => [c.actor_id, c.entity_id]).filter(Boolean))];
   const { data: people } = ids.length ? await db.from('profiles').select('id,full_name,email').in('id', ids) : { data: [] as any[] };
   const who = new Map((people ?? []).map((p: any) => [p.id, p.full_name || p.email]));
@@ -45,7 +55,7 @@ export default async function Settings() {
         <ul className="space-y-1 text-sm">
           {changes.map((c: any) => (
             <li key={c.id} className="flex flex-wrap justify-between gap-2 border-b border-fg/10 py-2">
-              <span>{who.get(c.actor_id) ?? 'someone'} · {c.action === 'user.role' ? `set ${who.get(c.entity_id) ?? 'a user'} to ${c.meta?.to}` : `${c.action === 'user.suspend' ? 'suspended' : 'restored'} ${who.get(c.entity_id) ?? 'a user'}`}</span>
+              <span>{who.get(c.actor_id) ?? 'someone'} · {c.action === 'membership.role' ? `set ${who.get(c.entity_id) ?? 'a user'} to ${c.meta?.to}` : `${c.action.endsWith('suspend') ? 'suspended' : 'restored'} ${who.get(c.entity_id) ?? 'a user'}`}</span>
               <span className="text-muted">{fmtDateTime(c.created_at)}</span>
             </li>
           ))}

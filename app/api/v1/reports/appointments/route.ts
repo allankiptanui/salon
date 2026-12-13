@@ -15,7 +15,7 @@ export async function GET(req: Request) {
 
   const { data, error } = await admin().from('appointments')
     .select('id,starts_at,status,price,payment_status,created_at,salon_services(name),customer:profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))')
-    .gte('starts_at', dayRange(q.data.from)[0]).lt('starts_at', dayRange(q.data.to)[1])
+    .eq('salon_id', g.s.salonId).eq('branch_id', g.s.branchId).gte('starts_at', dayRange(q.data.from)[0]).lt('starts_at', dayRange(q.data.to)[1])
     .order('starts_at').limit(MAX_ROWS);
   if (error) return fail(500, 'server_error', 'Could not build the report.');
 
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     (data ?? []).map((a: any) => [a.id, local(a.starts_at), a.salon_services?.name, a.staff_profiles?.profiles?.full_name,
       a.customer?.full_name, a.customer?.phone ? `+${a.customer.phone}` : '', a.status, a.price, a.payment_status, local(a.created_at)])
   );
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'report.export', entity: 'appointments', meta: { ...q.data, rows: data?.length ?? 0 } });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'report.export', entity: 'appointments', meta: { ...q.data, rows: data?.length ?? 0 } });
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

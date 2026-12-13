@@ -14,9 +14,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const [{ data, count }, { data: log }] = await Promise.all([
     db.from('appointments')
       .select('id,starts_at,status,price,salon_services(name),profiles!customer_id(full_name)', { count: 'exact' })
-      .eq('staff_id', s.userId).in('status', ['completed', 'no_show', 'cancelled'])
+      .eq('salon_id', s.salonId).eq('branch_id', s.branchId).eq('staff_id', s.userId).in('status', ['completed', 'no_show', 'cancelled'])
       .order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    db.from('audit_logs').select('id,action,created_at').eq('actor_id', s.userId).order('created_at', { ascending: false }).limit(10)
+    db.from('audit_logs').select('id,action,created_at').eq('salon_id', s.salonId).eq('actor_id', s.userId).order('created_at', { ascending: false }).limit(10)
   ]);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
 

@@ -16,7 +16,7 @@ const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export default async function Bookings({ searchParams, params }: { searchParams: Promise<Record<string, string | undefined>>; params: Promise<{ role: string }> }) {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : '';
@@ -27,14 +27,14 @@ export default async function Bookings({ searchParams, params }: { searchParams:
   const db = admin();
 
   let q = db.from('appointments')
-    .select('id,starts_at,status,price,notes,salon_services(name),profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))', { count: 'exact' });
+    .select('id,starts_at,status,price,notes,salon_services(name),profiles!customer_id(full_name,phone),staff_profiles(profiles(full_name))', { count: 'exact' }).eq('salon_id', s.salonId);
   if (status) q = q.eq('status', status);
   if (staff) q = q.eq('staff_id', staff);
   if (from) q = q.gte('starts_at', dayRange(from)[0]);
   if (to) q = q.lt('starts_at', dayRange(to)[1]);
   const [{ data, count }, { data: stylists }] = await Promise.all([
     q.order('starts_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
-    db.from('staff_profiles').select('user_id,profiles(full_name)')
+    db.from('staff_profiles').select('user_id,profiles(full_name)').eq('salon_id', s.salonId)
   ]);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => {

@@ -14,7 +14,7 @@ export default async function Notifications({ searchParams, params }: { searchPa
   const page = Math.max(1, Math.min(1000, Number((await searchParams).page) || 1));
   const { data, count } = await admin().from('notifications')
     .select('id,title,body,read_at,created_at', { count: 'exact' })
-    .eq('user_id', s.userId).order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
+    .eq('user_id', s.userId).eq('salon_id', s.salonId).order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const hasUnread = (data ?? []).some((n: any) => !n.read_at);
 

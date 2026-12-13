@@ -8,9 +8,9 @@ export async function POST(req: Request) {
   const b = serviceBody.safeParse(await req.json().catch(() => null));
   if (!b.success) return fail(400, 'invalid', 'Check the name, duration (multiples of 15 min) and price.');
   const { data, error } = await admin().from('salon_services').insert({
-    name: b.data.name, description: b.data.description || null, duration_min: b.data.durationMin, price: b.data.price, active: b.data.active
+    salon_id: g.s.salonId, name: b.data.name, description: b.data.description || null, duration_min: b.data.durationMin, price: b.data.price, active: b.data.active
   }).select('id').single();
   if (error) return fail(500, 'server_error', 'Could not create the service.');
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'service.create', entity: 'service', entity_id: data.id });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'service.create', entity: 'service', entity_id: data.id });
   return ok({ id: data.id }, 201);
 }

@@ -9,14 +9,14 @@ const PAGE = 30;
 const GROUPS = ['booking', 'appointment', 'service', 'staff', 'user', 'settings', 'broadcast', 'export', 'report', 'profile'];
 
 export default async function Audit({ searchParams, params }: { searchParams: Promise<{ group?: string; page?: string }>; params: Promise<{ role: string }> }) {
-  await requireRole(['admin']);
+  const s = await requireRole(['admin']);
   const { role: area } = await params;
   const sp = await searchParams;
   const group = GROUPS.includes(sp.group ?? '') ? sp.group! : '';
   const page = Math.max(1, Math.min(2000, Number(sp.page) || 1));
   const db = admin();
 
-  let q = db.from('audit_logs').select('id,created_at,actor_id,action,entity,entity_id,meta', { count: 'exact' });
+  let q = db.from('audit_logs').select('id,created_at,actor_id,action,entity,entity_id,meta', { count: 'exact' }).eq('salon_id', s.salonId);
   if (group) q = q.like('action', `${group}.%`);
   const { data, count } = await q.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   const ids = [...new Set((data ?? []).map((r: any) => r.actor_id).filter(Boolean))];

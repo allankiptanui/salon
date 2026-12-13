@@ -9,9 +9,9 @@ import { StatCard } from '@/components/ui/stat-card';
 export const dynamic = 'force-dynamic';
 
 export default async function Reports() {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const today = nairobiToday();
-  const { data: raw } = await admin().rpc('dashboard_metrics');
+  const { data: raw } = await admin().rpc('dashboard_metrics_for_salon', { p_actor: s.userId, p_salon: s.salonId });
   const m = raw as Metrics | null;
   const d = m ? derive(m) : null;
   const rev = m ? change(m.month.revenue, m.prev_month.revenue) : null;

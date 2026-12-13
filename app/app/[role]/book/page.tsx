@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 export default async function BookPage() {
   const s = await requireRole(['customer']);
   const [{ cancelHours, salonName, address }, { data: p }] = await Promise.all([
-    getSettings(), admin().from('profiles').select('phone').eq('id', s.userId).maybeSingle()
+    getSettings(s.salonId), admin().from('profiles').select('phone').eq('id', s.userId).maybeSingle()
   ]);
   return (
     <>

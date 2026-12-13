@@ -7,9 +7,9 @@ import { PageHeader } from '@/components/ui/page-header';
 export const dynamic = 'force-dynamic';
 
 export default async function Services() {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const { data } = await admin().from('salon_services')
-    .select('id,name,description,duration_min,price,active,image_path').is('deleted_at', null).order('price');
+    .select('id,name,description,duration_min,price,active,image_path').eq('salon_id', s.salonId).is('deleted_at', null).order('price');
   return (
     <>
       <PageHeader title="Services" />

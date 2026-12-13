@@ -7,13 +7,13 @@ import { PageHeader } from '@/components/ui/page-header';
 export const dynamic = 'force-dynamic';
 
 export default async function Team() {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const db = admin();
   const [{ data: staff }, { data: services }, { data: links }, { data: hours }] = await Promise.all([
-    db.from('staff_profiles').select('user_id,active,bio,photo_path,profiles(full_name,email)'),
-    db.from('salon_services').select('id,name').is('deleted_at', null).order('name'),
-    db.from('staff_services').select('staff_id,service_id'),
-    db.from('staff_hours').select('staff_id,weekday,start_time,end_time')
+    db.from('staff_profiles').select('user_id,active,bio,photo_path,profiles(full_name,email)').eq('salon_id', s.salonId),
+    db.from('salon_services').select('id,name').eq('salon_id', s.salonId).is('deleted_at', null).order('name'),
+    db.from('staff_services').select('staff_id,service_id').eq('salon_id', s.salonId),
+    db.from('staff_hours').select('staff_id,weekday,start_time,end_time').eq('salon_id', s.salonId).eq('branch_id', s.branchId)
   ]);
   return (
     <>

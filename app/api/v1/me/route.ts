@@ -16,6 +16,6 @@ export async function PATCH(req: Request) {
   }
   const { error } = await admin().from('profiles').update({ full_name: body.data.fullName, phone }).eq('id', g.s.userId);
   if (error) return fail(500, 'server_error', 'Could not save.');
-  await admin().from('audit_logs').insert({ actor_id: g.s.userId, action: 'profile.update', entity: 'profile', entity_id: g.s.userId });
+  await admin().from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'profile.update', entity: 'profile', entity_id: g.s.userId });
   return ok({ fullName: body.data.fullName, phone });
 }

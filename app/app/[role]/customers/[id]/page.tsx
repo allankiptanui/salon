@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function CustomerDetail({ params }: { params: Promise<{ role: string; id: string }> }) {
-  await requireRole(['manager', 'admin']);
+  const s = await requireRole(['manager', 'admin']);
   const { role, id } = await params;
   if (!UUID.test(id)) notFound();
   const db = admin();

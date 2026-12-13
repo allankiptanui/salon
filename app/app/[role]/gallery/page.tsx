@@ -8,8 +8,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 export const dynamic = 'force-dynamic';
 
 export default async function Gallery() {
-  await requireRole(['manager', 'admin']);
-  const { data } = await admin().from('gallery_images').select('id,path,alt,caption').order('sort_order', { ascending: false });
+  const s = await requireRole(['manager', 'admin']);
+  const { data } = await admin().from('gallery_images').select('id,path,alt,caption').eq('salon_id', s.salonId).order('sort_order', { ascending: false });
   const items = (data ?? []).flatMap((g: any) => { const url = mediaUrl(g.path); return url ? [{ id: g.id, url, alt: g.alt, caption: g.caption }] : []; });
   return (
     <>

@@ -13,14 +13,34 @@ export default async function Users({ searchParams, params }: { searchParams: Pr
   const me = await requireRole(['admin']);
   const { role: area } = await params;
   const sp = await searchParams;
-  const term = (sp.q ?? '').replace(/[,()%*\\]/g, ' ').trim().slice(0, 60);
+  const term = (sp.q ?? '').replace(/[,()%*\\]/g, ' ').trim().toLowerCase().slice(0, 60);
   const role = ROLES.includes(sp.role ?? '') ? sp.role! : '';
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-
-  let q = admin().from('profiles').select('id,full_name,email,phone,role,suspended_at,created_at', { count: 'exact' }).is('deleted_at', null);
-  if (role) q = q.eq('role', role);
-  if (term) q = q.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
-  const { data, count } = await q.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
+  const db = admin();
+  const [{ data: memberships, error: memberError }, { data: customers, error: customerError }] = await Promise.all([
+    db.from('salon_memberships').select('user_id,role,active').eq('salon_id', me.salonId),
+    db.from('salon_customers').select('customer_id,active').eq('salon_id', me.salonId)
+  ]);
+  if (memberError || customerError) throw new Error('salon_users_unavailable');
+  const ids = [...new Set([...(memberships ?? []).map((m: any) => m.user_id), ...(customers ?? []).map((c: any) => c.customer_id)])];
+  const { data: profiles, error } = ids.length
+    ? await db.from('profiles').select('id,full_name,email,phone,created_at').in('id', ids).is('deleted_at', null)
+    : { data: [], error: null };
+  if (error) throw new Error('salon_user_profiles_unavailable');
+  const memberById = new Map((memberships ?? []).map((m: any) => [m.user_id, m]));
+  const customerById = new Map((customers ?? []).map((m: any) => [m.customer_id, m]));
+  const people = (profiles ?? []).map((p: any) => {
+    const member: any = memberById.get(p.id);
+    const customer: any = customerById.get(p.id);
+    const salonRole = member ? (member.role === 'owner' ? 'admin' : member.role) : 'customer';
+    const active = member ? member.active : customer?.active;
+    return { ...p, role: salonRole, suspended_at: active ? null : 'inactive' };
+  }).filter((p: any) =>
+    (!role || p.role === role) &&
+    (!term || [p.full_name, p.email, p.phone].some((v) => String(v ?? '').toLowerCase().includes(term)))
+  );
+  const count = people.length;
+  const data = people.slice((page - 1) * PAGE, page * PAGE);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (p: number) => {
     const u = new URLSearchParams(); if (term) u.set('q', term); if (role) u.set('role', role); u.set('page', String(p));
