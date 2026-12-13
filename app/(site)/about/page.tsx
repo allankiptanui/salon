@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const { settings, services, branches } = await getPublicSite(8);
+  const { settings, services } = await getPublicSite(8);
   return (
     <div className="bg-[#fbf7ee]">
       <section className="relative isolate overflow-hidden bg-[#103b25]">
