@@ -7,7 +7,8 @@ import { appUrl, createUnsubscribeToken } from '@/lib/marketing';
 const schema = z.object({
   subject: z.string().trim().min(3).max(120),
   text: z.string().trim().min(10).max(10000),
-  html: z.string().trim().max(30000).optional()
+  html: z.string().trim().max(30000).optional(),
+  offset: z.number().int().min(0).max(1000000).default(0)
 });
 
 export async function POST(req: Request) {
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   if (!process.env.NEXT_PUBLIC_SITE_URL) return fail(500,'configuration_error','NEXT_PUBLIC_SITE_URL is required.');
 
   const { data: subscribers, error } = await db.from('marketing_subscribers')
-    .select('id,email').eq('status','subscribed').order('created_at',{ascending:true}).limit(5000);
+    .select('id,email').eq('status','subscribed').order('created_at',{ascending:true}).range(parsed.data.offset, parsed.data.offset + 99);
   if (error) return fail(500,'server_error','Could not load subscribers.');
 
   let sent = 0, skipped = 0;
@@ -47,7 +48,8 @@ export async function POST(req: Request) {
   }
   await db.from('audit_logs').insert({
     actor_id:g.s.userId, action:'marketing.campaign', entity:'email_campaign',
-    meta:{sent,skipped,subject:parsed.data.subject}
+    meta:{sent,skipped,offset:parsed.data.offset,subject:parsed.data.subject}
   });
-  return ok({ sent, skipped, message:'Campaign send attempts completed.' });
+  const nextOffset = (subscribers?.length ?? 0) === 100 ? parsed.data.offset + 100 : null;
+  return ok({ sent, skipped, nextOffset, message: nextOffset === null ? 'Campaign batch completed.' : 'Batch completed. Submit the next offset to continue.' });
 }
