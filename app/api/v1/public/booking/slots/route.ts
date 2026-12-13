@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const service = params.get('service') ?? '';
   const staff = params.get('staff') ?? '';
   const date = params.get('date') ?? '';
-  if (![branch, service, staff].every((v) => /^[0-9a-f-]{36}$/i.test(v)) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (![branch, service, staff].every((v) => /^[0-9a-f-]{36}$/i.test(v)) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return fail(400, 'invalid_slot_request', 'Choose a valid branch, service, stylist and date.');
   }
   const day = new Date(date + 'T00:00:00.000Z');

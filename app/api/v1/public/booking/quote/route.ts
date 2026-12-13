@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const branchId = params.get('branch') ?? '';
   const serviceId = params.get('service') ?? '';
   const rawAge = params.get('age') ?? '';
-  const age = /^\\d{1,3}$/.test(rawAge) ? Number(rawAge) : Number.NaN;
+  const age = /^\d{1,3}$/.test(rawAge) ? Number(rawAge) : Number.NaN;
   if (!/^[0-9a-f-]{36}$/i.test(branchId) || !/^[0-9a-f-]{36}$/i.test(serviceId) || !Number.isInteger(age) || age < 0 || age > 120) {
     return fail(400, 'invalid_quote_request', 'Choose a valid branch, service and age.');
   }

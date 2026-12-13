@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Metadata } from 'next';
 import {
   ArrowRight, CalendarDays, Clock, Gem, Heart, MapPin, Phone,
@@ -7,7 +8,6 @@ import {
 import { BOOK_HREF, getPublicSite, mapsLink, telLink } from '@/lib/site';
 import { duration, kes } from '@/lib/salon/format';
 import { Photo } from '@/components/site/photo';
-import { Logo } from '@/components/ui/logo';
 import { siteUrl } from '@/lib/site-url';
 
 export const revalidate = 300;
@@ -72,15 +72,9 @@ export default async function Home() {
           </div>
           <div className="relative mx-auto w-full max-w-2xl md:pl-4">
             <div className="absolute -right-5 -top-5 hidden h-28 w-28 rounded-full border border-gold/50 md:block" aria-hidden />
-            <div className="relative overflow-hidden rounded-[2rem] border border-line bg-champagne shadow-lifted">
-              {hero ? (
-                <Photo src={hero.url} alt={hero.alt} sizes="(min-width:768px) 52vw, 100vw" priority className="aspect-[5/4] min-h-[19rem] md:aspect-[1.12/1]" />
-              ) : (
-                <div className="flex aspect-[5/4] min-h-[19rem] flex-col items-center justify-center gap-5 bg-[radial-gradient(circle_at_70%_20%,rgb(var(--gold)/.2),transparent_38%),linear-gradient(145deg,rgb(var(--champagne)),rgb(var(--bg)))] md:aspect-[1.12/1]">
-                  <div className="scale-[1.8]"><Logo compact /></div>
-                  <p className="font-display text-2xl text-brand">{s.salonName}</p>
-                </div>
-              )}
+            <div className="relative aspect-[5/4] min-h-[19rem] overflow-hidden rounded-[2rem] border border-line bg-champagne shadow-lifted md:aspect-[1.12/1]">
+              <Image src="/images/lilland-salon-hero.webp" alt="Lilland Salon stylist carefully styling a client's natural curls in a warm, elegant salon" fill sizes="(min-width:768px) 52vw, 100vw" priority className="object-cover object-[58%_center]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#132d23]/70 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-4 rounded-2xl border border-white/30 bg-card/90 p-4 shadow-lg backdrop-blur">
                 <div><p className="font-display text-lg font-semibold text-fg">A moment for you</p><p className="mt-0.5 text-xs text-muted">Discover your Lilland experience</p></div>
                 <Link href={BOOK_HREF} aria-label="Book an appointment" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition hover:opacity-90"><ArrowRight size={19} /></Link>
