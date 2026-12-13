@@ -23,8 +23,8 @@ export async function POST(req: Request) {
   const { data: existingSuppression } = await db.from('email_suppressions').select('email').eq('email', email).maybeSingle();
   if (existingSuppression) return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
 
-  const { data: existing } = await db.from('marketing_subscribers').select('id,status,confirmation_expires_at').eq('email', email).maybeSingle();
-  if (existing?.status === 'pending' && existing.confirmation_expires_at && new Date(existing.confirmation_expires_at).getTime() > Date.now() - 60_000) {
+  const { data: existing } = await db.from('marketing_subscribers').select('id,status,confirmation_expires_at,updated_at').eq('email', email).maybeSingle();
+  if (existing?.status === 'pending' && existing.confirmation_expires_at && new Date(existing.updated_at).getTime() > Date.now() - 60_000) {
     return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
   }
   if (existing?.status === 'subscribed') return NextResponse.json({ message: 'If this address can be subscribed, a confirmation email will arrive shortly.' });
