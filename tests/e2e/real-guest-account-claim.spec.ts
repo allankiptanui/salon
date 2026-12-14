@@ -76,6 +76,32 @@ test('real guest booking, Supabase email verification, password setup and databa
 
   expect(bookingResult.status, JSON.stringify(bookingResult.body)).toBe(201);
   const appointmentId = bookingResult.body.data.id as string;
+  const duplicateBookingResult = await page.evaluate(async (payload) => {
+    const response = await fetch('/api/v1/public/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': payload.idempotencyKey },
+      body: JSON.stringify(payload.booking)
+    });
+    return { status: response.status, body: await response.json() };
+  }, {
+    idempotencyKey: fixture.idempotencyKey,
+    booking: {
+      branchId: fixture.branchId,
+      serviceId: fixture.serviceId,
+      staffId: fixture.staffUserId,
+      startsAt: fixture.startsAt,
+      fullName: 'E2E Guest Customer',
+      email: fixture.customerEmail,
+      phone: '',
+      recipientAge: 28,
+      recipientName: 'E2E Guest Customer',
+      notes: 'Automated real integration test',
+      acceptedPolicyVersionIds: fixture.policyIds,
+      marketingConsent: false
+    }
+  });
+  expect(duplicateBookingResult.status).toBe(201);
+  expect(duplicateBookingResult.body.data.id).toBe(appointmentId);
   fixture.appointmentId = appointmentId;
   await writeFile(fixturePath, JSON.stringify(fixture), { mode: 0o600 });
 
@@ -305,4 +331,29 @@ test('real guest booking, Supabase email verification, password setup and databa
     .select('status,attempts').eq('id', retryJob!.id).single();
   expect(replayedJob?.status).toBe('sent');
   expect(replayedJob?.attempts).toBe(2);
+
+  const webhookEventId = 'e2e-webhook-' + appointmentId;
+  const webhookEmailId = 'e2e-provider-email-' + appointmentId;
+  const firstWebhook = await admin.rpc('process_resend_webhook_event', {
+    p_event_id: webhookEventId,
+    p_event_type: 'email.delivered',
+    p_email_id: webhookEmailId,
+    p_email: fixture.customerEmail,
+    p_bounce_type: null
+  });
+  expect(firstWebhook.error).toBeNull();
+  expect(firstWebhook.data).toBe(true);
+  const replayedWebhook = await admin.rpc('process_resend_webhook_event', {
+    p_event_id: webhookEventId,
+    p_event_type: 'email.delivered',
+    p_email_id: webhookEmailId,
+    p_email: fixture.customerEmail,
+    p_bounce_type: null
+  });
+  expect(replayedWebhook.error).toBeNull();
+  expect(replayedWebhook.data).toBe(false);
+  const { data: webhookRows, error: webhookRowsError } = await admin.from('resend_webhook_events')
+    .select('event_id').eq('event_id', webhookEventId);
+  expect(webhookRowsError).toBeNull();
+  expect(webhookRows).toHaveLength(1);
 });
