@@ -34,11 +34,22 @@ async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,b
     form.set('Body',`${title}\n\n${body??''}`.slice(0,1500));
   }
   if(process.env.TWILIO_STATUS_CALLBACK_URL)form.set('StatusCallback',process.env.TWILIO_STATUS_CALLBACK_URL);
-  const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{
-    method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:form
-  });
-  const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.sid as string|undefined}:{configured:true as const,ok:false};
+  try {
+    const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{
+      method:'POST',
+      headers:{Authorization:`Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},
+      body:form,
+      signal:AbortSignal.timeout(15_000)
+    });
+    const data=await response.json().catch(()=>({}));
+    return response.ok
+      ? {configured:true as const,ok:true,reference:data.sid as string|undefined}
+      : {configured:true as const,ok:false};
+  } catch {
+    // Network failures and timeouts must return through the same retry path as
+    // provider errors; otherwise the claimed job stays locked until lease expiry.
+    return {configured:true as const,ok:false};
+  }
 }
 
 export async function POST(req:Request){
