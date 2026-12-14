@@ -21,7 +21,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const db = admin();
   const { data: payment, error } = await db.from('salon_payments')
     .select('id,provider,status,checkout_request_id')
-    .eq('id', id).eq('salon_id', session.salonId).eq('branch_id', session.branchId)
+    .eq('id', id).eq('salon_id', session.salonId).in('branch_id', session.branchIds)
     .maybeSingle();
   if (error) {
     console.error('mpesa_query_payment_lookup_failed', error.message);
