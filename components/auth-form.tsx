@@ -16,6 +16,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const next = safeNext(useSearchParams().get('next'));
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [guestStatusChecked, setGuestStatusChecked] = useState(false);
   const [guestClaimRequired, setGuestClaimRequired] = useState(false);
   const [guestClaimEmail, setGuestClaimEmail] = useState('');
   const [error, setError] = useState('');
@@ -26,13 +27,25 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const strength = passwordStrength(pw);
   useEffect(() => {
     let active = true;
-    setReady(true);
     fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
       .then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error?.message || 'Could not check saved booking.'); return body.data; })
-      .then((data) => { if (active && data.required) { setGuestClaimRequired(true); setGuestClaimEmail(data.email || ''); } })
+      .then(async (data) => {
+        if (!active) return;
+        if (data.required) { setGuestClaimRequired(true); setGuestClaimEmail(data.email || ''); }
+        setGuestStatusChecked(true);
+        const client = createClient();
+        const { data: auth } = await client.auth.getUser();
+        if (active && auth.user && data.required) {
+          const claim = await fetch('/api/v1/public/guest-booking/claim', { method: 'POST' });
+          if (claim.ok) { router.replace('/app/customer/appointments'); router.refresh(); }
+          else { const body = await claim.json().catch(() => ({})); setError(body.error?.message || 'Sign in is complete, but your saved booking still needs to be claimed.'); }
+        }
+      })
       .catch(() => { if (active) setError('We could not check your saved booking. Refresh before continuing.'); });
     return () => { active = false; };
-  }, []);
+  }, [router]);
+
+  useEffect(() => { if (guestStatusChecked) setReady(true); }, [guestStatusChecked]);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -162,7 +175,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       {mode === 'signup' && <p className="help">We will email you a secure verification invitation. You must verify an email address you control before the guest booking can be linked to your account.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
-      <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
+      <button disabled={busy || !ready || !guestStatusChecked} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
           ? <>Have an account? <Link href={'/login' + (next !== '/app' ? '?next=' + encodeURIComponent(next) : '')} className="text-brand underline underline-offset-4">Sign in</Link></>
