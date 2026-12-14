@@ -48,7 +48,7 @@ describe('safe post-authentication redirects', () => {
 
   it('rejects protocol-relative, absolute, backslash and encoded authority redirects', async () => {
     const { safeNext } = await import('../lib/salon/auth');
-    for (const value of ['//evil.example', 'https://evil.example', '/\\\\evil.example', '/%2f%2fevil.example', '/%5cevil.example']) {
+    for (const value of ['//evil.example', 'https://evil.example', '/\\evil.example', '/%2f%2fevil.example', '/%5cevil.example']) {
       expect(safeNext(value)).toBe('/app');
     }
   });
