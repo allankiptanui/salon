@@ -29,10 +29,10 @@ export async function sendGuestAccountInvitation(email: string, actionLink: stri
     // Mailpit's Send API expects structured addresses, not the RFC 5322
     // strings accepted by Resend. Parse the configured From header and send
     // only the documented Mailpit fields.
-    const senderMatch = from.match(/^\\s*(.*?)\\s*<([^<>]+)>\\s*$/);
+    const senderMatch = from.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
     const senderEmail = (senderMatch?.[2] ?? from).trim();
     const senderName = senderMatch?.[1]?.replace(/^["']|["']$/g, '').trim();
-    if (!senderEmail.includes('@') || /[\\r\\n]/.test(senderEmail)) {
+    if (!senderEmail.includes('@') || /[\r\n]/.test(senderEmail)) {
       console.error('[guest-account-email] Invalid E2E sender address.');
       return { configured: true as const, delivered: false as const };
     }
