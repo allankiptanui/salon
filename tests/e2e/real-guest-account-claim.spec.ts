@@ -3,11 +3,6 @@ import { createClient } from '@supabase/supabase-js';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const fixturePath = process.env.E2E_FIXTURE_PATH || '/tmp/lilland-e2e-fixture.json';
-const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
-const supabaseUrl = process.env.E2E_SUPABASE_URL!;
-const serviceRole = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!;
-const publishableKey = process.env.E2E_SUPABASE_PUBLISHABLE_KEY!;
-const admin = createClient(supabaseUrl, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
 const mailpit = process.env.E2E_MAILPIT_URL || 'http://127.0.0.1:8025';
 
 async function verificationLink(email: string): Promise<string | null> {
@@ -28,6 +23,14 @@ async function verificationLink(email: string): Promise<string | null> {
 }
 
 test('real guest booking, Supabase email verification, password setup and database claim @real-e2e', async ({ page }) => {
+  // Load disposable-only credentials and fixture only when this tagged test runs.
+  // Playwright still imports filtered test files during ordinary mocked E2E runs.
+  const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
+  const supabaseUrl = process.env.E2E_SUPABASE_URL!;
+  const serviceRole = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!;
+  const publishableKey = process.env.E2E_SUPABASE_PUBLISHABLE_KEY!;
+  if (!supabaseUrl || !serviceRole || !publishableKey) throw new Error('Real E2E Supabase credentials are required.');
+  const admin = createClient(supabaseUrl, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   await page.goto('/');
 
   // Use the real browser fetch so the Set-Cookie response is stored by Chromium.
