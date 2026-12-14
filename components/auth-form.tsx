@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
 import { PasswordInput } from '@/components/auth/password-input';
-import { passwordStrength, safeNext, validateAuth, type FieldErrors } from '@/lib/salon/auth';
+import { safeNext, validateAuth, type FieldErrors } from '@/lib/salon/auth';
 
 function Err({ id, msg }: { id: string; msg?: string }) {
   return msg ? <p id={id} role="alert" className="error-text">{msg}</p> : null;
@@ -24,8 +24,6 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
   const [pw, setPw] = useState('');
-  const [confirmPw, setConfirmPw] = useState('');
-  const strength = passwordStrength(pw);
   useEffect(() => {
     let active = true;
     fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
@@ -156,20 +154,21 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           <label className="label" htmlFor="password">Password</label>
           {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}
         </div>
-        <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-          minLength={mode === 'signup' ? 8 : undefined} value={pw} onChange={setPw}
-          describedBy={errs.password ? 'password-err' : mode === 'signup' ? 'pw-hint' : undefined} invalid={!!errs.password} />
+        <PasswordInput id="password" autoComplete="current-password" value={pw} onChange={setPw}
+          describedBy={errs.password ? 'password-err' : undefined} invalid={!!errs.password} />
         <Err id="password-err" msg={errs.password} />
-        {mode === 'signup' && <div id="pw-hint" className="mt-2">
-          <div className="flex gap-1" aria-hidden>{[1, 2, 3, 4].map((i) => <span key={i} className={'h-1 flex-1 rounded-full ' + (i <= strength.score ? (strength.score < 3 ? 'bg-danger' : 'bg-ok') : 'bg-line')} />)}</div>
-          <p className="help" aria-live="polite">{pw ? strength.label + '. ' : ''}Use at least 8 characters. A longer phrase is stronger.</p>
-        </div>}
       </div>
       }
       {guestClaimRequired && <p className="rounded-xl border border-brand/20 bg-brand/5 px-3 py-2 text-sm">Your appointment is saved. Complete account setup to claim and manage it; there is no guest-only finish.</p>}
       {mode === 'signup' && <p className="help">We will email a secure verification link. After verifying your email, you will create your password. Your booking cannot be managed until you finish this step.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
+      {notice && guestClaimRequired && mode === 'signup' && <button type="button" className="text-sm text-brand underline" onClick={async () => {
+        setBusy(true); setError('');
+        try { const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST' }); const body = await response.json().catch(() => ({})); if (!response.ok) setError(body.error?.message || 'Could not resend the verification email.'); else setNotice('A fresh verification email has been sent. Check your inbox and spam folder.'); }
+        catch { setError('Could not contact the email service. Your booking remains saved; try again.'); }
+        finally { setBusy(false); }
+      }}>Resend verification email</button>}
       <button disabled={busy || !ready || !guestStatusChecked} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
