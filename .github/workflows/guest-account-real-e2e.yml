@@ -1,0 +1,81 @@
+name: Guest account real E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_project:
+        description: Confirm the Supabase project is dedicated to disposable test data only
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: lilland-real-guest-e2e
+  cancel-in-progress: false
+
+jobs:
+  real-guest-account-e2e:
+    if: ${{ inputs.confirm_disposable_project == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 8025:8025
+    env:
+      E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+      E2E_SUPABASE_PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
+      E2E_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+      E2E_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+      E2E_MAILPIT_URL: http://127.0.0.1:8025
+      E2E_DATABASE_IS_DISPOSABLE: 'true'
+      E2E_DISPOSABLE_PROJECT_ACK: ${{ secrets.E2E_DISPOSABLE_PROJECT_ACK }}
+      E2E_TEST_MODE: '1'
+      E2E_FIXTURE_PATH: /tmp/lilland-e2e-fixture.json
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      RESEND_API_KEY: e2e-mailpit-transport
+      RESEND_FROM_EMAIL: Lilland E2E <e2e@lilland.test>
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Validate disposable Supabase project and local Mailpit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$E2E_SUPABASE_URL"
+          test -n "$E2E_SUPABASE_PROJECT_REF"
+          test -n "$E2E_SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$E2E_SUPABASE_PUBLISHABLE_KEY"
+          test "$E2E_DISPOSABLE_PROJECT_ACK" = "I_CONFIRM_THIS_IS_A_DISPOSABLE_SUPABASE_PROJECT"
+          node -e "const u=new URL(process.env.E2E_SUPABASE_URL); if (!u.hostname.startsWith(process.env.E2E_SUPABASE_PROJECT_REF+'.')) process.exit(1)"
+          curl --fail --retry 20 --retry-delay 1 http://127.0.0.1:8025/api/v1/info
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false @playwright/test@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Seed disposable booking fixture
+        run: node tests/e2e/seed-real-guest-flow.mjs
+      - name: Run actual Supabase email verification, password setup and booking claim
+        run: npm run test:e2e:integration
+      - name: Clean test rows and restore previous policy publication
+        if: always()
+        run: node tests/e2e/cleanup-real-guest-flow.mjs
+      - name: Upload browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-account-real-e2e-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
