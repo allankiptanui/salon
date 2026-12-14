@@ -35,8 +35,7 @@ describe.skipIf(!enabled)('Mailpit isolated email acceptance', () => {
       idempotencyKey: token,
     });
 
-    expect(result.configured).toBe(true);
-    expect(result.ok).toBe(true);
+    if (!result.configured || !result.ok) throw new Error('Mailpit transport did not accept the test message.');
     const message = await waitForMessage(token);
     expect(message.To?.some(to => to.Address?.toLowerCase() === recipient)).toBe(true);
 
