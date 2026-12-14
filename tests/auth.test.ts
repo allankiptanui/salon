@@ -55,7 +55,8 @@ describe('safe post-authentication redirects', () => {
 
   it('rejects control characters and malformed URLs', async () => {
     const { safeNext } = await import('../lib/salon/auth');
-    expect(safeNext('/app\\r\\nLocation: https://evil.example')).toBe('/app');
+    expect(safeNext('/app
+Location: https://evil.example')).toBe('/app');
     expect(safeNext(undefined)).toBe('/app');
   });
 });
