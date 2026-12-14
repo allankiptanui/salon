@@ -41,7 +41,7 @@ export async function POST(req:Request){
   const secret=process.env.NOTIFICATION_DISPATCH_SECRET;
   if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return fail(401,'unauthorized','Invalid dispatch credential.');
   const db=admin();
-  const {data:jobs,error}=await db.rpc('claim_notification_delivery_jobs',{p_limit:25});
+  const {data:jobs,error}=await db.rpc('claim_email_notification_delivery_jobs',{p_limit:25});
   if(error){console.error('[notification-dispatch] claim failed:',error.message);return fail(500,'queue_unavailable','Could not claim notification jobs.');}
   const results={sent:0,queuedForRetry:0,failed:0,suppressed:0};
   for(const job of (jobs??[]) as any[]){
@@ -100,7 +100,7 @@ export async function POST(req:Request){
     }).eq('id',job.job_id);
     if(exhausted)results.failed++;else results.queuedForRetry++;
   }
-  const {data:guestJobs,error:guestClaimError}=await db.rpc('claim_guest_notification_jobs',{p_limit:25});
+  const {data:guestJobs,error:guestClaimError}=await db.rpc('claim_guest_email_notification_jobs',{p_limit:25});
   if(guestClaimError){
     console.error('[notification-dispatch] guest claim failed:',guestClaimError.message);
   } else {
@@ -109,9 +109,25 @@ export async function POST(req:Request){
         const payload=decryptGuestNotificationPayload({
           ciphertext:job.payload_ciphertext,iv:job.payload_iv,tag:job.payload_tag
         });
-        const outcome=job.channel==='email'
-          ? await sendEmail(payload.to,payload.title,payload.body,job.job_id)
-          : await sendTwilio(job.channel,payload.to,payload.title,payload.body);
+        const { data: suppression, error: suppressionError } = await db.from('email_suppressions')
+          .select('email').eq('email', String(payload.to).trim().toLowerCase()).maybeSingle();
+        if (suppressionError) {
+          await db.from('guest_notification_delivery_jobs').update({
+            status:'queued',attempts:Math.max(0,Number(job.attempts)-1),
+            last_error:'suppression_check_unavailable',
+            next_attempt_at:new Date(Date.now()+5*60_000).toISOString(),
+            locked_at:null,updated_at:new Date().toISOString()
+          }).eq('id',job.job_id);
+          results.queuedForRetry++;continue;
+        }
+        if (suppression) {
+          await db.from('guest_notification_delivery_jobs').update({
+            status:'suppressed',last_error:'email_address_suppressed',
+            locked_at:null,updated_at:new Date().toISOString()
+          }).eq('id',job.job_id);
+          results.suppressed++;continue;
+        }
+        const outcome=await sendEmail(payload.to,payload.title,payload.body,job.job_id);
         if(!outcome.configured){
           await db.from('guest_notification_delivery_jobs').update({
             status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
