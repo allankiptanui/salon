@@ -116,7 +116,6 @@ grant execute on function public.claim_email_notification_delivery_jobs(integer)
 
 -- Preserve the original role, branch, payment, timing and transition checks,
 -- while attaching each appointment event to one durable notification key.
-drop function if exists public.set_appointment_status_for_salon(uuid,uuid,uuid,text);
 create or replace function public.set_appointment_status_for_salon(
   p_actor uuid,p_salon uuid,p_id uuid,p_status text,p_reason text
 ) returns void
@@ -242,7 +241,7 @@ grant execute on function public.set_appointment_status_for_salon(uuid,uuid,uuid
 
 -- Keep the reason, status notification and workflow context in one transaction.
 create or replace function public.set_appointment_status_with_reason_for_salon(
-  p_actor uuid,p_salon uuid,p_id uuid,p_status text,p_reason text default null
+  p_actor uuid,p_salon uuid,p_id uuid,p_status text,p_reason text
 ) returns void
 language plpgsql
 security definer
