@@ -81,7 +81,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           setError(body.error?.message ?? 'Could not create your account. Please try again.');
           return;
         }
-        setNotice('Your verification invitation has been sent. Verify your email to complete account setup and claim your saved booking. This step is required.');
+        setNotice('A secure verification email has been sent. Verify your email, then choose your password to finish account setup and claim your saved booking.');
       } catch {
         setBusy(false);
         setError('Network error. Your account was not confirmed as created. Your booking remains saved.');
@@ -151,7 +151,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         {guestClaimRequired && <p className="help">Use the email address from your guest booking. Account creation and verification are required to manage the appointment.</p>}
         <Err id="email-err" msg={errs.email} />
       </div>
-      <div>
+      {mode === 'login' && <div>
         <div className="flex items-end justify-between">
           <label className="label" htmlFor="password">Password</label>
           {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}
@@ -165,15 +165,9 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           <p className="help" aria-live="polite">{pw ? strength.label + '. ' : ''}Use at least 8 characters. A longer phrase is stronger.</p>
         </div>}
       </div>
-      {mode === 'signup' && <div>
-        <label className="label" htmlFor="confirm_password">Confirm password</label>
-        <PasswordInput id="confirm_password" name="confirm_password" autoComplete="new-password" minLength={8}
-          value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined}
-          invalid={!!errs.confirm_password} />
-        <Err id="confirm_password-err" msg={errs.confirm_password} />
-      </div>}
+      }
       {guestClaimRequired && <p className="rounded-xl border border-brand/20 bg-brand/5 px-3 py-2 text-sm">Your appointment is saved. Complete account setup to claim and manage it; there is no guest-only finish.</p>}
-      {mode === 'signup' && <p className="help">We will email you a secure verification invitation. You must verify an email address you control before the guest booking can be linked to your account.</p>}
+      {mode === 'signup' && <p className="help">We will email a secure verification link. After verifying your email, you will create your password. Your booking cannot be managed until you finish this step.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
       <button disabled={busy || !ready || !guestStatusChecked} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
