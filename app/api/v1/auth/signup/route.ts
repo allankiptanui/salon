@@ -42,6 +42,16 @@ export async function POST(request: Request) {
   // JavaScript at booking time and the claim endpoint remains single-use.
   const cookieStore = await cookies();
   const cookieToken = cookieStore.get('lilland_guest_claim')?.value;
+
+  if (isValidGuestClaimToken(cookieToken)) {
+    const { data: claimRows, error: claimLookupError } = await db.rpc('get_guest_booking_claim_for_signup', {
+      p_token_hash: createHash('sha256').update(cookieToken).digest('hex')
+    });
+    const claim = Array.isArray(claimRows) ? claimRows[0] : null;
+    if (claimLookupError) return fail(503, 'guest_booking_check_failed', 'We could not validate your saved booking. It remains saved; please retry.');
+    if (!claim) return fail(410, 'guest_booking_expired', 'Your guest booking account-completion window has expired. Contact the salon for help.');
+    if (String(claim.guest_email).toLowerCase() !== email) return fail(409, 'guest_booking_email_mismatch', 'Use the same email address you entered when booking: ' + claim.guest_email);
+  }
   const redirectUrl = new URL('/auth/complete', siteUrl());
   redirectUrl.searchParams.set('next', '/app/customer/appointments');
   if (isValidGuestClaimToken(cookieToken)) redirectUrl.searchParams.set('claim', cookieToken);
@@ -72,5 +82,5 @@ export async function POST(request: Request) {
 
   // The claim transaction creates the salon_customers link after verification.
   // Avoid an upsert here because it could inadvertently reactivate a disabled link.
-  return ok({ created: true, emailVerificationRequired: true }, 201);
+  return ok({ created: true, emailVerificationRequired: true, guestClaimRequired: isValidGuestClaimToken(cookieToken) }, 201);
 }
