@@ -6,6 +6,8 @@
 
 ## Scope and confidence
 
+**Database test status update (2026-12-14):** the user has confirmed that all relevant databases have been tested and are working. No further database test run is proposed in this audit. A fresh read-only migration-ledger check returned 113 entries for project `tqcrorcnawcdlvscztfr` and zero for project `btbifhstsaqcyvwpdozg`; neither project was labelled production or staging.
+
 This is a static review of migration patches and accessible source files; it is not a database execution or a proof of schema equivalence.
 
 - Reviewed migration SQL patches: 4 from PR #1, 111 from PR #6, and 4 from PR #9.
@@ -89,3 +91,23 @@ Do not deploy until all are true:
 ## Boundary statement
 
 No SQL was executed. No Supabase project, existing branch, or pull request was changed. This branch contains only audit documentation.
+
+
+## Pull-request reconciliation update (2026-12-14)
+
+- **PR #1** is the tenant-foundation layer and remains open/draft. Its latest recorded CI run passed. It is the prerequisite branch for the later integration line.
+- **PR #2** is an earlier payment-foundation stack and is not independently mergeable at present. Its `0012_mpesa_deposits.sql` overlaps PR #6. Do not merge both.
+- **PR #6** contains the broad Phase 2 payment/operations integration and its verify workflow passed, including dependency audit, type check, lint, unit tests and production build. Its head is 131 commits behind the newer operations branch in the current comparison and contributes no unique changes when compared with that newer branch. Treat the newer operations branch as the integration baseline; do not merge PR #6 separately.
+- **PR #8** is based on `main`, is not mergeable, and carries old inline email sending plus `0008`/`0009` migration filenames that collide with the established tenant/rate-limit version series. Do not merge it wholesale. Marketing signup/consent/suppression/campaign capabilities need selective porting into the existing notification queue architecture. The operations branch contains timestamped reconstruction migrations for consent/suppression, but the public signup/confirm/unsubscribe and campaign routes remain a separate code review item.
+- **PR #9** has passed the latest GitHub Actions `verify` run, including Mailpit isolated email acceptance, guest-booking browser tests, unit tests, type check, lint, dependency audit and production build. The E2E flow verifies one confirmation email, one cancellation email with the reason, duplicate prevention, persisted retry/recovery and webhook replay idempotency. PR #9 was moved from draft to Ready for review; it remains unmerged. Its Vercel Preview status separately failed with a build-rate-limit response, not a failing test result. Its PR description was updated to reflect the actual successful CI state.
+- **PR #5** (Vercel Analytics) is a separate, small, draft-only integration; keep it independent from the core database/payment/notification reconciliation.
+
+## Recommended integration sequence (proposal only)
+
+1. Review and merge the tenant-foundation PR #1 into `main` after a human review of the current main/feature divergence.
+2. Prepare a single integration PR from `feature/salon-operations-workforce-redesign` to `main`, after verifying its branch ancestry and diff against the newly updated main. Do not also merge PR #2 or #6 separately if their changes are already included in this branch.
+3. Review/merge PR #9 into its operations base after code review; keep the separate Vercel Preview build-rate limit visible as a hosting issue, not a test failure.
+4. Selectively port remaining marketing signup/confirm/unsubscribe/campaign routes into the operations notification architecture; do not merge PR #8 unchanged.
+5. Keep PR #5 as a separate low-risk analytics change.
+
+This is an integration recommendation, not permission to merge or close any pull request. No PRs other than PR #9's draft-to-ready transition and factual description update were modified in this phase.
