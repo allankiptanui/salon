@@ -2,46 +2,50 @@ import { describe, expect, it } from 'vitest';
 import { validateAuth } from '../lib/salon/auth';
 import { signupSchema } from '../lib/salon/signup';
 
-describe('customer sign-up validation', () => {
-  const valid = { full_name: 'Test Customer', phone: '0712345678', email: 'customer@example.com', password: 'StrongPass123!', confirm_password: 'StrongPass123!' };
+describe('customer sign-up validation before email verification', () => {
+  const valid = { full_name: 'Test Customer', phone: '0712345678', email: 'customer@example.com', password: '', confirm_password: '' };
 
-  it('accepts matching password and confirmation', () => {
+  it('accepts valid customer details without a password before verification', () => {
     expect(validateAuth('signup', valid)).toEqual({});
   });
 
-  it('rejects mismatched password confirmation', () => {
-    expect(validateAuth('signup', { ...valid, confirm_password: 'DifferentPass123!' })).toEqual({ confirm_password: 'Passwords do not match.' });
+  it('rejects invalid email, incomplete name and malformed phone', () => {
+    expect(validateAuth('signup', { ...valid, email: 'not-an-email' })).toHaveProperty('email');
+    expect(validateAuth('signup', { ...valid, full_name: 'A' })).toHaveProperty('full_name');
+    expect(validateAuth('signup', { ...valid, phone: 'abc' })).toHaveProperty('phone');
   });
 
-  it('requires a password of at least eight characters', () => {
-    expect(validateAuth('signup', { ...valid, password: 'short', confirm_password: 'short' })).toHaveProperty('password');
+  it('allows an omitted optional phone number', () => {
+    expect(validateAuth('signup', { full_name: 'Test Customer', email: 'customer@example.com', password: '' })).toEqual({});
   });
 
-  it('does not require confirmation on sign-in', () => {
+  it('still requires a password for sign-in', () => {
+    expect(validateAuth('login', { email: 'customer@example.com', password: '' })).toHaveProperty('password');
     expect(validateAuth('login', { email: 'customer@example.com', password: 'secret' })).toEqual({});
   });
 });
 
 describe('server-side sign-up schema', () => {
-  const valid = { full_name: 'Test Customer', phone: '', email: 'customer@example.com', password: 'StrongPass123!', confirm_password: 'StrongPass123!' };
+  const valid = { full_name: 'Test Customer', phone: '', email: 'customer@example.com' };
 
-  it('accepts a valid email/password customer registration', () => {
+  it('accepts customer details without password fields because password setup follows verification', () => {
     expect(signupSchema.safeParse(valid).success).toBe(true);
   });
 
-  it('rejects mismatched password confirmation on the server', () => {
-    expect(signupSchema.safeParse({ ...valid, confirm_password: 'DifferentPass123!' }).success).toBe(false);
+  it('rejects invalid email and incomplete customer details', () => {
+    expect(signupSchema.safeParse({ ...valid, email: 'not-an-email' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...valid, full_name: 'A' }).success).toBe(false);
   });
 
-  it('rejects invalid email and short passwords', () => {
-    expect(signupSchema.safeParse({ ...valid, email: 'not-an-email' }).success).toBe(false);
-    expect(signupSchema.safeParse({ ...valid, password: 'short', confirm_password: 'short' }).success).toBe(false);
+  it('trims name, phone and email and applies an empty phone default', () => {
+    expect(signupSchema.parse({ full_name: '  Test Customer ', email: ' customer@example.com ' })).toEqual({
+      full_name: 'Test Customer', phone: '', email: 'customer@example.com'
+    });
   });
 });
 
-
 describe('safe post-authentication redirects', () => {
-  it('allows same-site application paths and preserves query/hash', async () => {
+  it('rejects CRLF redirect injection', async () => {
     const { safeNext } = await import('../lib/salon/auth');
     expect(safeNext('/app\r\nLocation: https://evil.example')).toBe('/app');
   });
@@ -53,9 +57,8 @@ describe('safe post-authentication redirects', () => {
     }
   });
 
-  it('rejects control characters and malformed URLs', async () => {
+  it('rejects missing and malformed redirects', async () => {
     const { safeNext } = await import('../lib/salon/auth');
-    expect(safeNext('/app\r\nLocation: https://evil.example')).toBe('/app');
     expect(safeNext(undefined)).toBe('/app');
   });
 });
