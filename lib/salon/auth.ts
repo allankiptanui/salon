@@ -2,8 +2,22 @@
 
 /** Only allow redirects to paths on this site ("/app/...", never "//evil.com" or "https://..."). */
 export function safeNext(raw: string | null | undefined, fallback = '/app'): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\r\n]/.test(raw)) return fallback;
-  return raw;
+  if (
+    !raw ||
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    raw.includes('\\\\') ||
+    /[\r\n]/.test(raw) ||
+    /%(?:2f|5c|0[ad])/i.test(raw)
+  ) return fallback;
+
+  try {
+    const target = new URL(raw, 'https://lilland.invalid');
+    if (target.origin !== 'https://lilland.invalid') return fallback;
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 export type FieldErrors = Partial<Record<'full_name' | 'phone' | 'email' | 'password' | 'confirm_password', string>>;
