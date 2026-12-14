@@ -49,7 +49,13 @@ Run `supabase/migrations/0005_manager.sql`. Dashboard computed inside Postgres (
 Run `supabase/migrations/0006_admin.sql`. Admin-only pages: Users (search, filter, change role, suspend / restore with confirmation dialogs, CSV export), Audit log (filter, paginate, CSV export by date range), Settings (salon details, minimum booking notice, customer cancellation window, notify a group of people, security overview). Rules enforced in the database: only admins act, never on yourself, a stylist with upcoming bookings cannot be demoted or suspended, suspending a customer frees their upcoming slots, every change is audited. Suspending also bans the login in Supabase Auth.
 
 ## Roadmap (next modules)
-Frontend redesign R1 to R5 done · 6 M-Pesa payments (STK Push) · 7 email/SMS notifications · 8 end-to-end + load tests · 9 deployment docs.
+Frontend redesign R1 to R5 done · 6 M-Pesa payments (STK Push) · 7 email/SMS notifications · 8 end-to-end + load tests · 9 deployment docs
+
+### Guest-account E2E implementation status
+
+- **Implementation complete on `feature/salon-operations-workforce-redesign`:** deterministic browser coverage, real Supabase Auth + Mailpit integration test, manual-only disposable-project workflow, fixture cleanup, and setup documentation are committed. The latest feature-branch CI run passed.
+- **Acceptance still pending:** the real Supabase/Mailpit workflow has not yet been run. It requires a dedicated disposable Supabase project with this branch's migrations and GitHub Actions secrets. The existing Lilland database is not a safe test target and was not modified for this test.
+.
 
 ## Security notes
 Browser never writes to the database; every write goes through an API route using the server-only service key. Never put `SUPABASE_SERVICE_ROLE_KEY` in a `NEXT_PUBLIC_` variable.
