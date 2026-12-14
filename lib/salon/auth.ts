@@ -6,7 +6,7 @@ export function safeNext(raw: string | null | undefined, fallback = '/app'): str
     !raw ||
     !raw.startsWith('/') ||
     raw.startsWith('//') ||
-    raw.includes('\\\\') ||
+    raw.includes('\\') ||
     /[\r\n]/.test(raw) ||
     /%(?:2f|5c|0[ad])/i.test(raw)
   ) return fallback;
