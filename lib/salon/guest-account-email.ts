@@ -13,7 +13,7 @@ export async function sendGuestAccountInvitation(email: string, actionLink: stri
     '',
     'After verification, choose your account password. Your guest appointment will then be linked to your account.',
     'If you did not make this booking, you can ignore this email.'
-  ].join('\\n');
+  ].join('\n');
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#21382d;max-width:560px;margin:auto"><h1 style="color:#174a35">Lilland Salon</h1><h2>Complete your customer account</h2><p>Your appointment is saved. Verify your email to finish setting up your customer account and claim your booking.</p><p style="margin:28px 0"><a href="${actionLink}" style="background:#174a35;color:#fff;padding:14px 22px;border-radius:8px;text-decoration:none">Verify email and continue</a></p><p>After verification, you will choose your password. Your booking will be linked once account setup is complete.</p><p>If you did not make this booking, you can ignore this email.</p></div>`;
 
   // This transport is enabled only for the explicitly opted-in E2E runner and
@@ -30,8 +30,8 @@ export async function sendGuestAccountInvitation(email: string, actionLink: stri
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        From: { Email: from },
-        To: [{ Email: email }],
+        From: from,
+        To: [email],
         Subject: 'Complete your Lilland Salon customer account',
         Text: text,
         HTML: html,
