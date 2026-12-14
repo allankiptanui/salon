@@ -29,7 +29,10 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
       SUPABASE_SERVICE_ROLE_KEY: process.env.E2E_SUPABASE_SERVICE_ROLE_KEY || '',
       NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3000',
-      RESEND_API_KEY: 'e2e-mailpit-transport',
+      RESEND_API_KEY: 'mailpit-test-only',
+      MAILPIT_SMTP_HOST: '127.0.0.1',
+      MAILPIT_SMTP_PORT: '1025',
+      NOTIFICATION_DISPATCH_SECRET: 'e2e-notification-dispatch-secret',
       RESEND_FROM_EMAIL: 'Lilland E2E <e2e@lilland.test>',
       GUEST_ACCOUNT_EMAIL_TEST_ENDPOINT: process.env.E2E_MAILPIT_URL || '',
       E2E_TEST_MODE: integration ? '1' : ''
