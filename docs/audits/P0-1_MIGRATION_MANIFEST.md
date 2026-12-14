@@ -10,7 +10,7 @@
 
 This is a **source-and-ledger reconciliation manifest**, not an approval to run migrations. The operations baseline contains 128 migration files by the earlier branch-tree audit. Phase 3 adds four more, bringing the reviewed source set to 132. The migration ledger snapshot previously inspected contained 113 records in the `lilland-salon` Supabase project; a second project named `lilland` had no recorded migrations. Neither project was classified as production or staging, and this audit did not connect to either database or execute SQL.
 
-The file list below contains 132 manifest entries. Twelve filenames remain partially unresolved because the available GitHub file-list responses exposed version prefixes, but not the full path suffixes: the seven initial `0001`–`0007` baseline files and five later `20261213...` files. Their version identifiers and known subject areas are retained explicitly; suffixes have not been guessed. The one guest-account migration whose complete path and SQL were fetched is listed in full.
+The file list below contains 132 manifest entries. Five previously unresolved `20261213...` suffixes have now been retrieved and verified on the operations branch. Seven initial `0001`–`0007` baseline filenames remain unresolved because the available GitHub file-list endpoint did not expose the default-branch migration directory; their versions are retained without guessing.
 
 ## Reconciliation summary
 
@@ -18,13 +18,13 @@ The file list below contains 132 manifest entries. Twelve filenames remain parti
 |---|---:|---|
 | Operations baseline migration files | 128 | Do not replay automatically; reconcile file identity and ledger first |
 | Phase 3 additions | 4 | Keep pending until notification acceptance tests pass |
-| Historical versions `0001`–`0014` absent from the current ledger | 14 | Treat as historical baseline, not as 14 pending migrations |
+| Historical source files `0001`–`0014` absent from the current ledger | 14 | Treat as historical baseline, not as 14 pending migrations |
 | Source/ledger filename mismatch | 1 | Map the source handover migration to the existing ledger record; do not rename or reapply blindly |
 | New source migration absent from ledger in operations baseline | 1 | Guest account completion; validate on a disposable database first |
 | Additional Phase 3 source migrations absent from ledger | 4 | Apply only after separate review and acceptance |
 | Exact source-name matches in the 128-file operations set | 112 | Confirm object state and provenance before release |
 
-The 128-file count reconciles as: seven initial baseline files + four tenant-foundation files from PR #1 + 111 migration files in the PR #6 integration set + six post-integration migrations. The PR #6 patch inventory was fetched from the integration PR; before release, re-fetch file contents from the exact baseline commit and compare blob hashes, because patch snapshots and later branch heads are not interchangeable.
+The 128-file count reconciles as: seven initial baseline files + four tenant-foundation files from PR #1 + 111 migration files in the PR #6 integration set + six post-integration migrations. The five `20261213...` migrations are present in the refreshed ledger under their recorded names; the only newly unrecorded operations-baseline migration remains `20261214120000_guest_booking_compulsory_account_completion.sql`. The PR #6 patch inventory was fetched from the integration PR; before release, re-fetch file contents from the exact baseline commit and compare blob hashes, because patch snapshots and later branch heads are not interchangeable.
 
 ## Migration manifest
 
@@ -152,11 +152,11 @@ The 128-file count reconciles as: seven initial baseline files + four tenant-fou
 | 120 | `supabase/migrations/20261209000518_one_clock_in_per_scheduled_day.sql` | PR #6 integration migration patch | exact filename match in prior ledger snapshot |
 | 121 | `supabase/migrations/20261209000605_harden_break_extension_reviewer.sql` | PR #6 integration migration patch | exact filename match in prior ledger snapshot |
 | 122 | `supabase/migrations/20261209023626_workforce_multi_role_schedules.sql` | PR #6 integration migration patch | exact filename match in prior ledger snapshot |
-| 123 | `supabase/migrations/20261213140829_<suffix-not-retrieved>.sql` | operations branch post-integration addition | Marketing migration A (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; SQL provenance needs review |
-| 124 | `supabase/migrations/20261213140844_<suffix-not-retrieved>.sql` | operations branch post-integration addition | Marketing migration B (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; SQL provenance needs review |
-| 125 | `supabase/migrations/20261213184243_<suffix-not-retrieved>.sql` | operations branch post-integration addition | Guest-booking claim migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot |
-| 126 | `supabase/migrations/20261213184324_<suffix-not-retrieved>.sql` | operations branch post-integration addition | Policy-acceptance migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot |
-| 127 | `supabase/migrations/20261213184410_<suffix-not-retrieved>.sql` | operations branch post-integration addition | Policy-drafts migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; hard-coded salon/branch seed IDs need validation |
+| 123 | `supabase/migrations/20261213140829_0008_marketing_consent.sql` | operations branch post-integration addition | Marketing migration A (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; SQL provenance needs review |
+| 124 | `supabase/migrations/20261213140844_0009_soft_bounce_tracking.sql` | operations branch post-integration addition | Marketing migration B (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; SQL provenance needs review |
+| 125 | `supabase/migrations/20261213184243_guest_booking_claim_foundation.sql` | operations branch post-integration addition | Guest-booking claim migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot |
+| 126 | `supabase/migrations/20261213184324_booking_policy_acceptance_and_consent.sql` | operations branch post-integration addition | Policy-acceptance migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot |
+| 127 | `supabase/migrations/20261213184410_lilland_salon_policy_drafts_v1.sql` | operations branch post-integration addition | Policy-drafts migration (exact filename suffix not retrieved); recorded in prior migration-ledger snapshot; hard-coded salon/branch seed IDs need validation |
 | 128 | `supabase/migrations/20261214120000_guest_booking_compulsory_account_completion.sql` | operations branch post-integration addition | guest_booking_compulsory_account_completion.sql; not recorded in prior migration-ledger snapshot; pending |
 | 129 | `supabase/migrations/20261214121000_resend_webhook_idempotency.sql` | PR #9 / Phase 3 | not recorded in prior ledger snapshot; pending acceptance tests |
 | 130 | `supabase/migrations/20261214121500_process_resend_webhooks_atomically.sql` | PR #9 / Phase 3 | not recorded in prior ledger snapshot; pending acceptance tests |
@@ -164,6 +164,8 @@ The 128-file count reconciles as: seven initial baseline files + four tenant-fou
 | 132 | `supabase/migrations/20261214133000_appointment_transactional_email_reliability.sql` | PR #9 / Phase 3 | not recorded in prior ledger snapshot; pending acceptance tests |
 
 ## Ledger exceptions and sequencing notes
+
+**Refresh on 2026-12-14:** the connected Supabase migration ledger was read again. Project `tqcrorcnawcdlvscztfr` still reports 113 migration records, including all five `20261213...` entries listed below; project `btbifhstsaqcyvwpdozg` reports zero migration records. The user confirms the databases have been tested and are working. This manifest does not initiate further database tests or imply either project is production; no project role was inferred.
 
 1. **Historical baseline:** versions `0001`–`0014` are present in source history but absent from the prior live migration-ledger snapshot. Versions `0008`–`0014` have known names in this manifest. The initial seven suffixes still require a complete tree listing. These 14 must not be replayed into an established database without catalog-level proof that their effects are absent.
 2. **Reception handover:** source file `20261207200713_reception_shift_handover_log.sql` corresponds to the ledger label `add_reception_shift_handover_log`. Treat this as a source-name/ledger-name mismatch, not as an unapplied migration. Preserve both evidence records.
