@@ -16,6 +16,20 @@ export async function sendResendEmail(input: ResendEmailInput): Promise<ResendSe
   const from = input.from ?? process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) return { configured: false };
 
+  // Explicit test-only switch. This branch cannot be used in production and
+  // the SMTP adapter itself refuses non-loopback hosts and nonstandard ports.
+  if (apiKey === 'mailpit-test-only' && process.env.NODE_ENV !== 'production') {
+    try {
+      const { sendMailpitTestEmail } = await import('./mailpit-test-transport');
+      const result = await sendMailpitTestEmail({ to: input.to, from, subject: input.subject, text: input.text });
+      return result.accepted
+        ? { configured: true, ok: true, reference: `mailpit:${input.idempotencyKey}` }
+        : { configured: true, ok: false };
+    } catch {
+      return { configured: true, ok: false };
+    }
+  }
+
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
