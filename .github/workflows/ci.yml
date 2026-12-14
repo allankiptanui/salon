@@ -12,11 +12,6 @@ jobs:
     services:
       mailpit:
         image: axllent/mailpit:v1.27.8
-        options: >-
-          --health-cmd 'wget --no-verbose --tries=1 --spider http://127.0.0.1:8025/livez || exit 1'
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
         ports:
           - 1025:1025
           - 8025:8025
