@@ -38,3 +38,24 @@ describe('server-side sign-up schema', () => {
     expect(signupSchema.safeParse({ ...valid, password: 'short', confirm_password: 'short' }).success).toBe(false);
   });
 });
+
+
+describe('safe post-authentication redirects', () => {
+  it('allows same-site application paths and preserves query/hash', async () => {
+    const { safeNext } = await import('../lib/salon/auth');
+    expect(safeNext('/app/customer?tab=history#latest')).toBe('/app/customer?tab=history#latest');
+  });
+
+  it('rejects protocol-relative, absolute, backslash and encoded authority redirects', async () => {
+    const { safeNext } = await import('../lib/salon/auth');
+    for (const value of ['//evil.example', 'https://evil.example', '/\\\\evil.example', '/%2f%2fevil.example', '/%5cevil.example']) {
+      expect(safeNext(value)).toBe('/app');
+    }
+  });
+
+  it('rejects control characters and malformed URLs', async () => {
+    const { safeNext } = await import('../lib/salon/auth');
+    expect(safeNext('/app\\r\\nLocation: https://evil.example')).toBe('/app');
+    expect(safeNext(undefined)).toBe('/app');
+  });
+});
