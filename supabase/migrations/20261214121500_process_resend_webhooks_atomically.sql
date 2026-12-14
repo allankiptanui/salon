@@ -62,6 +62,23 @@ begin
     v_permanent := p_event_type='email.complained'
       or (p_event_type='email.bounced' and lower(coalesce(p_bounce_type,'')) in ('permanent','hard'));
 
+    if p_event_type='email.bounced' and lower(coalesce(p_bounce_type,'')) in ('temporary','soft') and p_email is not null then
+      insert into public.email_soft_bounces(email,bounce_count,last_event_id,updated_at)
+      values(lower(trim(p_email)),1,p_event_id,v_now)
+      on conflict(email) do update set
+        bounce_count=public.email_soft_bounces.bounce_count+1,
+        last_event_id=excluded.last_event_id,
+        updated_at=excluded.updated_at;
+
+      if (select bounce_count from public.email_soft_bounces where email=lower(trim(p_email))) >= 3 then
+        insert into public.email_suppressions(email,reason,source_event_id,details)
+        values(lower(trim(p_email)),'soft_bounce_limit',p_event_id,
+          jsonb_build_object('event_type',p_event_type,'bounce_type',p_bounce_type,'email_id',p_email_id,'soft_bounce_count',3))
+        on conflict(email) do update set
+          reason=excluded.reason,source_event_id=excluded.source_event_id,details=excluded.details;
+      end if;
+    end if;
+
     if v_permanent and p_email is not null then
       insert into public.email_suppressions(email,reason,source_event_id,details)
       values (
