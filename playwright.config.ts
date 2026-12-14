@@ -8,7 +8,9 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // A real integration journey is stateful; a retry would reuse the same email and
+  // idempotency key after a partial success. Let cleanup run, then rerun the workflow.
+  retries: integration ? 0 : (process.env.CI ? 1 : 0),
   reporter: 'list',
   grep: integration ? /@real-e2e/ : undefined,
   grepInvert: integration ? undefined : /@real-e2e/,
