@@ -11,9 +11,13 @@ function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');
 async function sendEmail(to:string,title:string,body:string,jobId:string){
   const key=process.env.RESEND_API_KEY,from=process.env.RESEND_FROM_EMAIL;
   if(!key||!from)return {configured:false as const};
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''})});
-  const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false};
+  try {
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''}),signal:AbortSignal.timeout(15000)});
+    const data=await response.json().catch(()=>({}));
+    return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false};
+  } catch {
+    return {configured:true as const,ok:false};
+  }
 }
 
 async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,body:string){
@@ -89,7 +93,7 @@ export async function POST(req:Request){
       results.queuedForRetry++;continue;
     }
     if(outcome.ok){
-      await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
+      await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id).eq('status','processing');
       results.sent++;continue;
     }
     const exhausted=Number(job.attempts)>=5;
@@ -140,7 +144,7 @@ export async function POST(req:Request){
           await db.from('guest_notification_delivery_jobs').update({
             status:'sent',provider_reference:outcome.reference??null,last_error:null,
             sent_at:new Date().toISOString(),locked_at:null,updated_at:new Date().toISOString()
-          }).eq('id',job.job_id);
+          }).eq('id',job.job_id).eq('status','processing');
           results.sent++;continue;
         }
         const exhausted=Number(job.attempts)>=Number(job.max_attempts);
