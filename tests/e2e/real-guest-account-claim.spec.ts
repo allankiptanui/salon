@@ -250,5 +250,59 @@ test('real guest booking, Supabase email verification, password setup and databa
     return response.json();
   }));
   const cancellationMail = detail.find((message: any) => message.Subject === 'Appointment cancelled');
+
   expect(String(cancellationMail?.Text || '')).toContain('Stylist unavailable for the selected time.');
+
+  // Exercise the dispatcher's persisted retry path: the first local transport
+  // attempt intentionally fails once, the job is rescheduled, then recovery
+  // delivers exactly one message with the same provider idempotency key.
+  const retrySubject = 'E2E-RETRY-ONCE:' + appointmentId;
+  const { data: retryNotification, error: retryInsertError } = await admin.from('notifications')
+    .insert({
+      user_id: profile.id,
+      salon_id: fixture.salonId,
+      title: retrySubject,
+      body: 'This is a deterministic retry recovery acceptance test.',
+      event_class: 'transactional',
+      email_required: true,
+      appointment_id: appointmentId,
+      event_key: 'e2e-retry:' + appointmentId
+    }).select('id').single();
+  expect(retryInsertError).toBeNull();
+  expect(retryNotification?.id).toBeTruthy();
+
+  const retryFirst = await dispatch();
+  expect(retryFirst.status()).toBe(200);
+  const { data: retryJob, error: retryJobError } = await admin.from('notification_delivery_jobs')
+    .select('id,status,attempts,next_attempt_at,required_delivery')
+    .eq('notification_id', retryNotification!.id).eq('channel', 'email').single();
+  expect(retryJobError).toBeNull();
+  expect(retryJob?.status).toBe('queued');
+  expect(retryJob?.attempts).toBe(1);
+  expect(retryJob?.required_delivery).toBe(true);
+
+  const { error: makeRetryDueError } = await admin.from('notification_delivery_jobs')
+    .update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() })
+    .eq('id', retryJob!.id);
+  expect(makeRetryDueError).toBeNull();
+
+  const retrySecond = await dispatch();
+  expect(retrySecond.status()).toBe(200);
+  const { data: recoveredJob, error: recoveredJobError } = await admin.from('notification_delivery_jobs')
+    .select('status,attempts').eq('id', retryJob!.id).single();
+  expect(recoveredJobError).toBeNull();
+  expect(recoveredJob?.status).toBe('sent');
+  expect(recoveredJob?.attempts).toBe(2);
+
+  const retryMessagesResponse = await fetch(new URL('/api/v1/messages?start=0&limit=100', mailpitUrl));
+  expect(retryMessagesResponse.ok).toBe(true);
+  const retryListing = await retryMessagesResponse.json();
+  expect((retryListing.messages || []).filter((message: any) => message.Subject === retrySubject)).toHaveLength(1);
+
+  const retryReplay = await dispatch();
+  expect(retryReplay.status()).toBe(200);
+  const { data: replayedJob } = await admin.from('notification_delivery_jobs')
+    .select('status,attempts').eq('id', retryJob!.id).single();
+  expect(replayedJob?.status).toBe('sent');
+  expect(replayedJob?.attempts).toBe(2);
 });
