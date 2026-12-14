@@ -29,7 +29,23 @@ export const pageQuery = z.object({
 });
 
 // maps database exception names to HTTP responses
+// NOTE: dbFail() matches by substring in insertion order, so specific codes must precede generic ones like 'not_found'.
 export const DB_ERRORS: Record<string, { status: number; message: string }> = {
+  insufficient_stock: { status: 409, message: 'There is not enough stock at that location for this operation.' },
+  idempotency_conflict: { status: 409, message: 'That request key was already used for a different operation. Start the operation again.' },
+  idempotency_in_progress: { status: 409, message: 'That operation is still being processed. Please wait a moment.' },
+  invalid_idempotency_key: { status: 400, message: 'The request key is invalid. Start the operation again.' },
+  invalid_quantity: { status: 400, message: 'Enter a valid quantity (up to 3 decimal places).' },
+  invalid_unit_cost: { status: 400, message: 'Enter a valid unit cost.' },
+  invalid_movement_type: { status: 400, message: 'That stock operation type is not supported.' },
+  reason_required: { status: 400, message: 'A reason of at least 3 characters is required for this operation.' },
+  unit_cost_required: { status: 400, message: 'A unit cost is required to add stock to this product.' },
+  location_not_found: { status: 404, message: 'That stock location was not found.' },
+  product_not_found: { status: 404, message: 'That product was not found.' },
+  product_inactive: { status: 409, message: 'This product is archived. Restore it before adding stock.' },
+  opening_already_recorded: { status: 409, message: 'An opening balance already exists for this product and location. Use a stock adjustment instead.' },
+  same_location: { status: 400, message: 'Choose two different locations for a transfer.' },
+  inventory_unit_locked: { status: 409, message: 'The unit cannot be changed once the product has stock history.' },
   slot_unavailable: { status: 409, message: 'That time is no longer available. Please pick another.' },
   service_unavailable: { status: 404, message: 'Service not available.' },
   forbidden: { status: 403, message: 'You are not allowed to do that.' },

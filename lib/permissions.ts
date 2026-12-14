@@ -8,17 +8,22 @@ export type Permission =
   | 'appointment:read_all' | 'appointment:update_any'
   | 'service:manage' | 'staff:manage' | 'customer:read_all'
   | 'media:manage' | 'reports:view' | 'user:manage' | 'audit:view' | 'branch:assign' | 'request:manage' | 'policy:manage' | 'approval:manage' | 'request:submit'
-  | 'cash:collect' | 'cash:manage' | 'cash:reconcile' | 'cash:refund';
+  | 'cash:collect' | 'cash:manage' | 'cash:reconcile' | 'cash:refund'
+  | 'inventory:view' | 'inventory:view_cost' | 'inventory:view_ledger'
+  | 'inventory:manage' | 'inventory:adjust' | 'inventory:transfer';
 
 const customer: Permission[] = ['appointment:book', 'appointment:read_own', 'appointment:cancel_own'];
-const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned'];
+// Stylists see backbar availability only (no costs); the API narrows the product types they can read.
+const staff: Permission[] = ['appointment:read_assigned', 'appointment:update_assigned', 'inventory:view'];
 // Reception manages the active till and collects payments, but cannot reconcile a
 // branch day or approve/execute refunds. Those remain management/owner controls.
-const receptionist: Permission[] = ['cash:collect', 'cash:manage'];
+// Reception also sees retail availability for selling, but never costs, the ledger, or stock controls.
+const receptionist: Permission[] = ['cash:collect', 'cash:manage', 'inventory:view'];
 const manager: Permission[] = [
   ...staff, 'appointment:read_all', 'appointment:update_any', 'service:manage',
   'staff:manage', 'media:manage', 'customer:read_all', 'reports:view', 'request:submit',
-  'cash:collect', 'cash:manage', 'cash:reconcile', 'cash:refund'
+  'cash:collect', 'cash:manage', 'cash:reconcile', 'cash:refund',
+  'inventory:view', 'inventory:view_cost', 'inventory:view_ledger', 'inventory:manage', 'inventory:adjust', 'inventory:transfer'
 ];
 const admin: Permission[] = [...manager, 'user:manage', 'audit:view', 'branch:assign', 'request:manage', 'policy:manage', 'approval:manage', 'request:submit'];
 

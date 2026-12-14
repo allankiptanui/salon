@@ -12,6 +12,7 @@ const handover = item('/handover', 'Shift handover', 'clipboard', 'Daily operati
 const management: NavItem[] = [
   item('/arrivals', 'Arrivals workspace', 'inbox', 'Daily operations'),
   item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
+  item('/inventory', 'Inventory', 'clipboard', 'Daily operations'),
   item('/calendar', 'Team calendar', 'calendar', 'Daily operations'),
   item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
   item('/waitlist', 'Waiting list', 'clock', 'Daily operations'),
@@ -52,6 +53,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/schedule', 'My daily schedule', 'calendar', 'My work'),
     item('/calendar', 'My calendar', 'calendar', 'My work'),
     item('/bookings', 'Appointments', 'clipboard', 'My work'),
+    item('/inventory', 'Backbar products', 'clipboard', 'My work'),
     item('/replacements', 'Replacement requests', 'clipboard', 'My work'),
     item('/history', 'Service history', 'history', 'My work'),
     item('/hours', 'Working hours', 'clock', 'My work'),
@@ -66,6 +68,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/walk-ins', 'Walk-in bookings', 'book', 'Daily operations'),
     item('/calendar', 'Appointment calendar', 'calendar', 'Daily operations'),
     item('/bookings', 'Appointments', 'clipboard', 'Daily operations'),
+    item('/inventory', 'Product availability', 'clipboard', 'Daily operations'),
     item('/replacements', 'Appointment replacements', 'clipboard', 'Daily operations'),
     handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
