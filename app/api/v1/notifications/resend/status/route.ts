@@ -1,6 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 import { verifyResendWebhookSignature } from '@/lib/notifications/resend-webhook';
+import { readRequestBodyLimited } from '@/lib/notifications/read-limited-body';
 
 export const runtime = 'nodejs';
 const MAX_WEBHOOK_BYTES = 256 * 1024;
@@ -28,10 +29,12 @@ export async function POST(req: Request) {
   const secret = process.env.RESEND_WEBHOOK_SECRET;
   if (!secret) return fail(503, 'webhook_not_configured', 'Resend webhook verification is not configured.');
 
-  const payload = await req.text();
-  if (Buffer.byteLength(payload, 'utf8') > MAX_WEBHOOK_BYTES) {
-    return fail(413, 'payload_too_large', 'Webhook payload exceeds the allowed size.');
+  const body = await readRequestBodyLimited(req, MAX_WEBHOOK_BYTES);
+  if (!body.ok) {
+    if (body.reason === 'too_large') return fail(413, 'payload_too_large', 'Webhook payload exceeds the allowed size.');
+    return fail(400, 'invalid_payload', 'Webhook body must be valid UTF-8.');
   }
+  const payload = body.body;
   const headers = {
     id: req.headers.get('svix-id'),
     timestamp: req.headers.get('svix-timestamp'),
