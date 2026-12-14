@@ -64,7 +64,7 @@ export function AuthComplete() {
         }
         return;
       }
-      if (claimResponse.status === 404) {
+      if (claimResponse.status === 404 && !claimToken) {
         if (active) {
           setMessage('Your email is verified.');
           router.replace(next);
