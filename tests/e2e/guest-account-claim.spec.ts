@@ -19,13 +19,6 @@ async function mockGuestStatus(page: Page, required: () => boolean) {
 
 test('guest booking cannot finish without creating an account and verifying its email', async ({ page, context }) => {
   let bookingCreated = false;
-  await context.addCookies([{
-    name: 'lilland_guest_claim',
-    value: claimToken,
-    url: 'http://127.0.0.1:3000',
-    httpOnly: true,
-    sameSite: 'Lax'
-  }]);
   await mockGuestStatus(page, () => bookingCreated);
 
   await page.route('**/api/v1/public/booking/policies', route =>
@@ -68,12 +61,15 @@ test('guest booking cannot finish without creating an account and verifying its 
     const payload = route.request().postDataJSON();
     expect(payload.email).toBe(guestEmail);
     expect(payload.acceptedPolicyVersionIds).toEqual(['policy-booking', 'policy-cancellation']);
-    bookingCreated = true;
     await route.fulfill({
       status: 201,
+      headers: { 'Set-Cookie': `lilland_guest_claim=${claimToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=172800` },
       contentType: 'application/json',
       body: JSON.stringify({ data: { id: bookingId } })
     });
+    bookingCreated = true;
+    const claimCookie = (await context.cookies()).find(cookie => cookie.name === 'lilland_guest_claim');
+    expect(claimCookie?.httpOnly).toBe(true);
   });
   await page.route('**/api/v1/auth/signup', async route => {
     expect(route.request().method()).toBe('POST');
@@ -114,7 +110,10 @@ test('guest booking cannot finish without creating an account and verifying its 
   await expect(page.getByLabel('Password')).toHaveCount(0);
 });
 
-test('a verified customer signing in claims the pending guest appointment before entering the app', async ({ page }) => {
+test('a verified customer signing in claims the pending guest appointment before entering the app', async ({ page, context }) => {
+  await context.addCookies([{
+    name: 'lilland_guest_claim', value: claimToken, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Lax'
+  }]);
   await mockGuestStatus(page, () => true);
   let claimCalled = false;
   const jwt = (payload: Record<string, unknown>) =>
