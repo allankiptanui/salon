@@ -26,16 +26,25 @@ export async function sendGuestAccountInvitation(email: string, actionLink: stri
       console.error('[guest-account-email] E2E mail endpoint must be loopback.');
       return { configured: true as const, delivered: false as const };
     }
+    // Mailpit's Send API expects structured addresses, not the RFC 5322
+    // strings accepted by Resend. Parse the configured From header and send
+    // only the documented Mailpit fields.
+    const senderMatch = from.match(/^\\s*(.*?)\\s*<([^<>]+)>\\s*$/);
+    const senderEmail = (senderMatch?.[2] ?? from).trim();
+    const senderName = senderMatch?.[1]?.replace(/^["']|["']$/g, '').trim();
+    if (!senderEmail.includes('@') || /[\\r\\n]/.test(senderEmail)) {
+      console.error('[guest-account-email] Invalid E2E sender address.');
+      return { configured: true as const, delivered: false as const };
+    }
     const response = await fetch(new URL('/api/v1/send', endpoint.origin), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        From: from,
-        To: [email],
+        From: { ...(senderName ? { Name: senderName } : {}), Email: senderEmail },
+        To: [{ Email: email }],
         Subject: 'Complete your Lilland Salon customer account',
         Text: text,
-        HTML: html,
-        Tags: ['lilland-e2e']
+        HTML: html
       })
     });
     if (!response.ok) {
