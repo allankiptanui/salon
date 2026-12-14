@@ -84,7 +84,9 @@ test('real guest booking, Supabase email verification, password setup and databa
   const { data: profile, error: profileError } = await admin.from('profiles')
     .select('id,email,role').eq('email', fixture.customerEmail).single();
   expect(profileError).toBeNull();
-  expect(profile?.role).toBe('customer');
+  expect(profile, 'signup must create a customer profile').toBeTruthy();
+  if (!profile) throw new Error('Signup did not create the expected customer profile.');
+  expect(profile.role).toBe('customer');
 
   const { data: beforeVerification } = await admin.auth.admin.getUserById(profile.id);
   expect(beforeVerification.user?.email_confirmed_at, 'customer must remain unverified before opening the email').toBeFalsy();
