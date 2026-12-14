@@ -146,7 +146,7 @@ test('a verified customer signing in claims the pending guest appointment before
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
   await expect(page.getByText(/Complete account setup to claim and manage it/)).toBeVisible();
   await page.getByLabel('Email').fill(guestEmail);
-  await page.getByLabel('Password').fill('CorrectHorseBattery1!');
+  await page.getByRole('textbox', { name: 'Password' }).fill('CorrectHorseBattery1!');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect.poll(() => claimCalled).toBe(true);
