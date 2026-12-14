@@ -16,13 +16,23 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const next = safeNext(useSearchParams().get('next'));
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [guestClaimRequired, setGuestClaimRequired] = useState(false);
+  const [guestClaimEmail, setGuestClaimEmail] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
   const [pw, setPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const strength = passwordStrength(pw);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    let active = true;
+    setReady(true);
+    fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
+      .then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error?.message || 'Could not check saved booking.'); return body.data; })
+      .then((data) => { if (active && data.required) { setGuestClaimRequired(true); setGuestClaimEmail(data.email || ''); } })
+      .catch(() => { if (active) setError('We could not check your saved booking. Refresh before continuing.'); });
+    return () => { active = false; };
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,7 +67,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           setError(body.error?.message ?? 'Could not create your account. Please try again.');
           return;
         }
-        setNotice('Your verification invitation has been sent. Open it to verify your email and attach your saved booking to your customer account.');
+        setNotice('Your verification invitation has been sent. Verify your email to complete account setup and claim your saved booking. This step is required.');
       } catch {
         setBusy(false);
         setError('Network error. Your account was not confirmed as created. Your booking remains saved.');
@@ -86,7 +96,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         router.refresh();
         return;
       }
-      if (response.status !== 404) {
+      if (response.status !== 404 || guestClaimRequired) {
         const body = await response.json().catch(() => ({}));
         setBusy(false);
         setError(body.error?.message ?? 'You are signed in, but the guest booking could not be claimed. It remains saved.');
@@ -123,7 +133,8 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       </>}
       <div>
         <label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} />
+        <input id="email" name="email" type="email" required autoComplete="email" defaultValue={guestClaimEmail} readOnly={mode === 'signup' && guestClaimRequired} className="field" {...mark('email')} />
+        {guestClaimRequired && <p className="help">Use the email address from your guest booking. Account creation and verification are required to manage the appointment.</p>}
         <Err id="email-err" msg={errs.email} />
       </div>
       <div>
@@ -147,6 +158,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           invalid={!!errs.confirm_password} />
         <Err id="confirm_password-err" msg={errs.confirm_password} />
       </div>}
+      {guestClaimRequired && <p className="rounded-xl border border-brand/20 bg-brand/5 px-3 py-2 text-sm">Your appointment is saved. Complete account setup to claim and manage it; there is no guest-only finish.</p>}
       {mode === 'signup' && <p className="help">We will email you a secure verification invitation. You must verify an email address you control before the guest booking can be linked to your account.</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
