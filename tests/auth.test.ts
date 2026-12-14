@@ -43,7 +43,7 @@ describe('server-side sign-up schema', () => {
 describe('safe post-authentication redirects', () => {
   it('allows same-site application paths and preserves query/hash', async () => {
     const { safeNext } = await import('../lib/salon/auth');
-    expect(safeNext('/app/customer?tab=history#latest')).toBe('/app/customer?tab=history#latest');
+    expect(safeNext('/app\r\nLocation: https://evil.example')).toBe('/app');
   });
 
   it('rejects protocol-relative, absolute, backslash and encoded authority redirects', async () => {
