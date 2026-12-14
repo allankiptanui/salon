@@ -5,21 +5,26 @@ import { readFile, writeFile } from 'node:fs/promises';
 const fixturePath = process.env.E2E_FIXTURE_PATH || '/tmp/lilland-e2e-fixture.json';
 const mailpit = process.env.E2E_MAILPIT_URL || 'http://127.0.0.1:8025';
 
-async function verificationLink(email: string): Promise<string | null> {
+async function verificationMessage(email: string): Promise<{ link: string; subject: string; text: string; html: string } | null> {
   const response = await fetch(new URL('/api/v1/messages?start=0&limit=100', mailpit));
   if (!response.ok) throw new Error('Mailpit message listing failed: ' + response.status);
   const listing = await response.json();
-  const message = (listing.messages || []).find((item: any) =>
+  const matches = (listing.messages || []).filter((item: any) =>
     (item.To || []).some((recipient: any) => String(recipient.Address ?? recipient).toLowerCase() === email.toLowerCase())
   );
-  if (!message?.ID) return null;
+  if (!matches.length) return null;
+  if (matches.length !== 1) throw new Error('Expected exactly one account-verification email for the disposable guest.');
 
-  const detailResponse = await fetch(new URL('/api/v1/message/' + encodeURIComponent(message.ID), mailpit));
+  const detailResponse = await fetch(new URL('/api/v1/message/' + encodeURIComponent(matches[0].ID), mailpit));
   if (!detailResponse.ok) throw new Error('Mailpit message read failed: ' + detailResponse.status);
   const detail = await detailResponse.json();
-  const body = String(detail.Text || '') + '\n' + String(detail.HTML || '');
+  const text = String(detail.Text || '');
+  const html = String(detail.HTML || '');
+  const body = text + '\n' + html;
   const match = body.match(/https?:\/\/[^\s"'<>]+/);
-  return match?.[0]?.replace(/&amp;/g, '&') ?? null;
+  const link = match?.[0]?.replace(/&amp;/g, '&');
+  if (!link) return null;
+  return { link, subject: String(detail.Subject || ''), text, html };
 }
 
 test('real guest booking, Supabase email verification, password setup and database claim @real-e2e', async ({ page }) => {
@@ -94,14 +99,18 @@ test('real guest booking, Supabase email verification, password setup and databa
   const { data: beforeVerification } = await admin.auth.admin.getUserById(profile.id);
   expect(beforeVerification.user?.email_confirmed_at, 'customer must remain unverified before opening the email').toBeFalsy();
 
-  let actionLink: string | null = null;
+  let invitation: Awaited<ReturnType<typeof verificationMessage>> = null;
   await expect.poll(async () => {
-    actionLink = await verificationLink(fixture.customerEmail);
-    return Boolean(actionLink);
+    invitation = await verificationMessage(fixture.customerEmail);
+    return Boolean(invitation);
   }, { timeout: 30_000, message: 'Actual verification message should arrive in local Mailpit' }).toBe(true);
-  expect(actionLink).toContain('/auth/v1/verify');
+  expect(invitation?.subject).toBe('Complete your Lilland Salon customer account');
+  expect(invitation?.text).toContain('Your Lilland Salon appointment is saved.');
+  expect(invitation?.text).toContain('choose your password');
+  expect(invitation?.text).toContain('booking will then be linked');
+  expect(invitation?.link).toContain('/auth/v1/verify');
 
-  await page.goto(actionLink!);
+  await page.goto(invitation!.link);
   await expect(page).toHaveURL(/\/complete-account\?guestBooking=1/);
   await expect(page.getByText(/Your email is verified/)).toBeVisible();
   await expect(page.getByLabel('Create password')).toBeVisible();
