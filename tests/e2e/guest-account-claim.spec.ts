@@ -4,7 +4,7 @@ const guestEmail = 'guest.customer@example.test';
 const claimToken = 'a'.repeat(64);
 const bookingId = '12345678-1234-4234-8234-123456789012';
 
-async function mockGuestStatus(page: Page, required: () => boolean) {
+async function mockGuestStatus(page: Page, required: () => boolean, authenticated: () => boolean = () => false) {
   await page.route('**/api/v1/public/guest-booking/status', route =>
     route.fulfill({
       status: 200,
@@ -114,22 +114,24 @@ test('a verified customer signing in claims the pending guest appointment before
   await context.addCookies([{
     name: 'lilland_guest_claim', value: claimToken, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Lax'
   }]);
-  await mockGuestStatus(page, () => true);
+  let authenticated = false;
+  await mockGuestStatus(page, () => true, () => authenticated);
   let claimCalled = false;
   const jwt = (payload: Record<string, unknown>) =>
     `e30.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.e2e-signature`;
   const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const accessToken = jwt({ sub: userId, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 });
-  await page.route('**/auth/v1/token?grant_type=password', route =>
-    route.fulfill({
+  await page.route('**/auth/v1/token?grant_type=password', route => {
+    authenticated = true;
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         access_token: accessToken, token_type: 'bearer', expires_in: 3600, refresh_token: 'e2e-refresh-token',
         user: { id: userId, aud: 'authenticated', role: 'authenticated', email: guestEmail, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {} }
       })
-    })
-  );
+    });
+  });
   await page.route('**/api/v1/public/guest-booking/claim', async route => {
     claimCalled = true;
     await route.fulfill({
