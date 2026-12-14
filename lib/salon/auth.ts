@@ -31,8 +31,7 @@ export function validateAuth(mode: 'login' | 'signup', v: { full_name?: string; 
   if ((v.full_name ?? '').trim().length < 2) e.full_name = 'Please enter your full name.';
   const digits = (v.phone ?? '').replace(/[\s()+-]/g, '');
   if (digits && !/^\d{9,15}$/.test(digits)) e.phone = 'Use digits only, for example 0712 345 678.';
-  if (v.password.length < 8) e.password = 'Use at least 8 characters.';
-  if ((v.confirm_password ?? '') !== v.password) e.confirm_password = 'Passwords do not match.';
+
   return e;
 }
 
