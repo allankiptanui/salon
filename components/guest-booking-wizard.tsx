@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Scissors, ShieldCheck, UserRound, Phone, Mail } from 'lucide-react';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -18,6 +19,7 @@ type PolicyVersion = { id: string; policy_key: string; version: number; title: s
 const steps = ['Service', 'Stylist', 'Date and time', 'Review'];
 
 export function GuestBookingWizard() {
+  const router = useRouter();
   const submitting = useRef(false);
   const today = nairobiToday();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -61,6 +63,15 @@ export function GuestBookingWizard() {
   const policiesReady = Boolean(bookingPolicy && cancellationPolicy && !policyLoading && !policyLoadError);
   const policiesAccepted = policiesReady && requiredPolicies.every((item) => acceptedPolicyIds.includes(item.id));
   const activeStep = !service ? 0 : !stylist ? 1 : !slot ? 2 : 3;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
+      .then(async (response) => { const json = await response.json(); if (!response.ok) throw new Error(json.error?.message || 'Could not check saved booking.'); return json.data; })
+      .then((data) => { if (active && data.required) router.replace('/signup?guestBooking=1'); })
+      .catch(() => { if (active) setError('We could not check whether you have a saved booking. Refresh before booking again.'); });
+    return () => { active = false; };
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -203,6 +214,7 @@ export function GuestBookingWizard() {
       }
       setBookingId(result.data.id);
       setDone(true);
+      router.replace('/signup?guestBooking=1');
     } catch {
       setError('Network error. Your booking was not confirmed; retry using the same form.');
     } finally {
