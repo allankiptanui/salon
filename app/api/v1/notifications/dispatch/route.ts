@@ -1,6 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 import { decryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
+import { sendResendEmail } from '@/lib/notifications/resend';
 
 export const runtime='nodejs';
 const retryMinutes=[1,5,15,60,360];
@@ -8,17 +9,6 @@ const retryMinutes=[1,5,15,60,360];
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
-async function sendEmail(to:string,title:string,body:string,jobId:string){
-  const key=process.env.RESEND_API_KEY,from=process.env.RESEND_FROM_EMAIL;
-  if(!key||!from)return {configured:false as const};
-  try {
-    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''}),signal:AbortSignal.timeout(15000)});
-    const data=await response.json().catch(()=>({}));
-    return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false};
-  } catch {
-    return {configured:true as const,ok:false};
-  }
-}
 
 async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,body:string){
   const sid=process.env.TWILIO_ACCOUNT_SID,token=process.env.TWILIO_AUTH_TOKEN;
@@ -90,7 +80,7 @@ export async function POST(req:Request){
       }
     }
     let outcome:any;
-    if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
+    if(job.channel==='email')outcome=await sendResendEmail({to:contact,subject:job.title,text:job.body??'',idempotencyKey:job.job_id});
     else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
     if(!outcome.configured){
       // Missing credentials are an environment issue, not a recipient failure.
@@ -142,7 +132,7 @@ export async function POST(req:Request){
           }).eq('id',job.job_id);
           results.suppressed++;continue;
         }
-        const outcome=await sendEmail(payload.to,payload.title,payload.body,job.job_id);
+        const outcome=await sendResendEmail({to:payload.to,subject:payload.title,text:payload.body,idempotencyKey:job.job_id});
         if(!outcome.configured){
           await db.from('guest_notification_delivery_jobs').update({
             status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
