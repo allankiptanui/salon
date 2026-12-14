@@ -93,6 +93,16 @@ if (!fixture.customerUserId && fixture.customerEmail) {
     if (result.error) failures.push('delete partial test customer: ' + result.error.message);
   }
 }
+// Recover the stylist too if the process was interrupted between Auth user
+// creation and recording its id in the fixture file.
+if (!fixture.staffUserId && fixture.staffEmail) {
+  const profile = await db.from('profiles').select('id').eq('email', fixture.staffEmail).maybeSingle();
+  if (profile.error) failures.push('lookup partial test stylist: ' + profile.error.message);
+  else if (profile.data?.id) {
+    const result = await db.auth.admin.deleteUser(profile.data.id);
+    if (result.error) failures.push('delete partial test stylist: ' + result.error.message);
+  }
+}
 if (fixture.createdAgeCategoryIds?.length) {
   await remove('delete age categories created for this run',
     db.from('salon_age_categories').delete().in('id', fixture.createdAgeCategoryIds));
