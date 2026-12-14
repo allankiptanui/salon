@@ -33,7 +33,8 @@ const fixture = {
   appointmentId: null,
   policyIds: [],
   policyTitles: [],
-  previousPublishedPolicyIds: []
+  previousPublishedPolicyIds: [],
+  createdAgeCategoryIds: []
 };
 const save = () => writeFile(fixturePath, JSON.stringify(fixture), { mode: 0o600 });
 // Persist unique lookup keys before the first DB write so always() cleanup can
@@ -47,11 +48,24 @@ const branch = must(await db.from('salon_branches').select('id')
   .eq('salon_id', salon.id).eq('active', true).eq('is_primary', true).single(), 'Find primary branch');
 fixture.branchId = branch.id;
 
-// Verify existing price categories; never upsert or alter salon pricing configuration.
-must(await db.from('salon_age_categories').select('id')
-  .eq('salon_id', salon.id).eq('category_key', 'adult').eq('active', true).single(), 'Verify active adult price category');
-must(await db.from('salon_age_categories').select('id')
-  .eq('salon_id', salon.id).eq('category_key', 'child').eq('active', true).single(), 'Verify active child price category');
+// Ensure required age categories exist without overwriting existing salon pricing.
+for (const category of [
+  { category_key: 'adult', label: 'Adult', min_age: 18, max_age: null },
+  { category_key: 'child', label: 'Child', min_age: 0, max_age: 17 }
+]) {
+  const existing = must(await db.from('salon_age_categories').select('id,active')
+    .eq('salon_id', salon.id).eq('category_key', category.category_key).maybeSingle(),
+    'Check ' + category.category_key + ' age category');
+  if (!existing) {
+    const created = must(await db.from('salon_age_categories').insert({
+      salon_id: salon.id, ...category, active: true
+    }).select('id').single(), 'Create missing ' + category.category_key + ' age category');
+    fixture.createdAgeCategoryIds.push(created.id);
+    await save();
+  } else if (!existing.active) {
+    throw new Error('The existing ' + category.category_key + ' age category is inactive; the E2E seeder will not change salon pricing configuration.');
+  }
+}
 
 const staff = must(await db.auth.admin.createUser({
   email: fixture.staffEmail,
