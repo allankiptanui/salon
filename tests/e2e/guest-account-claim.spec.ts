@@ -13,7 +13,19 @@ async function mockGuestStatus(page: Page, required: () => boolean, authenticate
     })
   );
   await page.route('**/auth/v1/user', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null }) })
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(authenticated() ? {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        aud: 'authenticated',
+        role: 'authenticated',
+        email: guestEmail,
+        email_confirmed_at: new Date().toISOString(),
+        app_metadata: { provider: 'email', providers: ['email'] },
+        user_metadata: {}
+      } : { user: null })
+    })
   );
 }
 
