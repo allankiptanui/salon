@@ -155,5 +155,100 @@ test('real guest booking, Supabase email verification, password setup and databa
     .select('claimed_at,claimed_by').eq('appointment_id', appointmentId).single();
   expect(claimError).toBeNull();
   expect(claim?.claimed_at).toBeTruthy();
+
   expect(claim?.claimed_by).toBe(profile.id);
+
+  // Turn this real, claimed appointment into a paid test fixture so the same
+  // production status RPC can exercise confirmation and cancellation emails.
+  const { error: paymentError } = await admin.from('appointments')
+    .update({ payment_status: 'paid' }).eq('id', appointmentId);
+  expect(paymentError, 'disposable fixture payment update').toBeNull();
+
+  const { error: confirmError } = await admin.rpc('set_appointment_status_for_salon', {
+    p_actor: fixture.staffUserId,
+    p_salon: fixture.salonId,
+    p_id: appointmentId,
+    p_status: 'confirmed'
+  });
+  expect(confirmError, 'staff confirmation RPC').toBeNull();
+
+  const { data: confirmedJobs, error: confirmedJobsError } = await admin.from('notification_delivery_jobs')
+    .select('id,notification_id,channel,status,required_delivery')
+    .eq('channel', 'email')
+    .in('notification_id', await (async () => {
+      const rows = await admin.from('notifications').select('id')
+        .eq('appointment_id', appointmentId).eq('event_key', 'appointment:' + appointmentId + ':confirmed');
+      expect(rows.error).toBeNull();
+      return (rows.data || []).map(row => row.id);
+    })());
+  expect(confirmedJobsError).toBeNull();
+  expect(confirmedJobs).toHaveLength(1);
+  expect(confirmedJobs?.[0]?.required_delivery).toBe(true);
+
+  // Replaying the same event key cannot create a second notification/job.
+  const { data: confirmedNotification } = await admin.from('notifications')
+    .select('id,user_id,salon_id,title,body,appointment_id,event_key,email_required')
+    .eq('event_key', 'appointment:' + appointmentId + ':confirmed').single();
+  expect(confirmedNotification?.email_required).toBe(true);
+  const duplicate = await admin.from('notifications').insert({
+    user_id: profile.id,
+    salon_id: fixture.salonId,
+    title: confirmedNotification!.title,
+    body: confirmedNotification!.body,
+    appointment_id: appointmentId,
+    event_key: confirmedNotification!.event_key,
+    email_required: true,
+    event_class: 'transactional'
+  });
+  expect(duplicate.error).not.toBeNull();
+
+  const { error: cancelError } = await admin.rpc('set_appointment_status_with_reason_for_salon', {
+    p_actor: fixture.staffUserId,
+    p_salon: fixture.salonId,
+    p_id: appointmentId,
+    p_status: 'cancelled',
+    p_reason: 'Stylist unavailable for the selected time.'
+  });
+  expect(cancelError, 'staff cancellation RPC').toBeNull();
+
+  const { data: cancelledNotification, error: cancelledNotificationError } = await admin.from('notifications')
+    .select('id,title,body,appointment_id,event_key,email_required')
+    .eq('event_key', 'appointment:' + appointmentId + ':cancelled').single();
+  expect(cancelledNotificationError).toBeNull();
+  expect(cancelledNotification?.body).toContain('Stylist unavailable for the selected time.');
+  expect(cancelledNotification?.email_required).toBe(true);
+
+  // Dispatch through the real API route, with its test-only transport wired to
+  // loopback Mailpit. A second dispatch is a replay and must not send duplicates.
+  const dispatch = async () => page.request.post('/api/v1/notifications/dispatch', {
+    headers: { Authorization: 'Bearer e2e-notification-dispatch-secret' }
+  });
+  const firstDispatch = await dispatch();
+  expect(firstDispatch.status()).toBe(200);
+  const firstPayload = await firstDispatch.json();
+  expect(firstPayload.data.sent).toBeGreaterThanOrEqual(2);
+  const secondDispatch = await dispatch();
+  expect(secondDispatch.status()).toBe(200);
+  const secondPayload = await secondDispatch.json();
+  expect(secondPayload.data.sent).toBe(0);
+
+  const mailpitUrl = process.env.E2E_MAILPIT_URL || 'http://127.0.0.1:8025';
+  const messagesResponse = await fetch(new URL('/api/v1/messages?start=0&limit=100', mailpitUrl));
+  expect(messagesResponse.ok).toBe(true);
+  const delivered = await messagesResponse.json();
+  const appointmentEmails = (delivered.messages || []).filter((message: any) =>
+    (message.To || []).some((recipient: any) =>
+      String(recipient.Address ?? recipient).toLowerCase() === fixture.customerEmail.toLowerCase()
+    ) && ['Appointment confirmed', 'Appointment cancelled'].includes(String(message.Subject))
+  );
+  expect(appointmentEmails.filter((message: any) => message.Subject === 'Appointment confirmed')).toHaveLength(1);
+  expect(appointmentEmails.filter((message: any) => message.Subject === 'Appointment cancelled')).toHaveLength(1);
+
+  const detail = await Promise.all(appointmentEmails.map(async (message: any) => {
+    const response = await fetch(new URL('/api/v1/message/' + encodeURIComponent(message.ID), mailpitUrl));
+    expect(response.ok).toBe(true);
+    return response.json();
+  }));
+  const cancellationMail = detail.find((message: any) => message.Subject === 'Appointment cancelled');
+  expect(String(cancellationMail?.Text || '')).toContain('Stylist unavailable for the selected time.');
 });
