@@ -46,13 +46,15 @@ check "retry storm: all 8 return the same movement (got $IDS distinct)" "$([ "$I
 check "retry storm: stock deducted once (5 -> 3)" "$([ "$(stock $L1 $PB)" = "3.000" ] && echo true || echo false)"
 check "retry storm: exactly one ledger row for the key" "$([ "$(Q "select count(*) from inventory_movements where idempotency_key='conc-b-same-0001'")" = 1 ] && echo true || echo false)"
 
-# C. same key with DIFFERENT quantities in parallel: one wins, the rest conflict
-for i in 1 2 3 4 5 6; do
+# C. same key with DIFFERENT quantities in parallel: one wins, the rest conflict.
+# Every variant (1..5) is satisfiable by the 5 units in stock, so the outcome is deterministic. (A variant that fails for
+# another reason, e.g. insufficient stock, rolls back and releases the key, so a different variant could then win.)
+for i in 1 2 3 4 5; do
   ( psql -qAt -d "$DB" -c "select public.record_inventory_stock_change_for_salon('$ACTOR','$SALON','$L1','$PC','wastage',-$i,null,'racing','conc-c-key-0001')" >"$T/c.$i" 2>&1 ) &
 done; wait
 WIN=$(grep -l movement_id "$T"/c.* | wc -l); CON=$(grep -l idempotency_conflict "$T"/c.* | wc -l)
 check "key conflict: exactly one variant wins (got $WIN)" "$([ "$WIN" = 1 ] && echo true || echo false)"
-check "key conflict: the 5 others are rejected (got $CON)" "$([ "$CON" = 5 ] && echo true || echo false)"
+check "key conflict: the 4 others are rejected (got $CON)" "$([ "$CON" = 4 ] && echo true || echo false)"
 check "key conflict: one movement exists for the key" "$([ "$(Q "select count(*) from inventory_movements where idempotency_key='conc-c-key-0001'")" = 1 ] && echo true || echo false)"
 
 # D. 10 transfers each way in parallel: no deadlock, all succeed, totals conserved
