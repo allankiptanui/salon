@@ -110,12 +110,13 @@ test('guest booking cannot finish without creating an account and verifying its 
   await expect(page.getByLabel('Password')).toHaveCount(0);
 });
 
-test('a verified customer signing in claims the pending guest appointment before entering the app', async ({ page, context }) => {
+test('a verified customer claims the pending guest appointment before navigating to the customer app', async ({ page, context }) => {
   await context.addCookies([{
     name: 'lilland_guest_claim', value: claimToken, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Lax'
   }]);
   let authenticated = false;
   await mockGuestStatus(page, () => true, () => authenticated);
+  const flowEvents: string[] = [];
   let claimCalled = false;
   const jwt = (payload: Record<string, unknown>) =>
     `e30.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.e2e-signature`;
@@ -132,7 +133,12 @@ test('a verified customer signing in claims the pending guest appointment before
       })
     });
   });
+  page.on('request', request => {
+    const requestUrl = new URL(request.url());
+    if (requestUrl.pathname === '/app/customer/appointments') flowEvents.push('customer-app-navigation');
+  });
   await page.route('**/api/v1/public/guest-booking/claim', async route => {
+    flowEvents.push('claim-request');
     claimCalled = true;
     await route.fulfill({
       status: 200,
@@ -140,10 +146,6 @@ test('a verified customer signing in claims the pending guest appointment before
       body: JSON.stringify({ data: { appointmentId: bookingId, claimed: true } })
     });
   });
-  await page.route('**/app/customer/appointments', route =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><head><title>Appointments</title></head><body><h1>Appointments</h1><p>Guest appointment claimed.</p></body></html>' })
-  );
-
   await page.goto('/login?next=%2Fapp%2Fcustomer%2Fappointments');
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
   await expect(page.getByText(/Complete account setup to claim and manage it/)).toBeVisible();
@@ -152,6 +154,6 @@ test('a verified customer signing in claims the pending guest appointment before
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect.poll(() => claimCalled).toBe(true);
-  await expect(page).toHaveURL(/\/app\/customer\/appointments$/);
-  await expect(page.getByText('Guest appointment claimed.')).toBeVisible();
+  await expect.poll(() => flowEvents.includes('customer-app-navigation')).toBe(true);
+  expect(flowEvents.indexOf('claim-request')).toBeLessThan(flowEvents.indexOf('customer-app-navigation'));
 });
