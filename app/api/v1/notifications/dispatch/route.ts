@@ -50,12 +50,43 @@ export async function POST(req:Request){
       await db.from('notification_delivery_jobs').update({status:'suppressed',last_error:'recipient_contact_missing',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
       results.suppressed++;continue;
     }
+    if (job.channel === 'email') {
+      // Global hard-bounce/complaint suppression applies to transactional and marketing
+      // email. Fail closed if the suppression table cannot be checked.
+      const { data: suppression, error: suppressionError } = await db.from('email_suppressions')
+        .select('email').eq('email', String(contact).trim().toLowerCase()).maybeSingle();
+      if (suppressionError) {
+        await db.from('notification_delivery_jobs').update({
+          status: 'queued', attempts: Math.max(0, Number(job.attempts) - 1),
+          last_error: 'suppression_check_unavailable',
+          next_attempt_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+          locked_at: null, updated_at: new Date().toISOString()
+        }).eq('id', job.job_id);
+        results.queuedForRetry++;
+        continue;
+      }
+      if (suppression) {
+        await db.from('notification_delivery_jobs').update({
+          status: 'suppressed', last_error: 'email_address_suppressed',
+          locked_at: null, updated_at: new Date().toISOString()
+        }).eq('id', job.job_id);
+        results.suppressed++;
+        continue;
+      }
+    }
     let outcome:any;
     if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
     else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
     if(!outcome.configured){
-      await db.from('notification_delivery_jobs').update({status:'failed',attempts:5,last_error:'provider_not_configured',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
-      results.failed++;continue;
+      // Missing credentials are an environment issue, not a recipient failure.
+      // Keep the job retryable without consuming its finite provider-attempt budget.
+      await db.from('notification_delivery_jobs').update({
+        status:'queued',attempts:Math.max(0,Number(job.attempts)-1),
+        last_error:'provider_not_configured',
+        next_attempt_at:new Date(Date.now()+60*60_000).toISOString(),
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',job.job_id);
+      results.queuedForRetry++;continue;
     }
     if(outcome.ok){
       await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
