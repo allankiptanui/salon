@@ -19,6 +19,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [guestStatusChecked, setGuestStatusChecked] = useState(false);
   const [guestClaimRequired, setGuestClaimRequired] = useState(false);
   const [guestClaimEmail, setGuestClaimEmail] = useState('');
+  const [emailValue, setEmailValue] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
@@ -31,7 +32,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       .then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error?.message || 'Could not check saved booking.'); return body.data; })
       .then(async (data) => {
         if (!active) return;
-        if (data.required) { setGuestClaimRequired(true); setGuestClaimEmail(data.email || ''); }
+        if (data.required) { setGuestClaimRequired(true); setGuestClaimEmail(data.email || ''); setEmailValue(data.email || ''); }
         setGuestStatusChecked(true);
         const client = createClient();
         const { data: auth } = await client.auth.getUser();
@@ -146,7 +147,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       </>}
       <div>
         <label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" defaultValue={guestClaimEmail} readOnly={mode === 'signup' && guestClaimRequired} className="field" {...mark('email')} />
+        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={mode === 'signup' && guestClaimRequired} className="field" {...mark('email')} />
         {guestClaimRequired && <p className="help">Use the email address from your guest booking. Account creation and verification are required to manage the appointment.</p>}
         <Err id="email-err" msg={errs.email} />
       </div>
