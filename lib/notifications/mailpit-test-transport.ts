@@ -2,6 +2,10 @@ import { createConnection, type Socket } from 'node:net';
 
 type MailpitMessage = { to: string; from: string; subject: string; text: string };
 
+// Deterministic, process-local failure injection for the retry acceptance test.
+// It can only run through the non-production loopback Mailpit adapter.
+const failedRetryProbes = new Set<string>();
+
 function assertLoopbackHost(host: string) {
   const normalized = host.trim().toLowerCase();
   if (!['127.0.0.1', 'localhost', '::1'].includes(normalized)) {
@@ -49,6 +53,10 @@ async function command(socket: Socket, readReply: () => Promise<number>, value: 
 }
 
 export async function sendMailpitTestEmail(message: MailpitMessage) {
+  if (message.subject.startsWith('E2E-RETRY-ONCE:') && !failedRetryProbes.has(message.subject)) {
+    failedRetryProbes.add(message.subject);
+    throw new Error('Intentional one-time Mailpit test transport failure.');
+  }
   const host = process.env.MAILPIT_SMTP_HOST ?? '127.0.0.1';
   assertLoopbackHost(host);
   const port = Number(process.env.MAILPIT_SMTP_PORT ?? '1025');
