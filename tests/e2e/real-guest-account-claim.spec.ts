@@ -27,6 +27,16 @@ async function verificationMessage(email: string): Promise<{ link: string; subje
   return { link, subject: String(detail.Subject || ''), text, html };
 }
 
+async function waitForVerificationMessage(email: string) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const message = await verificationMessage(email);
+    if (message) return message;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error('Actual verification message did not arrive in local Mailpit within 30 seconds.');
+}
+
 test('real guest booking, Supabase email verification, password setup and database claim @real-e2e', async ({ page }) => {
   // Load disposable-only credentials and fixture only when this tagged test runs.
   // Playwright still imports filtered test files during ordinary mocked E2E runs.
@@ -99,18 +109,14 @@ test('real guest booking, Supabase email verification, password setup and databa
   const { data: beforeVerification } = await admin.auth.admin.getUserById(profile.id);
   expect(beforeVerification.user?.email_confirmed_at, 'customer must remain unverified before opening the email').toBeFalsy();
 
-  let invitation: Awaited<ReturnType<typeof verificationMessage>> = null;
-  await expect.poll(async () => {
-    invitation = await verificationMessage(fixture.customerEmail);
-    return Boolean(invitation);
-  }, { timeout: 30_000, message: 'Actual verification message should arrive in local Mailpit' }).toBe(true);
-  expect(invitation?.subject).toBe('Complete your Lilland Salon customer account');
-  expect(invitation?.text).toContain('Your Lilland Salon appointment is saved.');
-  expect(invitation?.text).toContain('choose your password');
-  expect(invitation?.text).toContain('booking will then be linked');
-  expect(invitation?.link).toContain('/auth/v1/verify');
+  const invitation = await waitForVerificationMessage(fixture.customerEmail);
+  expect(invitation.subject).toBe('Complete your Lilland Salon customer account');
+  expect(invitation.text).toContain('Your Lilland Salon appointment is saved.');
+  expect(invitation.text).toContain('choose your password');
+  expect(invitation.text).toContain('booking will then be linked');
+  expect(invitation.link).toContain('/auth/v1/verify');
 
-  await page.goto(invitation!.link);
+  await page.goto(invitation.link);
   await expect(page).toHaveURL(/\/complete-account\?guestBooking=1/);
   await expect(page.getByText(/Your email is verified/)).toBeVisible();
   await expect(page.getByLabel('Create password')).toBeVisible();
