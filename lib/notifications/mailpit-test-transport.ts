@@ -85,9 +85,9 @@ export async function sendMailpitTestEmail(message: MailpitMessage) {
       '.',
       '',
     ].join('\r\n'));
-    await command(socket, readReply, 'NOOP', 250).catch(() => undefined);
-    // DATA is accepted before the server returns to command mode. Read its
-    // response directly, then close cleanly without issuing another command.
+    const acceptedCode = await readReply();
+    if (acceptedCode !== 250) throw new Error(`Mailpit did not accept the message (${acceptedCode}).`);
+    // Read the DATA acceptance response before closing the SMTP connection.
     return { accepted: true as const };
   } finally {
     socket.end();
