@@ -7,7 +7,7 @@
 
 ## Executive decision
 
-Use `feature/salon-operations-workforce-redesign` as the product integration line, and `phase-3-notifications-hardening` as the notification implementation line after it is synchronized with the latest operations baseline. Do not merge any of PRs #2, #6 or #8 wholesale. PR #9 remains the only suitable notification PR to continue, but it remains draft until its tests cover the required booking email scenarios and its branch is synchronized.
+Use `feature/salon-operations-workforce-redesign` as the product integration line, and `phase-3-notifications-hardening` as the notification implementation line after it is synchronized with the latest operations baseline. Do not merge any of PRs #2, #6 or #8 wholesale. PR #9 remains the only suitable notification PR to continue; its four transactional-email acceptance scenarios already exist in the real E2E test, but must be executed on a confirmed disposable Supabase project and the branch must be synchronized before review.
 
 ## Verified PR and branch state
 
@@ -64,27 +64,26 @@ Those source files explicitly say they were reconstructed from inspected live sc
 
 ### 4. PR #9 is the correct notification implementation line, with two blockers
 
-The PR #9 branch adds four forward-only notification migrations, a hardened Resend webhook route, queue-based email dispatch and Mailpit tooling. Its tests currently prove:
-- The Resend transport maps provider success/failure/network errors.
-- A generic message is captured by Mailpit.
-- A real guest-booking/signup path receives exactly one account-verification email.
+The PR #9 branch adds four forward-only notification migrations, a hardened Resend webhook route, queue-based email dispatch and Mailpit tooling. A full review of `tests/e2e/real-guest-account-claim.spec.ts` confirms that the four required transactional-email scenarios are already implemented:
+1. **Booking confirmation:** confirm a paid disposable appointment through the production status RPC; assert one required email job.
+2. **Cancellation and reason:** cancel through the reason-bearing production RPC; assert the notification contains the supplied reason and Mailpit receives exactly one cancellation email and one confirmation email.
+3. **Duplicate prevention:** attempt to insert a notification with an existing event key; replay dispatch and assert no second send; replay a webhook event ID and assert the RPC returns `false` and only one ledger row exists.
+4. **Retry/recovery:** inject one deterministic transport failure using the test-only Mailpit adapter, assert the job is requeued, make the retry due, then assert a successful second attempt and exactly one captured message.
 
-They do **not** yet prove the four required transactional-email acceptance cases:
-1. Exactly one booking confirmation for a newly confirmed appointment.
-2. Exactly one cancellation email with the correct appointment details and reason.
-3. Duplicate webhook/event delivery does not create duplicate notification/email.
-4. Provider failure followed by retry/recovery results in one successful delivery, not a duplicate.
+The existing real E2E therefore tests the production appointment RPCs, durable notification queue, dispatch route, Mailpit content, event-key uniqueness, retry state, and webhook idempotency. The test-only failure injection is process-local and restricted to the non-production loopback SMTP adapter.
 
-The Mailpit documentation itself says it verifies transport capture, not Supabase queue processing, webhook processing or production deliverability. PR #9's latest CI result passed, while its Vercel status failed with a build-rate-limit response. A build-rate-limit is an infrastructure/preview failure, not proof of a source build defect.
+**Execution evidence is not yet present in GitHub:** ordinary `npm run test:e2e` intentionally excludes `@real-e2e` tests. The separate `.github/workflows/guest-account-real-e2e.yml` uses manual `workflow_dispatch` and requires `confirm_disposable_project=true`, matching E2E Supabase secrets and a disposable-project acknowledgement. The workflow-run lookup for PR #9 head `4ef87b1706e14958004b2632203fd312285cc4c8` returned no `workflow_dispatch` runs. The standard CI workflow passed; the Vercel check failed due to a build-rate-limit response. These are separate signals: the source tests exist, standard CI passed, but the real DB-backed acceptance workflow has no recorded run on this head.
+
+The Mailpit documentation accurately states that its isolated transport-only test is not a substitute for the real Supabase queue/webhook journey or production Resend deliverability.
 
 The operations branch advanced three commits beyond the base SHA recorded for PR #9. The compare result shows PR #9's head is 40 commits ahead and three behind the current operations branch.
 
-**Decision:** keep PR #9 draft; synchronize the Phase 3 branch with the current operations branch, resolve conflicts, rerun CI, then implement the four scenario tests and only then mark it ready for review.
+**Decision:** keep PR #9 draft; synchronize Phase 3 with the current operations branch, resolve conflicts, and rerun CI. Then execute the existing real E2E workflow only on an explicitly confirmed disposable Supabase project. Do not rewrite tests that already exist; fix any failures found by the run before making PR #9 ready for review.
 
 ## Ordered execution plan
 
 1. **Synchronize Phase 3:** bring the three operations commits missing from `phase-3-notifications-hardening` into the PR #9 branch. Preserve the current notification changes; resolve any overlap in the CI workflow, dispatch/status routes, package scripts and guest-account E2E test. Do not force-push.
-2. **Finish transactional email tests:** implement the four scenarios above using Mailpit plus a disposable database fixture; assert durable queue state and email count/content, not only transport calls.
+2. **Execute the existing real acceptance suite:** run `Guest account real E2E` only after the configured E2E Supabase project is explicitly confirmed disposable; capture the workflow run and verify fixture cleanup. Do not duplicate or rewrite the four scenarios unless the run exposes a defect.
 3. **Port marketing consent flows:** port subscribe, confirm, unsubscribe, suppression and newsletter UI from PR #8 into Phase 3 using the existing timestamped schema and the Phase 3 transport/webhook pipeline.
 4. **Port campaigns safely:** implement a durable campaign queue with bounded processing, consent checks, global suppression, one-click unsubscribe and audit logging. Keep sends asynchronous and idempotent.
 5. **Re-run full checks:** typecheck, lint, unit, integration, real guest-account E2E on a disposable Supabase project, Mailpit tests and production build. Treat a Vercel rate-limit result separately from test results.
@@ -94,6 +93,8 @@ The operations branch advanced three commits beyond the base SHA recorded for PR
 
 - Read-only branch and PR comparisons completed.
 - PR #9 was returned to draft to match the previously approved acceptance gate. Its head commit and base branch were not changed.
+- Full source review confirmed all four transactional-email acceptance scenarios already exist in the real E2E test; the audit now distinguishes implementation from execution evidence.
+- The workflow-run lookup found no manual real-E2E run for the current PR #9 head.
 - No other PR was modified.
 - No merge, cherry-pick, production deployment, database operation or schema change was performed.
 - This report is an audit artifact only.
