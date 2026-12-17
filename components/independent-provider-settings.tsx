@@ -8,23 +8,26 @@ type Location = { id:string; location_type:string; label:string|null; public_add
 type Area = { id:string; area_type:string; region_id:string|null; origin_location_id:string|null; radius_meters:number|null; travel_fee_minor:number|null; currency_code:string; active:boolean };
 type Rule = { id:string; weekday:number; start_time:string; end_time:string; active:boolean };
 type Exception = { id:string; exception_date:string; exception_type:string; start_time:string|null; end_time:string|null; reason:string|null };
+type TimeOff = { id:string; starts_at:string; ends_at:string; reason:string|null; status:string };
+type Service = { id:string; name:string; delivery_modes:string[]; publication_status:string };
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
-export function IndependentProviderSettings({ accountId, profileId, regions, initialSettings, initialRules, initialExceptions }: {
+export function IndependentProviderSettings({ accountId, profileId, regions, initialSettings, initialRules, initialExceptions, initialTimeOff }: {
   accountId:string; profileId:string; regions:{id:string;name:string;region_type:string}[];
-  initialSettings:{locations:Location[];service_areas:Area[];services:any[]};
-  initialRules:Rule[]; initialExceptions:Exception[];
+  initialSettings:{locations:Location[];service_areas:Area[];services:Service[]};
+  initialRules:Rule[]; initialExceptions:Exception[]; initialTimeOff:TimeOff[];
 }) {
   const db=createClient(); const router=useRouter();
   const [locations,setLocations]=useState(initialSettings.locations??[]);
   const [areas,setAreas]=useState(initialSettings.service_areas??[]);
-  const [rules,setRules]=useState(initialRules); const [exceptions,setExceptions]=useState(initialExceptions);
+  const [rules,setRules]=useState(initialRules); const [exceptions,setExceptions]=useState(initialExceptions); const [timeOff,setTimeOff]=useState(initialTimeOff); const [services,setServices]=useState(initialSettings.services??[]);
   const [kind,setKind]=useState('independent_studio'); const [label,setLabel]=useState('');
   const [publicAddress,setPublicAddress]=useState(''); const [privateAddress,setPrivateAddress]=useState('');
   const [regionId,setRegionId]=useState(regions[0]?.id??''); const [lat,setLat]=useState(''); const [lng,setLng]=useState('');
   const [visibility,setVisibility]=useState('confirmed_booking_only'); const [isPublic,setIsPublic]=useState(true);
   const [originId,setOriginId]=useState(''); const [radius,setRadius]=useState('10000'); const [fee,setFee]=useState('0');
   const [weekday,setWeekday]=useState('1'); const [start,setStart]=useState('09:00'); const [end,setEnd]=useState('17:00');
+  const [offStart,setOffStart]=useState(''); const [offEnd,setOffEnd]=useState(''); const [offReason,setOffReason]=useState('');
   const [exceptionDate,setExceptionDate]=useState(''); const [exceptionType,setExceptionType]=useState('closed');
   const [exceptionStart,setExceptionStart]=useState('09:00'); const [exceptionEnd,setExceptionEnd]=useState('17:00'); const [reason,setReason]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
@@ -92,6 +95,25 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   async function removeException(x:Exception) {
     await run(async()=>{const {error}=await db.from('professional_availability_exceptions').delete().eq('id',x.id).eq('provider_account_id',accountId);if(!error)setExceptions(old=>old.filter(y=>y.id!==x.id));return {error};},'Exception removed.');
   }
+
+  async function toggleDelivery(service:Service, mode:'studio'|'mobile') {
+    const next=service.delivery_modes.includes(mode)?service.delivery_modes.filter(x=>x!==mode):[...service.delivery_modes,mode];
+    if(!next.length){setError('At least one delivery mode must remain selected.');return;}
+    await run(async()=>{const {error}=await db.rpc('set_independent_service_delivery_modes',{p_provider_account_id:accountId,p_service_id:service.id,p_delivery_modes:next});if(!error)setServices(old=>old.map(s=>s.id===service.id?{...s,delivery_modes:next}:s));return {error};},'Service delivery options updated.');
+  }
+  async function addTimeOff(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const startAt=new Date(offStart),endAt=new Date(offEnd);
+    if(!offStart||!offEnd||!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt){setError('Choose a valid end time after the start time.');return;}
+    await run(async()=>{const {data:{user}}=await db.auth.getUser();if(!user)return {error:new Error('Session required')};
+      const {data,error}=await db.from('professional_time_off').insert({provider_account_id:accountId,professional_profile_id:profileId,starts_at:startAt.toISOString(),ends_at:endAt.toISOString(),reason:offReason.trim()||null,created_by:user.id}).select('id,starts_at,ends_at,reason,status').single();
+      if(!error&&data)setTimeOff(old=>[...old,data]);return {error};},'Time-off request submitted.');
+    setOffStart('');setOffEnd('');setOffReason('');
+  }
+  async function cancelTimeOff(item:TimeOff) {
+    await run(async()=>{const {error}=await db.from('professional_time_off').delete().eq('id',item.id).eq('provider_account_id',accountId).eq('status','pending');if(!error)setTimeOff(old=>old.filter(x=>x.id!==item.id));return {error};},'Pending time-off request cancelled.');
+  }
+
   return <div className="space-y-6">
     {error&&<p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
@@ -118,6 +140,21 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
         <div className="sm:col-span-2"><button className="btn" disabled={busy||!originId}>Save mobile coverage</button></div>
       </form>}
       <div className="space-y-2">{areas.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="font-medium">{a.area_type==='radius'?((a.radius_meters??0)/1000)+' km radius':'Region coverage'}</p><p className="text-xs text-muted">{a.currency_code} {((a.travel_fee_minor??0)/100).toLocaleString('en-KE')} travel fee · {a.active?'Active':'Inactive'}</p></div><button className="btn-ghost text-sm" disabled={busy} onClick={()=>toggleArea(a)}>{a.active?'Deactivate':'Activate'}</button></div>)}</div>
+    </section>
+
+    <section className="card space-y-4">
+      <div><p className="eyebrow">Service delivery options</p><h2 className="text-xl font-semibold">Choose how each service is delivered</h2><p className="text-sm text-muted">Studio booking requires an active studio or meeting point. Mobile booking requires an active mobile service area. The database validates compatibility before publication.</p></div>
+      {!services.length?<p className="text-sm text-muted">Add services in the professional setup page first.</p>:services.map(service=><div key={service.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"><div><p className="font-medium">{service.name}</p><p className="text-xs text-muted capitalize">{service.publication_status.replace('_',' ')}</p></div><div className="flex gap-4 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={service.delivery_modes.includes('studio')} disabled={busy} onChange={()=>toggleDelivery(service,'studio')}/> Studio</label><label className="flex items-center gap-2"><input type="checkbox" checked={service.delivery_modes.includes('mobile')} disabled={busy} onChange={()=>toggleDelivery(service,'mobile')}/> Mobile</label></div></div>)}
+    </section>
+    <section className="card space-y-4">
+      <div><p className="eyebrow">Time off</p><h2 className="text-xl font-semibold">Request time away</h2><p className="text-sm text-muted">Requests are submitted as pending and follow the existing provider approval rules.</p></div>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={addTimeOff}>
+        <label className="text-sm font-medium">Starts<input className="input mt-1 w-full" type="datetime-local" value={offStart} onChange={e=>setOffStart(e.target.value)} required /></label>
+        <label className="text-sm font-medium">Ends<input className="input mt-1 w-full" type="datetime-local" value={offEnd} onChange={e=>setOffEnd(e.target.value)} required /></label>
+        <label className="text-sm font-medium sm:col-span-2">Reason (optional)<input className="input mt-1 w-full" value={offReason} onChange={e=>setOffReason(e.target.value)} maxLength={500}/></label>
+        <div className="sm:col-span-2"><button className="btn" disabled={busy}>Submit time-off request</button></div>
+      </form>
+      <div className="space-y-2">{timeOff.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleString()}</p><p className="text-xs text-muted capitalize">{item.status}{item.reason?' · '+item.reason:''}</p></div>{item.status==='pending'&&<button className="btn-ghost text-sm" disabled={busy} onClick={()=>cancelTimeOff(item)}>Cancel request</button>}</div>)}{!timeOff.length&&<p className="text-sm text-muted">No time-off requests.</p>}</div>
     </section>
     <section className="card space-y-4">
       <div><p className="eyebrow">Step 5 · Weekly availability</p><h2 className="text-xl font-semibold">Set your regular working hours</h2><p className="text-sm text-muted">Times use your professional profile timezone (currently Africa/Nairobi).</p></div>
