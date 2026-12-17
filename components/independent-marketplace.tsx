@@ -1,0 +1,100 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Search, MapPin, Sparkles, Clock, ArrowUpRight, Loader2 } from 'lucide-react';
+import { createClient } from '@/lib/supabase/browser';
+
+type Listing = {
+  service_id: string; professional_id: string; service_name: string;
+  service_description: string | null; service_category: string | null;
+  duration_minutes: number; price_minor: number; promotional_price_minor: number | null;
+  currency_code: string; professional_name: string; headline: string | null;
+  bio: string | null; years_experience: number | null; languages: string[] | null;
+  specialties: string[] | null; timezone: string; location_options: unknown;
+  mobile_service_areas: unknown;
+};
+
+const money = (minor: number, currency: string) => new Intl.NumberFormat('en-KE', {
+  style: 'currency', currency, maximumFractionDigits: 0
+}).format(minor / 100);
+
+export function IndependentMarketplace() {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [rows, setRows] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searched, setSearched] = useState(false);
+
+  const search = useCallback(async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    setLoading(true); setError('');
+    const supabase = createClient();
+    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_nearby', {
+      p_query: query.trim() || null,
+      p_category: category || null,
+      p_region_id: null,
+      p_latitude: null,
+      p_longitude: null,
+      p_radius_meters: 25000,
+      p_min_price_minor: null,
+      p_max_price_minor: null,
+      p_limit: 30,
+      p_offset: 0
+    });
+    if (rpcError) {
+      setError('Marketplace listings could not be loaded. Please try again.');
+      setRows([]);
+    } else {
+      setRows((data ?? []) as Listing[]);
+    }
+    setLoading(false); setSearched(true);
+  }, [query, category]);
+
+  useEffect(() => { void search(); }, []); // Initial public discovery only.
+
+  return (
+    <div>
+      <section className="rounded-[2rem] border border-line bg-champagne/40 px-5 py-10 sm:px-8 sm:py-14">
+        <p className="eyebrow flex items-center gap-2"><Sparkles size={14} /> Lilland independent marketplace</p>
+        <div className="mt-3 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
+          <div><h1 className="max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">Find your next favourite stylist.</h1>
+            <p className="mt-3 max-w-xl text-muted">Discover independent beauty professionals, compare services and choose a professional who fits your style.</p></div>
+          <p className="text-sm text-muted">Salons and independent professionals, together.</p>
+        </div>
+        <form onSubmit={search} className="mt-8 grid gap-3 rounded-2xl border border-line bg-white p-3 shadow-soft sm:grid-cols-[1fr_190px_auto]">
+          <label className="flex items-center gap-3 px-2"><Search size={18} className="shrink-0 text-muted" /><span className="sr-only">Search professionals or services</span>
+            <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Braids, barber, nails, stylist…" className="w-full bg-transparent py-2 text-sm outline-none" /></label>
+          <label className="sr-only" htmlFor="market-category">Category</label>
+          <select id="market-category" value={category} onChange={e=>setCategory(e.target.value)} className="field">
+            <option value="">All categories</option><option value="hair">Hair</option><option value="barber">Barber</option><option value="nails">Nails</option><option value="makeup">Makeup</option><option value="beauty">Beauty</option>
+          </select>
+          <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
+        </form>
+      </section>
+
+      <section className="py-10">
+        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Available services</h2></div><span className="text-sm text-muted">{rows.length} {rows.length === 1 ? 'service' : 'services'}</span></div>
+        {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{error}</p>}
+        {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="card h-52 animate-pulse bg-champagne/30" />)}</div> :
+          rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map(row=><article key={row.service_id} className="card flex flex-col">
+              <div className="flex items-start justify-between gap-3"><span className="rounded-full bg-champagne px-3 py-1 text-xs font-medium capitalize text-brand">{row.service_category || 'Beauty service'}</span><span className="text-xs text-muted">{row.duration_minutes} min</span></div>
+              <h3 className="mt-4 text-xl font-semibold">{row.service_name}</h3>
+              {row.service_description && <p className="mt-2 line-clamp-2 text-sm text-muted">{row.service_description}</p>}
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="text-xs uppercase tracking-wide text-muted">Professional</p><p className="mt-1 font-medium">{row.professional_name}</p>
+                {row.headline && <p className="mt-1 text-sm text-muted">{row.headline}</p>}
+                {row.years_experience ? <p className="mt-2 text-xs text-muted">{row.years_experience}+ years' experience</p> : null}
+              </div>
+              <div className="mt-auto flex items-center justify-between gap-3 pt-6"><div><p className="text-xs text-muted">From</p><p className="text-lg font-semibold text-brand">{money(row.promotional_price_minor ?? row.price_minor, row.currency_code)}</p></div>
+                <Link href={`/marketplace/professionals/${row.professional_id}?service=${row.service_id}`} className="btn-ghost inline-flex items-center gap-2">View & book <ArrowUpRight size={15}/></Link>
+              </div>
+            </article>)}
+          </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">Independent professionals will appear here after their profiles and services are approved and published.</p></div>
+        }
+      </section>
+    </div>
+  );
+}
