@@ -26,7 +26,7 @@ export function IndependentBooking({ options }: { options:Options }) {
   const [error,setError]=useState('');
   const service=options.services.find(x=>x.service_id===serviceId);
   const modes=service?.delivery_modes??[];
-  const availableModes=useMemo(()=>modes.filter(x=>x==='studio'||x==='mobile'),[modes]);
+  const availableModes=useMemo(()=>modes.filter(x=>x==='studio'||(x==='mobile'&&options.mobile_service_areas.some(area=>area.area_type==='region'&&!!area.region_id))),[modes,options.mobile_service_areas]);
 
   async function loadSlots() {
     setError('');setMessage('');setSlots([]);setSlot('');
@@ -85,7 +85,7 @@ export function IndependentBooking({ options }: { options:Options }) {
       {options.studio_locations.map(l=><option key={l.location_id} value={l.location_id}>{l.label} · {l.region}</option>)}
     </select></label>:<div className="mt-4 grid gap-3">
       <label className="text-sm font-medium">Service area<select className="field mt-1" value={regionId} onChange={e=>setRegionId(e.target.value)}><option value="">Choose area</option>
-        {options.mobile_service_areas.map((a,i)=><option key={i} value={a.region_id??''}>{a.region}{a.radius_km? ` · within ${a.radius_km} km`:''}</option>)}
+        {options.mobile_service_areas.filter(a=>a.area_type==='region'&&a.region_id).map((a,i)=><option key={i} value={a.region_id!}>{a.region} · Mobile service</option>)}
       </select></label>
       <label className="text-sm font-medium">Full destination address<textarea className="field mt-1" rows={2} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Building, street, estate, town" /></label>
       <label className="text-sm font-medium">Access instructions (optional)<input className="field mt-1" value={instructions} onChange={e=>setInstructions(e.target.value)} /></label>
