@@ -8,7 +8,7 @@ type Booking={id:string;professional_profile_id:string;professional_name:string;
 const when=(value:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(new Date(value));
 const money=(n:number,c:string)=>new Intl.NumberFormat('en-KE',{style:'currency',currency:c,maximumFractionDigits:0}).format(n/100);
 
-export function IndependentProviderBookings({accountId,initial}:{accountId:string;initial:Booking[]}){
+export function IndependentProviderBookings({initial}:{initial:Booking[]}){
   const [rows,setRows]=useState(initial);const [busy,setBusy]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');
   async function act(row:Booking,action:'accept'|'decline'|'in_service'|'completed'){
     const reason=action==='decline'?'Declined by provider':null;
