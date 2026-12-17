@@ -17,7 +17,7 @@ export default async function ProviderSetupPage() {
     .eq('user_id', user.id).eq('active', true);
   if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><h1 className="text-3xl font-semibold">Professional setup</h1><p role="alert" className="card mt-5 text-sm text-danger">Provider access could not be loaded. Refresh and try again.</p></main>;
 
-  const account = (memberships ?? []).find((m: any) => m.provider_accounts?.provider_type === 'independent' && m.provider_accounts?.status === 'active');
+  const account = (memberships ?? []).find((m: any) => m.provider_accounts?.[0]?.provider_type === 'independent' && m.provider_accounts?.[0]?.status === 'active');
   let profile: any = null;
   let services: any[] = [];
   if (account) {
@@ -36,7 +36,7 @@ export default async function ProviderSetupPage() {
     <h1 className="mt-2 text-3xl font-semibold">Set up your marketplace profile</h1>
     <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Create your independent account, introduce your work and build your service catalogue. Salon accounts and their bookings remain separate.</p>
     <div className="mb-5 flex flex-wrap gap-3"><Link className="btn-ghost inline-flex" href="/provider/bookings">Bookings</Link>{account && <Link className="btn-ghost inline-flex" href="/provider/settings">Locations and availability</Link>}</div><IndependentProviderSetup accountId={account?.provider_account_id ?? null}
-      accountName={account?.provider_accounts?.account_name ?? ''}
+      accountName={account?.provider_accounts?.[0]?.account_name ?? ''}
       profile={profile} services={services} />
   </main>;
 }
