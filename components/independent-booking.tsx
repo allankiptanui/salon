@@ -16,7 +16,7 @@ export function IndependentBooking({ options }: { options:Options }) {
   const [date,setDate]=useState('');
   const [slots,setSlots]=useState<string[]>([]);
   const [slot,setSlot]=useState('');
-  const [delivery,setDelivery]=useState<'studio'|'mobile'>('studio');
+  const [delivery,setDelivery]=useState<'studio'|'mobile'>(options.services[0]?.delivery_modes?.includes('studio')?'studio':'mobile');
   const [locationId,setLocationId]=useState(options.studio_locations[0]?.location_id??'');
   const [regionId,setRegionId]=useState('');
   const [address,setAddress]=useState('');
@@ -33,6 +33,8 @@ export function IndependentBooking({ options }: { options:Options }) {
     if(!date||!serviceId){setError('Choose a service and date first.');return;}
     setLoading(true);
     const db=createClient();
+    const {data:{user}}=await db.auth.getUser();
+    if(!user){setError('Sign in with your customer account to view available times.');setLoading(false);return;}
     const {data,error:rpcError}=await db.rpc('get_independent_booking_slots',{p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,p_date:date});
     if(rpcError)setError('Availability could not be loaded. Please sign in and try again.');
     else setSlots((data??[]).map((x:{slot:string})=>x.slot));
@@ -70,7 +72,7 @@ export function IndependentBooking({ options }: { options:Options }) {
   return <section className="card mt-8" id="book">
     <p className="eyebrow">Book this professional</p><h2 className="mt-1 text-2xl font-semibold">Choose a service and time</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setSlots([]);setSlot('')}}>
+      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
         {options.services.map(s=><option key={s.service_id} value={s.service_id}>{s.name} · {formatPrice(s.promotional_price_minor??s.price_minor,s.currency_code)}</option>)}
       </select></label>
       <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
