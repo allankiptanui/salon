@@ -1,0 +1,111 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/browser';
+
+type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string };
+type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
+
+export function IndependentProviderSetup({ accountId, accountName, profile, services }: {
+  accountId: string | null; accountName: string; profile: Profile | null; services: Service[];
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(accountName);
+  const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
+  const [headline, setHeadline] = useState(profile?.headline ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [experience, setExperience] = useState(profile?.years_experience?.toString() ?? '');
+  const [serviceName, setServiceName] = useState('');
+  const [category, setCategory] = useState('Hair');
+  const [duration, setDuration] = useState('60');
+  const [price, setPrice] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const db = createClient();
+
+  async function createAccount() {
+    setBusy(true); setError(''); setNotice('');
+    const { error: authError } = await db.auth.getUser();
+    if (authError) { setError('Please sign in again before creating your provider account.'); setBusy(false); return; }
+    const { error: createError } = await db.rpc('create_independent_provider_account', { p_account_name: name.trim() });
+    if (createError) setError(createError.message.includes('already') ? 'An independent provider account already exists. Refresh this page.' : 'The provider account could not be created. Please try again.');
+    else { setNotice('Provider account created. Continue with your professional profile.'); router.refresh(); }
+    setBusy(false);
+  }
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accountId) return;
+    setBusy(true); setError(''); setNotice('');
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) { setError('Your session has expired. Sign in again.'); setBusy(false); return; }
+    const payload = { display_name: displayName.trim(), headline: headline.trim() || null, bio: bio.trim() || null,
+      years_experience: experience ? Number(experience) : null, timezone: 'Africa/Nairobi' };
+    const result = profile
+      ? await db.from('professional_profiles').update(payload).eq('id', profile.id)
+      : await db.from('professional_profiles').insert({ ...payload, provider_account_id: accountId, user_id: user.id, created_by: user.id }).select('id').single();
+    if (result.error) setError('Profile could not be saved. Check the details and your provider access.');
+    else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
+    setBusy(false);
+  }
+
+  async function addService(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accountId || !profile) return;
+    setBusy(true); setError(''); setNotice('');
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) { setError('Your session has expired. Sign in again.'); setBusy(false); return; }
+    const amount = Math.round(Number(price) * 100);
+    if (!Number.isFinite(amount) || amount < 0) { setError('Enter a valid price in KES.'); setBusy(false); return; }
+    const { error: insertError } = await db.from('independent_services').insert({
+      provider_account_id: accountId, professional_profile_id: profile.id, name: serviceName.trim(),
+      description: description.trim() || null, category: category.trim(), duration_minutes: Number(duration),
+      price_minor: amount, currency_code: 'KES', created_by: user.id, delivery_modes: ['studio'], publication_status: 'draft'
+    });
+    if (insertError) setError('Service could not be saved. Check the service name, category, duration and price.');
+    else { setServiceName(''); setDescription(''); setPrice(''); setNotice('Service saved as a draft.'); router.refresh(); }
+    setBusy(false);
+  }
+
+  return <div className="space-y-6">
+    {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
+    {notice && <p role="status" className="rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
+    {!accountId ? <section className="card space-y-4">
+      <div><p className="eyebrow">Step 1</p><h2 className="text-xl font-semibold">Create your independent provider account</h2><p className="mt-1 text-sm text-muted">This account is separate from salon branch memberships and uses your existing Lilland sign-in.</p></div>
+      <label className="block text-sm font-medium">Business or professional account name<input className="input mt-1 w-full" value={name} onChange={e=>setName(e.target.value)} maxLength={120} required /></label>
+      <button className="btn" disabled={busy || name.trim().length < 2} onClick={createAccount}>{busy?'Creating…':'Create provider account'}</button>
+    </section> : <>
+      <section className="card space-y-4">
+        <div><p className="eyebrow">Step 1 · Professional identity</p><h2 className="text-xl font-semibold">Your public professional profile</h2><p className="mt-1 text-sm text-muted">Use the name and description customers should see in marketplace search. Your profile remains a draft until it is reviewed and published.</p></div>
+        <form className="space-y-3" onSubmit={saveProfile}>
+          <label className="block text-sm font-medium">Display name<input className="input mt-1 w-full" value={displayName} onChange={e=>setDisplayName(e.target.value)} minLength={2} maxLength={100} required /></label>
+          <label className="block text-sm font-medium">Professional headline<input className="input mt-1 w-full" value={headline} onChange={e=>setHeadline(e.target.value)} maxLength={140} placeholder="e.g. Natural hair and protective styling specialist" /></label>
+          <label className="block text-sm font-medium">About your work<textarea className="input mt-1 w-full" rows={4} value={bio} onChange={e=>setBio(e.target.value)} maxLength={3000} /></label>
+          <label className="block text-sm font-medium">Years of experience<input className="input mt-1 w-full" type="number" min="0" max="70" value={experience} onChange={e=>setExperience(e.target.value)} /></label>
+          <button className="btn" disabled={busy || displayName.trim().length < 2}>{busy?'Saving…':'Save profile draft'}</button>
+        </form>
+        {profile && <p className="text-xs text-muted">Publication status: <span className="font-medium capitalize">{profile.publication_status.replace('_',' ')}</span></p>}
+      </section>
+      <section className="card space-y-4">
+        <div><p className="eyebrow">Step 2 · Service catalogue</p><h2 className="text-xl font-semibold">Add a service</h2><p className="mt-1 text-sm text-muted">Prices are entered in Kenyan shillings. Services are saved as drafts and are not bookable until configured and published.</p></div>
+        {!profile ? <p className="text-sm text-muted">Save your professional profile before adding services.</p> : <>
+          <form className="grid gap-3 sm:grid-cols-2" onSubmit={addService}>
+            <label className="block text-sm font-medium sm:col-span-2">Service name<input className="input mt-1 w-full" value={serviceName} onChange={e=>setServiceName(e.target.value)} minLength={2} maxLength={120} required /></label>
+            <label className="block text-sm font-medium">Category<input className="input mt-1 w-full" value={category} onChange={e=>setCategory(e.target.value)} minLength={2} maxLength={80} required /></label>
+            <label className="block text-sm font-medium">Duration (minutes)<input className="input mt-1 w-full" type="number" min="5" max="720" step="5" value={duration} onChange={e=>setDuration(e.target.value)} required /></label>
+            <label className="block text-sm font-medium">Price (KES)<input className="input mt-1 w-full" type="number" min="0" step="1" value={price} onChange={e=>setPrice(e.target.value)} required /></label>
+            <label className="block text-sm font-medium sm:col-span-2">Description<textarea className="input mt-1 w-full" rows={3} value={description} onChange={e=>setDescription(e.target.value)} maxLength={3000} /></label>
+            <div className="sm:col-span-2"><button className="btn" disabled={busy || serviceName.trim().length<2 || !price}>{busy?'Saving…':'Add service draft'}</button></div>
+          </form>
+          <div className="space-y-2">
+            <h3 className="font-semibold">Your services</h3>
+            {!services.length ? <p className="text-sm text-muted">No services added yet.</p> : services.map(service=><div key={service.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="font-medium">{service.name}</p><p className="text-xs text-muted">{service.category} · {service.duration_minutes} min · {service.publication_status}</p></div><p className="font-semibold">KES {(service.price_minor/100).toLocaleString('en-KE')}</p></div>)}
+          </div>
+        </>}
+      </section>
+    </>}
+  </div>;
+}
