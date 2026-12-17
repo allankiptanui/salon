@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, Clock, ArrowUpRight, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
@@ -52,7 +52,7 @@ export function IndependentMarketplace() {
     setLoading(false); setSearched(true);
   }, [query, category]);
 
-  useEffect(() => { void search(); }, []); // Initial public discovery only.
+  useEffect(() => { void search(); // Initial public discovery only.\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, []);
 
   return (
     <div>
