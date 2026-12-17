@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, Clock, ArrowUpRight, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
@@ -27,7 +27,7 @@ export function IndependentMarketplace() {
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
 
-  const search = useCallback(async (event?: React.FormEvent) => {
+  const search = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
     setLoading(true); setError('');
     const supabase = createClient();
