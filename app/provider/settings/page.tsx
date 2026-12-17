@@ -1,0 +1,36 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { IndependentProviderSettings } from '@/components/independent-provider-settings';
+
+export const metadata: Metadata = { title: 'Independent provider settings' };
+export const dynamic = 'force-dynamic';
+
+export default async function ProviderSettingsPage() {
+  const db=await createClient();
+  const {data:{user}}=await db.auth.getUser();
+  if(!user)redirect('/login?next=/provider/setup');
+  const {data:memberships,error:membershipError}=await db.from('provider_account_memberships')
+    .select('provider_account_id,provider_accounts!inner(id,provider_type,status)')
+    .eq('user_id',user.id).eq('active',true);
+  if(membershipError)return <main className="mx-auto max-w-5xl px-4 py-10"><h1 className="text-3xl font-semibold">Provider settings</h1><p role="alert" className="card mt-5 text-sm text-danger">Provider access could not be loaded.</p></main>;
+  const account=(memberships??[]).find((m:any)=>m.provider_accounts?.provider_type==='independent'&&m.provider_accounts?.status==='active');
+  if(!account)redirect('/provider/setup');
+  const accountId=account.provider_account_id;
+  const [{data:profiles},{data:regions},{data:settings},{data:rules},{data:exceptions}]=await Promise.all([
+    db.from('professional_profiles').select('id').eq('provider_account_id',accountId).eq('user_id',user.id).limit(1),
+    db.from('geo_regions').select('id,name,region_type').eq('country_code','KE').eq('active',true).order('sort_order'),
+    db.rpc('get_independent_provider_location_settings',{p_provider_account_id:accountId}),
+    db.from('professional_availability_rules').select('id,weekday,start_time,end_time,active').eq('provider_account_id',accountId).order('weekday').order('start_time'),
+    db.from('professional_availability_exceptions').select('id,exception_date,exception_type,start_time,end_time,reason').eq('provider_account_id',accountId).order('exception_date')
+  ]);
+  const profileId=profiles?.[0]?.id;
+  if(!profileId)redirect('/provider/setup');
+  const initialSettings=settings??{locations:[],service_areas:[],services:[]};
+  return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <p className="eyebrow">Independent professional workspace</p>
+    <h1 className="mt-2 text-3xl font-semibold">Locations and availability</h1>
+    <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Configure where you work, where mobile customers can book you, and when you are available.</p>
+    <IndependentProviderSettings accountId={accountId} profileId={profileId} regions={regions??[]} initialSettings={initialSettings} initialRules={rules??[]} initialExceptions={exceptions??[]} />
+  </main>;
+}
