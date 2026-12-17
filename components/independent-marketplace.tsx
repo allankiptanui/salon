@@ -52,7 +52,12 @@ export function IndependentMarketplace() {
     setLoading(false); setSearched(true);
   }, [query, category]);
 
-  useEffect(() => { void search(); // Initial public discovery only.\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, []);
+  const initialLoad = useRef(false);
+  useEffect(() => {
+    if (initialLoad.current) return;
+    initialLoad.current = true;
+    void search();
+  }, [search]);
 
   return (
     <div>
