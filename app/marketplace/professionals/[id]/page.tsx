@@ -1,0 +1,35 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { IndependentBooking } from '@/components/independent-booking';
+
+type Props={params:Promise<{id:string}>};
+export const dynamic='force-dynamic';
+
+export async function generateMetadata({params}:Props):Promise<Metadata>{
+  const {id}=await params;const db=await createClient();
+  const {data}=await db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id});
+  return {title:data?.display_name??'Independent professional',description:data?.headline??'Independent beauty professional on Lilland.'};
+}
+
+export default async function ProfessionalPage({params}:Props){
+  const {id}=await params;const db=await createClient();
+  const [{data:profile},{data:options}]=await Promise.all([
+    db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id}),
+    db.rpc('get_independent_professional_booking_options',{p_professional_profile_id:id})
+  ]);
+  if(!profile||!options)notFound();
+  return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <a href="/marketplace" className="link text-sm">← Back to marketplace</a>
+    <section className="mt-5 rounded-[2rem] border border-line bg-champagne/35 p-6 sm:p-10">
+      <p className="eyebrow">Independent professional</p><h1 className="mt-2 text-4xl font-semibold">{profile.display_name}</h1>
+      {profile.headline&&<p className="mt-2 text-lg text-brand">{profile.headline}</p>}
+      {profile.bio&&<p className="mt-5 max-w-3xl text-muted">{profile.bio}</p>}
+      <div className="mt-5 flex flex-wrap gap-2">{(profile.specialties??[]).map((x:string)=><span key={x} className="rounded-full border border-line px-3 py-1 text-xs">{x}</span>)}</div>
+      <p className="mt-4 text-sm text-muted">{profile.years_experience?profile.years_experience+' years experience · ':''}{(profile.languages??[]).join(' · ')}</p>
+    </section>
+    <section className="mt-8"><h2 className="text-2xl font-semibold">Services</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{(profile.services??[]).map((s:any)=><article key={s.service_id} className="card"><h3 className="font-semibold">{s.name}</h3><p className="mt-1 text-sm text-muted">{s.description}</p><p className="mt-3 text-sm">{s.duration_minutes} min · {s.currency_code} {((s.promotional_price_minor??s.price_minor)/100).toLocaleString('en-KE')}</p></article>)}</div></section>
+    <section className="mt-8"><h2 className="text-2xl font-semibold">Where services are offered</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{(profile.studio_locations??[]).map((l:any,i:number)=><div key={i} className="card"><p className="font-medium">{l.label}</p><p className="text-sm text-muted">{l.region}{l.public_address?' · '+l.public_address:''}</p></div>)}{(profile.mobile_service_areas??[]).map((a:any,i:number)=><div key={i} className="card"><p className="font-medium">Mobile service · {a.region}</p><p className="text-sm text-muted">{a.radius_km? 'Within '+a.radius_km+' km':'Service area'} · Travel fee shown at booking</p></div>)}</div></section>
+    <IndependentBooking options={options}/>
+  </main>;
+}
