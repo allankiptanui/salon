@@ -14,7 +14,7 @@ export default async function ProviderSettingsPage() {
     .select('provider_account_id,provider_accounts!inner(id,provider_type,status)')
     .eq('user_id',user.id).eq('active',true);
   if(membershipError)return <main className="mx-auto max-w-5xl px-4 py-10"><h1 className="text-3xl font-semibold">Provider settings</h1><p role="alert" className="card mt-5 text-sm text-danger">Provider access could not be loaded.</p></main>;
-  const account=(memberships??[]).find((m:any)=>m.provider_accounts?.provider_type==='independent'&&m.provider_accounts?.status==='active');
+  const account=(memberships??[]).find((m:any)=>m.provider_accounts?.[0]?.provider_type==='independent'&&m.provider_accounts?.[0]?.status==='active');
   if(!account)redirect('/provider/setup');
   const accountId=account.provider_account_id;
   const [{data:profiles},{data:regions},{data:settings},{data:rules},{data:exceptions},{data:timeOff}]=await Promise.all([
