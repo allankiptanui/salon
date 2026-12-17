@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -28,7 +28,7 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   const [exceptionDate,setExceptionDate]=useState(''); const [exceptionType,setExceptionType]=useState('closed');
   const [exceptionStart,setExceptionStart]=useState('09:00'); const [exceptionEnd,setExceptionEnd]=useState('17:00'); const [reason,setReason]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
-  const activeOrigins=useMemo(()=>locations.filter(l=>l.active && l.latitude!==null && l.longitude!==null),[locations]);
+  const activeOrigins=useMemo(()=>locations.filter(l=>l.active && l.location_type==='mobile_base' && l.latitude!==null && l.longitude!==null),[locations]);
   async function run(action:()=>Promise<{error:any}>, success:string) {
     setBusy(true);setError('');setNotice('');
     const result=await action();
@@ -36,7 +36,7 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
     else {setNotice(success);router.refresh();}
     setBusy(false);
   }
-  async function saveLocation(e:React.FormEvent<HTMLFormElement>) {
+  async function saveLocation(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
     await run(async()=>{
       const {data,error}=await db.rpc('save_independent_provider_location',{
@@ -55,7 +55,7 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   async function toggleLocation(l:Location) {
     await run(async()=>{const {error}=await db.rpc('set_independent_provider_location_active',{p_provider_account_id:accountId,p_location_id:l.id,p_active:!l.active});if(!error)setLocations(old=>old.map(x=>x.id===l.id?{...x,active:!x.active}:x));return {error};},'Location status updated.');
   }
-  async function saveArea(e:React.FormEvent<HTMLFormElement>) {
+  async function saveArea(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if(!originId){setError('Choose an active location with coordinates as the mobile service origin.');return;}
     await run(async()=>{
@@ -70,18 +70,18 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   async function toggleArea(a:Area) {
     await run(async()=>{const {error}=await db.rpc('set_independent_provider_service_area_active',{p_provider_account_id:accountId,p_service_area_id:a.id,p_active:!a.active});if(!error)setAreas(old=>old.map(x=>x.id===a.id?{...x,active:!x.active}:x));return {error};},'Service area status updated.');
   }
-  async function addRule(e:React.FormEvent<HTMLFormElement>) {
+  async function addRule(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
     await run(async()=>{
       const {data:{user}}=await db.auth.getUser(); if(!user)return {error:new Error('Session required')};
-      const {data,error}=await db.from('professional_availability_rules').insert({provider_account_id:accountId,professional_profile_id:profileId,weekday:Number(weekday),start_time:start,end_time:end,created_by:user.id}).select('id,weekday,start_time,end_time,active').single();
+      const {data,error}=await db.from('professional_availability_rules').insert({provider_account_id:accountId,professional_profile_id:profileId,weekday:Number(weekday),start_time:start,end_time:end}).select('id,weekday,start_time,end_time,active').single();
       if(!error && data)setRules(old=>[...old,data]); return {error};
     },'Weekly availability added.');
   }
   async function removeRule(rule:Rule) {
     await run(async()=>{const {error}=await db.from('professional_availability_rules').delete().eq('id',rule.id).eq('provider_account_id',accountId);if(!error)setRules(old=>old.filter(x=>x.id!==rule.id));return {error};},'Availability rule removed.');
   }
-  async function addException(e:React.FormEvent<HTMLFormElement>) {
+  async function addException(e:FormEvent<HTMLFormElement>) {
     e.preventDefault(); if(!exceptionDate){setError('Choose a date for this exception.');return;}
     await run(async()=>{
       const payload={provider_account_id:accountId,professional_profile_id:profileId,exception_date:exceptionDate,exception_type:exceptionType,start_time:exceptionType==='custom_hours'?exceptionStart:null,end_time:exceptionType==='custom_hours'?exceptionEnd:null,reason:reason.trim()||null};
