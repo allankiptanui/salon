@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -36,7 +36,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     setBusy(false);
   }
 
-  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!accountId) return;
     setBusy(true); setError(''); setNotice('');
@@ -52,7 +52,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     setBusy(false);
   }
 
-  async function addService(event: React.FormEvent<HTMLFormElement>) {
+  async function addService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!accountId || !profile) return;
     setBusy(true); setError(''); setNotice('');
