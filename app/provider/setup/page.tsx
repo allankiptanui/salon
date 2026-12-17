@@ -1,0 +1,41 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { IndependentProviderSetup } from '@/components/independent-provider-setup';
+
+export const metadata: Metadata = { title: 'Independent professional setup' };
+export const dynamic = 'force-dynamic';
+
+export default async function ProviderSetupPage() {
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect('/login?next=/provider/setup');
+
+  const { data: memberships, error } = await db.from('provider_account_memberships')
+    .select('provider_account_id,provider_accounts!inner(id,account_name,provider_type,status)')
+    .eq('user_id', user.id).eq('active', true);
+  if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><h1 className="text-3xl font-semibold">Professional setup</h1><p role="alert" className="card mt-5 text-sm text-danger">Provider access could not be loaded. Refresh and try again.</p></main>;
+
+  const account = (memberships ?? []).find((m: any) => m.provider_accounts?.provider_type === 'independent' && m.provider_accounts?.status === 'active');
+  let profile: any = null;
+  let services: any[] = [];
+  if (account) {
+    const { data: profiles } = await db.from('professional_profiles').select('id,display_name,headline,bio,years_experience,publication_status')
+      .eq('provider_account_id', account.provider_account_id).eq('user_id', user.id).limit(1);
+    profile = profiles?.[0] ?? null;
+    if (profile) {
+      const { data } = await db.from('independent_services').select('id,name,category,duration_minutes,price_minor,publication_status')
+        .eq('professional_profile_id', profile.id).order('created_at', { ascending: false });
+      services = data ?? [];
+    }
+  }
+
+  return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <p className="eyebrow">Independent professional workspace</p>
+    <h1 className="mt-2 text-3xl font-semibold">Set up your marketplace profile</h1>
+    <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Create your independent account, introduce your work and build your service catalogue. Salon accounts and their bookings remain separate.</p>
+    <IndependentProviderSetup accountId={account?.provider_account_id ?? null}
+      accountName={account?.provider_accounts?.account_name ?? ''}
+      profile={profile} services={services} />
+  </main>;
+}
