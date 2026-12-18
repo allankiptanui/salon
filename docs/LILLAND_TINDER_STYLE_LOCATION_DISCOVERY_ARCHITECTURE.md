@@ -112,3 +112,6 @@ Independent marketplace reputation is derived only from completed independent ap
 - Reviews are not used as a discovery ranking input until there is real approved review volume and a later ranking change is explicitly validated.
 
 The v1 moderation queue is platform-admin-only. Automated abuse detection, provider responses, appeals and a more granular review rubric are future extensions; they must not silently change the verified-booking eligibility rule.
+
+
+Marketplace result cards use the batch reputation RPC `get_independent_professional_reputations(uuid[])` to fetch approved ratings for up to 100 unique professional profiles in one request. Professionals with no approved reviews are labeled as having no approved verified reviews; they are not assigned a zero score. This read is display-only and does not alter discovery ranking.
