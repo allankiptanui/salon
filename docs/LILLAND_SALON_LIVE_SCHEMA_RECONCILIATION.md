@@ -182,3 +182,14 @@ Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the fea
 ### Current empty-state verification
 
 At the end of these tests, the live database still has zero independent provider accounts, professional profiles, independent services, independent appointments, payment intents, captured payments, refunds, provider settlements, independent notification jobs, subscription plans and subscription catalog audit rows. No synthetic business data was left behind.
+
+
+## Security advisor snapshot after the new infrastructure migrations
+
+The current Supabase Security Advisor reports:
+- 85 informational findings for RLS-enabled tables with no policies. This includes intentionally service-only payment, notification and subscription-audit tables; direct anon/authenticated privileges are revoked.
+- 1 warning for an extension located in the public schema (pre-existing extension placement; not changed in this implementation).
+- 9 warnings for SECURITY DEFINER functions executable by anon and 21 executable by authenticated users. The six new subscription catalog admin RPCs are among the authenticated warnings; each checks `private.is_platform_admin()`, uses a fixed empty search path and writes an audit event. They should still receive a focused security review before production.
+- 1 warning because leaked-password protection is disabled in Supabase Auth. Enable this in the Supabase Auth security settings before public launch after reviewing the effect on existing sign-in flows.
+
+No anon/authenticated direct table access is granted to the new payment ledger, notification outbox or subscription catalog audit table. The notification claim RPC is service-role-only. Security Advisor warnings are not equivalent to confirmed exploitable vulnerabilities; each requires review against the intended access model.
