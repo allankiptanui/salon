@@ -1,0 +1,182 @@
+-- Rollback-only independent marketplace booking lifecycle acceptance test.
+-- Uses two existing active customer profiles and one active platform admin as test actors.
+-- No test accounts, profiles, services, locations, appointments or events persist.
+-- This tests authenticated Postgres/RLS and RPC behavior, not browser login or UI rendering.
+--
+-- Run only against a controlled Supabase project where these actor profiles exist.
+
+begin;
+
+do $test$
+declare
+  v_provider_user uuid;
+  v_customer_user uuid;
+  v_admin_user uuid;
+  v_account uuid;
+  v_profile uuid;
+  v_service uuid;
+  v_location uuid;
+  v_region uuid;
+  v_date date := current_date + 4;
+  v_slot timestamptz;
+  v_hold uuid;
+  v_appointment uuid;
+  v_status text;
+  v_events bigint;
+begin
+  select id into v_provider_user
+  from public.profiles
+  where role='customer' and suspended_at is null and deleted_at is null
+  order by created_at,id limit 1;
+
+  select id into v_customer_user
+  from public.profiles
+  where role='customer' and suspended_at is null and deleted_at is null
+    and id<>v_provider_user
+  order by created_at,id limit 1;
+
+  select id into v_admin_user
+  from public.profiles
+  where role='admin' and suspended_at is null and deleted_at is null
+  order by created_at,id limit 1;
+
+  select id into v_region
+  from public.geo_regions
+  where country_code='KE' and parent_id is null and active
+  order by sort_order limit 1;
+
+  if v_provider_user is null or v_customer_user is null
+     or v_admin_user is null or v_region is null then
+    raise exception 'required_active_test_actors_or_kenya_region_missing';
+  end if;
+
+  -- Provider account and profile creation as an authenticated customer identity.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  v_account := public.create_independent_provider_account('ROLLBACK BOOKING LIFECYCLE TEST');
+
+  insert into public.professional_profiles(
+    provider_account_id,user_id,display_name,created_by,timezone,discoverable
+  )
+  values(
+    v_account,v_provider_user,'Rollback Lifecycle Test Professional',
+    v_provider_user,'Africa/Nairobi',true
+  )
+  returning id into v_profile;
+
+  insert into public.independent_services(
+    provider_account_id,professional_profile_id,name,category,
+    duration_minutes,price_minor,currency_code,created_by,delivery_modes
+  )
+  values(
+    v_account,v_profile,'Rollback Lifecycle Test Service','Hair',
+    30,250000,'KES',v_provider_user,array['studio']
+  )
+  returning id into v_service;
+
+  v_location := public.save_independent_provider_location(
+    v_account,null,'independent_studio','Rollback Test Studio',
+    'Nairobi, Kenya',null,v_region,-1.286389,36.817223,'public',true
+  );
+
+  update public.professional_profiles
+  set publication_status='pending_review'
+  where id=v_profile;
+
+  update public.independent_services
+  set publication_status='published',active=true
+  where id=v_service;
+
+  if not exists (
+    select 1 from public.independent_services
+    where id=v_service and publication_status='published' and active
+  ) then
+    raise exception 'provider_service_publish_failed';
+  end if;
+
+  -- Platform admin approves the submitted professional profile.
+  perform set_config('request.jwt.claim.sub',v_admin_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_admin_user,'role','authenticated')::text,true);
+
+  update public.professional_profiles
+  set publication_status='published'
+  where id=v_profile;
+
+  if not exists (
+    select 1 from public.professional_profiles
+    where id=v_profile and publication_status='published'
+  ) then
+    raise exception 'admin_profile_publication_failed';
+  end if;
+
+  -- Provider configures availability.
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  insert into public.professional_availability_rules(
+    provider_account_id,professional_profile_id,weekday,start_time,end_time
+  )
+  values(
+    v_account,v_profile,extract(dow from v_date)::smallint,'09:00','17:00'
+  );
+
+  -- Customer discovers a real slot, holds it, and confirms a studio booking.
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+
+  select slot into v_slot
+  from public.get_independent_booking_slots(v_profile,v_service,v_date)
+  order by slot limit 1;
+
+  if v_slot is null then
+    raise exception 'no_test_booking_slot_available';
+  end if;
+
+  v_hold := public.hold_independent_booking_slot(
+    v_profile,v_service,v_slot,'rollback-lifecycle-'||gen_random_uuid()::text
+  );
+
+  v_appointment := public.confirm_independent_booking_v2(
+    v_hold,null,'studio',v_location,null,null,null,null,null
+  );
+
+  -- Provider accepts; customer cancels after provider confirmation.
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  perform public.respond_independent_booking(v_appointment,'accept',null);
+
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+
+  perform public.cancel_independent_booking(
+    v_appointment,'Rollback-only customer cancellation acceptance test'
+  );
+
+  select status into v_status
+  from public.independent_appointments
+  where id=v_appointment;
+
+  select count(*) into v_events
+  from public.independent_appointment_events
+  where independent_appointment_id=v_appointment
+    and event_type='booking.customer_cancelled';
+
+  if v_status<>'cancelled' or v_events<>1 then
+    raise exception 'confirmed_customer_cancellation_failed: status %, events %',
+      v_status,v_events;
+  end if;
+end
+$test$;
+
+rollback;
+
+select 'PASS — provider setup, profile approval, service publication, availability, slot hold, booking confirmation, provider acceptance and customer cancellation; all test data rolled back' as result;
