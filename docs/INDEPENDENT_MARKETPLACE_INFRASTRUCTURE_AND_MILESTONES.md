@@ -158,7 +158,20 @@ Then:
 
 Do not send keys to ChatGPT. Enter them directly in your local `.env.local` or the relevant provider/Vercel secret manager.
 
-## 5. Infrastructure topology and trust boundaries
+## 5. Scheduled notification dispatch
+
+The booking notification outbox is written by database triggers. Delivery is performed by `POST /api/v1/notifications/dispatch`, protected by `NOTIFICATION_DISPATCH_SECRET`. The endpoint must be called periodically; merely adding Resend/Twilio keys does not start the queue worker.
+
+The existing Supabase project already has `pg_cron` and `supabase_vault` installed. `pg_net` is available in the extension catalogue but is not installed yet. Once the stable production HTTPS URL is approved and the dispatch secret is configured, use Supabase Cron (rather than relying on a Vercel Hobby cron schedule) to invoke the endpoint:
+
+1. Enable `pg_net` in the Supabase Extensions panel.
+2. Store the stable dispatch URL and a separate `NOTIFICATION_DISPATCH_SECRET` in Supabase Vault. Do not put either value in SQL source control.
+3. Schedule a five-minute job with `cron.schedule` and `net.http_post`, sending `Authorization: Bearer <secret>` and a JSON body.
+4. Monitor `cron.job_run_details` and the notification outbox statuses. Keep the secret out of job names, logs and query text.
+
+Do not create this schedule against a temporary Vercel preview URL. It is intentionally pending until the production hostname is approved and the secret has been set in the Vercel environment. Supabase documents Cron, `pg_net` and Vault as the supported pattern for scheduled HTTP calls: https://supabase.com/docs/guides/functions/schedule-functions and https://supabase.com/docs/guides/cron.
+
+## 6. Infrastructure topology and trust boundaries
 
 ```text
 Browser / mobile web
@@ -189,7 +202,7 @@ Security invariants:
 - All money amounts use integer minor units and currency snapshots. Never trust a price sent by the browser.
 - Logs must not include access tokens, API keys, full addresses, verification documents or payment credentials.
 
-## 6. Delivery milestones and exit criteria
+## 7. Delivery milestones and exit criteria
 
 ### Milestone A — Provider onboarding and platform approval
 Complete independent provider account creation, profile/service setup, private portfolio and verification uploads, location/delivery configuration, availability, admin review and publish/reject workflow.
@@ -211,7 +224,7 @@ Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitl
 Finish notification preferences/consent, SMS/WhatsApp templates, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking email outbox and provider delivery callbacks are now implemented, but delivery is credential- and scheduler-dependent.
 Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
 
-## 7. Known blockers and honest readiness status
+## 8. Known blockers and honest readiness status
 
 - Google Geocoding: route implemented; key not configured and live provider request not tested.
 - Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
@@ -222,7 +235,7 @@ Exit criteria: delivery failures are visible/retryable; support/admin can invest
 - Full browser E2E: still requires real test identities and an approved listing. Never seed persistent synthetic production records.
 - Production deployment: not authorized by this work.
 
-## 8. Final release checklist
+## 9. Final release checklist
 
 - [ ] Local environment populated without committing secrets.
 - [ ] Preview environment configured independently from production.
