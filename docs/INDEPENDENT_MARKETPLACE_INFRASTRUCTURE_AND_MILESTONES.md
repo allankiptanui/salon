@@ -12,7 +12,7 @@ This document is the setup contract for the independent-professional marketplace
 - Notifications: Resend and Twilio integration points exist in the application configuration. Actual delivery is gated on credentials, sender verification and webhook setup.
 - Google Calendar: OAuth integration points exist; configure only if calendar sync is required for the provider workflow.
 - Payments: a provider-agnostic independent-appointment payment ledger now exists for intents, captured transactions, refunds, provider settlements, signed-webhook inbox records and append-only events. It is server-only and has no checkout route or live gateway adapter enabled. M-Pesa/Daraja remains deliberately deferred; do not enable live payment processing.
-- Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. No commercial plans, prices, entitlements or billing gateway have been activated. The independent appointment payment ledger is separate from salon payments and provider subscription payments.
+- Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. A platform-admin catalog workspace now supports plan definitions, monthly/annual price versions, typed entitlements and sales activation, with append-only catalog audit events. No plans or prices have been created. The independent appointment payment ledger is separate from salon payments and provider subscription payments. Provider owners/admins have a read-only billing workspace.
 - Search scale: current free-tier Postgres/PostGIS retrieval and ranking is the active design. Elasticsearch/S2 infrastructure is deferred until scale justifies cost and explicit approval.
 
 ## 2. Environment files and secret handling
@@ -204,7 +204,7 @@ Implement the payment adapter boundary and customer checkout; connect payment in
 Exit criteria: every charge is idempotent, tied to a booking and currency/amount snapshot, callback verified, failures recoverable, refunds auditable and no appointment is marked paid from a browser assertion.
 
 ### Milestone D — SaaS subscriptions and marketplace monetization
-Implement plan administration, monthly/annual checkout, entitlement enforcement, invoice lifecycle, renewals, failed-payment grace period, cancellation, optional marketplace commission and provider statements. Do not activate pricing/commission until business terms are approved.
+Plan administration is implemented for platform admins, and provider billing visibility is implemented for provider owners/admins. Remaining work: monthly/annual checkout, entitlement enforcement at feature boundaries, invoice lifecycle, renewals, failed-payment grace period, cancellation, optional marketplace commission and provider statements. Do not create/publish prices or activate commission until business terms are approved.
 Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
 
 ### Milestone E — Notifications, platform operations and production readiness
@@ -218,7 +218,7 @@ Exit criteria: delivery failures are visible/retryable; support/admin can invest
 - Notifications: provider credentials, verified senders/templates and webhook URLs remain to be supplied/configured.
 - Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
 - Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
-- Subscription plans/prices/commission: schema exists, commercial policy not approved.
+- Subscription plans/prices/commission: admin configuration UI and database controls exist, but no plans, prices or entitlements have been seeded. Commercial policy remains unapproved; no subscription checkout or recurring charge is active.
 - Full browser E2E: still requires real test identities and an approved listing. Never seed persistent synthetic production records.
 - Production deployment: not authorized by this work.
 
