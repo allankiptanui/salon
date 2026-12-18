@@ -30,7 +30,7 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   const [offStart,setOffStart]=useState(''); const [offEnd,setOffEnd]=useState(''); const [offReason,setOffReason]=useState('');
   const [exceptionDate,setExceptionDate]=useState(''); const [exceptionType,setExceptionType]=useState('closed');
   const [exceptionStart,setExceptionStart]=useState('09:00'); const [exceptionEnd,setExceptionEnd]=useState('17:00'); const [reason,setReason]=useState('');
-  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
+  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [locatingOrigin,setLocatingOrigin]=useState(false);
   const activeOrigins=useMemo(()=>locations.filter(l=>l.active && l.location_type==='mobile_base' && l.latitude!==null && l.longitude!==null),[locations]);
   async function run(action:()=>Promise<{error:any}>, success:string) {
     setBusy(true);setError('');setNotice('');
@@ -38,6 +38,16 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
     if(result.error) setError('Could not save this change. Check the details and your provider permissions.');
     else {setNotice(success);router.refresh();}
     setBusy(false);
+  }
+  function useCurrentOriginCoordinates() {
+    setError('');
+    if(!navigator.geolocation){setError('This device does not support location access. Enter the coordinates manually.');return;}
+    setLocatingOrigin(true);
+    navigator.geolocation.getCurrentPosition(
+      position=>{setLat(position.coords.latitude.toFixed(6));setLng(position.coords.longitude.toFixed(6));setLocatingOrigin(false);},
+      geoError=>{setError(geoError.code===1?'Location permission was denied. Enter coordinates manually.':'Your location could not be determined. Enter coordinates manually.');setLocatingOrigin(false);},
+      {enableHighAccuracy:true,timeout:12000,maximumAge:60000}
+    );
   }
   async function saveLocation(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -124,8 +134,10 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
         <label className="text-sm font-medium">Label<input className="input mt-1 w-full" value={label} onChange={e=>setLabel(e.target.value)} maxLength={120} placeholder="e.g. Westlands studio" /></label>
         {kind==='mobile_base'?<label className="text-sm font-medium sm:col-span-2">Private base address<textarea className="input mt-1 w-full" rows={2} value={privateAddress} onChange={e=>setPrivateAddress(e.target.value)} maxLength={500} placeholder="Only you and authorized booking participants can access this." /></label>:<label className="text-sm font-medium sm:col-span-2">Public address or meeting instructions<textarea className="input mt-1 w-full" rows={2} value={publicAddress} onChange={e=>setPublicAddress(e.target.value)} maxLength={500} /></label>}
         <label className="text-sm font-medium">Region<select className="input mt-1 w-full" value={regionId} onChange={e=>setRegionId(e.target.value)}><option value="">Choose region</option>{regions.map(r=><option key={r.id} value={r.id}>{r.name} ({r.region_type})</option>)}</select></label>
-        <label className="text-sm font-medium">Exact coordinates latitude<input className="input mt-1 w-full" type="number" step="any" min="-90" max="90" value={lat} onChange={e=>setLat(e.target.value)} /></label>
-        <label className="text-sm font-medium">Exact coordinates longitude<input className="input mt-1 w-full" type="number" step="any" min="-180" max="180" value={lng} onChange={e=>setLng(e.target.value)} /></label>
+        <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">Exact coordinates for this location</p><button type="button" className="btn-ghost text-sm" onClick={useCurrentOriginCoordinates} disabled={locatingOrigin}>{locatingOrigin?'Locating…':'Use my current location'}</button></div>
+        <label className="text-sm font-medium">Latitude<input className="input mt-1 w-full" type="number" step="any" min="-90" max="90" value={lat} onChange={e=>setLat(e.target.value)} /></label>
+        <label className="text-sm font-medium">Longitude<input className="input mt-1 w-full" type="number" step="any" min="-180" max="180" value={lng} onChange={e=>setLng(e.target.value)} /></label>
+        <p className="sm:col-span-2 text-xs text-muted">For a private mobile base, coordinates are used only to calculate travel coverage and are never included in public marketplace results.</p>
         {kind!=='mobile_base'&&<><label className="text-sm font-medium">Exact address visibility<select className="input mt-1 w-full" value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="confirmed_booking_only">Confirmed booking only</option><option value="private">Private</option><option value="public">Public</option></select></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isPublic} onChange={e=>setIsPublic(e.target.checked)} /> Show this location in the marketplace</label></>}
         <div className="sm:col-span-2"><button className="btn" disabled={busy}>{busy?'Saving…':'Save location'}</button></div>
       </form>
