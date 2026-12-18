@@ -19,7 +19,7 @@ export function IndependentNotificationPreferences({initial}:{initial:Preference
   async function sendPhoneCode(){
     if(phoneBusy)return;
     const normalized=phone.trim();
-    if(!/^\\+[1-9]\\d{7,14}$/.test(normalized)){setError('Enter a phone number in international format, for example +2547XXXXXXXX.');return;}
+    if(!/^\+[1-9]\d{7,14}$/.test(normalized)){setError('Enter a phone number in international format, for example +2547XXXXXXXX.');return;}
     setPhoneBusy(true);setError('');setNotice('');
     try{
       const db=createClient();
@@ -35,7 +35,7 @@ export function IndependentNotificationPreferences({initial}:{initial:Preference
 
   async function verifyPhoneCode(){
     if(phoneBusy||!pendingPhone)return;
-    if(!/^\\d{6}$/.test(otp.trim())){setError('Enter the six-digit verification code.');return;}
+    if(!/^\d{6}$/.test(otp.trim())){setError('Enter the six-digit verification code.');return;}
     setPhoneBusy(true);setError('');setNotice('');
     try{
       const db=createClient();
@@ -76,7 +76,7 @@ export function IndependentNotificationPreferences({initial}:{initial:Preference
       <h3 className="font-semibold">Verify your phone</h3>
       <p className="mt-1 text-sm text-muted">{value.phone_verified?'Verified phone: '+(value.phone_masked??'ending digits hidden'):'Phone verification is required before SMS or WhatsApp can be enabled. Supabase Auth phone confirmations and an SMS provider must be configured by the project administrator.'}</p>
       <div className="mt-3 flex flex-wrap gap-2"><input className="input min-w-0 flex-1" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+2547XXXXXXXX" autoComplete="tel"/><button type="button" className="btn-ghost" onClick={sendPhoneCode} disabled={phoneBusy}>{phoneBusy?'Please wait…':'Send code'}</button></div>
-      {pendingPhone&&<div className="mt-3 flex flex-wrap gap-2"><input className="input w-36" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="6-digit code"/><button type="button" className="btn" onClick={verifyPhoneCode} disabled={phoneBusy||otp.length!==6}>Verify phone</button></div>}
+      {pendingPhone&&<div className="mt-3 flex flex-wrap gap-2"><input className="input w-36" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="6-digit code"/><button type="button" className="btn" onClick={verifyPhoneCode} disabled={phoneBusy||otp.length!==6}>Verify phone</button></div>}
     </div>
     <div className="mt-5 space-y-4">
       <label className="flex items-start gap-3"><input type="checkbox" checked={value.email_enabled} onChange={e=>setValue(v=>({...v,email_enabled:e.target.checked}))} className="mt-1"/><span><span className="flex items-center gap-2 font-medium"><Mail size={16}/>Email</span><span className="text-sm text-muted">Booking requests, confirmations, cancellations and service status updates.</span></span></label>
