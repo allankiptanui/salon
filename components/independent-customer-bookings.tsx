@@ -9,7 +9,7 @@ type Booking={id:string;professional_name:string;professional_headline:string|nu
 type Event={event_type:string;from_status:string|null;to_status:string|null;reason:string|null;created_at:string};
 type Detail={booking:{professional_name:string;professional_headline:string|null;service_name:string;starts_at:string;ends_at:string;status:string;duration_minutes:number;price_minor:number;currency_code:string;delivery_mode:string;location_label:string|null;travel_fee_minor:number;cancellation_reason:string|null;service_started_at:string|null;service_ended_at:string|null};events:Event[]};
 type Destination={address_text:string;region_name:string;latitude:number;longitude:number;access_instructions:string|null};
-const dateLabel=(value:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(new Date(value));
+const dateLabel=(value:string|null|undefined)=>value?new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(new Date(value)):'—';
 const money=(minor:number,currency:string)=>new Intl.NumberFormat('en-KE',{style:'currency',currency,maximumFractionDigits:0}).format(minor/100);
 
 export function IndependentCustomerBookings({initial}:{initial:Booking[]}){
