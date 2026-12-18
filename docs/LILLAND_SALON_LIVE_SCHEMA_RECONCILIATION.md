@@ -107,7 +107,7 @@ Live schema checks confirmed the core frontend fields exist, including:
 
 ## CI status
 
-CI status is tracked against the latest feature-branch commit and is not inferred from older successful runs. The latest run after the payment, subscription, notification and customer-booking changes must complete dependency audit, TypeScript, lint, unit tests and production build before the branch is declared green.
+GitHub Actions run 50377650920 completed successfully for code commit 677ed67d3d2b927cb8919bb3c39922617bef0974. Dependency installation, high-severity audit gate, TypeScript, ESLint, unit tests and production build all passed. Subsequent commits after that run are documentation-only. No Vercel production deployment or merge to main was performed.
 
 ## Next implementation sequence
 
