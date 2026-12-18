@@ -11,6 +11,11 @@ type Region = { region_id:string; name:string; region_type:string; parent_id:str
 type Options = { professional_id:string; timezone:string; services:Service[]; studio_locations:Studio[]; mobile_service_areas:Area[]; destination_regions:Region[] };
 
 const formatPrice=(minor:number,currency:string)=>new Intl.NumberFormat('en-KE',{style:'currency',currency,maximumFractionDigits:0}).format(minor/100);
+function todayInTimeZone(timeZone:string):string {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 export function IndependentBooking({ options }: { options:Options }) {
   const [serviceId,setServiceId]=useState(options.services[0]?.service_id??'');
@@ -73,13 +78,18 @@ export function IndependentBooking({ options }: { options:Options }) {
     setError('');setMessage('');setSlots([]);setSlot('');
     if(!date||!serviceId){setError('Choose a service and date first.');return;}
     setLoading(true);
-    const db=createClient();
-    const {data:{user}}=await db.auth.getUser();
-    if(!user){setError('Sign in with your customer account to view available times.');setLoading(false);return;}
-    const {data,error:rpcError}=await db.rpc('get_independent_booking_slots',{p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,p_date:date});
-    if(rpcError)setError('Availability could not be loaded. Please sign in and try again.');
-    else setSlots((data??[]).map((x:{slot:string})=>x.slot));
-    setLoading(false);
+    try {
+      const db=createClient();
+      const {data:{user},error:authError}=await db.auth.getUser();
+      if(authError||!user){setError('Sign in with your customer account to view available times.');return;}
+      const {data,error:rpcError}=await db.rpc('get_independent_booking_slots',{p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,p_date:date});
+      if(rpcError){setError('Availability could not be loaded. Please sign in and try again.');return;}
+      setSlots((data??[]).map((x:{slot:string})=>x.slot));
+    } catch {
+      setError('The connection was interrupted while loading availability. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function book() {
@@ -89,26 +99,32 @@ export function IndependentBooking({ options }: { options:Options }) {
     if(delivery==='mobile'&&(!regionId||address.trim().length<8||latitude.trim()===''||longitude.trim()==='')){setError('Choose a destination region, enter the full address, and pin the destination on the map or enter its coordinates.');return;}
     if(delivery==='mobile'&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))||Number(latitude)<-90||Number(latitude)>90||Number(longitude)<-180||Number(longitude)>180)){setError('Enter valid destination coordinates.');return;}
     setLoading(true);
-    const db=createClient();
-    const {data:{user}}=await db.auth.getUser();
-    if(!user){setError('Please sign in with your customer account before booking.');setLoading(false);return;}
-    const {data:hold,error:holdError}=await db.rpc('hold_independent_booking_slot',{
-      p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,
-      p_start:slot,p_idempotency_key:crypto.randomUUID()
-    });
-    if(holdError||!hold){setError(holdError?.message??'This time is no longer available.');setLoading(false);return;}
-    const {data:appointment,error:confirmError}=await db.rpc('confirm_independent_booking_v2',{
-      p_hold_id:hold,p_notes:null,p_delivery_mode:delivery,
-      p_provider_location_id:delivery==='studio'?locationId:null,
-      p_destination_region_id:delivery==='mobile'?regionId:null,
-      p_destination_address:delivery==='mobile'?address.trim():null,
-      p_destination_latitude:delivery==='mobile'?Number(latitude):null,p_destination_longitude:delivery==='mobile'?Number(longitude):null,
-      p_access_instructions:delivery==='mobile'?(instructions.trim()||null):null
-    });
-    if(confirmError){setError(confirmError.message);setLoading(false);return;}
-    setMessage('Your booking request has been submitted. You can track it in My independent bookings.');
-    setSlot('');setSlots([]);setLoading(false);
-    window.location.assign('/app/customer/independent-bookings');
+    try {
+      const db=createClient();
+      const {data:{user},error:authError}=await db.auth.getUser();
+      if(authError||!user){setError('Please sign in with your customer account before booking.');return;}
+      const {data:hold,error:holdError}=await db.rpc('hold_independent_booking_slot',{
+        p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,
+        p_start:slot,p_idempotency_key:crypto.randomUUID()
+      });
+      if(holdError||!hold){setError('This time could not be reserved. It may have just been booked; check availability and try again.');return;}
+      const {error:confirmError}=await db.rpc('confirm_independent_booking_v2',{
+        p_hold_id:hold,p_notes:null,p_delivery_mode:delivery,
+        p_provider_location_id:delivery==='studio'?locationId:null,
+        p_destination_region_id:delivery==='mobile'?regionId:null,
+        p_destination_address:delivery==='mobile'?address.trim():null,
+        p_destination_latitude:delivery==='mobile'?Number(latitude):null,p_destination_longitude:delivery==='mobile'?Number(longitude):null,
+        p_access_instructions:delivery==='mobile'?(instructions.trim()||null):null
+      });
+      if(confirmError){setError('The booking could not be confirmed. Your temporary hold will expire automatically; check availability before trying again.');return;}
+      setMessage('Your booking request has been submitted. You can track it in My independent bookings.');
+      setSlot('');setSlots([]);
+      window.location.assign('/app/customer/independent-bookings');
+    } catch {
+      setError('The connection was interrupted during booking. Check My independent bookings before retrying to avoid a duplicate request.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return <section className="card mt-8" id="book">
@@ -117,13 +133,13 @@ export function IndependentBooking({ options }: { options:Options }) {
       <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
         {options.services.map(s=><option key={s.service_id} value={s.service_id}>{s.name} · {formatPrice(s.promotional_price_minor??s.price_minor,s.currency_code)}</option>)}
       </select></label>
-      <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
+      <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={todayInTimeZone(options.timezone)} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
     </div>
     <div className="mt-4"><p className="text-sm font-medium">Where would you like the service?</p><div className="mt-2 flex flex-wrap gap-2">
-      {availableModes.includes('studio')&&<button type="button" onClick={()=>setDelivery('studio')} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
-      {availableModes.includes('mobile')&&<button type="button" onClick={()=>setDelivery('mobile')} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
+      {availableModes.includes('studio')&&<button type="button" onClick={()=>{setDelivery('studio');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
+      {availableModes.includes('mobile')&&<button type="button" onClick={()=>{setDelivery('mobile');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
     </div></div>
-    {delivery==='studio'?<label className="mt-4 block text-sm font-medium">Location<select className="field mt-1" value={locationId} onChange={e=>setLocationId(e.target.value)}>
+    {delivery==='studio'?<label className="mt-4 block text-sm font-medium">Location<select className="field mt-1" value={locationId} onChange={e=>{setLocationId(e.target.value);setSlots([]);setSlot('')}}>
       {options.studio_locations.map(l=><option key={l.location_id} value={l.location_id}>{l.label} · {l.region}</option>)}
     </select></label>:<div className="mt-4 grid gap-3">
       <label className="text-sm font-medium">Destination region<select className="field mt-1" value={regionId} onChange={e=>setRegionId(e.target.value)}><option value="">Choose region</option>
