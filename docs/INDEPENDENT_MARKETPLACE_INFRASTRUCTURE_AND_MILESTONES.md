@@ -1,6 +1,6 @@
 # Lilland Salon — infrastructure, environment and milestone runbook
 
-This document is the setup contract for the independent-professional marketplace and the existing salon application. It records the services, environment variables, credential sources, security boundaries, rollout order and acceptance criteria. The step-by-step credential acquisition guide is [LILLAND_ENVIRONMENT_SETUP.md](./LILLAND_ENVIRONMENT_SETUP.md); the canonical variable-name template is the repository-root `.env.example`.
+This document is the setup contract for the independent-professional marketplace and the existing salon application. It records the services, environment variables, credential sources, security boundaries, rollout order and acceptance criteria. The step-by-step credential acquisition guide is [LILLAND_ENVIRONMENT_SETUP.md](./LILLAND_ENVIRONMENT_SETUP.md); the canonical variable-name template is the repository-root `.env.example`. The payment-provider boundary and activation contract is [INDEPENDENT_PAYMENT_GATEWAY_ADAPTER_CONTRACT.md](./INDEPENDENT_PAYMENT_GATEWAY_ADAPTER_CONTRACT.md).
 
 ## 1. Current deployment boundary
 
