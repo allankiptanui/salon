@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
 
-type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string };
+type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string; rejection_reason?: string | null };
 type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
 
 export function IndependentProviderSetup({ accountId, accountName, profile, services }: {
@@ -28,8 +28,8 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
 
   async function createAccount() {
     setBusy(true); setError(''); setNotice('');
-    const { error: authError } = await db.auth.getUser();
-    if (authError) { setError('Please sign in again before creating your provider account.'); setBusy(false); return; }
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (authError || !user) { setError('Please sign in again before creating your provider account.'); setBusy(false); return; }
     const { error: createError } = await db.rpc('create_independent_provider_account', { p_account_name: name.trim() });
     if (createError) setError(createError.message.includes('already') ? 'An independent provider account already exists. Refresh this page.' : 'The provider account could not be created. Please try again.');
     else { setNotice('Provider account created. Continue with your professional profile.'); router.refresh(); }
@@ -50,6 +50,24 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     if (result.error) setError('Profile could not be saved. Check the details and your provider access.');
     else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
     setBusy(false);
+  }
+
+  async function submitProfile() {
+    if (!profile || busy) return;
+    if (!window.confirm('Submit this professional profile for platform review? You can continue editing after submission only if it is returned for changes.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { data, error: submitError } = await db.from('professional_profiles')
+        .update({ publication_status: 'pending_review' })
+        .eq('id', profile.id)
+        .in('publication_status', ['draft', 'rejected'])
+        .select('id').maybeSingle();
+      if (submitError) setError('The profile could not be submitted. Complete the profile details and try again.');
+      else if (!data) setError('The profile was not submitted because its status has changed. Refresh and check the current review status.');
+      else { setNotice('Profile submitted for platform review. It will become discoverable only after approval.'); router.refresh(); }
+    } catch {
+      setError('The connection was interrupted. Refresh the page to confirm whether the profile was submitted.');
+    } finally { setBusy(false); }
   }
 
   async function addService(event: FormEvent<HTMLFormElement>) {
@@ -87,7 +105,13 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
           <label className="block text-sm font-medium">Years of experience<input className="input mt-1 w-full" type="number" min="0" max="70" value={experience} onChange={e=>setExperience(e.target.value)} /></label>
           <button className="btn" disabled={busy || displayName.trim().length < 2}>{busy?'Saving…':'Save profile draft'}</button>
         </form>
-        {profile && <p className="text-xs text-muted">Publication status: <span className="font-medium capitalize">{profile.publication_status.replace('_',' ')}</span></p>}
+        {profile && <div className="space-y-2">
+          <p className="text-xs text-muted">Publication status: <span className="font-medium capitalize">{profile.publication_status.replace('_',' ')}</span></p>
+          {profile.publication_status==='rejected'&&profile.rejection_reason&&<p className="rounded-lg bg-danger/5 p-3 text-sm text-danger">Reviewer feedback: {profile.rejection_reason}</p>}
+          {['draft','rejected'].includes(profile.publication_status)&&<button type="button" className="btn" disabled={busy} onClick={submitProfile}>{busy?'Submitting…':'Submit profile for review'}</button>}
+          {profile.publication_status==='pending_review'&&<p className="text-sm text-muted">Your profile is in the platform review queue. It will not appear in public search until approved.</p>}
+          {profile.publication_status==='published'&&<p className="text-sm text-success">Your profile is approved. Configure and publish your services and availability to accept bookings.</p>}
+        </div>}
       </section>
       <section className="card space-y-4">
         <div><p className="eyebrow">Step 2 · Service catalogue</p><h2 className="text-xl font-semibold">Add a service</h2><p className="mt-1 text-sm text-muted">Prices are entered in Kenyan shillings. Services are saved as drafts and are not bookable until configured and published.</p></div>
