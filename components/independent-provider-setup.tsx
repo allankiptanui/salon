@@ -45,7 +45,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     const payload = { display_name: displayName.trim(), headline: headline.trim() || null, bio: bio.trim() || null,
       years_experience: experience ? Number(experience) : null, timezone: 'Africa/Nairobi' };
     const result = profile
-      ? await db.from('professional_profiles').update(payload).eq('id', profile.id)
+      ? await db.from('professional_profiles').update(payload).eq('id', profile.id).select('id').maybeSingle()
       : await db.from('professional_profiles').insert({ ...payload, provider_account_id: accountId, user_id: user.id, created_by: user.id }).select('id').single();
     if (result.error || (profile && !result.data)) setError('Profile could not be saved. Refresh and confirm your provider access before retrying.');
     else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
