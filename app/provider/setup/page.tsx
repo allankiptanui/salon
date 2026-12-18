@@ -24,7 +24,7 @@ export default async function ProviderSetupPage() {
   let portfolio: any[] = [];
   let verifications: any[] = [];
   if (account) {
-    const { data: profiles } = await db.from('professional_profiles').select('id,display_name,headline,bio,years_experience,publication_status')
+    const { data: profiles } = await db.from('professional_profiles').select('id,display_name,headline,bio,years_experience,publication_status,rejection_reason')
       .eq('provider_account_id', account.provider_account_id).eq('user_id', user.id).limit(1);
     profile = profiles?.[0] ?? null;
     if (profile) {
