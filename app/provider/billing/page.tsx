@@ -15,7 +15,7 @@ export default async function ProviderBillingPage(){
   if(!user)redirect('/login?next=/provider/billing');
 
   const {data:memberships,error:membershipError}=await db.from('provider_account_memberships')
-    .select('provider_account_id,role,provider_accounts!inner(account_name,provider_type,status)')
+    .select('provider_account_id,role,provider_accounts!inner(name,provider_type,status)')
     .eq('user_id',user.id).eq('active',true).in('role',['owner','admin']);
   if(membershipError)return <main className="mx-auto max-w-5xl px-4 py-10"><h1 className="text-3xl font-semibold">Billing</h1><p role="alert" className="card mt-5 text-sm text-danger">Billing access could not be loaded. Refresh and try again.</p></main>;
   const membership=(memberships??[]).find((m:any)=>m.provider_accounts?.[0]?.provider_type==='independent'&&m.provider_accounts?.[0]?.status==='active');
@@ -51,7 +51,7 @@ export default async function ProviderBillingPage(){
   const active= (subscriptions??[]).find((x:any)=>['active','trialing','past_due','grace_period','incomplete'].includes(x.status));
 
   return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Independent professional workspace</p><h1 className="mt-2 text-3xl font-semibold">Subscription and billing</h1><p className="mt-2 text-sm text-muted">{membership.provider_accounts?.[0]?.account_name??'Independent provider account'}</p></div><Link href="/provider/setup" className="btn-ghost">Provider setup</Link></div>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Independent professional workspace</p><h1 className="mt-2 text-3xl font-semibold">Subscription and billing</h1><p className="mt-2 text-sm text-muted">{membership.provider_accounts?.[0]?.name??'Independent provider account'}</p></div><Link href="/provider/setup" className="btn-ghost">Provider setup</Link></div>
     {(subscriptionError||planError||invoiceError||paymentError)&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">Some billing records could not be loaded. Check owner/admin billing access and refresh.</p>}
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Current subscription</p><h2 className="mt-1 text-xl font-semibold">{active?((planById.get(versionById.get(active.plan_version_id)?.plan_id) as any)?.plan_name??'Provider plan'):'No active subscription'}</h2></div><span className="rounded-full bg-champagne px-3 py-1 text-xs capitalize">{active?.status?.replace('_',' ')??'Not subscribed'}</span></div>
