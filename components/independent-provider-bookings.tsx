@@ -11,17 +11,29 @@ const money=(n:number,c:string)=>new Intl.NumberFormat('en-KE',{style:'currency'
 export function IndependentProviderBookings({initial}:{initial:Booking[]}){
   const [rows,setRows]=useState(initial);const [busy,setBusy]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');
   async function act(row:Booking,action:'accept'|'decline'|'in_service'|'completed'){
+    if(busy)return;
     const reason=action==='decline'?'Declined by provider':null;
     if(action==='decline'&&!window.confirm('Decline this booking?'))return;
     if(action==='accept'&&!window.confirm('Accept this booking?'))return;
     setBusy(row.id);setError('');setNotice('');
-    const db=createClient();
-    const result=action==='accept'||action==='decline'
-      ? await db.rpc('respond_independent_booking',{p_appointment_id:row.id,p_decision:action,p_reason:reason})
-      : await db.rpc('advance_independent_booking',{p_appointment_id:row.id,p_next_status:action,p_reason:null});
-    if(result.error)setError(result.error.message.includes('appointment_not_started')?'The appointment cannot be started before its scheduled time.':'The booking action failed. Refresh and try again.');
-    else{setRows(current=>current.map(x=>x.id===row.id?{...x,status:action==='accept'?'confirmed':action==='decline'?'cancelled':action}:x));setNotice('Booking updated.');}
-    setBusy('');
+    try {
+      const db=createClient();
+      const result=action==='accept'||action==='decline'
+        ? await db.rpc('respond_independent_booking',{p_appointment_id:row.id,p_decision:action,p_reason:reason})
+        : await db.rpc('advance_independent_booking',{p_appointment_id:row.id,p_next_status:action,p_reason:null});
+      if(result.error) {
+        setError(result.error.message.includes('appointment_not_started')
+          ? 'The appointment cannot be started before its scheduled time.'
+          : 'The booking action failed. Refresh and try again.');
+        return;
+      }
+      setRows(current=>current.map(x=>x.id===row.id?{...x,status:action==='accept'?'confirmed':action==='decline'?'cancelled':action}:x));
+      setNotice('Booking updated.');
+    } catch {
+      setError('The connection was interrupted. Check the booking status before trying again.');
+    } finally {
+      setBusy('');
+    }
   }
   return <div>
     {error&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
