@@ -191,6 +191,18 @@ select cron.schedule(
 
 4. Monitor `cron.job_run_details` and the notification outbox statuses. Disable the job with `cron.unschedule(jobid)` if necessary. Keep the secret out of job names, logs and query text. Supabase notes that pg_net temporarily queues request headers; restrict database login access and use only the dedicated dispatch secret here.
 
+The independent booking reminder generator is a separate database-only job. It appends idempotent 24-hour and 2-hour reminder events for confirmed bookings; the notification trigger applies each recipient's channel preferences and verified-phone consent. It suppresses queued reminders when the appointment is cancelled. Activate it only when the marketplace begins accepting real bookings:
+
+```sql
+select cron.schedule(
+  'lilland-independent-booking-reminders',
+  '*/15 * * * *',
+  'select private.enqueue_independent_booking_reminders();'
+);
+```
+
+The reminder job does not send messages itself. It only enqueues outbox jobs; the protected HTTP dispatcher still requires its own production URL, Vault secret and separate schedule. Disable the reminder job with `cron.unschedule(jobid)` if needed.
+
 Do not create this schedule against a temporary Vercel preview URL. It is intentionally pending until the production hostname is approved and the secret has been set in the Vercel environment. Supabase documents Cron, `pg_net` and Vault as the supported pattern for scheduled HTTP calls: https://supabase.com/docs/guides/functions/schedule-functions and https://supabase.com/docs/guides/cron.
 
 ## 6. Infrastructure topology and trust boundaries
@@ -234,7 +246,7 @@ Security invariants:
 | B — Discovery, booking and provider operations | Public search/profile, private-safe location projections, slot holds, customer booking/cancellation, provider accept/decline/start/complete, verified reviews and reputation. Ranking, review, booking and RLS SQL acceptance tests pass. | Real customer-to-approved-provider browser E2E, actual mobile destination geocoding after Google key is configured, and operational edge-case testing with genuine users. |
 | C — Payments and reconciliation | Independent payment intent/capture/refund/settlement/webhook ledger, idempotency and append-only audit. Rollback-only ledger acceptance test passes. | Select and approve a Kenya-compatible gateway; implement its checkout/adapter and verified webhook integration; test sandbox receipts, deposits/balances, refunds and reconciliation. M-Pesa remains deferred. |
 | D — SaaS subscriptions and monetization | Monthly/annual subscription schema, versioned plan catalogue, typed entitlements, admin plan controls and provider billing workspace. Admin catalogue acceptance test passes. | Approve plan prices/features, grace-period and cancellation policy, gateway, checkout/renewal execution, entitlement enforcement at feature gates and commercial commission rules. No plan/prices/commission are seeded. |
-| E — Notifications and operations | Private booking outbox, retrying dispatcher, signed Resend/Twilio callbacks, user channel preferences, verified-phone/consent gate, phone OTP UI, read-only admin delivery dashboard, pg_cron/pg_net/Vault infrastructure. Preference and notification outbox acceptance tests pass. | Configure Supabase Auth phone provider, Resend/Twilio senders and secrets, approved WhatsApp templates, run live delivery tests, and activate Cron only after production URL approval. Broader monitoring, backup restore, rate limits and load tests remain. |
+| E — Notifications and operations | Private booking outbox, retrying dispatcher, signed Resend/Twilio callbacks, user channel preferences, verified-phone/consent gate, phone OTP UI, idempotent 24-hour/2-hour reminder event generation with cancellation suppression, read-only admin delivery dashboard, pg_cron/pg_net/Vault infrastructure. Preference, booking-reminder and notification outbox acceptance tests pass. | Configure Supabase Auth phone provider, Resend/Twilio senders and secrets, approved WhatsApp templates, run live delivery tests, and activate Cron only after production URL approval. Broader monitoring, backup restore, rate limits and load tests remain. |
 
 The SQL acceptance scripts use rollback-only transactions. They validate database contracts and authorization but do not substitute for browser testing with real provider/customer accounts. At the latest database check there are no independent provider accounts or persistent marketplace test records.
 
@@ -256,7 +268,7 @@ Plan administration is implemented for platform admins, and provider billing vis
 Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
 
 ### Milestone E — Notifications, platform operations and production readiness
-Finish live phone-verification acceptance, approved SMS/WhatsApp templates and live channel tests, reminders, scheduled dispatcher activation, broader admin audit/monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent outbox, verified-phone/consent-gated channel enqueueing, signed provider delivery callbacks and read-only admin notification operations dashboard are implemented; actual delivery remains credential- and scheduler-dependent.
+Finish live phone-verification acceptance, approved SMS/WhatsApp templates and live channel tests, activate the internal reminder schedule and external dispatcher schedule at release, broader admin audit/monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent outbox, verified-phone/consent-gated channel enqueueing, signed provider delivery callbacks and read-only admin notification operations dashboard are implemented; actual delivery remains credential- and scheduler-dependent.
 Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
 
 ## 8. Known blockers and honest readiness status
