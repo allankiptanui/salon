@@ -10,10 +10,35 @@ type Rule = { id:string; weekday:number; start_time:string; end_time:string; act
 type Exception = { id:string; exception_date:string; exception_type:string; start_time:string|null; end_time:string|null; reason:string|null };
 type TimeOff = { id:string; starts_at:string; ends_at:string; reason:string|null; status:string };
 type Service = { id:string; name:string; delivery_modes:string[]; publication_status:string };
+
+function localDateTimeToIso(value:string,timeZone:string):string {
+  const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  if(!match) throw new Error('Enter a valid local date and time.');
+  const [,year,month,day,hour,minute]=match;
+  const target=Date.UTC(Number(year),Number(month)-1,Number(day),Number(hour),Number(minute));
+  const check=new Date(target);
+  if(check.getUTCFullYear()!==Number(year)||check.getUTCMonth()+1!==Number(month)||check.getUTCDate()!==Number(day)||Number(hour)>23||Number(minute)>59) throw new Error('Enter a valid local date and time.');
+  const formatter=new Intl.DateTimeFormat('en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  let instant=target;
+  for(let i=0;i<4;i++) {
+    const parts=Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));
+    const represented=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second));
+    const delta=target-represented;
+    instant+=delta;
+    if(delta===0) break;
+  }
+  const resultParts=Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));
+  if(Number(resultParts.year)!==Number(year)||Number(resultParts.month)!==Number(month)||Number(resultParts.day)!==Number(day)||Number(resultParts.hour)!==Number(hour)||Number(resultParts.minute)!==Number(minute)) throw new Error('That local time does not exist in the professional timezone. Choose another time.');
+  return new Date(instant).toISOString();
+}
+
+function formatInTimeZone(value:string,timeZone:string):string {
+  return new Intl.DateTimeFormat('en-KE',{timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+}
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
 export function IndependentProviderSettings({ accountId, profileId, regions, initialSettings, initialRules, initialExceptions, initialTimeOff }: {
-  accountId:string; profileId:string; regions:{id:string;name:string;region_type:string}[];
+  accountId:string; profileId:string; timezone:string; regions:{id:string;name:string;region_type:string}[];
   initialSettings:{locations:Location[];service_areas:Area[];services:Service[]};
   initialRules:Rule[]; initialExceptions:Exception[]; initialTimeOff:TimeOff[];
 }) {
@@ -113,10 +138,12 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
   }
   async function addTimeOff(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const startAt=new Date(offStart),endAt=new Date(offEnd);
-    if(!offStart||!offEnd||!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt){setError('Choose a valid end time after the start time.');return;}
+    let startsAt:string,endAt:string;
+    try { startsAt=localDateTimeToIso(offStart,timezone); endAt=localDateTimeToIso(offEnd,timezone); }
+    catch(error) { setError(error instanceof Error?error.message:'Choose valid local date and times.'); return; }
+    if(new Date(endAt)<=new Date(startsAt)){setError('Choose an end time after the start time.');return;}
     await run(async()=>{const {data:{user}}=await db.auth.getUser();if(!user)return {error:new Error('Session required')};
-      const {data,error}=await db.from('professional_time_off').insert({provider_account_id:accountId,professional_profile_id:profileId,starts_at:startAt.toISOString(),ends_at:endAt.toISOString(),reason:offReason.trim()||null,created_by:user.id}).select('id,starts_at,ends_at,reason,status').single();
+      const {data,error}=await db.from('professional_time_off').insert({provider_account_id:accountId,professional_profile_id:profileId,starts_at:startsAt,ends_at:endAt,reason:offReason.trim()||null,created_by:user.id}).select('id,starts_at,ends_at,reason,status').single();
       if(!error&&data)setTimeOff(old=>[...old,data]);return {error};},'Time-off request submitted.');
     setOffStart('');setOffEnd('');setOffReason('');
   }
@@ -166,10 +193,10 @@ export function IndependentProviderSettings({ accountId, profileId, regions, ini
         <label className="text-sm font-medium sm:col-span-2">Reason (optional)<input className="input mt-1 w-full" value={offReason} onChange={e=>setOffReason(e.target.value)} maxLength={500}/></label>
         <div className="sm:col-span-2"><button className="btn" disabled={busy}>Submit time-off request</button></div>
       </form>
-      <div className="space-y-2">{timeOff.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleString()}</p><p className="text-xs text-muted capitalize">{item.status}{item.reason?' · '+item.reason:''}</p></div>{item.status==='pending'&&<button className="btn-ghost text-sm" disabled={busy} onClick={()=>cancelTimeOff(item)}>Cancel request</button>}</div>)}{!timeOff.length&&<p className="text-sm text-muted">No time-off requests.</p>}</div>
+      <div className="space-y-2">{timeOff.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="text-sm font-medium">{formatInTimeZone(item.starts_at,timezone)} – {formatInTimeZone(item.ends_at,timezone)}</p><p className="text-xs text-muted capitalize">{item.status}{item.reason?' · '+item.reason:''}</p></div>{item.status==='pending'&&<button className="btn-ghost text-sm" disabled={busy} onClick={()=>cancelTimeOff(item)}>Cancel request</button>}</div>)}{!timeOff.length&&<p className="text-sm text-muted">No time-off requests.</p>}</div>
     </section>
     <section className="card space-y-4">
-      <div><p className="eyebrow">Step 5 · Weekly availability</p><h2 className="text-xl font-semibold">Set your regular working hours</h2><p className="text-sm text-muted">Times use your professional profile timezone (currently Africa/Nairobi).</p></div>
+      <div><p className="eyebrow">Step 5 · Weekly availability</p><h2 className="text-xl font-semibold">Set your regular working hours</h2><p className="text-sm text-muted">Times use your professional profile timezone ({timezone}).</p></div>
       <form className="grid gap-3 sm:grid-cols-4" onSubmit={addRule}>
         <label className="text-sm font-medium">Day<select className="input mt-1 w-full" value={weekday} onChange={e=>setWeekday(e.target.value)}>{weekdays.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label>
         <label className="text-sm font-medium">Start<input className="input mt-1 w-full" type="time" value={start} onChange={e=>setStart(e.target.value)} required /></label>
