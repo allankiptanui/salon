@@ -84,6 +84,8 @@ This is a filename-based reconciliation, not proof that every unmatched item is 
 
 **Important:** the live database already contains these objects and migrations are recorded as applied. Do not replay them, recreate their tables, or fabricate historical SQL under the original version identifiers. Recover original SQL from an authoritative branch/backup where possible. If the originals cannot be recovered, create a separately named, clearly documented forward baseline/snapshot for clean-environment provisioning after a full schema dump and review; never present it as the original migration history.
 
+A cross-branch recovery search was also performed against `audit/p0-1-migration-reconciliation`, `integration/lilland-production-reconciliation`, `phase-2-payments-notifications`, `phase-3-notifications-hardening` and `phase-2-payment-completion`. None contains the original independent-provider migration SQL family listed above. The 41 historical source files therefore remain unrecovered; the 18 unmatched repository files also still require individual name/history reconciliation. The current branch adds forward migrations for all new work after this baseline, but this does not make the missing historical chain reproducible from scratch.
+
 ## Marketplace code/schema review
 
 The current feature branch has working UI/routes for marketplace discovery, public professional profiles, customer booking and cancellation, provider setup, location/availability settings, and provider booking operations.
