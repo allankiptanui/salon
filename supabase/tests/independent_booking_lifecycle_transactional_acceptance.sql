@@ -182,8 +182,8 @@ begin
     null;
   end;
 
-  perform set_config('role','service_role',true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','service_role')::text,true);
+  perform set_config('role','postgres',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','postgres')::text,true);
 
   v_reminders_inserted:=private.enqueue_independent_booking_reminders();
   if v_reminders_inserted<>1 then
@@ -193,6 +193,9 @@ begin
   if v_reminders_inserted<>0 then
     raise exception 'booking_reminder_enqueue_not_idempotent: %',v_reminders_inserted;
   end if;
+
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','service_role')::text,true);
 
   select count(*) into v_reminder_count
   from public.independent_appointment_events
