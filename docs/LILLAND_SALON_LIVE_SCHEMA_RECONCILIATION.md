@@ -4,7 +4,7 @@
 **Authoritative Supabase project:** `lilland-salon` (`tqcrorcnawcdlvscztfr`, `eu-west-1`)  
 **Git branch inspected:** `feature/independent-marketplace-booking`  
 **Base branch:** `phase-2-payment-completion`  
-**Scope:** read-only schema inspection and source-control reconciliation. No production DDL or data changes were made during this audit.
+**Scope:** live-schema reconciliation plus the user-authorized additive marketplace migrations completed after the initial read-only audit. The initial baseline below is historical; the current inventory and follow-up sections supersede it.
 
 ## Live database baseline
 
@@ -12,16 +12,17 @@ Catalog inspection of the live project found:
 
 | Object | Count |
 |---|---:|
-| Public + private base/partitioned tables | 117 |
-| Columns | 1,368 |
-| Constraints | 1,939 |
-| Indexes | 411 |
-| Functions in public/private | 409 |
-| Triggers | 114 |
+| Public base/partitioned tables | 126 |
+| Private base/partitioned tables | 1 |
+| Columns in public/private | 1,500 |
+| Constraints in public/private | 1,053 |
+| Indexes in public/private | 446 |
+| Functions in public/private | 438 |
+| Triggers in public/private | 87 |
 | RLS policies in public/private | 61 |
-| Applied migration history records | 156 |
+| Applied migration history records | 170 |
 
-All 116 public tables inspected have RLS enabled. The private schema contains the independent mobile booking destination table; it has no direct grants to `anon` or `authenticated`. The moderation queue view is configured as a security-invoker view.
+All 126 public tables currently have RLS enabled (zero public tables without RLS). The private schema contains the independent mobile booking destination table; it has no direct grants to `anon` or `authenticated`. The moderation queue view is configured as a security-invoker view. The payment ledger, subscription catalog audit and independent notification outbox also have RLS enabled and no direct `anon`/`authenticated` table privileges.
 
 Storage buckets include private `professional-portfolio` and `professional-verification`; portfolio object policies cover member upload/read/update/delete, while verification upload is restricted to the owner and eligible verification status.
 
@@ -30,10 +31,10 @@ https://supabase.com/dashboard/project/tqcrorcnawcdlvscztfr/explorer/notebook/bf
 
 ## Migration source reconciliation
 
-The marketplace feature branch contains 124 SQL migration files. The live database records 156 applied migrations.
+The marketplace feature branch currently contains 138 SQL migration files. The live database records 170 applied migrations.
 
 After removing the standard 14-digit timestamp prefix from repository filenames and comparing the remaining suffixes to Supabase migration names:
-- 106 live migration names match a repository filename exactly.
+- 120 live migration names match a repository filename exactly.
 - 50 live migration records have no exact normalized filename match.
 - 18 repository SQL filenames have no exact normalized match in the live migration ledger.
 
@@ -94,37 +95,25 @@ Live schema checks confirmed the core frontend fields exist, including:
 - provider availability and time-off fields used by the settings screens;
 - booking RPC signatures used by customer/provider workflows.
 
-### Issues to address before marketplace production acceptance
+### Current readiness issues
 
-1. **RLS policy predicate defects to review.** Five owner policy expressions contain the tautology `p.provider_account_id = p.provider_account_id` rather than comparing the profile's provider account to the row's provider account. Affected policies:
-   - `independent_services_manager_or_owner_delete`
-   - `professional_availability_exceptions_owner_delete`
-   - `professional_availability_rules_owner_delete`
-   - `professional_time_off_owner_insert`
-   - `professional_time_off_owner_or_manager_delete`
-
-   These expressions do not establish the intended tenant/account equality. Correct them with a reviewed additive migration and test cross-account access before public launch. No policy was changed in this audit.
-
-2. **Verification resubmission mismatch.** The UI permits resubmission when a verification is `rejected`, and the metadata insert policy also permits that status. The private Storage upload policy currently only permits uploads when verification status is `not_submitted`. A rejected verification therefore cannot complete the UI's resubmission flow until the Storage policy is reconciled.
-
-3. **Mobile radius booking UX.** The booking component currently offers only region-backed service areas. Radius-based service areas need a customer coordinate/geocoding step before they can be selected and booked. This is intentionally not approximated by a fake region option.
-
-4. **Authenticated end-to-end acceptance remains outstanding.** No independent professional/customer test identities or booking rows were persisted during this audit. The frontend must still be exercised with temporary authenticated identities and rollback/cleanup controls before the marketplace is declared production-ready.
-
-5. **Private verification documents.** Keep verification document reads server-side and reviewer-authorized. Do not add broad direct Storage or table read policies to make the UI convenient.
+1. **Tenant-scope RLS defects — fixed.** The five affected owner policies were corrected by migration 20261218172628; a rollback-only authenticated-role cross-account test passed.
+2. **Rejected-verification resubmission — fixed.** The Storage upload policy and private document-parent trigger now allow the rejected resubmission path while preserving owner/path checks.
+3. **Radius discovery and address lookup — implemented, key pending.** Radius-based discovery and booking, Google Maps Geocoding API v4 server route, address candidate selection and private destination persistence are implemented. The Google Maps key has not yet been configured or live-tested; the user will add it to local .env.
+4. **Authenticated browser E2E — still outstanding.** Rollback-only database acceptance tests cover provider setup/moderation, RLS, booking lifecycle, notification outbox, payment ledger, subscription catalog controls and reviews. There are still no independent provider listings or persisted test appointments; a real browser flow must be run with a real approved provider and customer before public launch.
+5. **Private verification documents — server-side only.** The admin route checks platform-admin status and issues short-lived signed URLs. Do not add broad direct Storage or table read policies.
 
 ## CI status
 
-GitHub Actions run `50231604843` completed successfully for the feature branch before the generated type snapshot was added. Dependency high-severity audit, TypeScript, lint, unit tests, and production build all passed. The generated type snapshot and this reconciliation note should receive their own branch CI run before they are treated as verified.
+CI status is tracked against the latest feature-branch commit and is not inferred from older successful runs. The latest run after the payment, subscription, notification and customer-booking changes must complete dependency audit, TypeScript, lint, unit tests and production build before the branch is declared green.
 
 ## Next implementation sequence
 
-1. Preserve this live-schema baseline and recover missing original migration sources where possible.
-2. Fix the five tenant-scope policy predicates and rejected-verification Storage resubmission mismatch in a reviewed additive migration, with security tests.
-3. Add a customer geocoding/location step for radius mobile coverage.
-4. Run authenticated customer/provider E2E booking, cancellation, provider acceptance/decline, service lifecycle, destination privacy, portfolio moderation, and verification flows.
-5. Only after acceptance, prepare a controlled release plan. No production deployment or merge to `main` is included in this audit.
-
+1. Complete CI and address any TypeScript/lint/build regressions.
+2. Finish payment checkout adapter, payment-policy snapshots and reconciliation only after the gateway and commercial payment rules are approved.
+3. Complete subscription checkout/renewal/entitlement enforcement only after the user approves plan prices and feature limits.
+4. Configure notification provider credentials and the Vault-backed Supabase Cron dispatcher after the stable production URL is approved.
+5. Run authenticated browser E2E with an approved independent professional and customer; then conduct a full security, accessibility and load review. No production deployment or merge to main is included.
 
 ## Follow-up fixes — 18 December 2026
 
@@ -163,3 +152,33 @@ Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the fea
 - The prior RLS hardening commit CI run `50349431746` completed successfully across dependency audit, TypeScript, lint, unit tests, and production build.
 - New CI was queued for the latest marketplace/location changes; its result must be checked before marking the branch green.
 - All work remains on `feature/independent-marketplace-booking`. No merge, `main` modification, or production deployment was performed.
+
+
+## Additional infrastructure milestones — 18 December 2026
+
+### Independent appointment payment ledger
+
+- Deployed provider-agnostic tables for payment intents, captured transactions, refunds, provider settlements, signature-verified/redacted webhook inbox records and append-only payment events.
+- Status transitions are guarded; transaction references and provider event IDs are unique; refund totals cannot exceed captured amounts; payment intent status synchronizes with transaction outcomes.
+- All six ledger tables have RLS enabled and no direct anon/authenticated privileges. Server-side service-role writes only.
+- Settlement snapshots support optional commission; commission defaults to zero. No checkout route, payment provider adapter, real payment, refund or settlement is active. M-Pesa/Daraja remains deferred.
+- Rollback-only payment ledger acceptance test passed; no payment records remain.
+
+### Subscription catalog administration
+
+- Added platform-admin RPCs and UI for plan definitions, monthly/annual immutable price versions, typed entitlements, sales activation and append-only catalog audit events.
+- Added provider-owner/admin billing visibility for subscriptions, invoices and payments.
+- No plans, prices, entitlements, subscriptions, invoices or subscription payments have been seeded. No recurring charge is active.
+- Rollback-only test verified admin-only plan/version/feature creation, non-admin denial and audit events; all rows rolled back.
+
+### Independent booking notification outbox
+
+- Booking created/accepted/declined/customer-cancelled/service-started/completed/provider-cancelled events enqueue private email jobs for the customer and/or provider owner/admin.
+- Dispatcher claims jobs with a service-role-only RPC; Resend/Twilio status callbacks update delivery records. Direct authenticated/anonymous outbox reads and claims are denied.
+- Current independent outbox queues email only. SMS/WhatsApp need per-user preferences/consent before enabling. Resend/Twilio credentials, verified senders, webhook secrets and a scheduled invocation are still required.
+- pg_cron, supabase_vault and pg_net are installed. The production schedule is intentionally not created until the stable production URL and dispatch secret are approved.
+- Rollback-only test verified outbox creation and denied direct authenticated access; no jobs remain.
+
+### Current empty-state verification
+
+At the end of these tests, the live database still has zero independent provider accounts, professional profiles, independent services, independent appointments, payment intents, captured payments, refunds, provider settlements, independent notification jobs, subscription plans and subscription catalog audit rows. No synthetic business data was left behind.
