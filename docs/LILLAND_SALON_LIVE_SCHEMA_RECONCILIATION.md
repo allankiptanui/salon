@@ -124,3 +124,15 @@ GitHub Actions run `50231604843` completed successfully for the feature branch b
 3. Add a customer geocoding/location step for radius mobile coverage.
 4. Run authenticated customer/provider E2E booking, cancellation, provider acceptance/decline, service lifecycle, destination privacy, portfolio moderation, and verification flows.
 5. Only after acceptance, prepare a controlled release plan. No production deployment or merge to `main` is included in this audit.
+
+
+## Follow-up fixes — 18 December 2026
+
+Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the feature branch:
+
+- Corrected five independent-professional RLS policies to correlate each professional profile's `provider_account_id` with the outer row's provider account. This closes the tautological self-comparison in the affected DELETE/INSERT policy predicates.
+- Fixed rejected-verification resubmission consistently in all three enforcement layers: private Storage upload policy, verification-document parent trigger, and existing workflow transition. Replacement documents can now be uploaded while status is `rejected`; the owner can then transition the verification to `submitted` under the existing workflow guard. Ownership, provider/profile/verification folder matching, private bucket, and document metadata checks remain in force.
+- Migration: `20261218172628_independent_provider_rls_and_verification_resubmission_hardening_v1.sql`.
+- Verified live policy definitions now compare profile and row provider-account IDs; Storage upload accepts only `not_submitted` or `rejected`; document-parent trigger remains SECURITY DEFINER in the private schema and enforces owner/path/parent matching.
+- No customer/provider test identities, appointments, verification documents, or other test records were created. Authenticated cross-account E2E still requires real test identities and should be completed before public launch.
+- The security advisor still reports pre-existing findings involving other SECURITY DEFINER functions, leaked-password protection, and extension placement; these are outside this targeted migration and remain tracked for separate review.
