@@ -18,7 +18,7 @@ export default async function ProviderSettingsPage() {
   if(!account)redirect('/provider/setup');
   const accountId=account.provider_account_id;
   const [{data:profiles},{data:regions},{data:settings},{data:rules},{data:exceptions},{data:timeOff}]=await Promise.all([
-    db.from('professional_profiles').select('id').eq('provider_account_id',accountId).eq('user_id',user.id).limit(1),
+    db.from('professional_profiles').select('id,timezone').eq('provider_account_id',accountId).eq('user_id',user.id).limit(1),
     db.from('geo_regions').select('id,name,region_type').eq('country_code','KE').eq('active',true).order('sort_order'),
     db.rpc('get_independent_provider_location_settings',{p_provider_account_id:accountId}),
     db.from('professional_availability_rules').select('id,weekday,start_time,end_time,active').eq('provider_account_id',accountId).order('weekday').order('start_time'),
@@ -26,12 +26,13 @@ export default async function ProviderSettingsPage() {
     db.from('professional_time_off').select('id,starts_at,ends_at,reason,status').eq('provider_account_id',accountId).order('starts_at',{ascending:false})
   ]);
   const profileId=profiles?.[0]?.id;
+  const timezone=profiles?.[0]?.timezone??'Africa/Nairobi';
   if(!profileId)redirect('/provider/setup');
   const initialSettings=settings??{locations:[],service_areas:[],services:[]};
   return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
     <p className="eyebrow">Independent professional workspace</p>
     <h1 className="mt-2 text-3xl font-semibold">Locations and availability</h1>
     <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Configure where you work, where mobile customers can book you, and when you are available.</p>
-    <IndependentProviderSettings accountId={accountId} profileId={profileId} regions={regions??[]} initialSettings={initialSettings} initialRules={rules??[]} initialExceptions={exceptions??[]} initialTimeOff={timeOff??[]} />
+    <IndependentProviderSettings accountId={accountId} profileId={profileId} timezone={timezone} regions={regions??[]} initialSettings={initialSettings} initialRules={rules??[]} initialExceptions={exceptions??[]} initialTimeOff={timeOff??[]} />
   </main>;
 }
