@@ -32,9 +32,11 @@ export default async function ProviderBillingPage(){
       .eq('provider_account_id',accountId).order('created_at',{ascending:false}).limit(20)
   ]);
   const catalogPlanIds=(plans??[]).map((x:any)=>x.id);
+  const now=new Date().toISOString();
   const {data:catalogVersions}=catalogPlanIds.length?await db.from('subscription_plan_versions')
     .select('id,plan_id,version_number,billing_interval,currency_code,amount_minor,trial_days')
-    .in('plan_id',catalogPlanIds).eq('sales_enabled',true):{data:[] as any[]};
+    .in('plan_id',catalogPlanIds).eq('sales_enabled',true).lte('sales_starts_at',now)
+    .or(`sales_ends_at.is.null,sales_ends_at.gt.${now}`):{data:[] as any[]};
   const catalogByPlan=new Map<string,any[]>();
   for(const version of catalogVersions??[])catalogByPlan.set(version.plan_id,[...(catalogByPlan.get(version.plan_id)??[]),version]);
   const versionIds=[...new Set((subscriptions??[]).map((x:any)=>x.plan_version_id))];
