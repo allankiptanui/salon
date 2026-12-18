@@ -15,6 +15,7 @@ type Listing = {
   mobile_service_areas: unknown;
 };
 type Reputation = { average_rating:number; review_count:number };
+type ReputationRow = { professional_profile_id:string; average_rating:number|string; review_count:number|string };
 
 const money = (minor: number, currency: string) => new Intl.NumberFormat('en-KE', {
   style: 'currency', currency, maximumFractionDigits: 0
@@ -78,7 +79,7 @@ export function IndependentMarketplace() {
       if(professionalIds.length){
         const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:professionalIds});
         const nextReputations:Record<string,Reputation>={};
-        for(const item of reputationRows??[]) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
+        for(const item of (reputationRows??[]) as ReputationRow[]) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
         setReputations(nextReputations);
       } else setReputations({});
       setHasMore(nextRows.length === 30);
@@ -99,7 +100,7 @@ export function IndependentMarketplace() {
       p_limit: 30, p_offset: nextOffset
     });
     if (rpcError) setError('More listings could not be loaded. Please try again.');
-    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); const ids=[...new Set(nextRows.map(row=>row.professional_id))]; if(ids.length){const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids}); if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries(reputationRows.map(item=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));} setOffset(nextOffset); setHasMore(nextRows.length === 30); }
+    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); const ids=[...new Set(nextRows.map(row=>row.professional_id))]; if(ids.length){const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids}); if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries((reputationRows as ReputationRow[]).map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));} setOffset(nextOffset); setHasMore(nextRows.length === 30); }
     setLoading(false);
   }
 
