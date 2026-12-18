@@ -19,21 +19,20 @@ This is an architectural adaptation, not a claim to reproduce Tinder's proprieta
 - **Google Maps Platform:** address geocoding, place resolution and map presentation. The Google API key is server-only.
 - **Supabase/Postgres:** authoritative provider, service, publication, availability, booking, consent and privacy data.
 - **PostGIS:** authoritative geographic validation and current nearby-query execution.
-- **S2:** geographic cell encoding and routing to the relevant search partitions.
-- **Elasticsearch 8 (target retrieval index):** denormalized, privacy-safe listing documents, geo-filtered candidate retrieval and ranking features.
-- **Recommendation service:** eligibility, score calculation, reranking and pagination.
-- **Indexer/worker:** asynchronously projects approved listing changes from Postgres into the search index. The index is a read model, never the source of truth.
+- **PostGIS (current free-tier retrieval):** indexed geographic search, distance calculations and authoritative service-area validation.
+- **Recommendation query (current):** eligibility filtering, distance/service relevance ordering and pagination directly over privacy-safe Supabase RPCs.
+- **S2 and Elasticsearch 8 (upgrade stage):** add S2 cell routing and an Elasticsearch read index only after Lilland has sufficient traffic and an approved infrastructure budget. Neither is required for the current release.
 
 ## Request flow
 
 1. Customer explicitly chooses device location or submits an address for geocoding.
 2. The server calls Google Geocoding with Kenya country restriction. The browser never receives the Google server key.
 3. Customer confirms one candidate; the app stores the selected coordinates in transient client state for the search request.
-4. The location layer calculates the S2 cell and neighbouring cells intersecting the selected search radius.
-5. The retrieval adapter queries only the associated geoshards and applies hard filters: published/discoverable profile, active provider, published active service, category, price, delivery mode and geographic eligibility.
-6. Candidate results are enriched with current availability and authoritative service details from Supabase.
-7. Ranking and reranking order the eligible candidates using distance, service relevance, availability, quality/trust signals and customer-selected preferences.
-8. The app returns a paginated discovery feed. A customer can open a profile and book directly; a mutual-match requirement is not used.
+4. The current PostGIS RPC performs indexed radius/region retrieval and applies hard filters: published/discoverable profile, active provider, published active service, category, price, delivery mode and geographic eligibility.
+5. Candidate results are enriched with current availability and authoritative service details from Supabase.
+6. The current ranking orders eligible candidates using geographic proximity and available service relevance fields; future ranking signals can include verified quality, availability and customer-selected preferences once those data are reliable.
+7. The app returns a paginated discovery feed. A customer can open a profile and book directly; a mutual-match requirement is not used.
+8. At upgrade, add S2 cell routing and Elasticsearch behind the same retrieval interface, then progressively shift traffic after parity tests.
 
 ## Privacy and trust constraints
 
@@ -46,19 +45,20 @@ This is an architectural adaptation, not a claim to reproduce Tinder's proprieta
 
 ## Rollout against current Lilland scale
 
-The current implementation already has PostGIS-backed nearby discovery, radius filters, privacy-safe RPC projections, and server-side Google geocoding. Keep PostGIS as the active retrieval adapter while the listing volume and measured latency justify it.
+The current release stays on the no-additional-infrastructure-cost path: Supabase Postgres/PostGIS performs nearby candidate retrieval and ranking through existing privacy-safe RPCs. No Elastic Cloud, self-hosted Elasticsearch, S2 service, queue service or other paid search infrastructure will be provisioned now.
 
-The Tinder-style scale-out step is to add S2 cell routing and an Elasticsearch 8 read index behind a provider-independent retrieval interface. Do not introduce a paid Elastic Cloud deployment or recurring infrastructure cost until the owner approves the plan and credentials. The PostGIS implementation remains the fallback and correctness authority during migration.
+When the business upgrades, add S2 cell routing and an Elasticsearch 8 read index behind a provider-independent retrieval interface. PostGIS remains the source of truth and booking-location validator during and after migration. This staged approach preserves the Tinder-inspired flow without introducing infrastructure bills before the product needs them.
 
 ## Google Maps configuration
 
-Set `GOOGLE_MAPS_API_KEY` as a server-only environment variable in local development and the required Vercel environments. Enable the Geocoding API in Google Cloud and restrict the key to server-side use and the required API. Never use a `NEXT_PUBLIC_` prefix for this key.
+Use Google's no-cost Maps Demo Key for development and evaluation. It supports Geocoding API v4 without a billing account, with a published limit of 100 requests per day per supported API. The demo key is for prototyping, not production. The endpoint uses Geocoding API v4 and `regionCode=KE`; this is a regional bias, not a hard guarantee that every result is inside Kenya. The customer must confirm a returned candidate. Keep `GOOGLE_MAPS_API_KEY` server-only; never use a `NEXT_PUBLIC_` prefix.
 
-The endpoint is `POST /api/marketplace/geocode`. It accepts an address, biases results to Kenya, returns up to five normalized candidates, and does not persist the submitted address or coordinates.
+The endpoint is `POST /api/marketplace/geocode`. It returns up to five normalized candidates and does not persist the submitted address or coordinates. On upgrade, replace or upgrade the key to a standard restricted key and configure billing controls and quotas before production use.
 
 ## Acceptance criteria before production
 
 - Test Nairobi, Mombasa, Kisumu and smaller-town address variants, including ambiguous estates and landmarks.
+- Keep demo-key traffic within Google's 100-requests-per-day-per-API prototype quota; the demo key is not a production credential.
 - Confirm candidate selection is explicit and no location is sent to Google until the customer requests address lookup.
 - Confirm API errors, zero results, timeout, oversized input and missing credentials are handled.
 - Confirm no API key, submitted address or exact customer coordinates appear in browser bundles, logs or public search projections.
@@ -68,6 +68,8 @@ The endpoint is `POST /api/marketplace/geocode`. It accepts an address, biases r
 
 ## Public technical references
 
+- Google Maps Platform, [Maps Demo Key limits and eligibility](https://developers.google.com/maps/demo-key).
+- Google Maps Platform, [Geocoding API v4 setup and Demo Key support](https://developers.google.com/maps/documentation/geocoding/get-api-key-v4).
 - Tinder Engineering, [Geosharded Recommendations Part 1: Sharding Approach](https://medium.com/tinder/geosharded-recommendations-part-1-sharding-approach-d5d54e0ec77a).
 - Tinder Engineering, [Geosharded Recommendations Part 2: Architecture](https://medium.com/tinder/geosharded-recommendations-part-2-architecture-3396a8a7efb).
 - Tinder Engineering, [Tinder's migration to Elasticsearch 8](https://medium.com/tinder/tinders-migration-to-elasticsearch-8-1999748ed7f4).
