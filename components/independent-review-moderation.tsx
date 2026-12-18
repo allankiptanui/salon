@@ -13,7 +13,7 @@ export function IndependentReviewModeration({initial}:{initial:Review[]}){
   const db=createClient();
   const {error:rpcError}=await db.rpc('moderate_independent_appointment_review',{p_review_id:row.review_id,p_decision:decision,p_reason:null});
   if(rpcError)setError('The moderation decision could not be saved. Refresh and try again.');
-  else{setRows(current=>current.filter(x=>x.review_id!==row.review_id));setNotice('Review '+decision+'ed successfully.');}
+  else{setRows(current=>current.filter(x=>x.review_id!==row.review_id));setNotice(decision==='publish'?'Review published successfully.':decision==='hide'?'Review hidden successfully.':'Review rejected successfully.');}
   setBusy('');
  }
  return <div>
