@@ -24,7 +24,7 @@ export function IndependentMarketplace() {
   const [category, setCategory] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
-  const [sort, setSort] = useState<'relevance' | 'price_asc' | 'price_desc' | 'experience'>('relevance');
+  const [sort, setSort] = useState<'recommended' | 'price_asc' | 'price_desc' | 'experience'>('recommended');
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [rows, setRows] = useState<Listing[]>([]);
@@ -92,21 +92,10 @@ export function IndependentMarketplace() {
     if (sort === 'price_asc') items.sort((a,b) => price(a)-price(b));
     else if (sort === 'price_desc') items.sort((a,b) => price(b)-price(a));
     else if (sort === 'experience') items.sort((a,b) => (b.years_experience ?? 0)-(a.years_experience ?? 0));
-    else {
-      const needle = query.trim().toLocaleLowerCase();
-      if (needle) {
-        const score = (item: Listing) => {
-          const service = item.service_name.toLocaleLowerCase();
-          const professional = item.professional_name.toLocaleLowerCase();
-          const categoryText = (item.service_category ?? '').toLocaleLowerCase();
-          const headline = (item.headline ?? '').toLocaleLowerCase();
-          return (service === needle ? 8 : service.includes(needle) ? 5 : 0) + (professional === needle ? 6 : professional.includes(needle) ? 4 : 0) + (categoryText.includes(needle) ? 2 : 0) + (headline.includes(needle) ? 1 : 0);
-        };
-        items.sort((a,b) => score(b)-score(a) || (b.years_experience ?? 0)-(a.years_experience ?? 0));
-      }
-    }
+    // Recommended preserves the database's global text-relevance and proximity order.
     return items;
-  }, [rows, sort, query]);
+  }, [rows, sort]);
+
   async function findAddress() {
     setGeocodeError(''); setCandidates([]);
     if (address.trim().length < 5) { setGeocodeError('Enter a more complete address.'); return; }
@@ -169,7 +158,7 @@ export function IndependentMarketplace() {
           <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
-            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="relevance">Best match</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select></label>
+            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select></label>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
@@ -195,7 +184,7 @@ export function IndependentMarketplace() {
       </section>
 
       <section className="py-10">
-        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Available services</h2></div><span className="text-sm text-muted">{visibleRows.length} {visibleRows.length === 1 ? 'service' : 'services'}</span></div>
+        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Recommended services</h2><p className="mt-1 text-xs text-muted">Recommendations prioritize service relevance, then proximity when you share a location.</p></div><span className="text-sm text-muted">{visibleRows.length} {visibleRows.length === 1 ? 'service' : 'services'}</span></div>
         {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{error}</p>}
         {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="card h-52 animate-pulse bg-champagne/30" />)}</div> :
           rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
