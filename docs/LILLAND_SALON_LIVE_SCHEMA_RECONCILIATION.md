@@ -136,3 +136,30 @@ Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the fea
 - Verified live policy definitions now compare profile and row provider-account IDs; Storage upload accepts only `not_submitted` or `rejected`; document-parent trigger remains SECURITY DEFINER in the private schema and enforces owner/path/parent matching.
 - No customer/provider test identities, appointments, verification documents, or other test records were created. Authenticated cross-account E2E still requires real test identities and should be completed before public launch.
 - The security advisor still reports pre-existing findings involving other SECURITY DEFINER functions, leaked-password protection, and extension placement; these are outside this targeted migration and remain tracked for separate review.
+
+
+## Marketplace acceptance and mobile radius booking follow-up — 18 December 2026
+
+### Authenticated-role RLS acceptance
+
+- Added `supabase/tests/independent_provider_rls_transactional_acceptance.sql`.
+- Executed the script against `lilland-salon` using two existing active customer profile subjects, the PostgreSQL `authenticated` role, and JWT subject claims.
+- Test created two temporary independent provider accounts, profiles, services, weekly availability rows, date exceptions, and pending time-off rows; all operations ran inside one transaction and were rolled back.
+- Result: **PASS** — each owner could delete their own permitted rows; the other account could not delete the corresponding rows across all four tested tables (zero rows affected under RLS).
+- Post-test inventory confirms zero independent provider accounts, professional profiles, services, or appointments remain. No test identities or rows were persisted.
+- This is a database authenticated-role/RLS test, not a browser sign-in or complete customer booking E2E. The project has no independent professional listings or appointments yet, so an end-to-end real marketplace booking cannot be completed until a provider is onboarded and approved.
+
+### Radius-based discovery and booking UX
+
+- Updated `components/independent-marketplace.tsx` with explicit device-location capture and 5/10/25/50/100 km marketplace radius selection. Coordinates are only sent after the customer chooses the location button; no location is collected automatically.
+- Updated `components/independent-booking.tsx` to support mobile services for both region and radius coverage, collect destination latitude/longitude using browser geolocation or manual coordinate entry, and send numeric coordinates to the existing confirmation RPC. The database continues to enforce the actual service-area boundary; the UI does not make its own approval decision.
+- Added active Kenya destination-region choices to the public-safe booking-options projection. Applied migration ledger version `20261218173227` (`independent_booking_destination_region_options_v1`). It adds region names/IDs only and does not expose provider account IDs, private mobile base addresses, or exact provider coordinates.
+- Updated `components/independent-provider-settings.tsx` to let a professional capture their mobile-base origin coordinates with explicit browser geolocation consent.
+- The provider's exact mobile-base coordinates remain private; customer destination coordinates remain stored in the private booking destination table and are read only through the existing authorized booking RPC.
+- Address-to-coordinate geocoding is not yet connected. Device geolocation and manual coordinate entry are implemented, but a commercial geocoding provider and server-side API credential have not been selected/configured. Do not send customer addresses to a third-party geocoder until the provider and privacy terms are approved.
+
+### CI and release status
+
+- The prior RLS hardening commit CI run `50349431746` completed successfully across dependency audit, TypeScript, lint, unit tests, and production build.
+- New CI was queued for the latest marketplace/location changes; its result must be checked before marking the branch green.
+- All work remains on `feature/independent-marketplace-booking`. No merge, `main` modification, or production deployment was performed.
