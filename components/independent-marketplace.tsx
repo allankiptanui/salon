@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, Clock, ArrowUpRight, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
@@ -22,6 +22,11 @@ const money = (minor: number, currency: string) => new Intl.NumberFormat('en-KE'
 export function IndependentMarketplace() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sort, setSort] = useState<'relevance' | 'price_asc' | 'price_desc' | 'experience'>('relevance');
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [rows, setRows] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,6 +44,7 @@ export function IndependentMarketplace() {
   const search = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
     setLoading(true); setError('');
+    setOffset(0); setHasMore(false);
     const supabase = createClient();
     const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_nearby', {
       p_query: query.trim() || null,
@@ -47,8 +53,8 @@ export function IndependentMarketplace() {
       p_latitude: latitude,
       p_longitude: longitude,
       p_radius_meters: radius,
-      p_min_price_minor: null,
-      p_max_price_minor: null,
+      p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
+      p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
       p_limit: 30,
       p_offset: 0
     });
@@ -56,11 +62,51 @@ export function IndependentMarketplace() {
       setError('Marketplace listings could not be loaded. Please try again.');
       setRows([]);
     } else {
-      setRows((data ?? []) as Listing[]);
+      const nextRows = (data ?? []) as Listing[];
+      setRows(nextRows);
+      setHasMore(nextRows.length === 30);
     }
     setLoading(false); setSearched(true);
-  }, [query, category, latitude, longitude, radius]);
+  }, [query, category, latitude, longitude, radius, minPrice, maxPrice]);
 
+  async function loadMore() {
+    if (loading || !hasMore) return;
+    const nextOffset = offset + 30;
+    setLoading(true); setError('');
+    const supabase = createClient();
+    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_nearby', {
+      p_query: query.trim() || null, p_category: category || null, p_region_id: null,
+      p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
+      p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
+      p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
+      p_limit: 30, p_offset: nextOffset
+    });
+    if (rpcError) setError('More listings could not be loaded. Please try again.');
+    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); setOffset(nextOffset); setHasMore(nextRows.length === 30); }
+    setLoading(false);
+  }
+
+  const visibleRows = useMemo(() => {
+    const items = [...rows];
+    const price = (item: Listing) => item.promotional_price_minor ?? item.price_minor;
+    if (sort === 'price_asc') items.sort((a,b) => price(a)-price(b));
+    else if (sort === 'price_desc') items.sort((a,b) => price(b)-price(a));
+    else if (sort === 'experience') items.sort((a,b) => (b.years_experience ?? 0)-(a.years_experience ?? 0));
+    else {
+      const needle = query.trim().toLocaleLowerCase();
+      if (needle) {
+        const score = (item: Listing) => {
+          const service = item.service_name.toLocaleLowerCase();
+          const professional = item.professional_name.toLocaleLowerCase();
+          const categoryText = (item.service_category ?? '').toLocaleLowerCase();
+          const headline = (item.headline ?? '').toLocaleLowerCase();
+          return (service === needle ? 8 : service.includes(needle) ? 5 : 0) + (professional === needle ? 6 : professional.includes(needle) ? 4 : 0) + (categoryText.includes(needle) ? 2 : 0) + (headline.includes(needle) ? 1 : 0);
+        };
+        items.sort((a,b) => score(b)-score(a) || (b.years_experience ?? 0)-(a.years_experience ?? 0));
+      }
+    }
+    return items;
+  }, [rows, sort, query]);
   async function findAddress() {
     setGeocodeError(''); setCandidates([]);
     if (address.trim().length < 5) { setGeocodeError('Enter a more complete address.'); return; }
@@ -120,6 +166,11 @@ export function IndependentMarketplace() {
             <option value="">All categories</option><option value="hair">Hair</option><option value="barber">Barber</option><option value="nails">Nails</option><option value="makeup">Makeup</option><option value="beauty">Beauty</option>
           </select>
           <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
+          <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
+            <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
+            <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
+            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="relevance">Best match</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select></label>
+          </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
             <label className="text-sm text-muted">Search radius
@@ -144,11 +195,11 @@ export function IndependentMarketplace() {
       </section>
 
       <section className="py-10">
-        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Available services</h2></div><span className="text-sm text-muted">{rows.length} {rows.length === 1 ? 'service' : 'services'}</span></div>
+        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Available services</h2></div><span className="text-sm text-muted">{visibleRows.length} {visibleRows.length === 1 ? 'service' : 'services'}</span></div>
         {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{error}</p>}
         {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="card h-52 animate-pulse bg-champagne/30" />)}</div> :
           rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {rows.map(row=><article key={row.service_id} className="card flex flex-col">
+            {visibleRows.map(row=><article key={row.service_id} className="card flex flex-col">
               <div className="flex items-start justify-between gap-3"><span className="rounded-full bg-champagne px-3 py-1 text-xs font-medium capitalize text-brand">{row.service_category || 'Beauty service'}</span><span className="text-xs text-muted">{row.duration_minutes} min</span></div>
               <h3 className="mt-4 text-xl font-semibold">{row.service_name}</h3>
               {row.service_description && <p className="mt-2 line-clamp-2 text-sm text-muted">{row.service_description}</p>}
@@ -163,6 +214,7 @@ export function IndependentMarketplace() {
             </article>)}
           </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">Independent professionals will appear here after their profiles and services are approved and published.</p></div>
         }
+        {!loading && hasMore && <div className="mt-6 text-center"><button type="button" onClick={loadMore} className="btn-ghost">Load more services</button></div>}
       </section>
     </div>
   );
