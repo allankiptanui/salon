@@ -177,7 +177,7 @@ Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the fea
 
 - Booking created/accepted/declined/customer-cancelled/service-started/completed/provider-cancelled events enqueue private email jobs for the customer and/or provider owner/admin.
 - Dispatcher claims jobs with a service-role-only RPC; Resend/Twilio status callbacks update delivery records. Direct authenticated/anonymous outbox reads and claims are denied.
-- Current independent outbox queues email only. SMS/WhatsApp need per-user preferences/consent before enabling. Resend/Twilio credentials, verified senders, webhook secrets and a scheduled invocation are still required.
+- Independent notification preferences and consent timestamps now support email, SMS and WhatsApp. Email is enabled by default; SMS/WhatsApp jobs require explicit opt-in and a verified Supabase Auth phone. The phone-verification UI, Resend/Twilio credentials, approved senders/templates, webhook secrets and scheduled invocation remain required.
 - pg_cron, supabase_vault and pg_net are installed. The production schedule is intentionally not created until the stable production URL and dispatch secret are approved.
 - Rollback-only test verified outbox creation and denied direct authenticated access; no jobs remain.
 
