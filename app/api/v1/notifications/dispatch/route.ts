@@ -69,6 +69,41 @@ export async function POST(req:Request){
     }).eq('id',job.job_id);
     if(exhausted)results.failed++;else results.queuedForRetry++;
   }
+  const {data:independentJobs,error:independentClaimError}=await db.rpc('claim_independent_notification_delivery_jobs',{p_limit:25});
+  if(independentClaimError){
+    console.error('[notification-dispatch] independent claim failed:',independentClaimError.message);
+  }else{
+    for(const job of (independentJobs??[]) as any[]){
+      const contact=job.channel==='email'?job.email:job.phone;
+      if(!contact){
+        await db.from('independent_notification_delivery_jobs').update({status:'suppressed',last_error:'recipient_contact_missing',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
+        results.suppressed++;continue;
+      }
+      let outcome:any;
+      if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
+      else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+      if(!outcome.configured){
+        await db.from('independent_notification_delivery_jobs').update({
+          status:'retry',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
+          next_attempt_at:new Date(Date.now()+60*60_000).toISOString(),locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id);
+        results.queuedForRetry++;continue;
+      }
+      if(outcome.ok){
+        await db.from('independent_notification_delivery_jobs').update({
+          status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id);
+        results.sent++;continue;
+      }
+      const exhausted=Number(job.attempts)>=5;
+      await db.from('independent_notification_delivery_jobs').update({
+        status:exhausted?'failed':'retry',last_error:'provider_delivery_failed',
+        next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',job.job_id);
+      if(exhausted)results.failed++;else results.queuedForRetry++;
+    }
+  }
   const {data:guestJobs,error:guestClaimError}=await db.rpc('claim_guest_notification_jobs',{p_limit:25});
   if(guestClaimError){
     console.error('[notification-dispatch] guest claim failed:',guestClaimError.message);
@@ -112,5 +147,5 @@ export async function POST(req:Request){
       }
     }
   }
-  return ok({claimed:(jobs??[]).length+(guestJobs??[]).length,guestClaimed:(guestJobs??[]).length,...results});
+  return ok({claimed:(jobs??[]).length+(independentJobs??[]).length+(guestJobs??[]).length,independentClaimed:(independentJobs??[]).length,guestClaimed:(guestJobs??[]).length,...results});
 }
