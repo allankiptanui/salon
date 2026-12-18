@@ -31,6 +31,10 @@ export function IndependentMarketplace() {
   const [radius,setRadius] = useState(25000);
   const [locating,setLocating] = useState(false);
   const [locationError,setLocationError] = useState('');
+  const [address,setAddress] = useState('');
+  const [geocoding,setGeocoding] = useState(false);
+  const [geocodeError,setGeocodeError] = useState('');
+  const [candidates,setCandidates] = useState<Array<{place_id:string;formatted_address:string;latitude:number;longitude:number}>>([]);
 
   const search = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
@@ -56,6 +60,30 @@ export function IndependentMarketplace() {
     }
     setLoading(false); setSearched(true);
   }, [query, category, latitude, longitude, radius]);
+
+  async function findAddress() {
+    setGeocodeError(''); setCandidates([]);
+    if (address.trim().length < 5) { setGeocodeError('Enter a more complete address.'); return; }
+    setGeocoding(true);
+    try {
+      const response = await fetch('/api/marketplace/geocode', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: address.trim() })
+      });
+      const payload = await response.json() as { candidates?: Array<{place_id:string;formatted_address:string;latitude:number;longitude:number}>; error?:string };
+      if (!response.ok) throw new Error(payload.error || 'Address lookup failed.');
+      if (!payload.candidates?.length) { setGeocodeError('No matching Kenyan address was found. Try adding the estate, street or town.'); return; }
+      setCandidates(payload.candidates);
+    } catch (error) {
+      setGeocodeError(error instanceof Error ? error.message : 'Address lookup failed.');
+    } finally { setGeocoding(false); }
+  }
+
+  function chooseAddress(candidate: {formatted_address:string;latitude:number;longitude:number}) {
+    setAddress(candidate.formatted_address);
+    setLatitude(candidate.latitude); setLongitude(candidate.longitude);
+    setCandidates([]); setLocationError('');
+  }
 
   function useMyLocation() {
     setLocationError('');
@@ -99,7 +127,17 @@ export function IndependentMarketplace() {
                 <option value={5000}>5 km</option><option value={10000}>10 km</option><option value={25000}>25 km</option><option value={50000}>50 km</option><option value={100000}>100 km</option>
               </select>
             </label>
-            {latitude!==null&&longitude!==null&&<span className="text-xs text-muted">Searching within {radius/1000} km of your location.</span>}
+            {latitude!==null&&longitude!==null&&<span className="text-xs text-muted">Searching within {radius/1000} km of your selected location.</span>}
+            <div className="grid w-full gap-2 sm:grid-cols-[1fr_auto]">
+              <label className="sr-only" htmlFor="market-address">Search by address</label>
+              <input id="market-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="Or enter an estate, street or town in Kenya" className="field" />
+              <button type="button" onClick={findAddress} disabled={geocoding} className="btn-ghost text-sm">{geocoding?'Finding address…':'Find address'}</button>
+            </div>
+            {geocodeError&&<p role="alert" className="text-xs text-danger sm:col-span-3">{geocodeError}</p>}
+            {candidates.length>0&&<div className="grid w-full gap-2 sm:col-span-3">
+              <p className="text-xs font-medium text-muted">Choose the correct location</p>
+              {candidates.map(candidate=><button key={candidate.place_id} type="button" onClick={()=>chooseAddress(candidate)} className="rounded-xl border border-line p-3 text-left text-sm hover:border-brand">{candidate.formatted_address}</button>)}
+            </div>}
             {locationError&&<span role="alert" className="text-xs text-danger">{locationError}</span>}
           </div>
         </form>
