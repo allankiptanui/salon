@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarClock, CircleCheck, Loader2, XCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
+import { IndependentReviewCenter } from '@/components/independent-review-center';
 
 type Booking={id:string;professional_name:string;professional_headline:string|null;service_name_snapshot:string;starts_at:string;ends_at:string;status:string;price_minor:number;currency_code:string;delivery_mode:string;location_label_snapshot:string|null;travel_fee_minor_snapshot:number;cancellation_reason:string|null};
 const dateLabel=(value:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(new Date(value));
@@ -20,6 +21,7 @@ export function IndependentCustomerBookings({initial}:{initial:Booking[]}){
     setBusy('');
   }
   return <div>
+    <IndependentReviewCenter />
     {error&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="mb-4 rounded-xl border border-line bg-champagne/40 p-3 text-sm">{notice}</p>}
     {!rows.length?<div className="card py-12 text-center"><CalendarClock className="mx-auto text-muted"/><h2 className="mt-3 font-semibold">No independent bookings yet</h2><p className="mt-1 text-sm text-muted">Your bookings with independent professionals will appear here.</p><a className="btn mt-5 inline-flex" href="/marketplace">Explore professionals</a></div>:
