@@ -25,10 +25,11 @@ export async function POST(req:Request){
     status:normalized,last_error:normalized==='failed'?'provider_delivery_failed':null,
     delivered_at:normalized==='delivered'?new Date().toISOString():null,locked_at:null,updated_at:new Date().toISOString()
   };
-  const [{error},{error:guestError}]=await Promise.all([
+  const [{error},{error:guestError},{error:independentError}]=await Promise.all([
     db.from('notification_delivery_jobs').update(patch).eq('provider_reference',sid),
-    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
+    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid),
+    db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
   ]);
-  if(error||guestError)return fail(500,'callback_update_failed','Could not update delivery status.');
+  if(error||guestError||independentError)return fail(500,'callback_update_failed','Could not update delivery status.');
   return ok({updated:true});
 }
