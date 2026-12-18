@@ -24,6 +24,9 @@ export function IndependentBooking({ options }: { options:Options }) {
   const [latitude,setLatitude]=useState('');
   const [longitude,setLongitude]=useState('');
   const [locating,setLocating]=useState(false);
+  const [geocoding,setGeocoding]=useState(false);
+  const [geocodeError,setGeocodeError]=useState('');
+  const [addressCandidates,setAddressCandidates]=useState<Array<{place_id:string;formatted_address:string;latitude:number;longitude:number}>>([]);
   const [instructions,setInstructions]=useState('');
   const [loading,setLoading]=useState(false);
   const [message,setMessage]=useState('');
@@ -32,6 +35,28 @@ export function IndependentBooking({ options }: { options:Options }) {
   const modes=service?.delivery_modes??[];
   const availableModes=useMemo(()=>modes.filter(x=>x==='studio'||(x==='mobile'&&options.mobile_service_areas.length>0)),[modes,options.mobile_service_areas]);
   const destinationRegions=options.destination_regions??[];
+
+  async function findDestinationAddress() {
+    setGeocodeError(''); setAddressCandidates([]);
+    if(address.trim().length<5){setGeocodeError('Enter a more complete destination address.');return;}
+    setGeocoding(true);
+    try {
+      const response=await fetch('/api/marketplace/geocode',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:address.trim()})
+      });
+      const payload=await response.json() as {candidates?:Array<{place_id:string;formatted_address:string;latitude:number;longitude:number}>;error?:string};
+      if(!response.ok)throw new Error(payload.error||'Address lookup failed.');
+      if(!payload.candidates?.length){setGeocodeError('No matching Kenyan address was found. Add an estate, street or nearby landmark.');return;}
+      setAddressCandidates(payload.candidates);
+    } catch(error) {
+      setGeocodeError(error instanceof Error?error.message:'Address lookup failed.');
+    } finally {setGeocoding(false);}
+  }
+
+  function chooseDestination(candidate:{formatted_address:string;latitude:number;longitude:number}) {
+    setAddress(candidate.formatted_address);setLatitude(candidate.latitude.toFixed(6));setLongitude(candidate.longitude.toFixed(6));
+    setAddressCandidates([]);setGeocodeError('');
+  }
 
   function useCurrentLocation() {
     setError('');
@@ -104,7 +129,15 @@ export function IndependentBooking({ options }: { options:Options }) {
       <label className="text-sm font-medium">Destination region<select className="field mt-1" value={regionId} onChange={e=>setRegionId(e.target.value)}><option value="">Choose region</option>
         {destinationRegions.map(r=><option key={r.region_id} value={r.region_id}>{r.name} · {r.region_type.replaceAll('_',' ')}</option>)}
       </select></label>
-      <label className="text-sm font-medium">Full destination address<textarea className="field mt-1" rows={2} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Building, street, estate, town" /></label>
+      <label className="text-sm font-medium">Full destination address<textarea className="field mt-1" rows={2} value={address} onChange={e=>{setAddress(e.target.value);setAddressCandidates([])}} placeholder="Building, street, estate, town" /></label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={findDestinationAddress} disabled={geocoding} className="btn-ghost text-sm">{geocoding?'Finding address…':'Find address with Google Maps'}</button>
+        {geocodeError&&<p role="alert" className="text-xs text-danger">{geocodeError}</p>}
+      </div>
+      {addressCandidates.length>0&&<div className="grid gap-2">
+        <p className="text-xs font-medium text-muted">Choose the matching destination</p>
+        {addressCandidates.map(candidate=><button key={candidate.place_id} type="button" onClick={()=>chooseDestination(candidate)} className="rounded-xl border border-line p-3 text-left text-sm hover:border-brand">{candidate.formatted_address}</button>)}
+      </div>}
       <div className="rounded-xl border border-line p-3 sm:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">Pin your service destination</p><button type="button" onClick={useCurrentLocation} disabled={locating} className="btn-ghost text-sm">{locating?'Locating…':'Use my current location'}</button></div>
         <p className="mt-1 text-xs text-muted">Allow location access when prompted, or enter the coordinates of the service address. Your coordinates are used privately to verify that the address is within the professional’s travel radius.</p>
