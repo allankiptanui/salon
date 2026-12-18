@@ -12,7 +12,7 @@ type TimeOff = { id:string; starts_at:string; ends_at:string; reason:string|null
 type Service = { id:string; name:string; delivery_modes:string[]; publication_status:string };
 
 function localDateTimeToIso(value:string,timeZone:string):string {
-  const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if(!match) throw new Error('Enter a valid local date and time.');
   const [,year,month,day,hour,minute]=match;
   const target=Date.UTC(Number(year),Number(month)-1,Number(day),Number(hour),Number(minute));
