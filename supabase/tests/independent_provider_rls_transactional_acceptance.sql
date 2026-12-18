@@ -7,14 +7,14 @@ begin;
 
 do $test$
 declare
-  u1 uuid; u2 uuid;
+  u1 uuid; u2 uuid; admin_actor uuid;
   a1 uuid; a2 uuid;
   p1 uuid; p2 uuid;
   s1 uuid; s2 uuid;
   r1 uuid; r2 uuid;
   e1 uuid; e2 uuid;
   t1 uuid; t2 uuid;
-  affected bigint;
+  affected bigint; queue_count integer; event_count integer;
 begin
   select id into u1
   from public.profiles
@@ -27,8 +27,13 @@ begin
     and id<>u1
   order by created_at,id limit 1;
 
-  if u1 is null or u2 is null then
-    raise exception 'two_active_customer_test_actors_required';
+  select id into admin_actor
+  from public.profiles
+  where role='admin' and suspended_at is null and deleted_at is null
+  order by created_at,id limit 1;
+
+  if u1 is null or u2 is null or admin_actor is null then
+    raise exception 'two_active_customer_and_one_active_admin_test_actors_required';
   end if;
 
   -- Simulate PostgREST's authenticated database role and JWT subject.
@@ -48,7 +53,27 @@ begin
   insert into public.professional_time_off(provider_account_id,professional_profile_id,starts_at,ends_at,created_by)
   values(a1,p1,now()+interval '10 days',now()+interval '10 days 1 hour',u1) returning id into t1;
 
+  -- Owner can submit a draft profile; it enters the admin queue but is not public.
+  update public.professional_profiles set publication_status='pending_review' where id=p1;
+  select count(*) into queue_count from public.professional_moderation_queue
+    where entity_type='professional_profile' and entity_id=p1 and status='pending_review';
+  if queue_count<>1 then raise exception 'submitted_profile_missing_from_moderation_queue'; end if;
+
+  -- Only a platform administrator can publish the submitted profile.
+  perform set_config('request.jwt.claim.sub',admin_actor::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin_actor,'role','authenticated')::text,true);
+  update public.professional_profiles
+    set publication_status='published',discoverable=true
+    where id=p1 and publication_status='pending_review';
+  get diagnostics affected=row_count;
+  if affected<>1 then raise exception 'admin_profile_approval_failed'; end if;
+  select count(*) into event_count from public.professional_moderation_events
+    where professional_profile_id=p1 and entity_type='professional_profile'
+      and from_status='pending_review' and to_status='published' and actor_id=admin_actor;
+  if event_count<>1 then raise exception 'profile_moderation_event_not_recorded'; end if;
+
   perform set_config('request.jwt.claim.sub',u2::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u2,'role','authenticated')::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u2,'role','authenticated')::text,true);
 
   a2:=public.create_independent_provider_account('ROLLBACK RLS TEST B');
