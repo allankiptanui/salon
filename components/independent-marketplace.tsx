@@ -26,6 +26,11 @@ export function IndependentMarketplace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [latitude,setLatitude] = useState<number|null>(null);
+  const [longitude,setLongitude] = useState<number|null>(null);
+  const [radius,setRadius] = useState(25000);
+  const [locating,setLocating] = useState(false);
+  const [locationError,setLocationError] = useState('');
 
   const search = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
@@ -35,9 +40,9 @@ export function IndependentMarketplace() {
       p_query: query.trim() || null,
       p_category: category || null,
       p_region_id: null,
-      p_latitude: null,
-      p_longitude: null,
-      p_radius_meters: 25000,
+      p_latitude: latitude,
+      p_longitude: longitude,
+      p_radius_meters: radius,
       p_min_price_minor: null,
       p_max_price_minor: null,
       p_limit: 30,
@@ -50,7 +55,18 @@ export function IndependentMarketplace() {
       setRows((data ?? []) as Listing[]);
     }
     setLoading(false); setSearched(true);
-  }, [query, category]);
+  }, [query, category, latitude, longitude, radius]);
+
+  function useMyLocation() {
+    setLocationError('');
+    if(!navigator.geolocation){setLocationError('Location access is not supported on this device.');return;}
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      position=>{setLatitude(position.coords.latitude);setLongitude(position.coords.longitude);setLocating(false);},
+      geoError=>{setLocationError(geoError.code===1?'Location permission was denied. You can still browse all listings.':'Your location could not be determined. You can still browse all listings.');setLocating(false);},
+      {enableHighAccuracy:true,timeout:12000,maximumAge:60000}
+    );
+  }
 
   const initialLoad = useRef(false);
   useEffect(() => {
@@ -76,6 +92,16 @@ export function IndependentMarketplace() {
             <option value="">All categories</option><option value="hair">Hair</option><option value="barber">Barber</option><option value="nails">Nails</option><option value="makeup">Makeup</option><option value="beauty">Beauty</option>
           </select>
           <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+            <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
+            <label className="text-sm text-muted">Search radius
+              <select className="field ml-2 inline-block w-auto py-2" value={radius} onChange={e=>setRadius(Number(e.target.value))}>
+                <option value={5000}>5 km</option><option value={10000}>10 km</option><option value={25000}>25 km</option><option value={50000}>50 km</option><option value={100000}>100 km</option>
+              </select>
+            </label>
+            {latitude!==null&&longitude!==null&&<span className="text-xs text-muted">Searching within {radius/1000} km of your location.</span>}
+            {locationError&&<span role="alert" className="text-xs text-danger">{locationError}</span>}
+          </div>
         </form>
       </section>
 
