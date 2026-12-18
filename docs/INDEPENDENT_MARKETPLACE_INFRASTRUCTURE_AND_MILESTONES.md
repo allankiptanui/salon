@@ -162,12 +162,34 @@ Do not send keys to ChatGPT. Enter them directly in your local `.env.local` or t
 
 The booking notification outbox is written by database triggers. Delivery is performed by `POST /api/v1/notifications/dispatch`, protected by `NOTIFICATION_DISPATCH_SECRET`. The endpoint must be called periodically; merely adding Resend/Twilio keys does not start the queue worker.
 
-The existing Supabase project already has `pg_cron` and `supabase_vault` installed. `pg_net` is available in the extension catalogue but is not installed yet. Once the stable production HTTPS URL is approved and the dispatch secret is configured, use Supabase Cron (rather than relying on a Vercel Hobby cron schedule) to invoke the endpoint:
+The existing Supabase project has `pg_cron`, `supabase_vault` and now `pg_net` installed. Once the stable production HTTPS URL is approved and the dispatch secret is configured, use Supabase Cron (rather than relying on a Vercel Hobby cron schedule) to invoke the endpoint:
 
 1. Enable `pg_net` in the Supabase Extensions panel.
 2. Store the stable dispatch URL and a separate `NOTIFICATION_DISPATCH_SECRET` in Supabase Vault. Do not put either value in SQL source control.
-3. Schedule a five-minute job with `cron.schedule` and `net.http_post`, sending `Authorization: Bearer <secret>` and a JSON body.
-4. Monitor `cron.job_run_details` and the notification outbox statuses. Keep the secret out of job names, logs and query text.
+3. Schedule a five-minute job with `cron.schedule` and `net.http_post`, sending `Authorization: Bearer <secret>` and a JSON body. Use the following SQL only after replacing the stable production URL and secret placeholders; store the values in Vault rather than literals in the schedule:
+
+```sql
+select vault.create_secret('https://YOUR-PRODUCTION-HOST/api/v1/notifications/dispatch', 'lilland_dispatch_url');
+select vault.create_secret('YOUR_NOTIF_DISPATCH_SECRET', 'lilland_dispatch_secret');
+
+select cron.schedule(
+  'lilland-independent-notification-dispatch',
+  '*/5 * * * *',
+  $
+    select net.http_post(
+      url := (select decrypted_secret from vault.decrypted_secrets where name='lilland_dispatch_url'),
+      headers := jsonb_build_object(
+        'Content-Type','application/json',
+        'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='lilland_dispatch_secret')
+      ),
+      body := '{}'::jsonb,
+      timeout_milliseconds := 10000
+    );
+  $
+);
+```
+
+4. Monitor `cron.job_run_details` and the notification outbox statuses. Disable the job with `cron.unschedule(jobid)` if necessary. Keep the secret out of job names, logs and query text. Supabase notes that pg_net temporarily queues request headers; restrict database login access and use only the dedicated dispatch secret here.
 
 Do not create this schedule against a temporary Vercel preview URL. It is intentionally pending until the production hostname is approved and the secret has been set in the Vercel environment. Supabase documents Cron, `pg_net` and Vault as the supported pattern for scheduled HTTP calls: https://supabase.com/docs/guides/functions/schedule-functions and https://supabase.com/docs/guides/cron.
 
