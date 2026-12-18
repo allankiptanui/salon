@@ -62,7 +62,9 @@ export function IndependentProviderBookings({accountId,initial}:{accountId:strin
       }
       const nextStatus=action==='accept'?'confirmed':action==='decline'?'cancelled':action;
       setRows(current=>current.map(x=>x.id===row.id?{...x,status:nextStatus}:x));
-      setDetails(current=>current[row.id]?({...current,[row.id]:{...current[row.id],booking:{...current[row.id].booking}}}):current);
+      setDetails(current=>{const next={...current};delete next[row.id];return next;});
+      setDestinations(current=>{const next={...current};delete next[row.id];return next;});
+      setExpanded(current=>({...current,[row.id]:false}));
       setNotice('Booking updated and recorded in its event history.');
     }catch{
       setError('The connection was interrupted. Check the booking status before trying again.');
