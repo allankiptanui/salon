@@ -9,7 +9,7 @@ This document is the setup contract for the independent-professional marketplace
 - Marketplace data: Postgres/PostGIS RPCs, privacy-safe discovery projections, separate independent-provider bookings and payment context.
 - Hosting: Vercel. A feature-branch preview is not a production release.
 - Location search: Google Geocoding API v4 server route. The API key is not yet configured; address lookup remains unavailable until it is.
-- Notifications: Resend and Twilio integration points exist in the application configuration. Actual delivery is gated on credentials, sender verification and webhook setup.
+- Notifications: the independent booking lifecycle now writes a private email outbox for customers and provider owners/admins. The dispatcher claims jobs with the server role, retries transient failures, and Resend/Twilio callbacks update delivery state. Resend/Twilio credentials, verified senders and webhook setup are still required. The current independent outbox queues email only; SMS/WhatsApp remain disabled until explicit per-user channel preferences and consent are added. A scheduled dispatcher invocation is not yet configured.
 - Google Calendar: OAuth integration points exist; configure only if calendar sync is required for the provider workflow.
 - Payments: a provider-agnostic independent-appointment payment ledger now exists for intents, captured transactions, refunds, provider settlements, signed-webhook inbox records and append-only events. It is server-only and has no checkout route or live gateway adapter enabled. M-Pesa/Daraja remains deliberately deferred; do not enable live payment processing.
 - Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. A platform-admin catalog workspace now supports plan definitions, monthly/annual price versions, typed entitlements and sales activation, with append-only catalog audit events. No plans or prices have been created. The independent appointment payment ledger is separate from salon payments and provider subscription payments. Provider owners/admins have a read-only billing workspace.
@@ -208,14 +208,14 @@ Plan administration is implemented for platform admins, and provider billing vis
 Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
 
 ### Milestone E — Notifications, platform operations and production readiness
-Finish email/SMS/WhatsApp templates, reminders, cancellation notices, booking status events, webhook processing, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests.
+Finish notification preferences/consent, SMS/WhatsApp templates, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking email outbox and provider delivery callbacks are now implemented, but delivery is credential- and scheduler-dependent.
 Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
 
 ## 7. Known blockers and honest readiness status
 
 - Google Geocoding: route implemented; key not configured and live provider request not tested.
 - Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
-- Notifications: provider credentials, verified senders/templates and webhook URLs remain to be supplied/configured.
+- Notifications: email outbox and signed delivery callbacks are implemented. Resend/Twilio credentials, verified senders/templates, webhook URLs and a scheduled dispatcher invocation remain to be configured. SMS/WhatsApp are not queued until user preference/consent controls ship.
 - Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
 - Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
 - Subscription plans/prices/commission: admin configuration UI and database controls exist, but no plans, prices or entitlements have been seeded. Commercial policy remains unapproved; no subscription checkout or recurring charge is active.
