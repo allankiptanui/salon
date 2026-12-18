@@ -12,13 +12,25 @@ const money=(minor:number,currency:string)=>new Intl.NumberFormat('en-KE',{style
 export function IndependentCustomerBookings({initial}:{initial:Booking[]}){
   const [rows,setRows]=useState(initial);const [busy,setBusy]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');
   async function cancel(id:string){
+    if(busy)return;
     if(!window.confirm('Cancel this booking? The professional will be notified through the booking record.'))return;
     setBusy(id);setError('');setNotice('');
-    const db=createClient();
-    const {error:rpcError}=await db.rpc('cancel_independent_booking',{p_appointment_id:id,p_reason:'Cancelled by customer'});
-    if(rpcError){setError(rpcError.message.includes('booking_not_cancellable')?'This booking can no longer be cancelled online because the service has started.': 'The booking could not be cancelled. Refresh and try again.');}
-    else{setRows(current=>current.map(row=>row.id===id?{...row,status:'cancelled',cancellation_reason:'Cancelled by customer'}:row));setNotice('Booking cancelled successfully.');}
-    setBusy('');
+    try {
+      const db=createClient();
+      const {error:rpcError}=await db.rpc('cancel_independent_booking',{p_appointment_id:id,p_reason:'Cancelled by customer'});
+      if(rpcError){
+        setError(rpcError.message.includes('booking_not_cancellable')
+          ? 'This booking can no longer be cancelled online because the service has started.'
+          : 'The booking could not be cancelled. Refresh and try again.');
+        return;
+      }
+      setRows(current=>current.map(row=>row.id===id?{...row,status:'cancelled',cancellation_reason:'Cancelled by customer'}:row));
+      setNotice('Booking cancelled successfully.');
+    } catch {
+      setError('The connection was interrupted. Check the booking status before trying again.');
+    } finally {
+      setBusy('');
+    }
   }
   return <div>
     <IndependentReviewCenter />
