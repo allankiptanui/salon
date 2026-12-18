@@ -84,8 +84,8 @@ export function IndependentProviderTrust({ accountId, profileId, portfolio, veri
       mime_type:verificationFile.type,file_size_bytes:verificationFile.size,uploaded_by:user.id
     });
     if(doc.error){await db.storage.from('professional-verification').remove([path]);setError('The file was uploaded but document registration failed; the upload was rolled back.');setBusy(false);return;}
-    const submitted=await db.from('professional_verifications').update({status:'submitted'}).eq('id',record.id).in('status',['not_submitted','rejected']);
-    if(submitted.error){setError('The document is stored privately, but submission did not complete. Refresh and retry after checking the verification status.');setBusy(false);router.refresh();return;}
+    const submitted=await db.from('professional_verifications').update({status:'submitted'}).eq('id',record.id).in('status',['not_submitted','rejected']).select('id,status,submitted_at').maybeSingle();
+    if(submitted.error||submitted.data?.status!=='submitted'){setError('The document is stored privately, but the verification status did not confirm submission. Refresh and check its current status before retrying.');setBusy(false);router.refresh();return;}
     setVerificationFile(null);setNotice('Verification submitted securely. Only authorized platform reviewers can access the document.');router.refresh();setBusy(false);
   }
 
