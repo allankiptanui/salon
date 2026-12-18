@@ -98,6 +98,22 @@ Do not assume the WhatsApp sandbox can message arbitrary customers. Production u
 
 Official docs: https://www.twilio.com/docs
 
+## 5. Supabase Auth phone verification (dashboard configuration)
+
+The independent notification settings page uses Supabase Auth's phone-change OTP flow to verify a user's phone before allowing SMS/WhatsApp consent. This is **separate from** the Twilio booking-notification sender variables in `.env.local`.
+
+Before testing phone verification:
+
+1. In Supabase Dashboard → **Authentication → Providers → Phone**, enable the Phone provider.
+2. Configure an SMS provider supported by the current Supabase Auth settings (for example, Twilio) and enter the provider credentials in the Supabase Auth dashboard fields. Do not assume that setting `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` in the Next.js app automatically configures Supabase Auth.
+3. Configure the OTP message template, rate limits and any provider sender/service identifier required by the dashboard.
+4. Test with a phone number you control and confirm Supabase Auth records `phone_confirmed_at` before enabling SMS/WhatsApp preferences.
+5. Keep OTP verification and transactional booking notifications as separate concerns: Supabase Auth sends verification codes; the Lilland notification dispatcher sends booking updates.
+
+No additional Next.js environment variable is currently required for the Auth phone provider when it is configured in Supabase Dashboard. If Supabase's provider configuration asks for Twilio credentials, enter them there directly and protect them as provider secrets.
+
+Official guide: https://supabase.com/docs/guides/auth/phone-login
+
 ## 5. Application-generated secrets
 
 These are not obtained from a vendor. Generate them locally with a cryptographically secure random generator. Use separate values.
