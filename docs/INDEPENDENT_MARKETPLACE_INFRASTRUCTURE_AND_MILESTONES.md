@@ -43,9 +43,9 @@ Use the existing Lilland Salon project values. Do not create a new Supabase proj
 
 | Variable | Required? | Where to obtain it | Exposure |
 |---|---|---|---|
-| `GOOGLE_MAPS_API_KEY` | Required for address autocomplete/geocoding route | Google Cloud Console → create/select project → enable Geocoding API → Credentials → API key | Server only |
+| `GOOGLE_MAPS_API_KEY` | Required for address geocoding route | Google Cloud Console → create/select project → enable Geocoding API → Credentials → API key | Server only |
 
-The current route calls Google Geocoding API v4 from the server and returns up to five candidate addresses with coordinates. Restrict the key to the Geocoding API. Do not add a `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. For a production key, use the billing account and quotas appropriate to the project. The Google Maps Demo Key is for testing/prototyping only and has strict daily limits; do not use it as a production credential.
+The current route calls Google Geocoding API v4 from the server and returns up to five candidate addresses with coordinates. For local development, the Google Maps Demo Key can be used within its testing limits; it is not a production credential. Restrict the key to the Geocoding API. Do not add a `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. For a production key, use the billing account and quotas appropriate to the project. The Google Maps Demo Key is for testing/prototyping only and has strict daily limits; do not use it as a production credential.
 
 Official setup:
 - https://developers.google.com/maps/documentation/geocoding/get-api-key-v4
@@ -150,7 +150,7 @@ npm run dev
 
 Then:
 - Add Supabase URL and publishable key.
-- Add the server service-role key only if the server-side portfolio signing/admin routes need it in the local environment.
+- Add `SUPABASE_SECRET_KEY` for server-side portfolio signing/admin routes; use `SUPABASE_SERVICE_ROLE_KEY` only as a legacy fallback.
 - Add `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
 - Add `GOOGLE_MAPS_API_KEY` after you finish Google setup.
 - Add Resend/Twilio/Google Calendar credentials only when testing those specific integrations.
@@ -164,7 +164,7 @@ The booking notification outbox is written by database triggers. Delivery is per
 
 The existing Supabase project has `pg_cron`, `supabase_vault` and now `pg_net` installed. Once the stable production HTTPS URL is approved and the dispatch secret is configured, use Supabase Cron (rather than relying on a Vercel Hobby cron schedule) to invoke the endpoint:
 
-1. Enable `pg_net` in the Supabase Extensions panel.
+1. `pg_net` is already installed in this Supabase project; verify it remains enabled after future project changes.
 2. Store the stable dispatch URL and a separate `NOTIFICATION_DISPATCH_SECRET` in Supabase Vault. Do not put either value in SQL source control.
 3. Schedule a five-minute job with `cron.schedule` and `net.http_post`, sending `Authorization: Bearer <secret>` and a JSON body. Use the following SQL only after replacing the stable production URL and secret placeholders; store the values in Vault rather than literals in the schedule:
 
