@@ -47,9 +47,25 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     const result = profile
       ? await db.from('professional_profiles').update(payload).eq('id', profile.id)
       : await db.from('professional_profiles').insert({ ...payload, provider_account_id: accountId, user_id: user.id, created_by: user.id }).select('id').single();
-    if (result.error) setError('Profile could not be saved. Check the details and your provider access.');
+    if (result.error || (profile && !result.data)) setError('Profile could not be saved. Refresh and confirm your provider access before retrying.');
     else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
     setBusy(false);
+  }
+
+  async function publishService(serviceId:string) {
+    if (busy || profile?.publication_status!=='published') return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const {data,error:publishError}=await db.from('independent_services')
+        .update({publication_status:'published'})
+        .eq('id',serviceId).eq('publication_status','draft')
+        .select('id').maybeSingle();
+      if(publishError) setError('The service could not be published. Confirm that your approved profile has a compatible active studio or mobile service area in Locations and availability.');
+      else if(!data) setError('The service status has changed. Refresh the service catalogue before retrying.');
+      else {setNotice('Service published. It can now appear in marketplace search when its delivery configuration is valid.');router.refresh();}
+    } catch {
+      setError('The connection was interrupted. Refresh to confirm the service publication status.');
+    } finally {setBusy(false);}
   }
 
   async function submitProfile() {
@@ -126,7 +142,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
           </form>
           <div className="space-y-2">
             <h3 className="font-semibold">Your services</h3>
-            {!services.length ? <p className="text-sm text-muted">No services added yet.</p> : services.map(service=><div key={service.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="font-medium">{service.name}</p><p className="text-xs text-muted">{service.category} · {service.duration_minutes} min · {service.publication_status}</p></div><p className="font-semibold">KES {(service.price_minor/100).toLocaleString('en-KE')}</p></div>)}
+            {!services.length ? <p className="text-sm text-muted">No services added yet.</p> : services.map(service=><div key={service.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><div><p className="font-medium">{service.name}</p><p className="text-xs text-muted">{service.category} · {service.duration_minutes} min · {service.publication_status}</p><p className="text-xs text-muted">KES {(service.price_minor/100).toLocaleString('en-KE')}</p></div>{service.publication_status==='draft'&&<button type="button" className="btn-ghost" disabled={busy||profile.publication_status!=='published'} onClick={()=>publishService(service.id)}>{busy?'Saving…':'Publish service'}</button>}</div>)}
           </div>
         </>}
       </section>
