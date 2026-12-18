@@ -94,3 +94,8 @@ Uploads: only managers/admins, JPG/PNG/WebP up to 5 MB, file type checked from t
 - **Dashboards:** new greeting, stat cards and empty states for every role. **Calendar** (day/week/month; managers see all stylists, stylists see their own). **Customers** list and a customer profile page with history and totals. **Reports** shows the month at a glance plus the CSV download.
 - **Sign-in and sign-up:** split-screen layout, show/hide password, inline validation, strength hint. After login you return to the page you wanted (`?next=`, same-site paths only).
 - Full summary, file list and remaining issues: `docs/REDESIGN.md`.
+
+
+## Environment credentials
+
+See [Environment variables and credential setup](docs/ENVIRONMENT_VARIABLES_AND_CREDENTIAL_SETUP.md) for every required/optional variable, where to obtain provider credentials, key restrictions and deferred integrations.
