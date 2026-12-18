@@ -14,6 +14,7 @@ type Listing = {
   specialties: string[] | null; timezone: string; location_options: unknown;
   mobile_service_areas: unknown;
 };
+type Reputation = { average_rating:number; review_count:number };
 
 const money = (minor: number, currency: string) => new Intl.NumberFormat('en-KE', {
   style: 'currency', currency, maximumFractionDigits: 0
@@ -28,6 +29,7 @@ export function IndependentMarketplace() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [rows, setRows] = useState<Listing[]>([]);
+  const [reputations,setReputations] = useState<Record<string,Reputation>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
@@ -72,6 +74,13 @@ export function IndependentMarketplace() {
     } else {
       const nextRows = (data ?? []) as Listing[];
       setRows(nextRows);
+      const professionalIds=[...new Set(nextRows.map(row=>row.professional_id))];
+      if(professionalIds.length){
+        const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:professionalIds});
+        const nextReputations:Record<string,Reputation>={};
+        for(const item of reputationRows??[]) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
+        setReputations(nextReputations);
+      } else setReputations({});
       setHasMore(nextRows.length === 30);
     }
     setLoading(false); setSearched(true);
@@ -90,7 +99,7 @@ export function IndependentMarketplace() {
       p_limit: 30, p_offset: nextOffset
     });
     if (rpcError) setError('More listings could not be loaded. Please try again.');
-    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); setOffset(nextOffset); setHasMore(nextRows.length === 30); }
+    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); const ids=[...new Set(nextRows.map(row=>row.professional_id))]; if(ids.length){const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids}); if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries(reputationRows.map(item=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));} setOffset(nextOffset); setHasMore(nextRows.length === 30); }
     setLoading(false);
   }
 
@@ -203,6 +212,7 @@ export function IndependentMarketplace() {
               <div className="mt-5 border-t border-line pt-4">
                 <p className="text-xs uppercase tracking-wide text-muted">Professional</p><p className="mt-1 font-medium">{row.professional_name}</p>
                 {row.headline && <p className="mt-1 text-sm text-muted">{row.headline}</p>}
+                {reputations[row.professional_id] ? <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand">★ {reputations[row.professional_id].average_rating.toFixed(2)} <span className="font-normal text-muted">· {reputations[row.professional_id].review_count} verified customer{reputations[row.professional_id].review_count===1?'':'s'}</span></p> : <p className="mt-2 text-xs text-muted">No approved verified reviews yet</p>}
                 {row.years_experience ? <p className="mt-2 text-xs text-muted">{row.years_experience}+ years' experience</p> : null}
               </div>
               <div className="mt-auto flex items-center justify-between gap-3 pt-6"><div><p className="text-xs text-muted">From</p><p className="text-lg font-semibold text-brand">{money(row.promotional_price_minor ?? row.price_minor, row.currency_code)}</p></div>
