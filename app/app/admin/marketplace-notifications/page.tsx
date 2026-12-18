@@ -12,8 +12,8 @@ const when=(value:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',t
 
 export default async function MarketplaceNotificationOperationsPage(){
   const auth=await createClient();
-  const {data:{claims}}=await auth.auth.getClaims();
-  const userId=typeof claims?.sub==='string'?claims.sub:null;
+  const {data}=await auth.auth.getClaims();
+  const userId=typeof data?.claims?.sub==='string'?data.claims.sub:null;
   if(!userId)redirect('/login?next=/app/admin/marketplace-notifications');
 
   const db=admin();
