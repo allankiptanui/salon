@@ -9,7 +9,7 @@ This document is the setup contract for the independent-professional marketplace
 - Marketplace data: Postgres/PostGIS RPCs, privacy-safe discovery projections, separate independent-provider bookings and payment context.
 - Hosting: Vercel. A feature-branch preview is not a production release.
 - Location search: Google Geocoding API v4 server route. The API key is not yet configured; address lookup remains unavailable until it is.
-- Notifications: the independent booking lifecycle now writes a private email outbox for customers and provider owners/admins. The dispatcher claims jobs with the server role, retries transient failures, and Resend/Twilio callbacks update delivery state. Resend/Twilio credentials, verified senders and webhook setup are still required. The current independent outbox queues email only; SMS/WhatsApp remain disabled until explicit per-user channel preferences and consent are added. A scheduled dispatcher invocation is not yet configured.
+- Notifications: the independent booking lifecycle writes a private email outbox for customers and provider owners/admins. The dispatcher claims jobs with the server role, retries transient failures, and signed Resend/Twilio callbacks update delivery state. Resend/Twilio credentials, verified senders and webhook setup are still required. The independent outbox currently queues email only. Independent per-user SMS/WhatsApp preferences, verified phone ownership and consent enforcement are not yet implemented, so those channels remain disabled. A scheduled dispatcher invocation is not yet configured.
 - Google Calendar: OAuth integration points exist; configure only if calendar sync is required for the provider workflow.
 - Payments: a provider-agnostic independent-appointment payment ledger now exists for intents, captured transactions, refunds, provider settlements, signed-webhook inbox records and append-only events. It is server-only and has no checkout route or live gateway adapter enabled. M-Pesa/Daraja remains deliberately deferred; do not enable live payment processing.
 - Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. A platform-admin catalog workspace now supports plan definitions, monthly/annual price versions, typed entitlements and sales activation, with append-only catalog audit events. No plans or prices have been created. The independent appointment payment ledger is separate from salon payments and provider subscription payments. Provider owners/admins have a read-only billing workspace.
@@ -243,14 +243,14 @@ Plan administration is implemented for platform admins, and provider billing vis
 Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
 
 ### Milestone E — Notifications, platform operations and production readiness
-Finish phone-verification UI, SMS/WhatsApp templates and live channel tests, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking outbox, per-user channel preferences/consent and provider delivery callbacks are implemented, but delivery is credential- and scheduler-dependent.
+Finish phone-verification UI, SMS/WhatsApp templates and live channel tests, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking outbox and signed provider delivery callbacks are implemented, but delivery is credential- and scheduler-dependent. Independent SMS/WhatsApp preferences, verified-phone consent checks and channel controls remain to be built.
 Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
 
 ## 8. Known blockers and honest readiness status
 
 - Google Geocoding: route implemented; key not configured and live provider request not tested.
 - Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
-- Notifications: outbox, per-user channel preferences/consent and signed delivery callbacks are implemented. SMS/WhatsApp jobs require a verified Supabase Auth phone; the phone-verification UI, Resend/Twilio credentials, approved senders/templates, webhook URLs and scheduled dispatcher invocation remain to be configured.
+- Notifications: independent booking email outbox and signed Resend/Twilio callback handlers are implemented. Resend credentials, verified sender, webhook secret/URL and scheduled dispatcher remain to be configured. Independent SMS/WhatsApp preference and consent enforcement, verified-phone UI, approved sender/templates and live channel tests remain outstanding.
 - Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
 - Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
 - Subscription plans/prices/commission: admin configuration UI and database controls exist, but no plans, prices or entitlements have been seeded. Commercial policy remains unapproved; no subscription checkout or recurring charge is active.
@@ -266,7 +266,8 @@ Exit criteria: delivery failures are visible/retryable; support/admin can invest
 - [ ] Provider onboarding and moderation accepted by real user roles.
 - [ ] Customer booking, provider operations and cancellation accepted end-to-end.
 - [ ] RLS and private storage tests pass under authenticated and anonymous roles.
-- [ ] Notifications verified using test recipients and signed webhook callbacks.
+- [ ] Independent booking email verified using test recipients and signed Resend webhook callbacks.
+- [ ] SMS/WhatsApp preferences, verified-phone consent, templates and live channel tests completed before enabling those channels.
 - [ ] Payment and subscription sandboxes pass before any live credentials are enabled.
 - [ ] Backup restore, monitoring, rate limiting and operational runbooks tested.
 - [ ] CI passes; production release and main-branch merge separately authorized.
