@@ -33,10 +33,11 @@ This document is the setup contract for the independent-professional marketplace
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase Dashboard → Project Settings → API → Project URL | Public |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase Dashboard → Project Settings → API → Publishable key | Public |
-| `SUPABASE_SERVICE_ROLE_KEY` | Only for server routes that use privileged Admin API operations | Supabase Dashboard → Project Settings → API → service_role/secret key section | Server only; never expose |
+| `SUPABASE_SECRET_KEY` | Only for server routes that use privileged Admin API operations; preferred current key | Supabase Dashboard → Project Settings → API Keys → Secret keys (format `sb_secret_...`) | Server only; never expose |
+| `SUPABASE_SERVICE_ROLE_KEY` | Legacy fallback only while migrating existing environments | Supabase Dashboard → Project Settings → API Keys → legacy `service_role` key | Server only; rotate/migrate to `SUPABASE_SECRET_KEY` |
 | `NEXT_PUBLIC_SITE_URL` | Yes | Your local URL for development; deployed canonical HTTPS URL for each Vercel environment | Public |
 
-Use the existing Lilland Salon project values. Do not create a new Supabase project. Never put the service-role key in a browser bundle, client component, public variable, logs or support ticket.
+Use the existing Lilland Salon project values. Do not create a new Supabase project. Supabase announced that legacy `anon` and `service_role` keys are being deprecated in early 2027; this branch now prefers `SUPABASE_SECRET_KEY` and retains `SUPABASE_SERVICE_ROLE_KEY` only as a backward-compatible fallback. Create/use the new publishable and secret keys in Settings → API Keys, and migrate the legacy server key when convenient. Never put a secret key in a browser bundle, client component, public variable, logs or support ticket. The current Supabase client accepts the new `sb_secret_...` key through the same server-only client constructor.
 
 ### B. Google Maps address lookup — configure when ready
 
