@@ -3817,6 +3817,48 @@ export type Database = {
           },
         ]
       }
+      independent_notification_preferences: {
+        Row: {
+          created_at: string
+          email_enabled: boolean
+          sms_consent_at: string | null
+          sms_enabled: boolean
+          updated_at: string
+          user_id: string
+          whatsapp_consent_at: string | null
+          whatsapp_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email_enabled?: boolean
+          sms_consent_at?: string | null
+          sms_enabled?: boolean
+          updated_at?: string
+          user_id: string
+          whatsapp_consent_at?: string | null
+          whatsapp_enabled?: boolean
+        }
+        Update: {
+          created_at?: string
+          email_enabled?: boolean
+          sms_consent_at?: string | null
+          sms_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+          whatsapp_consent_at?: string | null
+          whatsapp_enabled?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_notification_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       independent_payment_webhook_inbox: {
         Row: {
           error_code: string | null
@@ -9486,6 +9528,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_my_independent_notification_preferences: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_my_independent_review_eligibility: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -10049,6 +10095,14 @@ export type Database = {
           p_travel_fee_minor: number
         }
         Returns: string
+      }
+      save_my_independent_notification_preferences: {
+        Args: {
+          p_email_enabled: boolean
+          p_sms_enabled: boolean
+          p_whatsapp_enabled: boolean
+        }
+        Returns: Json
       }
       save_salon_policy_for_salon: {
         Args: {
