@@ -95,3 +95,20 @@ The customer UI defaults to the database-ranked **Recommended** feed. Price and 
 - Add reliability/response signals only after sufficient event volume, a defined observation window, minimum sample thresholds and provider appeal/correction paths.
 - Consider personalization only with explicit user controls and explainable opt-outs; do not infer sensitive traits.
 - Keep PostGIS as the source of truth for geographic eligibility and booking validation. Introduce S2/Elasticsearch only after measured query latency, candidate volume and operational cost justify the upgrade.
+
+
+## Verified marketplace reviews and provider reputation (v1)
+
+Independent marketplace reputation is derived only from completed independent appointments. It is intentionally separate from the existing salon `appointment_reviews` system.
+
+- A review requires an authenticated, active customer profile that owns the appointment.
+- The appointment must be in `completed` state and have a recorded `service_ended_at`.
+- One review is permitted per appointment. The provider profile owner and active members of the provider account cannot review their own provider account.
+- New reviews enter `pending_review`. Only platform-admin moderation can publish, hide or reject them; moderation decisions are appended to an audit event table.
+- Review and event tables have RLS enabled and no direct anon/authenticated table privileges. Clients use narrow RPCs.
+- Public reputation includes only published reviews for completed appointments and currently published/discoverable profiles. Public review entries do not expose customer identity.
+- To reduce repeat-customer rating manipulation, the aggregate uses only the latest published review from each distinct customer for a given professional. Individual eligible appointment reviews remain one-per-booking in the private review record.
+- No review volume or rating is seeded. A professional with no approved reviews displays “No approved verified reviews yet,” not a zero-star score.
+- Reviews are not used as a discovery ranking input until there is real approved review volume and a later ranking change is explicitly validated.
+
+The v1 moderation queue is platform-admin-only. Automated abuse detection, provider responses, appeals and a more granular review rubric are future extensions; they must not silently change the verified-booking eligibility rule.
