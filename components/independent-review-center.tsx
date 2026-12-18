@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, MessageSquareText, Star } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -18,14 +18,14 @@ export function IndependentReviewCenter(){
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
 
-  async function refresh(){
+  const refresh=useCallback(async()=>{
     const db=createClient();
     const {data,error:rpcError}=await db.rpc('get_my_independent_review_eligibility');
     if(rpcError){setError('Completed bookings eligible for review could not be loaded.');}
     else setRows((data??[]) as EligibleBooking[]);
     setLoading(false);
-  }
-  useEffect(()=>{void refresh();},[]);
+  },[]);
+  useEffect(()=>{void refresh();},[refresh]);
 
   async function submit(booking:EligibleBooking){
     const rating=ratings[booking.appointment_id]??5;
