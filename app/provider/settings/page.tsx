@@ -32,7 +32,7 @@ export default async function ProviderSettingsPage() {
   const initialSettings=settings??{locations:[],service_areas:[],services:[]};
   return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
     <p className="eyebrow">Independent professional workspace</p>
-    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="mt-2 text-3xl font-semibold">Locations and availability</h1><Link className="btn-ghost" href="/provider/billing">Billing</Link></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="mt-2 text-3xl font-semibold">Locations and availability</h1><div className="flex flex-wrap gap-2"><Link className="btn-ghost" href="/provider/billing">Billing</Link><Link className="btn-ghost" href="/app/notifications">Notifications</Link></div></div>
     <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Configure where you work, where mobile customers can book you, and when you are available.</p>
     <IndependentProviderSettings accountId={accountId} profileId={profileId} timezone={timezone} regions={regions??[]} initialSettings={initialSettings} initialRules={rules??[]} initialExceptions={exceptions??[]} initialTimeOff={timeOff??[]} />
   </main>;
