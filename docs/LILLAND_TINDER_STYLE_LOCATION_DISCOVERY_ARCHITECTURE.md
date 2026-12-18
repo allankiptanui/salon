@@ -74,3 +74,24 @@ The endpoint is `POST /api/marketplace/geocode`. It returns up to five normalize
 - Tinder Engineering, [Geosharded Recommendations Part 2: Architecture](https://medium.com/tinder/geosharded-recommendations-part-2-architecture-3396a8a7efb).
 - Tinder Engineering, [Tinder's migration to Elasticsearch 8](https://medium.com/tinder/tinders-migration-to-elasticsearch-8-1999748ed7f4).
 - Tinder Engineering, [Solving How to Keep Recommendations Fresh for Active Users](https://www.lifeattinder.com/blog/solving-how-to-keep-recommendations-fresh).
+
+
+## Current discovery ranking (free-tier release)
+
+The current marketplace ranking is executed in Supabase/PostGIS before pagination, so the recommended feed keeps a consistent global order across pages:
+
+1. **Service and professional relevance:** exact service-name match, exact professional-name match, name prefix, category, substring, headline, then biography. The database assigns descending relevance weights; broad biography matches are deliberately weaker.
+2. **Proximity:** when a customer explicitly supplies coordinates, tie-break by distance to an active studio or meeting point only when its exact address is explicitly public. The numeric distance is used internally for ordering and is not returned.
+3. **Experience tie-break:** years of experience is only a final tie-breaker, not a rating or a claim of verified quality.
+4. **Stable tie-break:** service UUID provides deterministic ordering when the preceding signals are equal.
+
+The ranking excludes private mobile-base coordinates and non-public studio coordinates. Mobile service-area eligibility remains enforced by the existing discovery predicate, but the private origin is not used as a ranking signal. No reviews, conversion, popularity, response-time or booking-success score is fabricated; those signals will be introduced only after reliable marketplace events and moderation rules exist.
+
+The customer UI defaults to the database-ranked **Recommended** feed. Price and experience controls currently reorder only the results already loaded in the browser; they are explicitly labeled as loaded-result sorting and do not claim to globally reorder every result page. A future server-side sort contract should be added before describing those alternate sorts as global.
+
+### Ranking evolution gates
+
+- Add a verified-review aggregate only after independent booking completion, review eligibility, moderation and anti-manipulation rules are implemented.
+- Add reliability/response signals only after sufficient event volume, a defined observation window, minimum sample thresholds and provider appeal/correction paths.
+- Consider personalization only with explicit user controls and explainable opt-outs; do not infer sensitive traits.
+- Keep PostGIS as the source of truth for geographic eligibility and booking validation. Introduce S2/Elasticsearch only after measured query latency, candidate volume and operational cost justify the upgrade.
