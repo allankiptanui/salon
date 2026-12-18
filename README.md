@@ -2,6 +2,10 @@
 
 Own project, own database. Stack: Next.js 15 (App Router) · TypeScript · Tailwind · Supabase (Auth + Postgres).
 
+## Independent marketplace infrastructure
+
+- [Infrastructure, environment variables and milestone runbook](docs/INDEPENDENT_MARKETPLACE_INFRASTRUCTURE_AND_MILESTONES.md) — environment variable names, credential setup instructions, security boundaries, current readiness and milestone acceptance criteria.
+
 ## Local development (existing salon database)
 
 Use the existing Supabase project already connected to the `phase-2-payment-completion` branch. Do **not** create another Supabase project and do not replay the migrations against the existing database.
