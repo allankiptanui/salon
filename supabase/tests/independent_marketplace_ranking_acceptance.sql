@@ -21,6 +21,9 @@ begin
   if position('nearest_public_or_service_origin_meters' in v_definition)=0 then
     raise exception 'marketplace_distance_signal_missing';
   end if;
+  if position('pl.is_public and pl.exact_address_visibility=''public''' in v_definition)=0 then
+    raise exception 'marketplace_proximity_must_use_explicitly_public_locations';
+  end if;
   if position('select min(distance.distance_meters)' in v_definition)>0
      and position('provider_service_areas' in substring(
        v_definition from position('select min(distance.distance_meters)' in v_definition)
