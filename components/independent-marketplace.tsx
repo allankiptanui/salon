@@ -43,6 +43,14 @@ export function IndependentMarketplace() {
 
   const search = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
+    const minValue = minPrice.trim() ? Number(minPrice) : null;
+    const maxValue = maxPrice.trim() ? Number(maxPrice) : null;
+    if ((minValue !== null && (!Number.isFinite(minValue) || minValue < 0)) ||
+        (maxValue !== null && (!Number.isFinite(maxValue) || maxValue < 0)) ||
+        (minValue !== null && maxValue !== null && minValue > maxValue)) {
+      setError('Enter valid non-negative prices, with the minimum no higher than the maximum.');
+      return;
+    }
     setLoading(true); setError('');
     setOffset(0); setHasMore(false);
     const supabase = createClient();
@@ -158,7 +166,7 @@ export function IndependentMarketplace() {
           <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
-            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select></label>
+            <label className="text-xs text-muted">Sort loaded results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Recommended is globally ranked. Price and experience reorder the loaded results only.</span></label>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
