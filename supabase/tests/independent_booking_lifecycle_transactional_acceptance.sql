@@ -154,6 +154,20 @@ begin
 
   perform public.respond_independent_booking(v_appointment,'accept',null);
 
+  -- Authenticated users must not read or claim the private notification outbox.
+  begin
+    perform count(*) from public.independent_notification_delivery_jobs;
+    raise exception 'authenticated_notification_outbox_read_was_allowed';
+  exception when insufficient_privilege then
+    null;
+  end;
+  begin
+    perform * from public.claim_independent_notification_delivery_jobs(10);
+    raise exception 'authenticated_notification_claim_was_allowed';
+  exception when insufficient_privilege then
+    null;
+  end;
+
   perform set_config('role','service_role',true);
   select count(*) into v_notification_count
   from public.independent_notification_delivery_jobs
