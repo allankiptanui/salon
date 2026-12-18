@@ -23,6 +23,7 @@ declare
   v_appointment uuid;
   v_status text;
   v_events bigint;
+  v_notification_count bigint;
 begin
   select id into v_provider_user
   from public.profiles
@@ -153,6 +154,13 @@ begin
 
   perform public.respond_independent_booking(v_appointment,'accept',null);
 
+  select count(*) into v_notification_count
+  from public.independent_notification_delivery_jobs
+  where appointment_id=v_appointment;
+  if v_notification_count<3 then
+    raise exception 'independent_booking_notification_outbox_missing: %',v_notification_count;
+  end if;
+
   perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
@@ -179,4 +187,4 @@ $test$;
 
 rollback;
 
-select 'PASS — provider setup, profile approval, service publication, availability, slot hold, booking confirmation, provider acceptance and customer cancellation; all test data rolled back' as result;
+select 'PASS — provider setup, profile approval, booking confirmation, notification outbox, provider acceptance and customer cancellation; all test data rolled back' as result;
