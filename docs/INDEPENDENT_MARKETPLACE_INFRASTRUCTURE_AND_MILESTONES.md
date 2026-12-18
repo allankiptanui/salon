@@ -280,6 +280,7 @@ Exit criteria: delivery failures are visible/retryable; support/admin can invest
 - Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
 - Subscription plans/prices/commission: admin configuration UI and database controls exist, but no plans, prices or entitlements have been seeded. Commercial policy remains unapproved; no subscription checkout or recurring charge is active.
 - Full browser E2E: still requires real test identities and an approved listing. Never seed persistent synthetic production records.
+- Supabase advisor review: the current project-wide security advisor still reports warnings for an extension in the public schema, callable SECURITY DEFINER functions (9 anon / 23 authenticated findings), and leaked-password protection disabled. Performance advisor reports one RLS initialization-plan warning. These counts were unchanged after the latest notification/reminder work; review and resolve or formally accept each finding before production release.
 - Production deployment: not authorized by this work.
 
 ## 9. Final release checklist
