@@ -145,7 +145,7 @@ Applied to live Supabase project `tqcrorcnawcdlvscztfr` and committed to the fea
 - Added active Kenya destination-region choices to the public-safe booking-options projection. Applied migration ledger version `20261218173227` (`independent_booking_destination_region_options_v1`). It adds region names/IDs only and does not expose provider account IDs, private mobile base addresses, or exact provider coordinates.
 - Updated `components/independent-provider-settings.tsx` to let a professional capture their mobile-base origin coordinates with explicit browser geolocation consent.
 - The provider's exact mobile-base coordinates remain private; customer destination coordinates remain stored in the private booking destination table and are read only through the existing authorized booking RPC.
-- Address-to-coordinate geocoding is not yet connected. Device geolocation and manual coordinate entry are implemented, but a commercial geocoding provider and server-side API credential have not been selected/configured. Do not send customer addresses to a third-party geocoder until the provider and privacy terms are approved.
+- Google Maps Geocoding API v4 is now integrated through a server-only route using GOOGLE_MAPS_API_KEY. Marketplace search and mobile booking UIs accept an address, display up to five candidate matches, and require the customer to select a candidate before coordinates are used. Submitted addresses are not persisted or logged by the geocoding route. The key is not configured yet; the user will add it to local .env and perform the live API test. Device geolocation and manual coordinate entry remain available.
 
 ### CI and release status
 
