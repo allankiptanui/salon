@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { IndependentProviderSetup } from '@/components/independent-provider-setup';
+import { IndependentProviderTrust } from '@/components/independent-provider-trust';
 
 export const metadata: Metadata = { title: 'Independent professional setup' };
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,8 @@ export default async function ProviderSetupPage() {
   const account = (memberships ?? []).find((m: any) => m.provider_accounts?.[0]?.provider_type === 'independent' && m.provider_accounts?.[0]?.status === 'active');
   let profile: any = null;
   let services: any[] = [];
+  let portfolio: any[] = [];
+  let verifications: any[] = [];
   if (account) {
     const { data: profiles } = await db.from('professional_profiles').select('id,display_name,headline,bio,years_experience,publication_status')
       .eq('provider_account_id', account.provider_account_id).eq('user_id', user.id).limit(1);
@@ -28,6 +31,15 @@ export default async function ProviderSetupPage() {
       const { data } = await db.from('independent_services').select('id,name,category,duration_minutes,price_minor,publication_status')
         .eq('professional_profile_id', profile.id).order('created_at', { ascending: false });
       services = data ?? [];
+      const [{ data: portfolioRows }, { data: verificationRows }] = await Promise.all([
+        db.from('professional_portfolio_items').select('id,title,description,media_path,media_kind,visibility,moderation_status,display_order').eq('professional_profile_id', profile.id).order('display_order'),
+        db.from('professional_verifications').select('id,verification_type,status,submitted_at,reviewer_note').eq('professional_profile_id', profile.id).order('created_at')
+      ]);
+      portfolio = await Promise.all((portfolioRows ?? []).map(async (item: any) => {
+        const { data: signed } = await db.storage.from('professional-portfolio').createSignedUrl(item.media_path, 1800);
+        return { ...item, signed_url: signed?.signedUrl ?? null };
+      }));
+      verifications = verificationRows ?? [];
     }
   }
 
@@ -38,5 +50,6 @@ export default async function ProviderSetupPage() {
     <div className="mb-5 flex flex-wrap gap-3"><Link className="btn-ghost inline-flex" href="/provider/bookings">Bookings</Link>{account && <Link className="btn-ghost inline-flex" href="/provider/settings">Locations and availability</Link>}</div><IndependentProviderSetup accountId={account?.provider_account_id ?? null}
       accountName={account?.provider_accounts?.[0]?.account_name ?? ''}
       profile={profile} services={services} />
+    {account && profile && <section className="mt-8"><IndependentProviderTrust accountId={account.provider_account_id} profileId={profile.id} portfolio={portfolio} verifications={verifications} /></section>}
   </main>;
 }
