@@ -1,0 +1,236 @@
+# Lilland Salon — infrastructure, environment and milestone runbook
+
+This document is the setup contract for the independent-professional marketplace and the existing salon application. It records the services, environment variables, credential sources, security boundaries, rollout order and acceptance criteria.
+
+## 1. Current deployment boundary
+
+- Application: Next.js 15 App Router, TypeScript and Tailwind.
+- Database/auth/storage: the existing Lilland Salon Supabase project in `eu-west-1`. Keep using the project already configured for this application; do not create a replacement project or replay the feature migrations.
+- Marketplace data: Postgres/PostGIS RPCs, privacy-safe discovery projections, separate independent-provider bookings and payment context.
+- Hosting: Vercel. A feature-branch preview is not a production release.
+- Location search: Google Geocoding API v4 server route. The API key is not yet configured; address lookup remains unavailable until it is.
+- Notifications: Resend and Twilio integration points exist in the application configuration. Actual delivery is gated on credentials, sender verification and webhook setup.
+- Google Calendar: OAuth integration points exist; configure only if calendar sync is required for the provider workflow.
+- Payments: M-Pesa/Daraja is deliberately deferred. Do not add live credentials or enable live payment processing yet.
+- Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. No commercial plans, prices, entitlements or billing gateway have been activated.
+- Search scale: current free-tier Postgres/PostGIS retrieval and ranking is the active design. Elasticsearch/S2 infrastructure is deferred until scale justifies cost and explicit approval.
+
+## 2. Environment files and secret handling
+
+1. Copy `.env.example` to `.env.local` in the repository root.
+2. Put local development values in `.env.local` only. Never commit it, paste secrets into chat, or add credentials to source code.
+3. Add production/preview values separately in Vercel → Project → Settings → Environment Variables. Select the intended environment (Development, Preview or Production) deliberately.
+4. Redeploy the relevant preview after changing Vercel environment variables. A running deployment does not inherit newly added values.
+5. Keep server credentials server-only. Never prefix secrets with `NEXT_PUBLIC_`.
+6. The Supabase publishable key is designed for browser use; database authorization still depends on RLS and narrow RPC permissions. The Supabase service-role key bypasses RLS and must only be used by trusted server routes.
+7. Use separate credentials for development and production wherever the provider supports it. Restrict API keys by API, origin, IP or environment where possible; rotate any exposed key.
+
+## 3. Environment variable catalogue
+
+### A. Core application and Supabase — configure first
+
+| Variable | Required? | Where to obtain it | Exposure |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase Dashboard → Project Settings → API → Project URL | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase Dashboard → Project Settings → API → Publishable key | Public |
+| `SUPABASE_SERVICE_ROLE_KEY` | Only for server routes that use privileged Admin API operations | Supabase Dashboard → Project Settings → API → service_role/secret key section | Server only; never expose |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Your local URL for development; deployed canonical HTTPS URL for each Vercel environment | Public |
+
+Use the existing Lilland Salon project values. Do not create a new Supabase project. Never put the service-role key in a browser bundle, client component, public variable, logs or support ticket.
+
+### B. Google Maps address lookup — configure when ready
+
+| Variable | Required? | Where to obtain it | Exposure |
+|---|---|---|---|
+| `GOOGLE_MAPS_API_KEY` | Required for address autocomplete/geocoding route | Google Cloud Console → create/select project → enable Geocoding API → Credentials → API key | Server only |
+
+The current route calls Google Geocoding API v4 from the server and returns up to five candidate addresses with coordinates. Restrict the key to the Geocoding API. Do not add a `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`. For a production key, use the billing account and quotas appropriate to the project. The Google Maps Demo Key is for testing/prototyping only and has strict daily limits; do not use it as a production credential.
+
+Official setup:
+- https://developers.google.com/maps/documentation/geocoding/get-api-key-v4
+- https://developers.google.com/maps/documentation/geocoding/geocoding
+- https://developers.google.com/maps/billing-and-pricing/pricing
+
+### C. Email delivery — configure before enabling transactional email
+
+| Variable | Required? | Where to obtain it | Exposure |
+|---|---|---|---|
+| `RESEND_API_KEY` | Required for Resend delivery | Resend Dashboard → API Keys | Server only |
+| `RESEND_FROM_EMAIL` | Required for sending | Resend Dashboard → Domains; use a verified sender/domain | Server configuration |
+| `RESEND_WEBHOOK_SECRET` | Required only when Resend webhook signature verification is enabled | Resend Dashboard → Webhooks → signing secret for the endpoint | Server only |
+
+Verify the sending domain and its DNS records before sending customer messages. Configure the webhook endpoint in the provider dashboard and use the exact endpoint URL shown by the application. Do not treat an API key alone as proof that email delivery is operational.
+
+Official setup: https://resend.com/docs
+
+### D. SMS and WhatsApp — configure after sender approval
+
+| Variable | Required? | Where to obtain it | Exposure |
+|---|---|---|---|
+| `TWILIO_ACCOUNT_SID` | Required for Twilio delivery | Twilio Console → Account Info | Server only |
+| `TWILIO_AUTH_TOKEN` | Required for Twilio delivery | Twilio Console → Account Info | Server only |
+| `TWILIO_SMS_FROM` | Required for SMS when using a Twilio phone number/messaging service | Twilio Console → Phone Numbers or Messaging Service | Server configuration |
+| `TWILIO_WHATSAPP_FROM` | Required for WhatsApp sending | Twilio WhatsApp sender configuration; use the approved WhatsApp sender in Twilio format | Server configuration |
+| `TWILIO_WHATSAPP_TEMPLATE_SID` | Required for approved template-based WhatsApp messages | Twilio Content Template Builder | Server configuration |
+| `TWILIO_STATUS_CALLBACK_URL` | Required for delivery-status callbacks | Your deployed HTTPS URL ending in `/api/v1/notifications/twilio/status` | Server configuration |
+
+Also configure the Twilio status callback URL in the relevant Messaging Service/sender settings. WhatsApp production delivery requires an approved sender and approved templates where applicable. Do not assume a sandbox sender can message arbitrary customers.
+
+Two application-generated secrets are also required by the current notification dispatch design:
+
+| Variable | Required? | How to generate it | Exposure |
+|---|---|---|---|
+| `GUEST_NOTIFICATION_ENCRYPTION_KEY` | Required when guest notification payload encryption is enabled | Generate a cryptographically random high-entropy secret (32 bytes minimum) | Server only |
+| `NOTIFICATION_DISPATCH_SECRET` | Required for protected notification-dispatch endpoint | Generate a separate random bearer secret; do not reuse another key | Server only |
+
+Generate random secrets locally, for example with `openssl rand -base64 32`. Keep the encryption and dispatch secrets distinct.
+
+Official setup: https://www.twilio.com/docs
+
+### E. Google Calendar OAuth — optional provider integration
+
+| Variable | Required? | Where to obtain it | Exposure |
+|---|---|---|---|
+| `GOOGLE_CALENDAR_CLIENT_ID` | Only if calendar integration is enabled | Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID | Server configuration |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | Only if calendar integration is enabled | Same OAuth client credentials | Server only |
+| `GOOGLE_CALENDAR_REDIRECT_URI` | Yes when OAuth is enabled | Must exactly match the registered redirect URI; local default is shown in `.env.example` | Server configuration |
+| `GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY` | Yes when refresh tokens are stored | Generate 32 random bytes and base64-encode them; the application expects a base64 value that decodes to exactly 32 bytes | Server only |
+| `GOOGLE_CALENDAR_STATE_SECRET` | Yes when OAuth state cookies are used | Generate a separate high-entropy random secret | Server only |
+
+In Google Cloud, enable Google Calendar API, configure the OAuth consent screen, add only required scopes, register exact local and deployed callback URLs, and complete any verification requirements applicable to the consent-screen audience.
+
+### F. M-Pesa / Safaricom Daraja — deferred, do not configure yet
+
+The following names are retained in `.env.example` for the later payment milestone. Leave them blank and keep payment initiation disabled until the payment design, sandbox testing and explicit activation are complete.
+
+| Variable | Source |
+|---|---|
+| `MPESA_ENVIRONMENT` | `sandbox` for testing; production only after approval |
+| `MPESA_CONSUMER_KEY` | Safaricom Daraja developer portal app |
+| `MPESA_CONSUMER_SECRET` | Same Daraja app |
+| `MPESA_SHORTCODE` | Approved PayBill/Till/short code configuration |
+| `MPESA_PASSKEY` | Daraja Lipa Na M-Pesa Online credentials |
+| `MPESA_TRANSACTION_TYPE` | Must match the approved shortcode/payment rail |
+| `MPESA_CALLBACK_TOKEN` | Generate a separate high-entropy callback verification secret |
+| `MPESA_DEPOSIT_PERCENT` | Business policy; current placeholder is 30 and must be confirmed before live charging |
+
+Official portal: https://developer.safaricom.co.ke/
+
+Never test live payments with real customers during development. A local callback URL is not publicly reachable; use an approved HTTPS preview or controlled tunnel only for sandbox callbacks. Do not enable live processing merely because credentials have been entered.
+
+### G. Reserved future infrastructure — do not create credentials until the feature is approved
+
+These are architecture reservations, not currently required application settings. They must not be treated as active integrations until corresponding code, access controls and tests are implemented.
+
+| Reserved variable names | Intended use | Activation gate |
+|---|---|---|
+| `CRON_SECRET` | Authenticate scheduled maintenance, reminder, reconciliation and subscription-renewal jobs | Implement signed/authorized job routes and idempotent jobs first |
+| `SENTRY_DSN` | Runtime error monitoring | Add and test Sentry SDK/instrumentation |
+| `SENTRY_AUTH_TOKEN` | Upload source maps during trusted CI builds | Add Sentry build integration; CI-only secret |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Distributed rate limits/cache if database-backed controls become insufficient | Add Upstash integration and failure-mode tests |
+| Payment gateway-specific keys | Subscription checkout, recurring charges, refunds and marketplace settlement | Select a Kenya-compatible gateway and approve fees/currency/merchant terms |
+| Object-storage CDN credentials | Dedicated media delivery if Supabase Storage is insufficient | Capacity/security review and migration plan |
+
+Do not create a variable for an unselected payment provider. Do not put real secret values in this document or `.env.example`.
+
+## 4. Local setup
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run dev
+```
+
+Then:
+- Add Supabase URL and publishable key.
+- Add the server service-role key only if the server-side portfolio signing/admin routes need it in the local environment.
+- Add `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
+- Add `GOOGLE_MAPS_API_KEY` after you finish Google setup.
+- Add Resend/Twilio/Google Calendar credentials only when testing those specific integrations.
+- Leave Daraja values blank.
+
+Do not send keys to ChatGPT. Enter them directly in your local `.env.local` or the relevant provider/Vercel secret manager.
+
+## 5. Infrastructure topology and trust boundaries
+
+```text
+Browser / mobile web
+  ├─ Public pages and marketplace discovery
+  ├─ Supabase Auth session (publishable key)
+  └─ Next.js server routes (same-origin HTTPS)
+       ├─ Supabase Postgres/PostGIS RPCs + RLS
+       ├─ Supabase Storage (private portfolio and verification buckets)
+       ├─ Google Geocoding API v4 (server key only)
+       ├─ Resend email API + signed webhooks
+       ├─ Twilio SMS/WhatsApp API + status callbacks
+       ├─ Google Calendar OAuth/API (optional)
+       └─ Payment adapter (disabled until gateway approval)
+ 
+Vercel
+  ├─ Preview environment per feature branch
+  ├─ Production environment (not changed by this work)
+  └─ CI: install → dependency audit → typecheck → lint → tests → build
+```
+
+Security invariants:
+- Browser uses the Supabase publishable key; never service-role.
+- All exposed public tables retain RLS. Public marketplace data comes from privacy-safe projections/RPCs.
+- Private mobile-base coordinates and exact private addresses are never included in public discovery payloads.
+- Verification documents and private portfolio objects are not publicly readable. Signed portfolio URLs are issued only after server-side authorization.
+- Provider/customer booking writes go through narrow, authorized RPCs; no direct client writes to booking lifecycle tables.
+- External webhooks must verify provider signatures/tokens, reject replay/invalid payloads and be idempotent.
+- All money amounts use integer minor units and currency snapshots. Never trust a price sent by the browser.
+- Logs must not include access tokens, API keys, full addresses, verification documents or payment credentials.
+
+## 6. Delivery milestones and exit criteria
+
+### Milestone A — Provider onboarding and platform approval
+Complete independent provider account creation, profile/service setup, private portfolio and verification uploads, location/delivery configuration, availability, admin review and publish/reject workflow.
+Exit criteria: owner can register; submit a complete provider profile; admin can review and approve; approved profile and services become discoverable; private verification data remains inaccessible to customers and unrelated providers.
+
+### Milestone B — Discovery, booking and provider operations
+Complete marketplace search, public profile, service/location choice, timezone-correct availability, five-minute slot holds, confirmation, customer booking list/cancellation, provider accept/decline/start/complete and event history.
+Exit criteria: a real approved provider can publish a service; a real customer can find and book it; provider can process it; customer can cancel only before service begins; conflicts and duplicate requests are safely handled.
+
+### Milestone C — Payment, receipts and reconciliation
+Implement payment adapter boundary, payment intents/attempts, deposit/balance ledger, provider settlement and refunds/reconciliation. M-Pesa remains disabled until the user supplies Daraja credentials and approves sandbox/live activation.
+Exit criteria: every charge is idempotent, tied to a booking and currency/amount snapshot, callback verified, failures recoverable, refunds auditable and no appointment is marked paid from a browser assertion.
+
+### Milestone D — SaaS subscriptions and marketplace monetization
+Implement plan administration, monthly/annual checkout, entitlement enforcement, invoice lifecycle, renewals, failed-payment grace period, cancellation, optional marketplace commission and provider statements. Do not activate pricing/commission until business terms are approved.
+Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
+
+### Milestone E — Notifications, platform operations and production readiness
+Finish email/SMS/WhatsApp templates, reminders, cancellation notices, booking status events, webhook processing, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests.
+Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
+
+## 7. Known blockers and honest readiness status
+
+- Google Geocoding: route implemented; key not configured and live provider request not tested.
+- Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
+- Notifications: provider credentials, verified senders/templates and webhook URLs remain to be supplied/configured.
+- Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
+- Payment gateway: not selected/activated; Daraja/M-Pesa explicitly deferred.
+- Subscription plans/prices/commission: schema exists, commercial policy not approved.
+- Full browser E2E: still requires real test identities and an approved listing. Never seed persistent synthetic production records.
+- Production deployment: not authorized by this work.
+
+## 8. Final release checklist
+
+- [ ] Local environment populated without committing secrets.
+- [ ] Preview environment configured independently from production.
+- [ ] Supabase project ref verified; no replacement project created.
+- [ ] Google address lookup succeeds and invalid/unavailable API responses degrade safely.
+- [ ] Provider onboarding and moderation accepted by real user roles.
+- [ ] Customer booking, provider operations and cancellation accepted end-to-end.
+- [ ] RLS and private storage tests pass under authenticated and anonymous roles.
+- [ ] Notifications verified using test recipients and signed webhook callbacks.
+- [ ] Payment and subscription sandboxes pass before any live credentials are enabled.
+- [ ] Backup restore, monitoring, rate limiting and operational runbooks tested.
+- [ ] CI passes; production release and main-branch merge separately authorized.
