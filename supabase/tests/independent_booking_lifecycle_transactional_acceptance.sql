@@ -154,6 +154,7 @@ begin
 
   perform public.respond_independent_booking(v_appointment,'accept',null);
 
+  perform set_config('role','service_role',true);
   select count(*) into v_notification_count
   from public.independent_notification_delivery_jobs
   where appointment_id=v_appointment;
@@ -161,6 +162,7 @@ begin
     raise exception 'independent_booking_notification_outbox_missing: %',v_notification_count;
   end if;
 
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
