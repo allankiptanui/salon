@@ -11,8 +11,8 @@ This document is the setup contract for the independent-professional marketplace
 - Location search: Google Geocoding API v4 server route. The API key is not yet configured; address lookup remains unavailable until it is.
 - Notifications: Resend and Twilio integration points exist in the application configuration. Actual delivery is gated on credentials, sender verification and webhook setup.
 - Google Calendar: OAuth integration points exist; configure only if calendar sync is required for the provider workflow.
-- Payments: M-Pesa/Daraja is deliberately deferred. Do not add live credentials or enable live payment processing yet.
-- Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. No commercial plans, prices, entitlements or billing gateway have been activated.
+- Payments: a provider-agnostic independent-appointment payment ledger now exists for intents, captured transactions, refunds, provider settlements, signed-webhook inbox records and append-only events. It is server-only and has no checkout route or live gateway adapter enabled. M-Pesa/Daraja remains deliberately deferred; do not enable live payment processing.
+- Subscription schema: monthly/annual subscription primitives and invoice/payment records exist in Supabase. No commercial plans, prices, entitlements or billing gateway have been activated. The independent appointment payment ledger is separate from salon payments and provider subscription payments.
 - Search scale: current free-tier Postgres/PostGIS retrieval and ranking is the active design. Elasticsearch/S2 infrastructure is deferred until scale justifies cost and explicit approval.
 
 ## 2. Environment files and secret handling
@@ -200,7 +200,7 @@ Complete marketplace search, public profile, service/location choice, timezone-c
 Exit criteria: a real approved provider can publish a service; a real customer can find and book it; provider can process it; customer can cancel only before service begins; conflicts and duplicate requests are safely handled.
 
 ### Milestone C — Payment, receipts and reconciliation
-Implement payment adapter boundary, payment intents/attempts, deposit/balance ledger, provider settlement and refunds/reconciliation. M-Pesa remains disabled until the user supplies Daraja credentials and approves sandbox/live activation.
+Implement the payment adapter boundary and customer checkout; connect payment intents to provider attempts, deposit/balance policy snapshots, captured transaction records, refund/reconciliation and provider settlement. The database ledger is deployed already: `independent_appointment_payment_intents`, `independent_appointment_payments`, `independent_appointment_refunds`, `independent_provider_settlements`, `independent_payment_webhook_inbox` and append-only `independent_appointment_payment_events`. Direct anon/authenticated table access is revoked; server-side writes only. Payment status transitions are guarded, provider transaction references are unique, refund totals cannot exceed captured amounts, webhook event IDs are unique, and only signature-verified redacted webhook payloads may be stored. Commission defaults to zero until a commercial rule is approved. M-Pesa remains disabled until credentials are configured and sandbox/live activation is explicitly approved.
 Exit criteria: every charge is idempotent, tied to a booking and currency/amount snapshot, callback verified, failures recoverable, refunds auditable and no appointment is marked paid from a browser assertion.
 
 ### Milestone D — SaaS subscriptions and marketplace monetization
@@ -217,7 +217,7 @@ Exit criteria: delivery failures are visible/retryable; support/admin can invest
 - Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
 - Notifications: provider credentials, verified senders/templates and webhook URLs remain to be supplied/configured.
 - Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
-- Payment gateway: not selected/activated; Daraja/M-Pesa explicitly deferred.
+- Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
 - Subscription plans/prices/commission: schema exists, commercial policy not approved.
 - Full browser E2E: still requires real test identities and an approved listing. Never seed persistent synthetic production records.
 - Production deployment: not authorized by this work.
