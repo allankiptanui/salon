@@ -14,7 +14,7 @@ Project: `lilland-salon` · ref `tqcrorcnawcdlvscztfr` · region `eu-west-1`.
 | `SUPABASE_SERVICE_ROLE_KEY` | Legacy `service_role` fallback only; migrate to `SUPABASE_SECRET_KEY` |
 | `NEXT_PUBLIC_SITE_URL` | Local: `http://localhost:3000`; hosted: canonical HTTPS origin without trailing slash |
 
-Supabase recommends the new publishable/secret keys and schedules legacy `anon`/`service_role` key deprecation by the end of 2026. Existing legacy keys remain valid until explicitly disabled. This branch prefers `SUPABASE_SECRET_KEY`; the dependency minimum is Supabase JS 2.120.0. Never expose a secret key in browser code, `NEXT_PUBLIC_*`, logs or source control.
+Supabase recommends the new publishable/secret keys and schedules legacy `anon`/`service_role` key deprecation in early 2027. Existing legacy keys remain valid until explicitly disabled. This branch prefers `SUPABASE_SECRET_KEY`; the dependency minimum is Supabase JS 2.120.0. Never expose a secret key in browser code, `NEXT_PUBLIC_*`, logs or source control.
 
 Official guide: https://supabase.com/docs/guides/getting-started/api-keys
 
