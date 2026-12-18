@@ -243,14 +243,14 @@ Plan administration is implemented for platform admins, and provider billing vis
 Exit criteria: test subscription lifecycle works end-to-end in a sandbox; entitlement changes are enforced server-side; invoices and payment events reconcile; optional commission is separately recorded and reportable.
 
 ### Milestone E — Notifications, platform operations and production readiness
-Finish notification preferences/consent, SMS/WhatsApp templates, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking email outbox and provider delivery callbacks are now implemented, but delivery is credential- and scheduler-dependent.
+Finish phone-verification UI, SMS/WhatsApp templates and live channel tests, reminders, scheduled dispatcher invocation, admin dashboards, audit, monitoring, backups/restore checks, rate limiting, accessibility, security review and load tests. The independent booking outbox, per-user channel preferences/consent and provider delivery callbacks are implemented, but delivery is credential- and scheduler-dependent.
 Exit criteria: delivery failures are visible/retryable; support/admin can investigate without exposing secrets; backup restoration is tested; CI is green; release checklist signed off.
 
 ## 8. Known blockers and honest readiness status
 
 - Google Geocoding: route implemented; key not configured and live provider request not tested.
 - Supabase schema: foundations and rollback-only SQL acceptance tests deployed/verified; no independent professional listings currently exist, so real booking/review lifecycle cannot be completed without onboarding a genuine provider and customer.
-- Notifications: email outbox and signed delivery callbacks are implemented. Resend/Twilio credentials, verified senders/templates, webhook URLs and a scheduled dispatcher invocation remain to be configured. SMS/WhatsApp are not queued until user preference/consent controls ship.
+- Notifications: outbox, per-user channel preferences/consent and signed delivery callbacks are implemented. SMS/WhatsApp jobs require a verified Supabase Auth phone; the phone-verification UI, Resend/Twilio credentials, approved senders/templates, webhook URLs and scheduled dispatcher invocation remain to be configured.
 - Google Calendar: optional OAuth credentials and redirect URI remain to be configured.
 - Payment gateway: no independent-marketplace checkout adapter is active. The independent payment ledger is ready for integration; Daraja/M-Pesa remains explicitly deferred. No payment has been charged or marked paid.
 - Subscription plans/prices/commission: admin configuration UI and database controls exist, but no plans, prices or entitlements have been seeded. Commercial policy remains unapproved; no subscription checkout or recurring charge is active.
