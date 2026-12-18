@@ -53,7 +53,7 @@ Verify domain DNS before sending. API credentials alone do not prove delivery is
 | `TWILIO_WHATSAPP_TEMPLATE_SID` | Twilio Content Template Builder |
 | `TWILIO_STATUS_CALLBACK_URL` | Deployed HTTPS URL ending `/api/v1/notifications/twilio/status` |
 
-Production WhatsApp requires an approved sender/template. The independent marketplace outbox supports email/SMS/WhatsApp preferences and consent. Email is the default. SMS/WhatsApp are queued only after the user opts in and Supabase Auth confirms the phone; the in-app phone-verification flow, Twilio credentials and approved sender/template still need to be configured. Docs: https://www.twilio.com/docs
+Production WhatsApp requires an approved sender/template. The independent marketplace outbox supports email/SMS/WhatsApp preferences and consent. Email is the default. SMS/WhatsApp are queued only after the user opts in and Supabase Auth confirms the phone. The in-app phone-verification flow is implemented, but it will send codes only after Supabase Dashboard → Authentication → Providers → Phone is enabled, phone confirmations are turned on, and a Twilio SMS provider with a Messaging Service SID is configured. This Auth configuration is separate from the app's TWILIO_* environment variables used to send booking notifications. Docs: https://www.twilio.com/docs
 
 ## Application-generated secrets
 
