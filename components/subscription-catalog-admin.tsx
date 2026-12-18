@@ -23,7 +23,7 @@ export function SubscriptionCatalogAdmin({plans,versions,features,featureLinks,e
     if(!features.some(feature=>feature.id===linkFeature&&feature.active))setLinkFeature(features.find(feature=>feature.active)?.id??'');
   },[plans,versions,features,versionPlan,linkVersion,linkFeature]);
 
-  async function run(action:()=>Promise<{error:any;data?:any}>,success:string){
+  async function run(action:()=>PromiseLike<{error:any;data?:any}>,success:string){
     if(busy)return;setBusy(true);setError('');setNotice('');
     try{const result=await action();if(result.error)throw new Error(result.error.message||'Catalog action failed.');setNotice(success);router.refresh();}
     catch(e){setError(e instanceof Error?e.message:'Catalog action failed. Refresh and retry.');}
