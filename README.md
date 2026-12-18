@@ -6,8 +6,8 @@ Own project, own database. Stack: Next.js 15 (App Router) · TypeScript · Tailw
 
 Use the existing Supabase project already connected to the `phase-2-payment-completion` branch. Do **not** create another Supabase project and do not replay the migrations against the existing database.
 
-1. Check out the working branch: `git fetch origin` then `git checkout phase-2-payment-completion` and `git pull origin phase-2-payment-completion`.
-2. Install the locked dependencies with `npm ci` (Node.js 20 or newer recommended).
+1. Check out the current independent-marketplace working branch: `git fetch origin`, then `git checkout feature/independent-marketplace-booking` and `git pull origin feature/independent-marketplace-booking`.
+2. Install the locked dependencies with `npm ci` (Node.js 22 recommended; CI runs Node.js 22).
 3. Copy `.env.example` to `.env.local` (`Copy-Item .env.example .env.local` in PowerShell).
 4. In `.env.local`, use the existing project's values from Vercel/Supabase for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`. Keep `.env.local` private and never commit it.
 5. Do not add live Daraja credentials or attempt real STK Push callbacks from localhost. M-Pesa integration is being handled as the final implementation stage; localhost cannot receive Safaricom callbacks without a separately configured secure HTTPS callback endpoint.
@@ -25,6 +25,20 @@ insert into public.staff_services select sp.user_id, s.id from public.staff_prof
 insert into public.staff_hours select sp.user_id, d, '09:00', '18:00' from public.staff_profiles sp, generate_series(1,6) d;
 ```
 6. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+
+
+## Independent professional marketplace — infrastructure and delivery
+
+The independent-professional marketplace uses the existing Lilland Salon Supabase project and remains separate from salon appointment and payment aggregates. It includes provider onboarding, private verification/portfolio storage, public discovery, independent booking lifecycle, customer cancellation, provider operations and verified reviews.
+
+- Environment variable inventory, key acquisition instructions, secret boundaries, infrastructure topology, milestone plan and release checklist: [docs/INDEPENDENT_MARKETPLACE_INFRASTRUCTURE_AND_MILESTONES.md](docs/INDEPENDENT_MARKETPLACE_INFRASTRUCTURE_AND_MILESTONES.md).
+- Copy `.env.example` to `.env.local`; never commit local secrets.
+- Google Geocoding API v4 requires the server-only `GOOGLE_MAPS_API_KEY`. Address lookup is unavailable until you configure it.
+- Resend, Twilio and Google Calendar credentials are optional until their corresponding integrations are tested and enabled.
+- M-Pesa/Daraja credentials remain blank and payments remain disabled until the later payment milestone and explicit activation.
+- No subscription plans, prices or marketplace commission values are preconfigured. Commercial settings require approval.
+- This branch is not a production release. Do not merge it into `main` or deploy production without separate approval.
+
 
 ## What exists (Module 1: foundation)
 - Roles: customer / staff / manager / admin, one permission map (`lib/permissions.ts`), enforced server-side.
