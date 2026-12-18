@@ -37,7 +37,7 @@ function formatInTimeZone(value:string,timeZone:string):string {
 }
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
-export function IndependentProviderSettings({ accountId, profileId, regions, initialSettings, initialRules, initialExceptions, initialTimeOff }: {
+export function IndependentProviderSettings({ accountId, profileId, timezone, regions, initialSettings, initialRules, initialExceptions, initialTimeOff }: {
   accountId:string; profileId:string; timezone:string; regions:{id:string;name:string;region_type:string}[];
   initialSettings:{locations:Location[];service_areas:Area[];services:Service[]};
   initialRules:Rule[]; initialExceptions:Exception[]; initialTimeOff:TimeOff[];
