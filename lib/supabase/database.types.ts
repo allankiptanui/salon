@@ -3721,6 +3721,102 @@ export type Database = {
           },
         ]
       }
+      independent_notification_delivery_jobs: {
+        Row: {
+          appointment_id: string
+          attempts: number
+          body: string
+          channel: string
+          created_at: string
+          delivered_at: string | null
+          event_type: string
+          id: string
+          last_error: string | null
+          locked_at: string | null
+          next_attempt_at: string
+          provider_account_id: string
+          provider_reference: string | null
+          recipient_type: string
+          recipient_user_id: string
+          source_event_id: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          attempts?: number
+          body: string
+          channel?: string
+          created_at?: string
+          delivered_at?: string | null
+          event_type: string
+          id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          next_attempt_at?: string
+          provider_account_id: string
+          provider_reference?: string | null
+          recipient_type: string
+          recipient_user_id: string
+          source_event_id: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          attempts?: number
+          body?: string
+          channel?: string
+          created_at?: string
+          delivered_at?: string | null
+          event_type?: string
+          id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          next_attempt_at?: string
+          provider_account_id?: string
+          provider_reference?: string | null
+          recipient_type?: string
+          recipient_user_id?: string
+          source_event_id?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_notification_delivery_jobs_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_notification_delivery_jobs_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_notification_delivery_jobs_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_notification_delivery_jobs_source_event_id_fkey"
+            columns: ["source_event_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointment_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       independent_payment_webhook_inbox: {
         Row: {
           error_code: string | null
@@ -9054,6 +9150,18 @@ export type Database = {
           payload_ciphertext: string
           payload_iv: string
           payload_tag: string
+        }[]
+      }
+      claim_independent_notification_delivery_jobs: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempts: number
+          body: string
+          channel: string
+          email: string
+          job_id: string
+          phone: string
+          title: string
         }[]
       }
       claim_notification_delivery_jobs: {
