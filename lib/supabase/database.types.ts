@@ -3017,6 +3017,490 @@ export type Database = {
           },
         ]
       }
+      independent_appointment_payment_events: {
+        Row: {
+          actor_user_id: string | null
+          appointment_id: string
+          created_at: string
+          entity_id: string
+          entity_type: string
+          event_data: NonNullable<Json>
+          event_type: string
+          from_status: string | null
+          id: string
+          provider_account_id: string
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          appointment_id: string
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          event_data?: NonNullable<Json>
+          event_type: string
+          from_status?: string | null
+          id?: string
+          provider_account_id: string
+          to_status?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          appointment_id?: string
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          event_data?: NonNullable<Json>
+          event_type?: string
+          from_status?: string | null
+          id?: string
+          provider_account_id?: string
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_payment_events_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payment_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payment_events_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_appointment_payment_intents: {
+        Row: {
+          amount_minor: number
+          appointment_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          customer_id: string
+          expires_at: string | null
+          id: string
+          idempotency_key: string
+          metadata: NonNullable<Json>
+          payment_method: string
+          payment_provider: string
+          payment_purpose: string
+          provider_account_id: string
+          provider_checkout_reference: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          appointment_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          customer_id: string
+          expires_at?: string | null
+          id?: string
+          idempotency_key: string
+          metadata?: NonNullable<Json>
+          payment_method: string
+          payment_provider: string
+          payment_purpose: string
+          provider_account_id: string
+          provider_checkout_reference?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_minor?: number
+          appointment_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          customer_id?: string
+          expires_at?: string | null
+          id?: string
+          idempotency_key?: string
+          metadata?: NonNullable<Json>
+          payment_method?: string
+          payment_provider?: string
+          payment_purpose?: string
+          provider_account_id?: string
+          provider_checkout_reference?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_payment_intent_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payment_intents_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payment_intents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payment_intents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_appointment_payments: {
+        Row: {
+          amount_minor: number
+          appointment_id: string
+          authorized_at: string | null
+          captured_at: string | null
+          created_at: string
+          currency_code: string
+          customer_id: string
+          id: string
+          payment_intent_id: string
+          payment_provider: string
+          provider_account_id: string
+          provider_metadata: NonNullable<Json>
+          provider_transaction_id: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          appointment_id: string
+          authorized_at?: string | null
+          captured_at?: string | null
+          created_at?: string
+          currency_code: string
+          customer_id: string
+          id?: string
+          payment_intent_id: string
+          payment_provider: string
+          provider_account_id: string
+          provider_metadata?: NonNullable<Json>
+          provider_transaction_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_minor?: number
+          appointment_id?: string
+          authorized_at?: string | null
+          captured_at?: string | null
+          created_at?: string
+          currency_code?: string
+          customer_id?: string
+          id?: string
+          payment_intent_id?: string
+          payment_provider?: string
+          provider_account_id?: string
+          provider_metadata?: NonNullable<Json>
+          provider_transaction_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_payments_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payments_payment_intent_id_fkey"
+            columns: ["payment_intent_id"]
+            isOneToOne: true
+            referencedRelation: "independent_appointment_payment_intents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_payments_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_appointment_refunds: {
+        Row: {
+          amount_minor: number
+          appointment_id: string
+          created_at: string
+          currency_code: string
+          customer_id: string
+          id: string
+          payment_id: string
+          processed_at: string | null
+          provider_account_id: string
+          provider_refund_reference: string | null
+          reason: string
+          requested_by: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          appointment_id: string
+          created_at?: string
+          currency_code: string
+          customer_id: string
+          id?: string
+          payment_id: string
+          processed_at?: string | null
+          provider_account_id: string
+          provider_refund_reference?: string | null
+          reason: string
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_minor?: number
+          appointment_id?: string
+          created_at?: string
+          currency_code?: string
+          customer_id?: string
+          id?: string
+          payment_id?: string
+          processed_at?: string | null
+          provider_account_id?: string
+          provider_refund_reference?: string | null
+          reason?: string
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_refunds_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_refunds_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_refunds_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointment_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_refunds_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_refunds_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_appointment_review_events: {
+        Row: {
+          actor_id: string | null
+          appointment_id: string
+          created_at: string
+          event_type: string
+          from_status: string | null
+          id: number
+          metadata: NonNullable<Json>
+          professional_profile_id: string
+          reason: string | null
+          review_id: string
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          appointment_id: string
+          created_at?: string
+          event_type: string
+          from_status?: string | null
+          id?: never
+          metadata?: NonNullable<Json>
+          professional_profile_id: string
+          reason?: string | null
+          review_id: string
+          to_status: string
+        }
+        Update: {
+          actor_id?: string | null
+          appointment_id?: string
+          created_at?: string
+          event_type?: string
+          from_status?: string | null
+          id?: never
+          metadata?: NonNullable<Json>
+          professional_profile_id?: string
+          reason?: string | null
+          review_id?: string
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_review_eve_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_review_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_review_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_review_events_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointment_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_appointment_reviews: {
+        Row: {
+          appointment_id: string
+          comment: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          professional_profile_id: string
+          provider_account_id: string
+          rating: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          comment?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          professional_profile_id: string
+          provider_account_id: string
+          rating: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          comment?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          professional_profile_id?: string
+          provider_account_id?: string
+          rating?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_appointment_reviews_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_reviews_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_reviews_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_reviews_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_appointment_reviews_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       independent_appointment_slot_holds: {
         Row: {
           buffer_after_snapshot: number
@@ -3234,6 +3718,130 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "independent_services"
             referencedColumns: ["id", "provider_account_id"]
+          },
+        ]
+      }
+      independent_payment_webhook_inbox: {
+        Row: {
+          error_code: string | null
+          event_type: string
+          id: string
+          payload_sha256: string
+          payment_provider: string
+          processed_at: string | null
+          processing_status: string
+          provider_event_id: string
+          received_at: string
+          redacted_payload: NonNullable<Json>
+          signature_verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          error_code?: string | null
+          event_type: string
+          id?: string
+          payload_sha256: string
+          payment_provider: string
+          processed_at?: string | null
+          processing_status?: string
+          provider_event_id: string
+          received_at?: string
+          redacted_payload?: NonNullable<Json>
+          signature_verified?: boolean
+        }
+        Update: {
+          error_code?: string | null
+          event_type?: string
+          id?: string
+          payload_sha256?: string
+          payment_provider?: string
+          processed_at?: string | null
+          processing_status?: string
+          provider_event_id?: string
+          received_at?: string
+          redacted_payload?: NonNullable<Json>
+          signature_verified?: boolean
+        }
+        Relationships: []
+      }
+      independent_provider_settlements: {
+        Row: {
+          appointment_id: string
+          commission_minor: number
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          gross_minor: number
+          id: string
+          paid_at: string | null
+          payment_id: string
+          provider_account_id: string
+          provider_net_minor: number
+          settlement_reference: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          commission_minor?: number
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          gross_minor: number
+          id?: string
+          paid_at?: string | null
+          payment_id: string
+          provider_account_id: string
+          provider_net_minor: number
+          settlement_reference?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          commission_minor?: number
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          gross_minor?: number
+          id?: string
+          paid_at?: string | null
+          payment_id?: string
+          provider_account_id?: string
+          provider_net_minor?: number
+          settlement_reference?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_provider_settlements_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_provider_settlements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_provider_settlements_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "independent_appointment_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_provider_settlements_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -7267,6 +7875,45 @@ export type Database = {
           },
         ]
       }
+      subscription_catalog_events: {
+        Row: {
+          actor_user_id: string | null
+          created_at: string
+          entity_id: string
+          entity_type: string
+          event_data: NonNullable<Json>
+          event_type: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          event_data?: NonNullable<Json>
+          event_type: string
+          id?: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          event_data?: NonNullable<Json>
+          event_type?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_catalog_events_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_events: {
         Row: {
           actor_user_id: string | null
@@ -8127,9 +8774,60 @@ export type Database = {
         }
         Returns: string
       }
+      admin_create_subscription_feature: {
+        Args: {
+          p_description?: string
+          p_feature_key: string
+          p_feature_name: string
+          p_value_type: string
+        }
+        Returns: string
+      }
+      admin_create_subscription_plan: {
+        Args: {
+          p_audience: string
+          p_description?: string
+          p_plan_code: string
+          p_plan_name: string
+        }
+        Returns: string
+      }
+      admin_create_subscription_plan_version: {
+        Args: {
+          p_amount_minor: number
+          p_billing_interval: string
+          p_currency_code: string
+          p_plan_id: string
+          p_sales_ends_at?: string
+          p_sales_starts_at?: string
+          p_trial_days?: number
+        }
+        Returns: string
+      }
       admin_set_role: {
         Args: { p_actor: string; p_role: string; p_user: string }
         Returns: undefined
+      }
+      admin_set_subscription_plan_active: {
+        Args: { p_active: boolean; p_plan_id: string }
+        Returns: boolean
+      }
+      admin_set_subscription_plan_version_feature: {
+        Args: {
+          p_feature_id: string
+          p_feature_value: Json
+          p_plan_version_id: string
+        }
+        Returns: string
+      }
+      admin_set_subscription_plan_version_sales: {
+        Args: {
+          p_sales_enabled: boolean
+          p_sales_ends_at?: string
+          p_sales_starts_at?: string
+          p_version_id: string
+        }
+        Returns: boolean
       }
       admin_set_suspended: {
         Args: { p_actor: string; p_suspend: boolean; p_user: string }
@@ -8606,6 +9304,23 @@ export type Database = {
         Args: { p_professional_profile_id: string }
         Returns: Json
       }
+      get_independent_professional_reputation: {
+        Args: { p_professional_profile_id: string }
+        Returns: {
+          average_rating: number
+          rating_distribution: Json
+          review_count: number
+          reviews: Json
+        }[]
+      }
+      get_independent_professional_reputations: {
+        Args: { p_professional_profile_ids: string[] }
+        Returns: {
+          average_rating: number
+          professional_profile_id: string
+          review_count: number
+        }[]
+      }
       get_independent_provider_booking_detail: {
         Args: { p_appointment_id: string; p_provider_account_id: string }
         Returns: Json
@@ -8636,6 +9351,19 @@ export type Database = {
         }
         Returns: Json
       }
+      get_independent_review_moderation_queue: {
+        Args: { p_limit?: number }
+        Returns: {
+          appointment_id: string
+          comment: string
+          created_at: string
+          customer_id: string
+          professional_name: string
+          professional_profile_id: string
+          rating: number
+          review_id: string
+        }[]
+      }
       get_my_independent_booking_detail: {
         Args: { p_appointment_id: string }
         Returns: Json
@@ -8649,6 +9377,17 @@ export type Database = {
           p_to?: string
         }
         Returns: Json
+      }
+      get_my_independent_review_eligibility: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          appointment_id: string
+          can_review: boolean
+          completed_at: string
+          professional_name: string
+          professional_profile_id: string
+          service_name: string
+        }[]
       }
       get_slots: {
         Args: { p_date: string; p_service: string; p_staff: string }
@@ -8727,6 +9466,10 @@ export type Database = {
           p_reason: string
           p_salon: string
         }
+        Returns: undefined
+      }
+      moderate_independent_appointment_review: {
+        Args: { p_decision: string; p_reason?: string; p_review_id: string }
         Returns: undefined
       }
       open_cash_drawer_for_salon: {
@@ -9378,6 +10121,10 @@ export type Database = {
           p_payload: Json
         }
         Returns: undefined
+      }
+      submit_independent_appointment_review: {
+        Args: { p_appointment_id: string; p_comment?: string; p_rating: number }
+        Returns: string
       }
       submit_manager_request_for_salon:
         | {
