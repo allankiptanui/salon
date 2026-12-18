@@ -17,7 +17,9 @@ declare
   v_service uuid;
   v_location uuid;
   v_region uuid;
-  v_date date := current_date + 4;
+  v_date date;
+  v_target_local timestamp without time zone;
+  v_start_time time without time zone;
   v_slot timestamptz;
   v_hold uuid;
   v_appointment uuid;
@@ -25,7 +27,18 @@ declare
   v_events bigint;
   v_notification_count bigint;
   v_claimed_notification_count bigint;
+  v_reminder_count bigint;
+  v_reminder_jobs bigint;
+  v_suppressed_reminder_count bigint;
+  v_reminders_inserted integer;
 begin
+  v_target_local := date_trunc('hour',(now() at time zone 'Africa/Nairobi') + interval '23 hours') + interval '1 hour';
+  if v_target_local::time > time '22:00' then
+    v_target_local := v_target_local::date + time '22:00';
+  end if;
+  v_date := v_target_local::date;
+  v_start_time := v_target_local::time;
+
   select id into v_provider_user
   from public.profiles
   where role='customer' and suspended_at is null and deleted_at is null
@@ -124,7 +137,7 @@ begin
     provider_account_id,professional_profile_id,weekday,start_time,end_time
   )
   values(
-    v_account,v_profile,extract(dow from v_date)::smallint,'09:00','17:00'
+    v_account,v_profile,extract(dow from v_date)::smallint,v_start_time,(v_start_time + interval '1 hour')::time
   );
 
   -- Customer discovers a real slot, holds it, and confirms a studio booking.
@@ -171,16 +184,31 @@ begin
 
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','service_role')::text,true);
+
+  v_reminders_inserted:=private.enqueue_independent_booking_reminders();
+  if v_reminders_inserted<>1 then
+    raise exception 'first_booking_reminder_enqueue_failed: %',v_reminders_inserted;
+  end if;
+  v_reminders_inserted:=private.enqueue_independent_booking_reminders();
+  if v_reminders_inserted<>0 then
+    raise exception 'booking_reminder_enqueue_not_idempotent: %',v_reminders_inserted;
+  end if;
+
+  select count(*) into v_reminder_count
+  from public.independent_appointment_events
+  where independent_appointment_id=v_appointment and event_type='booking.reminder_24h';
+  if v_reminder_count<>1 then raise exception 'booking_reminder_event_missing: %',v_reminder_count; end if;
+
+  select count(*) into v_reminder_jobs
+  from public.independent_notification_delivery_jobs
+  where appointment_id=v_appointment and event_type='booking.reminder_24h';
+  if v_reminder_jobs<1 then raise exception 'booking_reminder_outbox_missing'; end if;
+
   select count(*) into v_notification_count
   from public.independent_notification_delivery_jobs
   where appointment_id=v_appointment;
-  if v_notification_count<3 then
+  if v_notification_count<4 then
     raise exception 'independent_booking_notification_outbox_missing: %',v_notification_count;
-  end if;
-  select count(*) into v_claimed_notification_count
-  from public.claim_independent_notification_delivery_jobs(25);
-  if v_claimed_notification_count<3 then
-    raise exception 'service_role_notification_claim_failed: %',v_claimed_notification_count;
   end if;
 
   perform set_config('role','authenticated',true);
@@ -191,6 +219,22 @@ begin
   perform public.cancel_independent_booking(
     v_appointment,'Rollback-only customer cancellation acceptance test'
   );
+
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','service_role')::text,true);
+
+  select count(*) into v_suppressed_reminder_count
+  from public.independent_notification_delivery_jobs
+  where appointment_id=v_appointment and event_type='booking.reminder_24h' and status='suppressed';
+  if v_suppressed_reminder_count<>1 then
+    raise exception 'cancelled_booking_reminder_not_suppressed: %',v_suppressed_reminder_count;
+  end if;
+
+  select count(*) into v_claimed_notification_count
+  from public.claim_independent_notification_delivery_jobs(25);
+  if v_claimed_notification_count<4 then
+    raise exception 'service_role_notification_claim_failed: %',v_claimed_notification_count;
+  end if;
 
   select status into v_status
   from public.independent_appointments
@@ -210,4 +254,4 @@ $test$;
 
 rollback;
 
-select 'PASS — provider setup, profile approval, booking confirmation, notification outbox, provider acceptance and customer cancellation; all test data rolled back' as result;
+select 'PASS — provider setup, approval, booking, consent-aware notifications, idempotent 24-hour reminder, cancellation suppression and customer cancellation; all test data rolled back' as result;
