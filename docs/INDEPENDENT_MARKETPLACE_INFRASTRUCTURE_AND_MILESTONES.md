@@ -226,6 +226,19 @@ Security invariants:
 
 ## 7. Delivery milestones and exit criteria
 
+### Current milestone status (19 December 2026)
+
+| Milestone | Implemented and verified | Still required before exit |
+|---|---|---|
+| A — Provider onboarding and approval | Provider account/profile/service setup, private portfolio and verification upload, location/availability settings, admin moderation UI and DB transitions. Authenticated RLS ownership tests and the full rollback-only provider→approval→booking setup test pass. | Real independent provider onboarding, admin review and approval using non-synthetic accounts; confirm media upload and signed-document review in browser. |
+| B — Discovery, booking and provider operations | Public search/profile, private-safe location projections, slot holds, customer booking/cancellation, provider accept/decline/start/complete, verified reviews and reputation. Ranking, review, booking and RLS SQL acceptance tests pass. | Real customer-to-approved-provider browser E2E, actual mobile destination geocoding after Google key is configured, and operational edge-case testing with genuine users. |
+| C — Payments and reconciliation | Independent payment intent/capture/refund/settlement/webhook ledger, idempotency and append-only audit. Rollback-only ledger acceptance test passes. | Select and approve a Kenya-compatible gateway; implement its checkout/adapter and verified webhook integration; test sandbox receipts, deposits/balances, refunds and reconciliation. M-Pesa remains deferred. |
+| D — SaaS subscriptions and monetization | Monthly/annual subscription schema, versioned plan catalogue, typed entitlements, admin plan controls and provider billing workspace. Admin catalogue acceptance test passes. | Approve plan prices/features, grace-period and cancellation policy, gateway, checkout/renewal execution, entitlement enforcement at feature gates and commercial commission rules. No plan/prices/commission are seeded. |
+| E — Notifications and operations | Private booking outbox, retrying dispatcher, signed Resend/Twilio callbacks, user channel preferences, verified-phone/consent gate, phone OTP UI, pg_cron/pg_net/Vault infrastructure. Preference and notification outbox acceptance tests pass. | Configure Supabase Auth phone provider, Resend/Twilio senders and secrets, approved WhatsApp templates, run live delivery tests, and activate Cron only after production URL approval. Monitoring, backup restore, rate limits and load tests remain. |
+
+The SQL acceptance scripts use rollback-only transactions. They validate database contracts and authorization but do not substitute for browser testing with real provider/customer accounts. At the latest database check there are no independent provider accounts or persistent marketplace test records.
+
+
 ### Milestone A — Provider onboarding and platform approval
 Complete independent provider account creation, profile/service setup, private portfolio and verification uploads, location/delivery configuration, availability, admin review and publish/reject workflow.
 Exit criteria: owner can register; submit a complete provider profile; admin can review and approve; approved profile and services become discoverable; private verification data remains inaccessible to customers and unrelated providers.
