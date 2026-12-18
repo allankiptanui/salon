@@ -24,6 +24,7 @@ declare
   v_status text;
   v_events bigint;
   v_notification_count bigint;
+  v_claimed_notification_count bigint;
 begin
   select id into v_provider_user
   from public.profiles
@@ -169,11 +170,17 @@ begin
   end;
 
   perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider_user,'role','service_role')::text,true);
   select count(*) into v_notification_count
   from public.independent_notification_delivery_jobs
   where appointment_id=v_appointment;
   if v_notification_count<3 then
     raise exception 'independent_booking_notification_outbox_missing: %',v_notification_count;
+  end if;
+  select count(*) into v_claimed_notification_count
+  from public.claim_independent_notification_delivery_jobs(25);
+  if v_claimed_notification_count<3 then
+    raise exception 'service_role_notification_claim_failed: %',v_claimed_notification_count;
   end if;
 
   perform set_config('role','authenticated',true);
