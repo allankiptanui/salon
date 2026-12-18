@@ -9,7 +9,7 @@ Use the existing Supabase project already connected to the `phase-2-payment-comp
 1. Check out the current independent-marketplace working branch: `git fetch origin`, then `git checkout feature/independent-marketplace-booking` and `git pull origin feature/independent-marketplace-booking`.
 2. Install the locked dependencies with `npm ci` (Node.js 22 recommended; CI runs Node.js 22).
 3. Copy `.env.example` to `.env.local` (`Copy-Item .env.example .env.local` in PowerShell).
-4. In `.env.local`, use the existing project's values from Vercel/Supabase for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`. Keep `.env.local` private and never commit it.
+4. In `.env.local`, use the existing project's values for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. For privileged server routes, set the preferred server-only `SUPABASE_SECRET_KEY`; `SUPABASE_SERVICE_ROLE_KEY` is supported only as a legacy fallback. Set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`. Keep `.env.local` private and never commit it.
 5. Do not add live Daraja credentials or attempt real STK Push callbacks from localhost. M-Pesa integration is being handled as the final implementation stage; localhost cannot receive Safaricom callbacks without a separately configured secure HTTPS callback endpoint.
 6. Start the app with `npm run dev` and open `http://localhost:3000`. Use the existing test accounts and current database records. Do not run seed scripts or destructive SQL against the shared database.
 7. Optional checks: `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`.
@@ -66,7 +66,7 @@ Run `supabase/migrations/0006_admin.sql`. Admin-only pages: Users (search, filte
 Frontend redesign R1 to R5 done · 6 M-Pesa payments (STK Push) · 7 email/SMS notifications · 8 end-to-end + load tests · 9 deployment docs.
 
 ## Security notes
-Browser never writes to the database; every write goes through an API route using the server-only service key. Never put `SUPABASE_SERVICE_ROLE_KEY` in a `NEXT_PUBLIC_` variable.
+Browser code uses only the Supabase publishable key. Authenticated browser operations are limited by RLS and narrow RPC permissions; sensitive privileged operations run through server routes using the server-only secret key. Never put `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY` in a `NEXT_PUBLIC_` variable.
 
 
 ## Redesign R1: design system and app shell
