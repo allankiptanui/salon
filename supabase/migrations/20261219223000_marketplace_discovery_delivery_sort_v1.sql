@@ -50,6 +50,7 @@ begin
   return query
   with base as (
     select found.*,
+      row_number() over () as search_order,
       coalesce(s.delivery_modes, array[]::text[]) as modes
     from public.search_independent_marketplace_nearby(
       p_query, p_category, null, p_latitude, p_longitude,
@@ -66,7 +67,7 @@ begin
     b.modes
   from base b
   order by
-    case when p_sort_by='recommended' then 0 else 1 end,
+    case when p_sort_by='recommended' then b.search_order end asc nulls last,
     case when p_sort_by='price_asc' then b.currency_code end asc nulls last,
     case when p_sort_by='price_asc' then coalesce(b.promotional_price_minor,b.price_minor) end asc nulls last,
     case when p_sort_by='price_desc' then b.currency_code end asc nulls last,
