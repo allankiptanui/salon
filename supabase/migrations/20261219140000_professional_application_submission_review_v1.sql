@@ -24,17 +24,19 @@ begin
     where u.id=v_user_id and u.email_confirmed_at is not null
   ) then raise exception 'email_verification_required'; end if;
 
-  select * into v_profile
-  from public.professional_profiles
-  where id=p_professional_profile_id and user_id=v_user_id
-  for update;
-  if not found then raise exception 'professional_profile_not_owned'; end if;
-
+  -- Lock application first, matching the review RPC lock order to avoid
+  -- application/profile deadlocks during concurrent submit and review requests.
   select * into v_application
   from public.professional_applications
   where user_id=v_user_id
   for update;
   if not found then raise exception 'professional_application_not_found'; end if;
+
+  select * into v_profile
+  from public.professional_profiles
+  where id=p_professional_profile_id and user_id=v_user_id
+  for update;
+  if not found then raise exception 'professional_profile_not_owned'; end if;
   if v_application.provider_account_id is distinct from v_profile.provider_account_id
      or v_application.professional_profile_id is distinct from v_profile.id then
     raise exception 'professional_application_profile_link_mismatch';
