@@ -21,6 +21,8 @@ describe('independent notification delivery operations', () => {
     expect(resend).toContain('independentRecipient');
     expect(resend).toContain("from('independent_notification_preferences').upsert");
     expect(resend).toContain('email_enabled:false');
+    expect(resend).toContain(".in('status',['queued','retry'])");
+    expect(resend).toContain(".eq('status','sent')");
     expect(resend).toContain("eventType==='email.bounced'||eventType==='email.complained'");
     expect(preferences).toContain('email_enabled boolean not null default true');
   });
@@ -29,6 +31,7 @@ describe('independent notification delivery operations', () => {
     expect(outbox).toContain('attempts between 0 and 10');
     expect(outbox).toContain('set status=\'processing\',attempts=j.attempts+1');
     expect(dispatch).toContain('const exhausted=Number(job.attempts)>=10;');
+    expect(dispatch).toContain('const exhausted=Number(job.attempts)>=5;');
     expect(dispatch).toContain('const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];');
     expect(dispatch).toContain("status:exhausted?'failed':'retry'");
   });
