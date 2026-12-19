@@ -1,6 +1,6 @@
 # Rollback guidance — professional application foundation v1
 
-Migration: `20261219113000_professional_application_workflow_v1.sql`
+Migration: `20261219181048_professional_application_workflow_v1.sql`
 
 ## Forward validation
 Run `supabase/tests/professional_application_workflow_security_acceptance.sql` on an isolated Supabase branch after applying the migration. Also verify that a service-role call to `create_professional_application(uuid,text[])` creates one draft application, seven initial section markers, and an append-only creation event.
