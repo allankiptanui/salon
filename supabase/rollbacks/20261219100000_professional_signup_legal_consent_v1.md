@@ -1,6 +1,6 @@
 # Rollback notes — professional signup legal consent
 
-Migration: `20261219100000_professional_signup_legal_consent_v1.sql`
+Migration: `20261219181043_professional_signup_legal_consent_v1.sql`
 
 ## Forward validation
 
