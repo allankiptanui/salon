@@ -120,4 +120,50 @@ describe('professional setup API authorization', () => {
     expect(response.status).toBe(400);
     expect(mocks.from).not.toHaveBeenCalled();
   });
+
+  it('maps missing setup requirements to actionable submission feedback', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'professional_availability_required' }
+    });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe('professional_availability_required');
+    expect(body.error.message).toContain('availability rule');
+  });
+
+  it('does not treat a final rejected application as a successful resubmission', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'professional_application_not_resubmittable' }
+    });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe('professional_application_not_resubmittable');
+    expect(body.error.message).toContain('not currently eligible');
+  });
+
+  it('does not retry or bypass the database lifecycle when a submission is stale', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'professional_profile_not_resubmittable' }
+    });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    expect(response.status).toBe(409);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
 });
