@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
 import { IndependentProviderSetup } from '@/components/independent-provider-setup';
 import { IndependentProviderTrust } from '@/components/independent-provider-trust';
 
@@ -15,6 +16,20 @@ export default async function ProviderSetupPage({ searchParams }: { searchParams
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/login?next=/provider/setup');
   if (!user.email_confirmed_at) redirect('/signup/professional?verification=pending');
+
+  let applicationProgress: { id: string; application_status: string; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> } | null = null;
+  try {
+    const serviceDb = admin();
+    const { data: application } = await serviceDb.from('professional_applications')
+      .select('id,application_status,current_section').eq('user_id', user.id).maybeSingle();
+    if (application) {
+      const { data: sections } = await serviceDb.from('professional_application_sections')
+        .select('section_key,section_status,completed_at').eq('application_id', application.id);
+      applicationProgress = { ...application, sections: sections ?? [] };
+    }
+  } catch (progressError) {
+    console.error('[professional-setup-page] application progress unavailable:', progressError instanceof Error ? progressError.message : 'unknown');
+  }
 
   const { data: memberships, error } = await db.from('provider_account_memberships')
     .select('provider_account_id,provider_accounts!inner(id,account_name,provider_type,status)')
@@ -53,7 +68,7 @@ export default async function ProviderSetupPage({ searchParams }: { searchParams
     <div className="mb-5 flex flex-wrap gap-3"><Link className="btn-ghost inline-flex" href="/provider/bookings">Bookings</Link>{account && <><Link className="btn-ghost inline-flex" href="/provider/settings">Locations and availability</Link><Link className="btn-ghost inline-flex" href="/provider/billing">Billing</Link><Link className="btn-ghost inline-flex" href="/app/notifications">Notifications</Link></>}</div><IndependentProviderSetup accountId={account?.provider_account_id ?? null}
       accountName={account?.provider_accounts?.[0]?.account_name ?? ''}
       initialDeliveryMode={initialDeliveryMode}
-      profile={profile} services={services} />
+      profile={profile} services={services} applicationProgress={applicationProgress} />
     {account && profile && <section className="mt-8"><IndependentProviderTrust accountId={account.provider_account_id} profileId={profile.id} portfolio={portfolio} verifications={verifications} /></section>}
   </main>;
 }

@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string; rejection_reason?: string | null };
 type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
+type ApplicationProgress = { id: string; application_status: string; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> };
 
-export function IndependentProviderSetup({ accountId, accountName, initialDeliveryMode, profile, services }: {
-  accountId: string | null; accountName: string; initialDeliveryMode: 'studio' | 'mobile' | null; profile: Profile | null; services: Service[];
+export function IndependentProviderSetup({ accountId, accountName, initialDeliveryMode, profile, services, applicationProgress }: {
+  accountId: string | null; accountName: string; initialDeliveryMode: 'studio' | 'mobile' | null; profile: Profile | null; services: Service[]; applicationProgress: ApplicationProgress | null;
 }) {
   const router = useRouter();
   const [name, setName] = useState(accountName);
@@ -24,6 +25,35 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    fetch('/api/v1/professionals/setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'refresh_progress', provider_account_id: accountId })
+    }).then(async response => {
+      if (response.ok && !cancelled) router.refresh();
+    }).catch(() => {
+      // A later page refresh retries progress synchronization.
+    });
+    return () => { cancelled = true; };
+  }, [accountId, router]);
+
+  const sectionLabels: Record<string, string> = {
+    professional_profile: 'Professional profile',
+    services: 'Services',
+    locations: 'Locations and service areas',
+    availability: 'Availability',
+    verification: 'Professional verification',
+    booking_policy: 'Booking policies',
+    payout_readiness: 'Payout readiness'
+  };
+  const completedSections = applicationProgress?.sections.filter(section => section.section_status === 'completed').length ?? 0;
+  const totalSections = 7;
+  const progressPercent = Math.round((completedSections / totalSections) * 100);
+
 
   async function createAccount() {
     setBusy(true); setError(''); setNotice('');
@@ -106,6 +136,21 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
   return <div className="space-y-6">
     {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
+    {applicationProgress && <section className="card space-y-4" aria-label="Application progress">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="eyebrow">Your application</p><h2 className="text-xl font-semibold">Setup progress</h2><p className="mt-1 text-sm text-muted">Your progress is saved automatically and is available when you sign in again.</p></div>
+        <span className="rounded-full border border-line px-3 py-1 text-xs font-medium capitalize">{applicationProgress.application_status.replaceAll('_',' ')}</span>
+      </div>
+      <div className="flex items-center justify-between text-sm"><span>{completedSections} of {totalSections} sections complete</span><span className="font-semibold tabular-nums">{progressPercent}%</span></div>
+      <div className="h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full rounded-full bg-charcoal transition-all" style={{ width: progressPercent + '%' }} /></div>
+      <ol className="grid gap-2 sm:grid-cols-2">
+        {applicationProgress.sections.map(section => <li key={section.section_key} className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+          <span>{sectionLabels[section.section_key] ?? section.section_key}</span>
+          <span className="shrink-0 text-xs capitalize text-muted">{section.section_status.replaceAll('_',' ')}</span>
+        </li>)}
+      </ol>
+      <p className="text-xs text-muted">Next section: {sectionLabels[applicationProgress.current_section] ?? applicationProgress.current_section}</p>
+    </section>}
     {!accountId ? <section className="card space-y-4">
       <div><p className="eyebrow">Step 1</p><h2 className="text-xl font-semibold">Create your independent provider account</h2><p className="mt-1 text-sm text-muted">This account is separate from salon branch memberships and uses your existing Lilland sign-in.</p></div>
       <label className="block text-sm font-medium">Business or professional account name<input className="input mt-1 w-full" value={name} onChange={e=>setName(e.target.value)} maxLength={120} required /></label>
