@@ -36,7 +36,7 @@ jobs:
 
 
   browser-anonymous:
-    name: Anonymous browser acceptance
+    name: Browser acceptance (anonymous + mocked lifecycle)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -52,8 +52,8 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run anonymous browser acceptance
-        run: npm run test:e2e:anonymous
+      - name: Run browser acceptance
+        run: npm run test:e2e:browser
         env:
           CI: true
       - name: Upload browser diagnostics on failure
