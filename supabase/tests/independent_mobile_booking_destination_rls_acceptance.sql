@@ -100,6 +100,11 @@ begin
   )
   returning id into v_service;
 
+  -- Submit profile for moderation before the admin approval transition.
+  update public.professional_profiles
+  set publication_status='pending_review'
+  where id=v_profile;
+
   -- Admin publishes the professional profile.
   perform set_config('request.jwt.claim.sub',v_admin_user::text,true);
   perform set_config('request.jwt.claims',
