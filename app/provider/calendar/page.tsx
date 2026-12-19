@@ -56,7 +56,7 @@ function localMidnightUtc(value: string, timezone: string) {
   const [year, month, day] = value.split('-').map(Number);
   const target = Date.UTC(year, month - 1, day, 0, 0, 0);
   const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
   let instant = target;
