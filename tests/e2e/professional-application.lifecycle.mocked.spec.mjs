@@ -33,7 +33,7 @@ test.describe('professional application review and feedback (mocked browser)', (
     await mockSetupApi(page);
     page.on('dialog', dialog => dialog.accept());
 
-    await page.goto('/__e2e/professional-application');
+    await page.goto('/e2e-mocks/professional-application');
     const adminSection = page.getByRole('region', { name: 'Administrator review acceptance fixture' });
     await expect(adminSection.getByText('Amina Wanjiku — Natural hair specialist')).toBeVisible();
     await adminSection.getByLabel('Reviewer note (required when rejecting)').fill('Please clarify the studio location.');
@@ -59,7 +59,7 @@ test.describe('professional application review and feedback (mocked browser)', (
     });
     page.on('dialog', dialog => dialog.accept());
 
-    await page.goto('/__e2e/professional-application');
+    await page.goto('/e2e-mocks/professional-application');
     const providerSection = page.getByRole('region', { name: 'Professional application feedback acceptance fixture' });
     await expect(providerSection.getByText(/Please clarify your studio location and update the service area details/)).toBeVisible();
     await providerSection.getByRole('button', { name: 'Resubmit application' }).click();
@@ -70,7 +70,7 @@ test.describe('professional application review and feedback (mocked browser)', (
 
   test('a finally rejected application has no resubmission action', async ({ page }) => {
     await mockSetupApi(page);
-    await page.goto('/__e2e/professional-application?state=rejected');
+    await page.goto('/e2e-mocks/professional-application?state=rejected');
     const providerSection = page.getByRole('region', { name: 'Professional application feedback acceptance fixture' });
     await expect(providerSection.getByRole('status')).toContainText('cannot be resubmitted');
     await expect(providerSection.getByRole('button', { name: /resubmit application/i })).toHaveCount(0);
