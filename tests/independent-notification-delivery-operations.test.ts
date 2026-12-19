@@ -8,6 +8,7 @@ const outbox = readFileSync('supabase/migrations/20261218195241_independent_book
 const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
 const reliability = readFileSync('supabase/migrations/20261219210907_independent_notification_worker_reliability_v1.sql', 'utf8');
 const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', 'utf8');
+const operationsPage = readFileSync('app/app/admin/marketplace-notifications/page.tsx', 'utf8');
 
 describe('independent notification delivery operations', () => {
   it('allows only an administrator to retry failed or suppressed independent jobs', () => {
@@ -70,6 +71,16 @@ describe('independent notification delivery operations', () => {
     expect(resend).toContain(".eq('status','sent')");
     expect(twilio).toContain(".in('status',['sent','processing'])");
     expect(dispatch).toContain(".eq('id',job.job_id).eq('status','processing')");
+  });
+
+  it('shows callback reconciliation health to platform administrators without exposing message contents', () => {
+    expect(operationsPage).toContain("independent_notification_delivery_events");
+    expect(operationsPage).toContain("Pending callback reconciliation");
+    expect(operationsPage).toContain("Latest 50 callback events");
+    expect(operationsPage).toContain("event.delivery_job_id");
+    expect(operationsPage).not.toContain("recipient_email");
+    expect(operationsPage).not.toContain("recipient_phone");
+    expect(operationsPage).not.toContain("body,");
   });
 
   it('keeps independent jobs private from browser roles', () => {
