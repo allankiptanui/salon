@@ -355,3 +355,39 @@ A customer-facing studio-address gap was found and fixed:
 - Existing mobile destination RLS/disclosure acceptance covers mobile booking and private destination lifecycle.
 - The repository does not currently define a Playwright/browser E2E script or dependency. CI validates typecheck/lint/unit tests/build, but it does not simulate authenticated browser journeys for all three provider models. Do not describe those browser journeys as passed until a real E2E harness and fixtures are added and run.
 - Current branch CI for the latest commit must be checked before calling the UI correction green.
+
+## 13. Three-model regression and SaaS pricing-readiness audit — 19 December 2026
+
+### Live acceptance rerun at branch head `3299ab9d097cd5fdacc998dae2b82e68f3368020`
+
+The following rollback-only SQL acceptance tests were fetched from the branch and re-executed against the existing live Lilland Supabase project. All returned PASS; their explicit `ROLLBACK` statements left no synthetic test records:
+
+- `supabase/tests/provider_operating_model_separation_acceptance.sql`: salon provider accounts reject independent memberships and professional profiles; the existing salon membership/staff profile model remains present.
+- `supabase/tests/independent_booking_lifecycle_transactional_acceptance.sql`: independent studio setup, moderation, booking, acceptance, customer studio-address disclosure, notification outbox/reminder idempotency and cancellation lifecycle.
+- `supabase/tests/independent_provider_rls_transactional_acceptance.sql`: provider account owner can manage own resources; cross-account service, availability, exception and time-off mutations are blocked.
+- `supabase/tests/independent_mobile_booking_destination_rls_acceptance.sql`: mobile booking confirmation and customer/provider destination access; pending/terminal provider disclosure denial; unrelated provider, anonymous and direct-table access denial; temporary RLS changes and test data rolled back.
+
+GitHub Actions CI run 3065 for this branch head completed successfully. Its verify job passed dependency audit, typecheck, lint, unit tests and production build.
+
+### SaaS account and subscription boundary verified live
+
+Live schema inspection confirms:
+
+- `provider_accounts.provider_type` distinguishes `salon` from `independent`; salon accounts link to a salon record, while independent accounts use provider-account membership.
+- `provider_subscriptions` is keyed to `provider_account_id`, so the subscription belongs to the business/provider account, not to each salon-employed stylist.
+- A partial unique index allows at most one current subscription per provider account across `pending`, `trialing`, `active`, `past_due`, `grace_period` and `incomplete` statuses.
+- `subscription_plans.audience` supports `salon`, `independent` and `both`.
+- Plan versions support monthly/annual billing, currency, amount, trial days and sales enablement.
+- The live project currently has one provider account, zero provider subscription rows and zero subscription plan rows. No live plan/pricing catalogue is therefore active.
+
+### Pricing architecture boundary
+
+- A salon-employed stylist is covered operationally by the salon provider account and must not be charged as an independent provider merely for being a staff member.
+- An independent professional may offer studio services, mobile services or both. The current supported classification is per service through `independent_services.delivery_modes`; an account can have multiple services and different delivery modes.
+- Salon SaaS and independent-provider SaaS can be offered through the same subscription infrastructure without merging their identities, bookings, memberships or customer data.
+- The schema does not currently classify an independent account into a separate commercial tier such as solo-mobile versus studio/team. Do not add or infer that pricing segment yet. First define whether plan eligibility depends on provider account type, team size, service delivery modes, locations, usage or another explicit commercial rule.
+- Do not seed prices, commissions, stylist seats, booking caps, trials or entitlements until approved. The plan audience and versioning model can hold those decisions once made.
+
+### Browser acceptance limitation
+
+The current package scripts include Next.js build, lint, typecheck and Vitest only. No Playwright/Cypress dependency or browser E2E configuration is present. The successful CI and SQL tests are not authenticated browser/device journey tests. Browser acceptance still needs a deliberate test environment, controlled test identities for customer/provider/salon staff, and safe test credentials; do not use real customer records or claim those journeys passed before execution.
