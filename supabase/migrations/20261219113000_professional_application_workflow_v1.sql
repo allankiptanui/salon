@@ -39,7 +39,7 @@ create table if not exists public.professional_application_sections (
 create table if not exists public.professional_application_events (
   id bigint generated always as identity primary key,
   application_id uuid not null references public.professional_applications(id) on delete cascade,
-  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_user_id uuid, -- retained as an audit identifier; deliberately no user FK
   event_type text not null check (length(btrim(event_type)) between 2 and 80),
   from_status text,
   to_status text,
@@ -57,6 +57,11 @@ language plpgsql
 set search_path = public, pg_temp
 as $function$
 begin
+  -- Permit FK-driven cascade deletes when an auth identity is rolled back/deleted.
+  -- Direct updates/deletes remain blocked; the table is service-role write-only.
+  if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
+    return old;
+  end if;
   raise exception 'professional_application_events_are_append_only';
 end;
 $function$;
