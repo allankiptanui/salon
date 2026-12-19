@@ -42,7 +42,8 @@ export async function POST(request: Request) {
       full_name: fullName,
       phone: input.phone,
       account_type: 'independent_professional',
-      professional_email_verification: 'pending'
+      professional_email_verification: 'pending',
+      professional_phone_verification: 'unverified'
     }
   });
 
