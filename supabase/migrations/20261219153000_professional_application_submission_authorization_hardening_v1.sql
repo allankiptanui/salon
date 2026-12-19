@@ -108,6 +108,10 @@ begin
   end if;
   v_modes := v_service_modes;
 
+  select count(*) into v_service_area_count
+  from public.provider_service_areas a
+  where a.provider_account_id=v_profile.provider_account_id and a.active=true;
+
   if ('studio'=any(v_modes)) and not exists (
     select 1 from public.provider_locations l
     where l.provider_account_id=v_profile.provider_account_id and l.active=true
