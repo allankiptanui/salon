@@ -46,6 +46,8 @@ describe('independent notification delivery operations', () => {
     expect(dispatch).toContain("provider_submission_outcome_unknown");
     expect(dispatch).toContain("outcome.ambiguous");
     expect(dispatch).toContain(".eq('id',job.job_id).eq('status','processing')");
+    expect(dispatch).toContain('persistIndependentSubmission');
+    expect(dispatch).toContain('first provider acceptance persistence attempt failed');
   });
 
   it('records deduplicated provider callbacks and replays callbacks received before provider reference persistence', () => {
