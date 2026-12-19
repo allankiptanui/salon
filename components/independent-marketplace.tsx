@@ -25,6 +25,7 @@ export function IndependentMarketplace() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [deliveryMode, setDeliveryMode] = useState('');
+  const [availabilityDate, setAvailabilityDate] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState<'recommended' | 'price_asc' | 'price_desc' | 'experience'>('recommended');
@@ -75,7 +76,25 @@ export function IndependentMarketplace() {
       setError('Marketplace listings could not be loaded. Please try again.');
       setRows([]);
     } else {
-      const nextRows = (data ?? []) as Listing[];
+      const pageRows = (data ?? []) as Listing[];
+      let nextRows = pageRows;
+      if (availabilityDate && pageRows.length) {
+        const { data: availableRows, error: availabilityError } = await supabase.rpc(
+          'filter_independent_marketplace_available_services',
+          { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
+        );
+        if (availabilityError) {
+          setError('Availability could not be checked. Please try again.');
+          setRows([]);
+          setLoading(false);
+          setSearched(true);
+          return;
+        }
+        const availableIds = new Set(
+          (availableRows ?? []).map((item: { service_id: string }) => item.service_id)
+        );
+        nextRows = pageRows.filter(row => availableIds.has(row.service_id));
+      }
       setRows(nextRows);
       const professionalIds=[...new Set(nextRows.map(row=>row.professional_id))];
       if(professionalIds.length){
@@ -84,10 +103,10 @@ export function IndependentMarketplace() {
         for(const item of (reputationRows??[]) as ReputationRow[]) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
         setReputations(nextReputations);
       } else setReputations({});
-      setHasMore(nextRows.length === 30);
+      setHasMore(pageRows.length === 30);
     }
     setLoading(false); setSearched(true);
-  }, [query, category, deliveryMode, sort, latitude, longitude, radius, minPrice, maxPrice]);
+  }, [query, category, deliveryMode, availabilityDate, sort, latitude, longitude, radius, minPrice, maxPrice]);
 
   async function loadMore() {
     if (loading || !hasMore) return;
@@ -104,7 +123,33 @@ export function IndependentMarketplace() {
       p_limit: 30, p_offset: nextOffset
     });
     if (rpcError) setError('More listings could not be loaded. Please try again.');
-    else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); const ids=[...new Set(nextRows.map(row=>row.professional_id))]; if(ids.length){const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids}); if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries((reputationRows as ReputationRow[]).map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));} setOffset(nextOffset); setHasMore(nextRows.length === 30); }
+    else {
+      const pageRows = (data ?? []) as Listing[];
+      let nextRows = pageRows;
+      if (availabilityDate && pageRows.length) {
+        const { data: availableRows, error: availabilityError } = await supabase.rpc(
+          'filter_independent_marketplace_available_services',
+          { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
+        );
+        if (availabilityError) {
+          setError('Availability could not be checked. Please try again.');
+          setLoading(false);
+          return;
+        }
+        const availableIds = new Set(
+          (availableRows ?? []).map((item: { service_id: string }) => item.service_id)
+        );
+        nextRows = pageRows.filter(row => availableIds.has(row.service_id));
+      }
+      setRows(current => [...current, ...nextRows]);
+      const ids=[...new Set(nextRows.map(row=>row.professional_id))];
+      if(ids.length){
+        const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids});
+        if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries((reputationRows as ReputationRow[]).map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));
+      }
+      setOffset(nextOffset);
+      setHasMore(pageRows.length === 30);
+    }
     setLoading(false);
   }
 
@@ -169,6 +214,7 @@ export function IndependentMarketplace() {
           <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
           <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
             <label className="text-xs text-muted">Delivery mode<select value={deliveryMode} onChange={e=>setDeliveryMode(e.target.value)} className="field mt-1"><option value="">All delivery modes</option><option value="studio">Studio / meeting point</option><option value="mobile">Mobile / at your location</option></select></label>
+            <label className="text-xs text-muted">Available on<input type="date" value={availabilityDate} onChange={e=>setAvailabilityDate(e.target.value)} className="field mt-1" /><span className="mt-1 block text-[11px] text-muted">Only show services with at least one bookable slot that day.</span></label>
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Price ordering groups currencies separately so unlike currencies are not compared.</span></label>
@@ -216,7 +262,7 @@ export function IndependentMarketplace() {
                 <Link href={`/marketplace/professionals/${row.professional_id}?service=${row.service_id}`} className="btn-ghost inline-flex items-center gap-2">View & book <ArrowUpRight size={15}/></Link>
               </div>
             </article>)}
-          </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">Independent professionals will appear here after their profiles and services are approved and published.</p></div>
+          </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{availabilityDate ? `No matching services have a bookable slot on ${availabilityDate}. Try another date or clear the date filter.` : "Independent professionals will appear here after their profiles and services are approved and published."}</p></div>
         }
         {!loading && hasMore && <div className="mt-6 text-center"><button type="button" onClick={loadMore} className="btn-ghost">Load more services</button></div>}
       </section>
