@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { IndependentBooking } from '@/components/independent-booking';
 import { Star, ShieldCheck, Award, CalendarClock } from 'lucide-react';
 
-type Props={params:Promise<{id:string}>};
+type Props={params:Promise<{id:string}>;searchParams?:Promise<{service?:string;date?:string}>};
 export const dynamic='force-dynamic';
 
 export async function generateMetadata({params}:Props):Promise<Metadata>{
@@ -21,8 +21,8 @@ function qualificationStatus(status:string, expired:boolean) {
   return { label: 'Self-declared', className: 'border-line bg-surface-muted text-muted' };
 }
 
-export default async function ProfessionalPage({params}:Props){
-  const {id}=await params;const db=await createClient();
+export default async function ProfessionalPage({params,searchParams}:Props){
+  const [{id},query]=await Promise.all([params,searchParams??Promise.resolve({})]);const db=await createClient();
   const [{data:profile},{data:options},{data:reputationData}]=await Promise.all([
     db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id}),
     db.rpc('get_independent_professional_booking_options',{p_professional_profile_id:id}),
@@ -91,6 +91,6 @@ export default async function ProfessionalPage({params}:Props){
     {(profile.portfolio??[]).length>0&&<section className="mt-8"><h2 className="text-2xl font-semibold">Portfolio</h2><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{(profile.portfolio??[]).map((item:any)=><article key={item.portfolio_item_id} className="overflow-hidden rounded-2xl border border-line bg-surface">{item.media_kind==='video'?<video src={`/api/marketplace/portfolio/${item.portfolio_item_id}`} controls className="aspect-video w-full object-cover"/>:<img src={`/api/marketplace/portfolio/${item.portfolio_item_id}`} alt={item.title} loading="lazy" className="aspect-video w-full object-cover"/>}<div className="p-4"><h3 className="font-semibold">{item.title}</h3>{item.description&&<p className="mt-1 text-sm text-muted">{item.description}</p>}</div></article>)}</div></section>}
 
     <section className="mt-8"><h2 className="text-2xl font-semibold">Where services are offered</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{(profile.studio_locations??[]).map((l:any,i:number)=><div key={i} className="card"><p className="font-medium">{l.label}</p><p className="text-sm text-muted">{l.region}{l.public_address?' · '+l.public_address:''}</p></div>)}{(profile.mobile_service_areas??[]).map((a:any,i:number)=><div key={i} className="card"><p className="font-medium">Mobile service · {a.region}</p><p className="text-sm text-muted">{a.radius_km? 'Within '+a.radius_km+' km':'Service area'} · Travel fee shown at booking</p></div>)}</div></section>
-    <IndependentBooking options={options}/>
+    <IndependentBooking options={options} initialServiceId={query.service} initialDate={query.date}/>
   </main>;
 }
