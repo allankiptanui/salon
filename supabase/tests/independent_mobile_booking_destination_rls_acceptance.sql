@@ -248,8 +248,15 @@ begin
 
   -- Acceptance is the disclosure boundary.
   perform public.respond_independent_booking(v_appointment,'accept',null);
+  -- Read expected fixture values as database owner; customer profiles are not
+  -- directly readable by an unrelated provider member.
+  perform set_config('role','postgres',true);
   select phone,email into v_expected_phone,v_expected_email
   from public.profiles where id=v_customer_user;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
 
   v_detail := public.get_independent_provider_booking_detail(v_account,v_appointment);
   if v_detail #>> '{booking,status}'<>'confirmed'
