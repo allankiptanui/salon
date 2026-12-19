@@ -8,6 +8,23 @@ const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
+async function persistIndependentSubmission(db:any,jobId:string,providerReference:string){
+  const patch={status:'sent',provider_reference:providerReference,last_error:null,locked_at:null,updated_at:new Date().toISOString()};
+  let result=await db.from('independent_notification_delivery_jobs').update(patch)
+    .eq('id',jobId).eq('status','processing').select('id').maybeSingle();
+  if(result.error){
+    console.error('[notification-dispatch] first provider acceptance persistence attempt failed:',result.error.message);
+    result=await db.from('independent_notification_delivery_jobs').update(patch)
+      .eq('id',jobId).eq('status','processing').select('id').maybeSingle();
+  }
+  if(result.error)return {ok:false,error:result.error};
+  if(result.data)return {ok:true};
+  const {data:current,error:readError}=await db.from('independent_notification_delivery_jobs')
+    .select('status,provider_reference').eq('id',jobId).maybeSingle();
+  if(readError)return {ok:false,error:readError};
+  return {ok:Boolean(current&&current.provider_reference===providerReference&&current.status!=='processing')};
+}
+
 async function replayPendingIndependentProviderEvents(db:any,jobId:string,providerReference:string){
   const {data:job,error:jobError}=await db.from('independent_notification_delivery_jobs')
     .select('recipient_user_id,channel').eq('id',jobId).maybeSingle();
@@ -159,16 +176,10 @@ export async function POST(req:Request){
         results.failed++;continue;
       }
       if(outcome.ok){
-        const {data:markedSent,error:markSentError}=await db.from('independent_notification_delivery_jobs').update({
-          status:'sent',provider_reference:outcome.reference,last_error:null,locked_at:null,updated_at:new Date().toISOString()
-        }).eq('id',job.job_id).eq('status','processing').select('id').maybeSingle();
-        if(markSentError){
-          console.error('[notification-dispatch] provider accepted independent message but sent-state update failed:',markSentError.message);
+        const persisted=await persistIndependentSubmission(db,job.job_id,outcome.reference);
+        if(!persisted.ok){
+          console.error('[notification-dispatch] provider accepted independent message but sent-state persistence remains unresolved:',persisted.error?.message??job.job_id);
           results.failed++;continue;
-        }
-        if(!markedSent){
-          console.warn('[notification-dispatch] independent job state changed before sent-state update:',job.job_id);
-          continue;
         }
         await replayPendingIndependentProviderEvents(db,job.job_id,outcome.reference);
         results.sent++;continue;
