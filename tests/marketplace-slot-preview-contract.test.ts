@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 const marketplace = readFileSync('components/independent-marketplace.tsx', 'utf8');
 const booking = readFileSync('components/independent-booking.tsx', 'utf8');
 const profile = readFileSync('app/marketplace/professionals/[id]/page.tsx', 'utf8');
-const migration = readFileSync('supabase/migrations/20261219201500_marketplace_public_slot_preview_v1.sql', 'utf8');
-const optimization = readFileSync('supabase/migrations/20261219202000_marketplace_slot_preview_query_efficiency_v1.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261219192311_marketplace_public_slot_preview_v1.sql', 'utf8');
+const optimization = readFileSync('supabase/migrations/20261219192356_marketplace_slot_preview_query_efficiency_v1.sql', 'utf8');
 
 describe('marketplace public slot previews', () => {
   it('shows up to three actual slot starts on date-filtered service cards', () => {
