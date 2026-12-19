@@ -40,7 +40,7 @@ describe('professional application review endpoint', () => {
       data: { role: 'admin', suspended_at: null, deleted_at: null }, error: null
     });
     mocks.rpc.mockResolvedValue({
-      data: { application_id: applicationId, application_status: 'approved' }, error: null
+      data: { application_id: applicationId, application_status: 'changes_requested' }, error: null
     });
   });
 
@@ -70,7 +70,7 @@ describe('professional application review endpoint', () => {
     });
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.application.application_status).toBe('approved');
+    expect(body.application.application_status).toBe('changes_requested');
     expect(mocks.rpc).toHaveBeenCalledWith('review_professional_application', {
       p_application_id: applicationId,
       p_decision: 'request_changes',
