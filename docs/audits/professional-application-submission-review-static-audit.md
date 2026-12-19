@@ -1,11 +1,13 @@
 # Professional application submission and review — static audit
 
 **Scope:** source-only review of `20261219113000_professional_application_workflow_v1.sql`,
-`20261219140000_professional_application_submission_review_v1.sql`, the submission/review
+`20261219140000_professional_application_submission_review_v1.sql`,
+`20261219153000_professional_application_submission_authorization_hardening_v1.sql`, the submission/review
 routes and the two relevant UI components on `feature/independent-marketplace-booking`.
 
-**Execution status:** static inspection only. No SQL was executed, no live Supabase schema
-was queried or changed, and no migration was applied.
+**Execution status:** static source inspection only. No SQL was executed, no live Supabase schema
+was changed, and no migration was applied. The migration at `20261219153000` is committed to
+the feature branch but remains unapplied.
 
 ## Positive controls observed
 
@@ -20,11 +22,13 @@ was queried or changed, and no migration was applied.
   note for the latter two decisions, locks the application and profile, and rejects stale
   lifecycle states.
 - Review derives the reviewer from `auth.uid()` and calls
-  `private.is_platform_admin()` in the database. The HTTP route independently checks the
-  active admin profile and calls the RPC through the session client, preserving the JWT actor.
+  `private.is_platform_admin()` in the database. Its existing definition was inspected in
+  `20261217102159_professional_verification_and_moderation_workflows_v1.sql`: it requires
+  `profiles.role='admin'`, `suspended_at is null`, and `deleted_at is null`. The HTTP route
+  independently checks the active admin profile and calls the RPC through the session client.
 - Both functions revoke execution from `PUBLIC` and `anon`, then grant execution to
   `authenticated`. The review RPC has a database-side admin gate; route-only authorization
-  is not the sole control.
+  is not the sole control. The new submission-hardening migration retains the same grants.
 - The application tables introduced in the foundation migration have RLS enabled and direct
   access revoked from `public`, `anon` and `authenticated`; server-side service-role
   access is used for application progress and moderation context.
@@ -36,13 +40,10 @@ was queried or changed, and no migration was applied.
 
 ## Items requiring resolution before database acceptance
 
-1. **Verify the exact deployed definition of `private.is_platform_admin()`.** The new review
-   RPC depends on this helper, but its definition was not present in the two migration files
-   inspected for this audit. Confirm that it reads trusted server-controlled role data and
-   does not authorize from user-editable metadata. Also confirm how it treats suspended and
-   deleted admins. The HTTP route checks those flags, but a caller can invoke the granted
-   authenticated RPC directly, so the database helper must enforce the complete admin
-   eligibility rule itself.
+1. **Confirm the deployed helper matches the migration source.** The repository definition
+   of `private.is_platform_admin()` is sound: it reads `public.profiles` and requires the
+   admin role plus null suspension/deletion timestamps. Confirm the deployed database has
+   applied that exact helper definition before isolated acceptance.
 2. **Verify the existing professional-profile moderation trigger and status constraints.**
    The review RPC sets `publication_status` to `published` or `rejected`, and expects
    `pending_review` as the source state. Confirm the existing check constraint, discoverability
@@ -59,20 +60,14 @@ was queried or changed, and no migration was applied.
    moderation queue and joins application status separately. Confirm the existing queue view
    emits only `pending_review` profiles and that the existing profile status trigger/audit
    does not create duplicate queue rows or expose a returned application as pending.
-6. **Enforce active provider ownership inside the submission RPC.** The HTTP setup route
-   checks an active `owner` membership and an active independent provider account before
-   calling the RPC. The RPC itself currently verifies profile ownership and application linkage
-   but does not repeat those membership/account checks. Because `authenticated` has direct
-   EXECUTE permission, a former owner whose membership was revoked may still call the RPC
-   directly if they retain a valid session and profile ownership. Add database-side checks for
-   an active owner membership and active independent provider account before accepting
-   submission.
-7. **Keep delivery modes consistent at the database boundary.** The submission RPC reads
-   `professional_applications.delivery_modes`, while active services also carry delivery
-   modes. Confirm the server-side progress synchronizer always keeps these aligned, or have
-   the RPC reject a stale/missing mode set before evaluating locations. A direct RPC caller
-   must not be able to submit against an incomplete location checklist by relying on stale
-   denormalized application modes.
+6. **Resolved in `20261219153000`.** The replacement submission RPC now checks
+   `provider_accounts.provider_type='independent'`, active account status, active owner
+   membership, and the owner's non-suspended/non-deleted profile inside the SECURITY DEFINER
+   function itself. This closes the direct-RPC bypass identified in the earlier audit.
+7. **Resolved in `20261219153000`.** The RPC derives the normalized union of delivery modes
+   from active services and rejects a mismatch with the application-level delivery-mode cache
+   before validating locations and service areas. The API maps both new database errors to
+   actionable feedback.
 
 ## SQL-specific observations
 
@@ -169,6 +164,21 @@ These steps are notes for a future isolated test environment only. They have not
 ## Acceptance gate
 
 Do not apply this migration to the live project based only on this static review. First resolve
-items 1–7, apply to an isolated Supabase test environment, run the fixture lifecycle tests,
+items 1–5, apply to an isolated Supabase test environment, run the fixture lifecycle tests,
 inspect the resulting ACLs/RLS/advisors, and then run authenticated browser acceptance using
 dedicated test-only professional and administrator accounts.
+
+
+## Follow-up hardening migration
+
+The feature branch now includes
+`20261219153000_professional_application_submission_authorization_hardening_v1.sql`.
+It replaces only the submission RPC body; it does not alter table structures, existing
+application lifecycle states, or the administrator review RPC. It adds database-side active
+owner/account authorization and derives delivery modes from active services. The existing
+`private.is_platform_admin()` helper was verified in repository migration source and is
+already correct; no redundant helper replacement was introduced.
+
+The structural SQL acceptance file was extended to assert these safeguards and the existing
+admin helper predicates. Unit tests cover the new error-to-response mappings. These checks
+are source changes only and still require execution against an isolated database.
