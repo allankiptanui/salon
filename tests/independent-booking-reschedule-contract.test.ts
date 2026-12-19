@@ -7,6 +7,7 @@ const provider = readFileSync('components/independent-provider-bookings.tsx', 'u
 const notificationFix = readFileSync('supabase/migrations/20261219203910_notify_provider_customer_pending_reschedule_v1.sql', 'utf8');
 const lockOrderFix = readFileSync('supabase/migrations/20261219203929_independent_reschedule_request_lock_order_v1.sql', 'utf8');
 const timezoneRead = readFileSync('supabase/migrations/20261219203819_independent_customer_booking_professional_timezone_v1.sql', 'utf8');
+const invokerWrappers = readFileSync('supabase/migrations/20261219204238_independent_reschedule_read_rpc_invoker_wrappers_v1.sql', 'utf8');
 
 describe('independent booking cancellation and rescheduling', () => {
   it('enforces cancellation notice in the database with the documented 24-hour fallback', () => {
@@ -71,5 +72,8 @@ describe('independent booking cancellation and rescheduling', () => {
     expect(lockOrderFix.indexOf('where id=v_request.slot_hold_id for update')).toBeLessThan(lockOrderFix.indexOf('where id=p_request_id for update'));
     expect(timezoneRead).toContain('pp.timezone as professional_timezone');
     expect(customer).toContain('dateLabel(row.starts_at,row.professional_timezone)');
+    expect(invokerWrappers).toContain('security invoker');
+    expect(invokerWrappers).toContain('private.get_independent_provider_reschedule_requests');
+    expect(invokerWrappers).toContain('private.get_my_independent_booking_reschedule_requests');
   });
 });
