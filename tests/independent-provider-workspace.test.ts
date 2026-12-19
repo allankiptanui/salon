@@ -50,6 +50,8 @@ describe('independent provider workspace and booking inbox', () => {
     expect(component).toContain('maxLength={500}');
     expect(component).toContain("p_next_status:action,p_reason:reason??null");
     expect(component).toContain("reasonTarget.action==='no_show'");
+    expect(component).toContain('A no-show can only be recorded after the scheduled appointment end time.');
+    expect(component).toContain('The appointment must have passed its scheduled end time.');
     expect(actionGuard).toContain("length(btrim(coalesce(p_reason,'')))<5");
     expect(actionGuard).toContain("p_next_status='no_show'");
     expect(actionGuard).toContain("now()<v_appointment.ends_at");
