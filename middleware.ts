@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
-// Refreshes the session cookie and keeps logged-out visitors out of /app.
-// Roles are enforced server-side (lib/session.ts).
+// Refreshes the session cookie and keeps logged-out visitors out of app workspaces.
+// Roles and provider-account ownership are enforced server-side.
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -22,9 +22,13 @@ export async function middleware(request: NextRequest) {
     }
   );
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && request.nextUrl.pathname.startsWith('/app')) {
+  const pathname = request.nextUrl.pathname;
+  const protectedPath = pathname.startsWith('/app')
+    || pathname === '/provider'
+    || pathname.startsWith('/provider/');
+  if (!data?.claims && protectedPath) {
     const url = request.nextUrl.clone();
-    const back = request.nextUrl.pathname + request.nextUrl.search;   // return here after signing in
+    const back = request.nextUrl.pathname + request.nextUrl.search;
     url.pathname = '/login';
     url.search = '';
     url.searchParams.set('next', back);
@@ -33,4 +37,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/app/:path*', '/login', '/signup'] };
+export const config = { matcher: ['/app/:path*', '/provider/:path*', '/login', '/signup'] };

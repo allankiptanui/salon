@@ -21,7 +21,7 @@ const choices = [
     title: 'I am a stylist with a studio',
     description: 'Create your own professional profile, publish your studio location, list your services and manage your own bookings.',
     action: 'Register as a studio stylist',
-    href: '/signup/customer?next=%2Fprovider%2Fsetup%3Fdelivery%3Dstudio',
+    href: '/signup/professional?delivery=studio',
     note: 'You manage your own professional business and marketplace listing.',
   },
   {
@@ -29,7 +29,7 @@ const choices = [
     title: 'I am a mobile stylist',
     description: 'Offer services at customers’ locations. Set your service areas and travel availability, while customer destination details remain private until a booking is accepted.',
     action: 'Register as a mobile stylist',
-    href: '/signup/customer?next=%2Fprovider%2Fsetup%3Fdelivery%3Dmobile',
+    href: '/signup/professional?delivery=mobile',
     note: 'You can add studio services later from the same provider account.',
   },
 ];

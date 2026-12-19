@@ -3,8 +3,6 @@ import Link from 'next/link';
 
 export const metadata: Metadata = { title: 'Join Lilland as a stylist' };
 
-const independentSignup = '/signup?next=%2Fprovider%2Fsetup';
-
 export default function JoinAsStylistPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -30,7 +28,7 @@ export default function JoinAsStylistPage() {
             <li>Your exact mobile base address stays private.</li>
             <li>Customers provide their destination during booking.</li>
           </ul>
-          <Link className="btn mt-auto w-full" href={independentSignup}>Register as a mobile stylist</Link>
+          <Link className="btn mt-auto w-full" href="/signup/professional?delivery=mobile">Register as a mobile stylist</Link>
         </section>
 
         <section className="card flex flex-col gap-4">
@@ -46,7 +44,7 @@ export default function JoinAsStylistPage() {
             <li>You control which studio location is public.</li>
             <li>You set your own services, prices and availability.</li>
           </ul>
-          <Link className="btn mt-auto w-full" href={independentSignup}>Register as a studio stylist</Link>
+          <Link className="btn mt-auto w-full" href="/signup/professional?delivery=studio">Register as a studio stylist</Link>
         </section>
 
         <section className="card flex flex-col gap-4 md:col-span-2">
