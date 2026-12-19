@@ -24,7 +24,8 @@ export function IndependentBooking({ options, initialServiceId, initialDate }: {
   const [date,setDate]=useState(initialDate??'');
   const [slots,setSlots]=useState<string[]>([]);
   const [slot,setSlot]=useState('');
-  const [delivery,setDelivery]=useState<'studio'|'mobile'>(options.services[0]?.delivery_modes?.includes('studio')?'studio':'mobile');
+  const initialService=options.services.find(s=>s.service_id===initialServiceId)??options.services[0];
+  const [delivery,setDelivery]=useState<'studio'|'mobile'>(initialService?.delivery_modes?.includes('studio')?'studio':'mobile');
   const [locationId,setLocationId]=useState(options.studio_locations[0]?.location_id??'');
   const [regionId,setRegionId]=useState('');
   const [address,setAddress]=useState('');
