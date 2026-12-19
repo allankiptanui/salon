@@ -17,9 +17,11 @@ function todayInTimeZone(timeZone:string):string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function IndependentBooking({ options }: { options:Options }) {
-  const [serviceId,setServiceId]=useState(options.services[0]?.service_id??'');
-  const [date,setDate]=useState('');
+export function IndependentBooking({ options, initialServiceId, initialDate }: {
+  options:Options; initialServiceId?:string; initialDate?:string;
+}) {
+  const [serviceId,setServiceId]=useState(()=>options.services.some(s=>s.service_id===initialServiceId)?initialServiceId!:options.services[0]?.service_id??'');
+  const [date,setDate]=useState(initialDate??'');
   const [slots,setSlots]=useState<string[]>([]);
   const [slot,setSlot]=useState('');
   const [delivery,setDelivery]=useState<'studio'|'mobile'>(options.services[0]?.delivery_modes?.includes('studio')?'studio':'mobile');
@@ -80,11 +82,12 @@ export function IndependentBooking({ options }: { options:Options }) {
     setLoading(true);
     try {
       const db=createClient();
-      const {data:{user},error:authError}=await db.auth.getUser();
-      if(authError||!user){setError('Sign in with your customer account to view available times.');return;}
-      const {data,error:rpcError}=await db.rpc('get_independent_booking_slots',{p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,p_date:date});
-      if(rpcError){setError('Availability could not be loaded. Please sign in and try again.');return;}
-      setSlots((data??[]).map((x:{slot:string})=>x.slot));
+      const {data,error:rpcError}=await db.rpc('preview_independent_marketplace_service_slots',{
+        p_date:date,p_service_ids:[serviceId]
+      });
+      if(rpcError){setError('Availability could not be loaded. Please try again.');return;}
+      const preview=(data??[])[0] as {slots?:string[]}|undefined;
+      setSlots(preview?.slots??[]);
     } catch {
       setError('The connection was interrupted while loading availability. Please try again.');
     } finally {
@@ -170,6 +173,6 @@ export function IndependentBooking({ options }: { options:Options }) {
     {error&&<p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     {message&&<p role="status" className="mt-4 text-sm text-success">{message}</p>}
     <button type="button" onClick={book} disabled={loading||!slot} className="btn mt-5 inline-flex items-center gap-2">{loading?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>}Confirm booking</button>
-    <p className="mt-3 text-xs text-muted">A time is reserved only when the booking confirmation succeeds. Mobile destination details are private and shared only with authorised booking participants.</p>
+    <p className="mt-3 text-xs text-muted">A displayed time is a live availability preview, not a reservation. Sign in to place a five-minute hold; the server rechecks the slot before confirming your booking. Mobile destination details are private and shared only with authorised booking participants.</p>
   </section>;
 }
