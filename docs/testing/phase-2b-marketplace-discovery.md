@@ -26,7 +26,7 @@
 - The service and date are carried into the professional booking page. The booking component can preview times without requiring sign-in; sign-in remains required to create the five-minute hold and confirm the booking.
 - The hold and confirmation RPCs remain unchanged and authoritative. They recheck the selected slot and reject stale or newly occupied times.
 - The public preview is bounded to 30 service IDs per call and three slot starts per service. The query computes each service's slot set once.
-- Migration files: `20261219201500_marketplace_public_slot_preview_v1.sql` and `20261219202000_marketplace_slot_preview_query_efficiency_v1.sql`.
+- Migration files: `20261219192311_marketplace_public_slot_preview_v1.sql` and `20261219192356_marketplace_slot_preview_query_efficiency_v1.sql`.
 - SQL acceptance: `supabase/tests/marketplace_public_slot_preview_acceptance.sql`.
 - Contract tests: `tests/marketplace-slot-preview-contract.test.ts`.
 - Live privilege check: anon/authenticated can execute the preview RPC; neither can directly execute the private slot core. The preview result shape is `service_id uuid, slots timestamptz[]`; empty-input smoke test returned zero rows.
