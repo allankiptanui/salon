@@ -91,6 +91,46 @@ export function IndependentProviderBookings({accountId,initial,canManage,timezon
     }finally{setBusy('');}
   }
 
+
+  async function respondToReschedule(request:RescheduleRequest,decision:'accept'|'decline',reason?:string){
+    if(busy)return;
+    setBusy(request.appointment_id);setError('');setNotice('');
+    try{
+      const db=createClient();
+      const {data,error:rpcError}=await db.rpc('respond_independent_booking_reschedule',{
+        p_request_id:request.id,p_decision:decision,p_reason:reason??null
+      });
+      if(rpcError){setError(rpcError.message.includes('reschedule_decline_reason_required')?'Enter a decline reason of at least five characters.':'The reschedule decision could not be saved. Refresh and try again.');return;}
+      const outcome=String(data);
+      setNotice(outcome==='accepted'?'The new appointment time is confirmed and a customer notification has been queued.':outcome==='declined'?'The request was declined. The original confirmed appointment remains unchanged.':outcome==='unavailable'?'That proposed time is no longer available. The original appointment remains unchanged.':'This reschedule request has expired or is no longer valid.');
+      setRescheduleRequests(current=>current.filter(item=>item.id!==request.id));
+      setRescheduleDecision(null);setRescheduleDecisionReason('');
+      if(outcome==='accepted')setRows(current=>current.map(row=>row.id===request.appointment_id?{...row,starts_at:request.proposed_starts_at,ends_at:request.proposed_ends_at}:row));
+    }catch{setError('The connection was interrupted. Check the booking and request status before retrying.');}
+    finally{setBusy('');}
+  }
+
+  async function submitProviderReschedule(row:Booking){
+    if(busy||!rescheduleStart||rescheduleReason.trim().length<5)return;
+    setBusy(row.id);setError('');setNotice('');
+    try{
+      const newStart=localDateTimeToUtc(rescheduleStart,timezone);
+      const db=createClient();
+      const {error:rpcError}=await db.rpc('provider_reschedule_independent_booking',{
+        p_appointment_id:row.id,p_new_start:newStart,p_reason:rescheduleReason.trim(),p_idempotency_key:crypto.randomUUID()
+      });
+      if(rpcError){
+        const message=rpcError.message;
+        setError(message.includes('reschedule_slot_unavailable')?'That time is no longer available. Choose another available time.':message.includes('reschedule_reason_required')?'Enter a reason of at least five characters.':'The appointment could not be moved. Refresh and check its current status.');
+        return;
+      }
+      setNotice('The appointment time was changed. A customer notification has been queued.');
+      setRescheduleTarget(null);setRescheduleStart('');setRescheduleReason('');
+      setRows(current=>current.map(item=>item.id===row.id?{...item,starts_at:newStart,ends_at:new Date(new Date(newStart).getTime()+(new Date(row.ends_at).getTime()-new Date(row.starts_at).getTime())).toISOString()}:item));
+    }catch(e){setError(e instanceof Error?e.message:'The new time could not be converted in the professional timezone.');}
+    finally{setBusy('');}
+  }
+
   return <div>
     {error&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="mb-4 rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
