@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string; rejection_reason?: string | null };
 type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
-type ApplicationProgress = { id: string; application_status: string; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> };
+type ApplicationProgress = { id: string; application_status: string; reviewer_note: string | null; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> };
 
 export function IndependentProviderSetup({ accountId, accountName, initialDeliveryMode, profile, services, applicationProgress }: {
   accountId: string | null; accountName: string; initialDeliveryMode: 'studio' | 'mobile' | null; profile: Profile | null; services: Service[]; applicationProgress: ApplicationProgress | null;
@@ -167,8 +167,9 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
         </form>
         {profile && <div className="space-y-2">
           <p className="text-xs text-muted">Publication status: <span className="font-medium capitalize">{profile.publication_status.replace('_',' ')}</span></p>
-          {profile.publication_status==='rejected'&&profile.rejection_reason&&<p className="rounded-lg bg-danger/5 p-3 text-sm text-danger">Reviewer feedback: {profile.rejection_reason}</p>}
-          {['draft','rejected'].includes(profile.publication_status)&&<button type="button" className="btn" disabled={busy} onClick={submitProfile}>{busy?'Submitting…':'Submit profile for review'}</button>}
+          {profile.publication_status==='rejected'&&(applicationProgress?.reviewer_note||profile.rejection_reason)&&<p className="rounded-lg bg-danger/5 p-3 text-sm text-danger">Reviewer feedback: {applicationProgress?.reviewer_note||profile.rejection_reason}</p>}
+          {applicationProgress?.application_status==='rejected'&&<p role="status" className="rounded-lg border border-danger/30 p-3 text-sm">This application has been rejected and cannot be resubmitted. Contact platform support if you believe this decision needs review.</p>}
+          {['draft','rejected'].includes(profile.publication_status)&&applicationProgress?.application_status!=='rejected'&&<button type="button" className="btn" disabled={busy} onClick={submitProfile}>{busy?'Submitting…':applicationProgress?.application_status==='changes_requested'?'Resubmit application':'Submit profile for review'}</button>}
           {profile.publication_status==='pending_review'&&<p className="text-sm text-muted">Your profile is in the platform review queue. It will not appear in public search until approved.</p>}
           {profile.publication_status==='published'&&<p className="text-sm text-success">Your profile is approved. Configure and publish your services and availability to accept bookings.</p>}
         </div>}

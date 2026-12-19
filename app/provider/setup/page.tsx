@@ -17,11 +17,11 @@ export default async function ProviderSetupPage({ searchParams }: { searchParams
   if (!user) redirect('/login?next=/provider/setup');
   if (!user.email_confirmed_at) redirect('/signup/professional?verification=pending');
 
-  let applicationProgress: { id: string; application_status: string; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> } | null = null;
+  let applicationProgress: { id: string; application_status: string; reviewer_note: string | null; current_section: string; sections: Array<{ section_key: string; section_status: string; completed_at: string | null }> } | null = null;
   try {
     const serviceDb = admin();
     const { data: application } = await serviceDb.from('professional_applications')
-      .select('id,application_status,current_section').eq('user_id', user.id).maybeSingle();
+      .select('id,application_status,reviewer_note,current_section').eq('user_id', user.id).maybeSingle();
     if (application) {
       const { data: sections } = await serviceDb.from('professional_application_sections')
         .select('section_key,section_status,completed_at').eq('application_id', application.id);
