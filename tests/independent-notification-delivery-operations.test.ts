@@ -6,6 +6,8 @@ const resend = readFileSync('app/api/v1/notifications/resend/status/route.ts', '
 const dispatch = readFileSync('app/api/v1/notifications/dispatch/route.ts', 'utf8');
 const outbox = readFileSync('supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql', 'utf8');
 const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
+const reliability = readFileSync('supabase/migrations/20261220101500_independent_notification_worker_reliability_v1.sql', 'utf8');
+const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', 'utf8');
 
 describe('independent notification delivery operations', () => {
   it('allows only an administrator to retry failed or suppressed independent jobs', () => {
@@ -34,6 +36,34 @@ describe('independent notification delivery operations', () => {
     expect(dispatch).toContain('const exhausted=Number(job.attempts)>=5;');
     expect(dispatch).toContain('const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];');
     expect(dispatch).toContain("status:exhausted?'failed':'retry'");
+  });
+
+  it('parks expired worker leases for review instead of blindly resending', () => {
+    expect(reliability).toContain("where j.status='processing'");
+    expect(reliability).toContain("j.locked_at<now()-interval '10 minutes'");
+    expect(reliability).toContain("status='failed'");
+    expect(reliability).toContain("dispatch_lease_expired_outcome_unknown");
+    expect(dispatch).toContain("provider_submission_outcome_unknown");
+    expect(dispatch).toContain("outcome.ambiguous");
+    expect(dispatch).toContain(".eq('id',job.job_id).eq('status','processing')");
+  });
+
+  it('records deduplicated provider callbacks and replays callbacks received before provider reference persistence', () => {
+    expect(reliability).toContain('unique(provider,provider_event_key)');
+    expect(reliability).toContain('payload_sha256');
+    expect(reliability).toContain('enable row level security');
+    expect(resend).toContain("provider:'resend'");
+    expect(resend).toContain("onConflict:'provider,provider_event_key'");
+    expect(twilio).toContain("provider:'twilio'");
+    expect(twilio).toContain("const eventKey=`${sid}:${status}`;");
+    expect(dispatch).toContain('replayPendingIndependentProviderEvents');
+    expect(dispatch).toContain(".is('processed_at',null)");
+  });
+
+  it('does not let late delivery callbacks overwrite terminal independent job states', () => {
+    expect(resend).toContain(".eq('status','sent')");
+    expect(twilio).toContain(".in('status',['sent','processing'])");
+    expect(dispatch).toContain(".eq('id',job.job_id).eq('status','processing')");
   });
 
   it('keeps independent jobs private from browser roles', () => {
