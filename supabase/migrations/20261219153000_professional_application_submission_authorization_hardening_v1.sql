@@ -12,7 +12,6 @@ declare
   v_application public.professional_applications%rowtype;
   v_profile public.professional_profiles%rowtype;
   v_service_count integer;
-  v_location_count integer;
   v_service_area_count integer;
   v_availability_count integer;
   v_verification_count integer;
@@ -79,10 +78,10 @@ begin
 
   -- Readiness is derived from the active service records, not a potentially stale
   -- application-level cache maintained by the setup progress synchronizer.
-  select coalesce(array_agg(distinct mode order by mode), '{}'::text[])
+  select coalesce(array_agg(distinct service_mode.delivery_mode order by service_mode.delivery_mode), '{}'::text[])
     into v_service_modes
   from public.independent_services s
-  cross join lateral unnest(s.delivery_modes) as service_mode(mode)
+  cross join lateral unnest(s.delivery_modes) as service_mode(delivery_mode)
   where s.professional_profile_id=v_profile.id
     and s.provider_account_id=v_profile.provider_account_id
     and s.active=true;
@@ -90,24 +89,12 @@ begin
   v_modes := coalesce(v_application.delivery_modes,'{}'::text[]);
   if cardinality(v_service_modes)=0 or
      v_service_modes is distinct from (
-       select coalesce(array_agg(distinct mode order by mode), '{}'::text[])
-       from unnest(v_modes) as application_mode(mode)
+       select coalesce(array_agg(distinct application_mode.delivery_mode order by application_mode.delivery_mode), '{}'::text[])
+       from unnest(v_modes) as application_mode(delivery_mode)
      ) then
     raise exception 'professional_application_delivery_modes_out_of_sync';
   end if;
   v_modes := v_service_modes;
-
-  select count(*) into v_location_count
-  from public.provider_locations l
-  where l.provider_account_id=v_profile.provider_account_id
-    and l.active=true and l.salon_id is null and l.branch_id is null
-    and (
-      (('studio'=any(v_modes)) and l.location_type in ('independent_studio','meeting_point'))
-      or (('mobile'=any(v_modes)) and l.location_type='mobile_base')
-    );
-  select count(*) into v_service_area_count
-  from public.provider_service_areas a
-  where a.provider_account_id=v_profile.provider_account_id and a.active=true;
 
   if ('studio'=any(v_modes)) and not exists (
     select 1 from public.provider_locations l
@@ -123,10 +110,6 @@ begin
         and l.salon_id is null and l.branch_id is null and l.location_type='mobile_base'
     ) or v_service_area_count=0
   ) then raise exception 'professional_mobile_service_area_required'; end if;
-
-  if cardinality(v_modes)=0 and v_location_count=0 then
-    raise exception 'professional_location_required';
-  end if;
 
   select count(*) into v_availability_count
   from public.professional_availability_rules a
