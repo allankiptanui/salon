@@ -1,0 +1,19 @@
+
+create index if not exists independent_appointments_profile_provider_fk_idx
+ on public.independent_appointments(professional_profile_id,provider_account_id);
+create index if not exists independent_appointments_service_provider_fk_idx
+ on public.independent_appointments(independent_service_id,provider_account_id);
+create index if not exists independent_appointments_location_provider_fk_idx
+ on public.independent_appointments(provider_account_id,provider_location_id);
+
+create index if not exists independent_slot_holds_provider_fk_idx
+ on public.independent_appointment_slot_holds(provider_account_id);
+create index if not exists independent_slot_holds_profile_provider_fk_idx
+ on public.independent_appointment_slot_holds(professional_profile_id,provider_account_id);
+create index if not exists independent_slot_holds_service_provider_fk_idx
+ on public.independent_appointment_slot_holds(independent_service_id,provider_account_id);
+
+create index if not exists independent_appointment_events_appointment_fk_idx
+ on public.independent_appointment_events(independent_appointment_id);
+create index if not exists independent_appointment_events_actor_fk_idx
+ on public.independent_appointment_events(actor_id);
