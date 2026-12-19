@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 const links = [
   { href: '/provider/bookings', label: 'Bookings' },
+  { href: '/provider/calendar', label: 'Calendar' },
   { href: '/provider/setup', label: 'Professional profile' },
   { href: '/provider/settings', label: 'Locations & availability' },
   { href: '/provider/billing', label: 'Billing' }
