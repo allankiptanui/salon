@@ -18,6 +18,20 @@
 - Public discovery is read-only. It does not create holds, reserve slots, or alter booking state.
 - The batch filter accepts at most 50 service IDs and rejects missing dates or dates more than 366 days ahead.
 
+## Sequence 3 — bookable-time previews
+
+- Added `public.preview_independent_marketplace_service_slots(date,uuid[])`, which returns only a service ID and up to three actual slot start instants for the selected date.
+- The preview uses the same private slot-computation core as the authenticated booking flow. It does not expose weekly schedules, appointments, customer details, hold IDs, time-off records, or full availability grids.
+- Marketplace cards show up to three times in the professional's timezone when the customer has selected an availability date.
+- The service and date are carried into the professional booking page. The booking component can preview times without requiring sign-in; sign-in remains required to create the five-minute hold and confirm the booking.
+- The hold and confirmation RPCs remain unchanged and authoritative. They recheck the selected slot and reject stale or newly occupied times.
+- The public preview is bounded to 30 service IDs per call and three slot starts per service. The query computes each service's slot set once.
+- Migration files: `20261219201500_marketplace_public_slot_preview_v1.sql` and `20261219202000_marketplace_slot_preview_query_efficiency_v1.sql`.
+- SQL acceptance: `supabase/tests/marketplace_public_slot_preview_acceptance.sql`.
+- Contract tests: `tests/marketplace-slot-preview-contract.test.ts`.
+- Live privilege check: anon/authenticated can execute the preview RPC; neither can directly execute the private slot core. The preview result shape is `service_id uuid, slots timestamptz[]`; empty-input smoke test returned zero rows.
+- There are currently no eligible published independent services in the live project, so a positive live slot preview cannot yet be demonstrated. Authenticated booking acceptance still requires isolated test identities.
+
 ## Migration and live database
 
 - Migration file: `20261219191900_marketplace_date_specific_availability_v1.sql`.
