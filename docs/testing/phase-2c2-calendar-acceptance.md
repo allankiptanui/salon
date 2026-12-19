@@ -11,6 +11,7 @@
 - Reuses the existing `get_independent_provider_schedule_summary` RPC for complete per-day totals and status counts.
 - Reuses the existing `get_independent_provider_bookings` RPC for individual appointment cards; the display is bounded to 100 appointments per week.
 - Week boundaries and appointment grouping/display use the professional's configured timezone, with Africa/Nairobi as the existing fallback.
+- Each day also displays the existing weekly availability rules, date-specific closure/custom-hours exceptions, and overlapping pending/approved time-off records. These are read-only overlays; edits remain in provider settings.
 - Previous-week, next-week and today navigation preserve the selected provider account.
 - The calendar is read-only. Appointment actions remain in the existing booking inbox; availability changes remain in the existing provider settings page.
 
