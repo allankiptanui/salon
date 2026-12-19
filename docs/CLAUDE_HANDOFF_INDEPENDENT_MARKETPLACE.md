@@ -435,3 +435,23 @@ The repository has no Playwright/Cypress package, config or E2E script at this a
 ### Current decision
 
 Route inspection is complete. Runnable authenticated browser E2E remains blocked on a non-production test environment and dedicated test identities. No browser tests have been claimed as passing, no live test identities/data were created, and no production DB or application behavior was changed during this preparation.
+
+
+## 15. Anonymous browser acceptance harness — 19 December 2026
+
+Added a Playwright browser suite for the routes that can be tested without authenticated fixtures:
+
+- Public /marketplace renders for an anonymous visitor.
+- /provider/setup, /provider/bookings, and /provider/billing redirect anonymous visitors to /login and preserve the requested return path.
+- /app/notifications is redirected by the /app/* middleware and preserves its return path.
+
+The suite is in tests/e2e/marketplace.anonymous.spec.mjs, configured by playwright.config.mjs, and runs with npm run test:e2e:anonymous.
+
+Safety and dependency choices:
+
+- The Playwright web server is a local Next.js dev server.
+- Its Supabase URL points to an intentionally unreachable loopback endpoint and uses a test-only publishable-key placeholder. It does not connect to the live Lilland Supabase project and cannot create or read live customer records.
+- CI installs the pinned @playwright/test@1.56.1 package with --no-save --package-lock=false. This keeps browser-test tooling out of the application's production dependency graph and leaves the npm lockfile unchanged.
+- Chromium is installed in the browser job; traces/screenshots are uploaded only on failure and retained for three days.
+
+These are anonymous route/browser checks only. They do not prove authenticated provider/customer journeys, role-specific database authorization, or live Supabase integration. Those remain separate acceptance work and must use dedicated test identities/data in an isolated test environment. No production deployment, production DB write, test account or persistent test record is part of this harness.
