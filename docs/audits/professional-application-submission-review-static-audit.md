@@ -87,3 +87,76 @@ Do not apply this migration to the live project based only on this static review
 items 1–5, apply to an isolated Supabase test environment, run the fixture lifecycle tests,
 inspect the resulting ACLs/RLS/advisors, and then run authenticated browser acceptance using
 dedicated test-only professional and administrator accounts.
+
+## Isolated-environment validation queries
+
+Run these only against the isolated test project after applying the migration. They are
+inspection queries, not migration statements.
+
+```sql
+-- Function owner, SECURITY DEFINER flag, and effective search_path.
+select
+  p.oid::regprocedure as function_signature,
+  pg_get_userbyid(p.proowner) as owner,
+  p.prosecdef as security_definer,
+  p.proconfig as function_settings,
+  p.proacl as function_acl
+from pg_proc p
+where p.oid in (
+  'public.submit_professional_application(uuid)'::regprocedure,
+  'public.review_professional_application(uuid,text,text)'::regprocedure
+);
+
+-- RLS and table ACLs for the application workflow tables.
+select
+  c.oid::regclass as table_name,
+  c.relrowsecurity as rls_enabled,
+  c.relforcerowsecurity as rls_forced,
+  c.relacl as table_acl
+from pg_class c
+where c.oid in (
+  'public.professional_applications'::regclass,
+  'public.professional_application_sections'::regclass,
+  'public.professional_application_events'::regclass
+);
+
+-- Policies attached to the workflow tables.
+select schemaname, tablename, policyname, roles, cmd, qual, with_check
+from pg_policies
+where schemaname = 'public'
+  and tablename in (
+    'professional_applications',
+    'professional_application_sections',
+    'professional_application_events'
+  )
+order by tablename, policyname;
+
+-- Definition of the database admin predicate and profile status triggers.
+select pg_get_functiondef('private.is_platform_admin()'::regprocedure);
+
+select
+  t.tgname,
+  pg_get_triggerdef(t.oid) as trigger_definition
+from pg_trigger t
+where t.tgrelid = 'public.professional_profiles'::regclass
+  and not t.tgisinternal
+order by t.tgname;
+```
+
+## Rollback notes
+
+This migration adds/replaces the two lifecycle RPC definitions; it does not create or drop
+application data tables. If isolated acceptance fails:
+
+1. First disable the new admin review action and revert the provider submission caller so no
+   application code invokes either RPC.
+2. Then remove only these new function signatures in the isolated environment:
+   `drop function if exists public.review_professional_application(uuid,text,text);`
+   `drop function if exists public.submit_professional_application(uuid);`
+3. Do not delete application, event, profile, service, location, availability or verification
+   rows as part of rollback. The RPCs may already have performed valid lifecycle transitions;
+   preserve those records for diagnosis and reconcile them deliberately.
+4. Do not edit or delete historical migration files. Any corrected database behavior must be
+   delivered in a new forward-only migration after review.
+
+These steps are notes for a future isolated test environment only. They have not been executed.
