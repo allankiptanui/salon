@@ -30,6 +30,15 @@ describe('independent provider calendar integration', () => {
     expect(page).toContain('localDate(booking.starts_at, timezone)');
   });
 
+  it('shows existing weekly rules, date exceptions and approved or pending time off', () => {
+    expect(page).toContain("db.from('professional_availability_rules')");
+    expect(page).toContain("db.from('professional_availability_exceptions')");
+    expect(page).toContain("db.from('professional_time_off')");
+    expect(page).toContain("['pending', 'approved']");
+    expect(page).toContain('Bookable hours');
+    expect(page).toContain('Time off');
+  });
+
   it('keeps the calendar read-only and links to existing availability settings', () => {
     expect(page).not.toContain('.insert(');
     expect(page).not.toContain('.update(');
