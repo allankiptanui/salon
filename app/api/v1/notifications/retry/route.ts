@@ -5,7 +5,7 @@ import {getSession} from '@/lib/session';
 export async function POST(req:Request){
  const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
  if(s.role!=='admin')return fail(403,'admin_required','Only an administrator can retry delivery jobs.');
- const p=z.object({jobId:z.string().uuid(),jobType:z.enum(['user','guest']).default('user')}).safeParse(await req.json().catch(()=>null));
+ const p=z.object({jobId:z.string().uuid(),jobType:z.enum(['user','guest','independent']).default('user')}).safeParse(await req.json().catch(()=>null));
  if(!p.success)return fail(400,'invalid','Provide a valid delivery job ID.');
  const db=admin();
  if(p.data.jobType==='guest'){
@@ -18,6 +18,21 @@ export async function POST(req:Request){
   if(!retried)return fail(409,'concurrent_update','The guest delivery job changed before it could be retried.');
   await db.from('audit_logs').insert({actor_id:s.userId,salon_id:s.salonId,action:'notification.guest_delivery.retry',entity:'guest_notification_delivery_job',entity_id:guest.id,meta:{channel:guest.channel}});
   return ok({jobId:guest.id,status:'queued',jobType:'guest'});
+ }
+ if(p.data.jobType==='independent'){
+  const {data:independent,error:independentLoadError}=await db.from('independent_notification_delivery_jobs')
+   .select('id,status,provider_account_id,channel,appointment_id')
+   .eq('id',p.data.jobId).maybeSingle();
+  if(independentLoadError)return fail(500,'queue_unavailable','Could not load the independent delivery job.');
+  if(!independent)return fail(404,'not_found','Independent delivery job not found.');
+  if(!['failed','suppressed'].includes(independent.status))return fail(409,'invalid_transition','Only failed or suppressed independent jobs can be retried.');
+  const {data:retried,error:retryError}=await db.from('independent_notification_delivery_jobs')
+   .update({status:'queued',attempts:0,next_attempt_at:new Date().toISOString(),locked_at:null,last_error:null,updated_at:new Date().toISOString()})
+   .eq('id',independent.id).in('status',['failed','suppressed']).select('id').maybeSingle();
+  if(retryError)return fail(500,'retry_failed','Could not retry the independent delivery job.');
+  if(!retried)return fail(409,'concurrent_update','The independent delivery job changed before it could be retried.');
+  await db.from('audit_logs').insert({actor_id:s.userId,salon_id:s.salonId,action:'notification.independent_delivery.retry',entity:'independent_notification_delivery_job',entity_id:independent.id,meta:{channel:independent.channel,provider_account_id:independent.provider_account_id,appointment_id:independent.appointment_id}});
+  return ok({jobId:independent.id,status:'queued',jobType:'independent'});
  }
  const {data:job,error:loadError}=await db.from('notification_delivery_jobs').select('id,status,salon_id,channel,notification_id').eq('id',p.data.jobId).eq('salon_id',s.salonId).maybeSingle();
  if(loadError)return fail(500,'queue_unavailable','Could not load the delivery job.');
