@@ -54,6 +54,18 @@ begin
     raise exception 'pending_customer_reschedule_provider_notification_missing';
   end if;
 
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public'
+      and p.proname in ('get_independent_provider_reschedule_requests','get_my_independent_booking_reschedule_requests')
+      and p.prosecdef
+  ) then raise exception 'public_reschedule_read_rpc_must_be_invoker'; end if;
+
+  if not exists (
+    select 1 from supabase_migrations.schema_migrations
+    where name='independent_reschedule_read_rpc_invoker_wrappers_v1'
+  ) then raise exception 'reschedule_read_wrapper_migration_not_recorded'; end if;
+
   if not exists (
     select 1 from supabase_migrations.schema_migrations
     where name='independent_customer_booking_professional_timezone_v1'
