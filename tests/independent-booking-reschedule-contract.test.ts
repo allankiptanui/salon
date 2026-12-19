@@ -29,7 +29,7 @@ describe('independent booking cancellation and rescheduling', () => {
 
   it('moves pending bookings atomically and keeps confirmed bookings unchanged until provider acceptance', () => {
     expect(migration).toContain("if v_appointment.status='pending' then");
-    expect(migration).toContain("v_appointment.status='confirmed'");
+    expect(migration).toContain("v_appointment.status<>'confirmed'");
     expect(migration).toContain("now()+interval '24 hours'");
     expect(migration).toContain('old_starts_at');
     expect(migration).toContain('proposed_starts_at');
