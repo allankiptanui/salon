@@ -4,7 +4,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: '**/*.anonymous.spec.mjs',
+  testMatch: ['**/*.anonymous.spec.mjs', '**/*.mocked.spec.mjs'],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -26,7 +26,8 @@ export default defineConfig({
       // Deliberately unreachable local endpoint: anonymous route tests must not
       // read from or write to the live Lilland Supabase project.
       NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_anonymous_only'
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_anonymous_only',
+      E2E_MOCKS_ENABLED: 'true'
     }
   }
 });
