@@ -60,13 +60,13 @@ The public slot engine already consumes these availability records and considers
 
 ### P0 — No provider operations entry point
 
-The repository has a customer independent-bookings page, but no independent-provider bookings/settings/calendar page. The two provider components are not mounted by any independent-provider page in the application tree.
+Correction recorded during Phase 2C-1 implementation: the repository already contains `/provider/bookings` and `/provider/settings` pages, and both `IndependentProviderBookings` and `IndependentProviderSettings` are mounted. The initial audit missed the `app/provider/` route tree. The actual P0 integration gaps are the lack of shared provider-workspace navigation, explicit selection when a user belongs to multiple independent accounts, and useful booking inbox filters/pagination.
 
 The generic `/app/[role]/bookings` and `/app/[role]/calendar` pages query the salon `appointments` model and require salon roles. They are not suitable for independent marketplace appointments.
 
 The global role model is intentionally limited to customer, staff, receptionist, manager and admin. Independent-provider access is represented by provider-account membership. Do not add a new global `provider` role merely to expose these pages. The provider workspace should authorize against the active independent provider account and the caller's active membership/ownership at the server and RPC layers.
 
-**Required next action:** add a server-side provider workspace resolver and route(s) that select only an active independent account the signed-in user is authorized to manage, then mount the existing components. Do not trust a provider account ID supplied only by the browser.
+**Required next action:** keep the existing routes and components, add a shared provider-workspace navigation, validate any selected account against the signed-in user's active independent memberships, and improve the existing inbox filters/pagination. The booking RPC must continue to enforce provider membership independently of the page.
 
 ### P1 — Provider booking list UI is narrower than its backend
 
@@ -144,3 +144,20 @@ The SQL acceptance scripts require suitable active test actors and should only b
 Phase 2C should begin with integration, not a database redesign. The first implementation target is a secure independent-provider workspace that mounts the existing booking inbox and settings. The audit identified no justification for creating duplicate booking/availability tables or replacing the current booking RPCs.
 
 **Status:** Phase 2C-0 audit complete. Implementation not started. No database or application behaviour changed.
+
+
+## Phase 2C-1 implementation correction
+
+The first implementation pass verified the existing route tree and corrected the P0 finding above. The provider booking and settings routes were already present; Phase 2C-1 therefore integrates and hardens them rather than creating duplicate pages.
+
+Implemented on `feature/independent-marketplace-booking`:
+- Added shared navigation for bookings, professional profile, locations/availability and billing under `app/provider/layout.tsx`.
+- Updated `/provider/bookings` to resolve only active independent-provider memberships visible to the signed-in user.
+- When a user has multiple active independent accounts, the page requires an explicit account choice. A URL-supplied account ID is accepted only if it matches one of that user's active independent memberships.
+- Added status filtering and bounded 25-row pagination using the existing `get_independent_provider_bookings` RPC.
+- The existing database RPC continues to verify provider-account access and active independent-account status. Booking detail and lifecycle RPCs retain their own authorization checks.
+- Owner, admin and manager members receive lifecycle controls. Other active membership roles receive a read-only inbox; this is a UI restriction in addition to, not instead of, database authorization.
+- Booking timestamps now use the professional profile timezone where available, falling back to Africa/Nairobi.
+- Added `tests/independent-provider-workspace.test.ts` for the workspace and authorization contracts.
+
+No new tables, migrations, RPCs, live database writes, merges or deployments were introduced by Phase 2C-1.
