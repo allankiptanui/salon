@@ -1,8 +1,26 @@
+import {createHash} from 'node:crypto';
 import {admin} from '@/lib/supabase/admin';
 import {fail,ok} from '@/lib/api';
 import {verifyResendWebhookSignature} from '@/lib/notifications/resend-webhook';
 
 export const runtime='nodejs';
+
+async function recordProviderEvent(db:any,args:{eventKey:string;reference:string;eventType:string;payload:string;jobId:string|null}){
+ const {error}=await db.from('independent_notification_delivery_events').upsert({
+  provider:'resend',provider_event_key:args.eventKey,provider_reference:args.reference,event_type:args.eventType,
+  delivery_job_id:args.jobId,payload_sha256:createHash('sha256').update(args.payload).digest('hex')
+ },{onConflict:'provider,provider_event_key',ignoreDuplicates:true});
+ if(error)throw error;
+ const {data,error:readError}=await db.from('independent_notification_delivery_events')
+  .select('id,processed_at').eq('provider','resend').eq('provider_event_key',args.eventKey).maybeSingle();
+ if(readError||!data)throw readError??new Error('provider_event_not_recorded');
+ return data as {id:string;processed_at:string|null};
+}
+async function completeProviderEvent(db:any,id:string){
+ const {error}=await db.from('independent_notification_delivery_events')
+  .update({processed_at:new Date().toISOString(),processing_error:null}).eq('id',id).is('processed_at',null);
+ if(error)throw error;
+}
 
 export async function POST(req:Request){
  const secret=process.env.RESEND_WEBHOOK_SECRET;
@@ -20,6 +38,19 @@ export async function POST(req:Request){
  const eventType=event?.type;
  if(typeof emailId!=='string'||typeof eventType!=='string')return fail(400,'invalid_payload','Missing email event reference.');
  const db=admin();
+ const supported=['email.delivery_delayed','email.delivered','email.bounced','email.complained','email.failed'].includes(eventType);
+ if(!supported)return ok({received:true,ignored:true,event:eventType});
+ const {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
+  .select('id,recipient_user_id').eq('provider_reference',emailId).eq('channel','email').maybeSingle();
+ if(independentMatchError)return fail(500,'webhook_update_failed','Could not resolve the independent delivery event.');
+ let providerEvent:{id:string;processed_at:string|null};
+ try{
+  providerEvent=await recordProviderEvent(db,{eventKey:headers.id!,reference:emailId,eventType,payload,jobId:independentMatch?.id??null});
+ }catch(error){
+  console.error('[resend-status] event ledger write failed:',error);
+  return fail(500,'webhook_audit_failed','Could not record the provider event.');
+ }
+ if(providerEvent.processed_at)return ok({received:true,duplicate:true,event:eventType});
  if(eventType==='email.delivery_delayed'){
   const [{error},{error:guestError},{error:independentError}]=await Promise.all([
    db.from('notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').eq('status','sent'),
@@ -27,25 +58,25 @@ export async function POST(req:Request){
    db.from('independent_notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').eq('status','sent')
   ]);
   if(error||guestError||independentError)return fail(500,'webhook_update_failed','Could not record the provider delay.');
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType});
  }
  if(eventType==='email.delivered'){
   const patch={status:'delivered',delivered_at:new Date().toISOString(),last_error:null,locked_at:null,updated_at:new Date().toISOString()};
   const [{error},{error:guestError},{error:independentError}]=await Promise.all([
    db.from('notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').eq('status','sent'),
-   db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed']),
-   db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed'])
+   db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').eq('status','sent'),
+   db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').eq('status','sent')
   ]);
   if(error||guestError||independentError)return fail(500,'webhook_update_failed','Could not record email delivery.');
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType});
  }
  if(['email.bounced','email.complained','email.failed'].includes(eventType)){
-  const {data:independentRecipient,error:independentRecipientError}=await db
-   .from('independent_notification_delivery_jobs').select('recipient_user_id')
-   .eq('provider_reference',emailId).eq('channel','email').maybeSingle();
-  if(independentRecipientError)return fail(500,'webhook_update_failed','Could not resolve the independent email recipient.');
+  const independentRecipient=independentMatch;
+
   const [{data:job,error},{error:guestError},{error:independentError}]=await Promise.all([
-   db.from('notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing']).select('salon_id,user_id').maybeSingle(),
+   db.from('notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing','retry']).select('salon_id,user_id').maybeSingle(),
    db.from('guest_notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing']),
    db.from('independent_notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing'])
   ]);
@@ -56,10 +87,12 @@ export async function POST(req:Request){
    },{onConflict:'user_id'});
    if(independentPreferenceError)return fail(500,'preference_update_failed','Independent email delivery was marked failed, but its email preference could not be suppressed.');
   }
-   const {error:pendingSuppressionError}=await db.from('independent_notification_delivery_jobs').update({
-    status:'suppressed',last_error:'email_recipient_suppressed',locked_at:null,updated_at:new Date().toISOString()
-   }).eq('recipient_user_id',independentRecipient.recipient_user_id).eq('channel','email').in('status',['queued','retry']);
-   if(pendingSuppressionError)return fail(500,'preference_update_failed','The email preference was disabled, but pending independent email jobs could not be suppressed.');
+   if(independentRecipient){
+    const {error:pendingSuppressionError}=await db.from('independent_notification_delivery_jobs').update({
+     status:'suppressed',last_error:'email_recipient_suppressed',locked_at:null,updated_at:new Date().toISOString()
+    }).eq('recipient_user_id',independentRecipient.recipient_user_id).eq('channel','email').in('status',['queued','retry']);
+    if(pendingSuppressionError)return fail(500,'preference_update_failed','The email preference was disabled, but pending independent email jobs could not be suppressed.');
+   }
   }
   if(job&&(eventType==='email.bounced'||eventType==='email.complained')){
    const {error:preferenceError}=await db.from('notification_channel_preferences').update({
@@ -67,6 +100,7 @@ export async function POST(req:Request){
    }).eq('salon_id',job.salon_id).eq('user_id',job.user_id).eq('channel','email');
    if(preferenceError)return fail(500,'preference_update_failed','Email delivery was marked failed, but the email preference could not be suppressed.');
   }
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType,matched:Boolean(job||independentRecipient)});
  }
  return ok({received:true,ignored:true,event:eventType});
