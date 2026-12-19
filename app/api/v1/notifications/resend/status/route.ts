@@ -46,6 +46,12 @@ export async function POST(req:Request){
    db.from('independent_notification_delivery_jobs').update({status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','queued','processing'])
   ]);
   if(error||guestError||independentError)return fail(500,'webhook_update_failed','Could not record email failure.');
+  if(independentRecipient&&(eventType==='email.bounced'||eventType==='email.complained')){
+   const {error:independentPreferenceError}=await db.from('independent_notification_preferences').upsert({
+    user_id:independentRecipient.recipient_user_id,email_enabled:false,updated_at:new Date().toISOString()
+   },{onConflict:'user_id'});
+   if(independentPreferenceError)return fail(500,'preference_update_failed','Independent email delivery was marked failed, but its email preference could not be suppressed.');
+  }
   if(job&&(eventType==='email.bounced'||eventType==='email.complained')){
    const {error:preferenceError}=await db.from('notification_channel_preferences').update({
     transactional_opt_in:false,marketing_opt_in:false,opted_out_at:new Date().toISOString(),updated_at:new Date().toISOString()
