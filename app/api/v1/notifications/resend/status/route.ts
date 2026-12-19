@@ -77,7 +77,7 @@ export async function POST(req:Request){
    db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').eq('status','sent')
   ]);
   if(error||guestError||independentError)return fail(500,'webhook_update_failed','Could not record email delivery.');
-  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id,independentMatch?.id??null);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType});
  }
  if(['email.bounced','email.complained','email.failed'].includes(eventType)){
@@ -104,7 +104,7 @@ export async function POST(req:Request){
    }).eq('salon_id',job.salon_id).eq('user_id',job.user_id).eq('channel','email');
    if(preferenceError)return fail(500,'preference_update_failed','Email delivery was marked failed, but the email preference could not be suppressed.');
   }
-  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id,independentMatch?.id??null);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType,matched:Boolean(job||independentRecipient)});
  }
  return ok({received:true,ignored:true,event:eventType});
