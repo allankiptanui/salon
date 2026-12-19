@@ -59,6 +59,8 @@ describe('independent notification delivery operations', () => {
     expect(twilio).toContain("provider:'twilio'");
     expect(twilio).toContain("const eventKey=`${sid}:${status}`;");
     expect(dispatch).toContain('replayPendingIndependentProviderEvents');
+    expect(dispatch).toContain(".not('delivery_job_id','is',null)");
+    expect(dispatch).toContain("update({delivery_job_id:jobId})");
     expect(dispatch).toContain(".is('processed_at',null)");
   });
 
