@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase/browser';
 type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string; rejection_reason?: string | null };
 type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
 
-export function IndependentProviderSetup({ accountId, accountName, profile, services }: {
-  accountId: string | null; accountName: string; profile: Profile | null; services: Service[];
+export function IndependentProviderSetup({ accountId, accountName, initialDeliveryMode, profile, services }: {
+  accountId: string | null; accountName: string; initialDeliveryMode: 'studio' | 'mobile' | null; profile: Profile | null; services: Service[];
 }) {
   const router = useRouter();
   const [name, setName] = useState(accountName);
@@ -21,7 +21,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
   const [duration, setDuration] = useState('60');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
-  const [deliveryModes, setDeliveryModes] = useState<string[]>([]);
+  const [deliveryModes, setDeliveryModes] = useState<string[]>(initialDeliveryMode ? [initialDeliveryMode] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
