@@ -1,6 +1,6 @@
 # Rollback notes — professional application progress linking
 
-Migration: `20261219130000_professional_application_progress_linking_v1.sql`
+Migration: `20261219181052_professional_application_progress_linking_v1.sql`
 
 This migration adds a nullable profile link, a consistency trigger, and replaces the existing independent provider-account creation function so new accounts are linked to their professional application transactionally.
 
