@@ -72,13 +72,11 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
     if (!window.confirm('Submit this professional profile for platform review? You can continue editing after submission only if it is returned for changes.')) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const { data, error: submitError } = await db.from('professional_profiles')
-        .update({ publication_status: 'pending_review' })
-        .eq('id', profile.id)
-        .in('publication_status', ['draft', 'rejected'])
-        .select('id').maybeSingle();
-      if (submitError) setError('The profile could not be submitted. Complete the profile details and try again.');
-      else if (!data) setError('The profile was not submitted because its status has changed. Refresh and check the current review status.');
+      const response = await fetch('/api/v1/professionals/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        action: 'submit_profile', provider_account_id: accountId, professional_profile_id: profile.id
+      }) });
+      const body = await response.json();
+      if (!response.ok) setError(body.error?.message ?? 'The profile could not be submitted. Complete the profile details and try again.');
       else { setNotice('Profile submitted for platform review. It will become discoverable only after approval.'); router.refresh(); }
     } catch {
       setError('The connection was interrupted. Refresh the page to confirm whether the profile was submitted.');
