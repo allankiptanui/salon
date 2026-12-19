@@ -1,13 +1,11 @@
 # Professional application submission and review — static audit
 
-**Scope:** source-only review of `20261219113000_professional_application_workflow_v1.sql`,
-`20261219140000_professional_application_submission_review_v1.sql`,
-`20261219153000_professional_application_submission_authorization_hardening_v1.sql`, the submission/review
+**Scope:** source-only review of `20261219181048_professional_application_workflow_v1.sql`,
+`20261219181057_professional_application_submission_review_v1.sql`,
+`20261219181102_professional_application_submission_authorization_hardening_v1.sql`, the submission/review
 routes and the two relevant UI components on `feature/independent-marketplace-booking`.
 
-**Execution status:** static source inspection only. No SQL was executed, no live Supabase schema
-was changed, and no migration was applied. The migration at `20261219153000` is committed to
-the feature branch but remains unapplied.
+**Execution status:** all five onboarding migrations were applied successfully to the Lilland Salon Supabase project on 2026-12-19. Supabase recorded versions `20261219181043`, `20261219181048`, `20261219181052`, `20261219181057`, and `20261219181102`; feature-branch migration filenames now match those recorded versions. The structural SQL acceptance script ran successfully against the live schema. No authenticated professional/admin lifecycle was executed because dedicated test identities are not yet available.
 
 ## Positive controls observed
 
@@ -38,33 +36,31 @@ the feature branch but remains unapplied.
   permits only `draft` and `changes_requested`; it rejects `rejected`, approved and
   in-review states. The provider UI also hides the resubmit action for final rejection.
 
-## Items requiring resolution before database acceptance
+## Remaining acceptance items
 
 1. **Confirm the deployed helper matches the migration source.** The repository definition
    of `private.is_platform_admin()` is sound: it reads `public.profiles` and requires the
    admin role plus null suspension/deletion timestamps. Confirm the deployed database has
    applied that exact helper definition before isolated acceptance.
-2. **Verify the existing professional-profile moderation trigger and status constraints.**
-   The review RPC sets `publication_status` to `published` or `rejected`, and expects
-   `pending_review` as the source state. Confirm the existing check constraint, discoverability
-   guard, audit trigger, and any related side effects accept these exact transitions.
-3. **Verify the application/profile linkage constraints against the target schema.** The
-   application row is unique per user and provider account; the workflow assumes its
-   `professional_profile_id` and `provider_account_id` have been linked by the server-side
-   progress synchronizer before submission.
-4. **Verify grants and function ownership in an isolated target.** The SQL text revokes
-   `PUBLIC` and `anon` execution and grants `authenticated`; confirm the resulting ACLs,
-   owner, and `search_path` after applying to an isolated test database. Both functions are
-   `SECURITY DEFINER`, so their effective owner privileges must be intentional.
-5. **Confirm review-queue visibility after each decision.** The page reads the existing
-   moderation queue and joins application status separately. Confirm the existing queue view
-   emits only `pending_review` profiles and that the existing profile status trigger/audit
-   does not create duplicate queue rows or expose a returned application as pending.
-6. **Resolved in `20261219153000`.** The replacement submission RPC now checks
+2. **Partially verified; lifecycle test remains.** The live acceptance script confirmed the
+   existing profile moderation audit trigger is present. Authenticated approval and
+   request-changes transitions still need to be exercised with isolated test identities.
+3. **Schema linkage verified; runtime lifecycle remains.** The live database has the profile
+   link column, unique partial index, and server-side link guard. The authenticated setup and
+   submission flow still needs a dedicated end-to-end run.
+4. **Grants and RLS verified; ownership review remains.** Live checks confirmed the workflow
+   tables have RLS enabled, no direct `anon`/`authenticated` SELECT access, and service-role
+   SELECT access. The acceptance script confirmed the submission/review RPC execution grants.
+   Function owner and effective `search_path` should still be reviewed as part of the next
+   security audit because both RPCs are `SECURITY DEFINER`.
+5. **Review-queue visibility remains to be exercised.** Confirm the queue displays submitted
+   applications, removes approved/rejected applications from pending review, and shows
+   changes-requested feedback without duplicate queue entries.
+6. **Resolved in `20261219181102`.** The replacement submission RPC now checks
    `provider_accounts.provider_type='independent'`, active account status, active owner
    membership, and the owner's non-suspended/non-deleted profile inside the SECURITY DEFINER
    function itself. This closes the direct-RPC bypass identified in the earlier audit.
-7. **Resolved in `20261219153000`.** The RPC derives the normalized union of delivery modes
+7. **Resolved in `20261219181102`.** The RPC derives the normalized union of delivery modes
    from active services and rejects a mismatch with the application-level delivery-mode cache
    before validating locations and service areas. The API maps both new database errors to
    actionable feedback.
@@ -88,10 +84,9 @@ the feature branch but remains unapplied.
   studio/mobile requirements are checked separately. Keep these checks aligned with the
   service delivery-mode editor if that model changes.
 
-## Isolated-environment validation queries
+## Additional database validation queries
 
-Run these only against the isolated test project after applying the migration. They are
-inspection queries, not migration statements.
+These are read-only inspection queries for a follow-up audit; they are not migration statements.
 
 ```sql
 -- Function owner, SECURITY DEFINER flag, and effective search_path.
@@ -148,14 +143,14 @@ order by t.tgname;
 The initial workflow migration and the later authorization-hardening migration have different
 rollback implications:
 
-- `20261219140000` defines both the submission and review RPCs.
-- `20261219153000` replaces only the submission RPC body. It does not add tables or change
+- `20261219181057` defines both the submission and review RPCs.
+- `20261219181102` replaces only the submission RPC body. It does not add tables or change
   application rows, and it leaves the review RPC untouched.
 
 If the hardening migration fails isolated acceptance, do not drop the submission RPC: it
 existed before this migration and the application still calls it. Instead, prepare a reviewed
 forward-only `CREATE OR REPLACE FUNCTION` migration restoring the prior
-`20261219140000` submission function body, then apply that rollback only in the isolated
+`20261219181057` submission function body, then apply that rollback only in the isolated
 environment. Preserve all application, event, profile, service, location, availability and
 verification rows for diagnosis. Never edit or delete historical migration files.
 
@@ -163,22 +158,22 @@ The rollback procedure is documentation only; it has not been executed.
 
 ## Acceptance gate
 
-Do not apply this migration to the live project based only on this static review. First resolve
-items 1–5, apply to an isolated Supabase test environment, run the fixture lifecycle tests,
-inspect the resulting ACLs/RLS/advisors, and then run authenticated browser acceptance using
-dedicated test-only professional and administrator accounts.
+The database migration gate is complete: all five migrations applied and the structural SQL
+acceptance checks passed. The remaining acceptance gate is the authenticated lifecycle using
+dedicated test-only professional and administrator accounts; do not substitute live customer
+or administrator identities.
 
 
 ## Follow-up hardening migration
 
 The feature branch now includes
-`20261219153000_professional_application_submission_authorization_hardening_v1.sql`.
+`20261219181102_professional_application_submission_authorization_hardening_v1.sql`.
 It replaces only the submission RPC body; it does not alter table structures, existing
 application lifecycle states, or the administrator review RPC. It adds database-side active
 owner/account authorization and derives delivery modes from active services. The existing
 `private.is_platform_admin()` helper was verified in repository migration source and is
 already correct; no redundant helper replacement was introduced.
 
-The structural SQL acceptance file was extended to assert these safeguards and the existing
-admin helper predicates. Unit tests cover the new error-to-response mappings. These checks
-are source changes only and still require execution against an isolated database.
+The structural SQL acceptance file was executed successfully against the Lilland Salon database.
+Live RLS/table privilege checks also passed. Unit tests cover the new error-to-response mappings;
+authenticated browser lifecycle acceptance remains outstanding.
