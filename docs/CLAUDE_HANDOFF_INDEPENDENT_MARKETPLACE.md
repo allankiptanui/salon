@@ -221,3 +221,24 @@ The inventory work is on `feature/salon-operations-workforce-redesign`, head `d1
 ## 14. Current release boundary
 
 All changes in this audit were pushed to the feature branch through GitHub. No local Windows working tree was inspected, so local uncommitted files cannot be ruled out. Latest branch-head CI verification: commit `d9e1c2775f24b1c6ddec5c8f1c921f49e0844b9d` (run `50415467632`, workflow `CI`, run number `3030`) completed successfully on 19 December 2026. Its `verify` job passed dependency high-severity audit, TypeScript type check, lint, unit tests and production build. This is GitHub Actions evidence for this exact commit; it is not a live browser/E2E test, a Supabase migration replay, or production deployment. No PR merge, `main` update or production deployment has been performed.
+
+
+## 12. Follow-up: private mobile destination table RLS inspection (19 December 2026)
+
+A further read-only inspection of live Supabase project `tqcrorcnawcdlvscztfr` examined every stored function definition referencing `private.independent_booking_destinations`.
+
+Findings:
+- The table has RLS disabled and FORCE RLS disabled; owner is `postgres`, which has `BYPASSRLS`.
+- `anon` and `authenticated` have no direct SELECT or INSERT table privileges. The table migration explicitly revokes all table privileges from `PUBLIC`, `anon`, and `authenticated`.
+- The only two stored functions whose definitions reference the table are `private.confirm_independent_booking_v2(...)` and `private.get_independent_booking_destination(uuid)`. Both are `SECURITY DEFINER`, owned by `postgres`, and use `SET search_path TO ''`.
+- Both private functions are executable by `authenticated`, not `anon`. Public wrappers are `SECURITY INVOKER` and likewise have no anonymous execute privilege.
+- The current destination read function checks `auth.uid()`, active/non-deleted profile status, and customer ownership or active independent-provider membership before returning the destination. It currently allows provider destination access in `pending`, `confirmed`, and `in_service` states; this is an outstanding product/privacy policy decision, not changed here.
+- The confirmation function checks that the authenticated user owns the slot hold, validates provider/service publication and delivery mode, validates destination region/address/coordinates and service-area eligibility, and inserts the private destination as part of the booking transaction.
+- The table's foreign keys bind the destination to an appointment, customer, provider account and region; appointment deletion cascades to the destination. Address and instruction lengths and coordinate ranges are constrained.
+
+Assessment:
+- There is no evidence of direct Data API access to the private destination table by `anon` or `authenticated`.
+- Enabling RLS without FORCE RLS and without granting direct table access should preserve the current `postgres`-owned SECURITY DEFINER RPC path because the function owner has BYPASSRLS. This is a reasoned compatibility assessment, not yet a live migration test.
+- Do not enable FORCE ROW LEVEL SECURITY. Do not add direct table grants or permissive table policies as part of this hardening.
+- Before applying an RLS-enable migration, add/run a rollback-only mobile booking regression that confirms: customer can create and read their own mobile destination; an authorized provider can read only the destination for their appointment; unrelated customer/provider cannot read it; anonymous caller cannot execute the RPC; authenticated caller cannot select the private table directly; and the booking confirmation path still inserts successfully with RLS enabled.
+- No schema changes were made during this inspection. RLS remains disabled pending that regression test.
