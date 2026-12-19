@@ -12,7 +12,7 @@ type Listing = {
   currency_code: string; professional_name: string; headline: string | null;
   bio: string | null; years_experience: number | null; languages: string[] | null;
   specialties: string[] | null; timezone: string; location_options: unknown;
-  mobile_service_areas: unknown; delivery_modes: string[];
+  mobile_service_areas: unknown; delivery_modes: string[]; availability_slots?: string[];
 };
 type Reputation = { average_rating:number; review_count:number };
 type ReputationRow = { professional_profile_id:string; average_rating:number|string; review_count:number|string };
@@ -79,21 +79,23 @@ export function IndependentMarketplace() {
       const pageRows = (data ?? []) as Listing[];
       let nextRows = pageRows;
       if (availabilityDate && pageRows.length) {
-        const { data: availableRows, error: availabilityError } = await supabase.rpc(
-          'filter_independent_marketplace_available_services',
+        const { data: previewRows, error: previewError } = await supabase.rpc(
+          'preview_independent_marketplace_service_slots',
           { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
         );
-        if (availabilityError) {
+        if (previewError) {
           setError('Availability could not be checked. Please try again.');
           setRows([]);
           setLoading(false);
           setSearched(true);
           return;
         }
-        const availableIds = new Set(
-          (availableRows ?? []).map((item: { service_id: string }) => item.service_id)
+        const previews = new Map(
+          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots])
         );
-        nextRows = pageRows.filter(row => availableIds.has(row.service_id));
+        nextRows = pageRows
+          .filter(row => previews.has(row.service_id))
+          .map(row => ({ ...row, availability_slots: previews.get(row.service_id) ?? [] }));
       }
       setRows(nextRows);
       const professionalIds=[...new Set(nextRows.map(row=>row.professional_id))];
@@ -127,19 +129,21 @@ export function IndependentMarketplace() {
       const pageRows = (data ?? []) as Listing[];
       let nextRows = pageRows;
       if (availabilityDate && pageRows.length) {
-        const { data: availableRows, error: availabilityError } = await supabase.rpc(
-          'filter_independent_marketplace_available_services',
+        const { data: previewRows, error: previewError } = await supabase.rpc(
+          'preview_independent_marketplace_service_slots',
           { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
         );
-        if (availabilityError) {
+        if (previewError) {
           setError('Availability could not be checked. Please try again.');
           setLoading(false);
           return;
         }
-        const availableIds = new Set(
-          (availableRows ?? []).map((item: { service_id: string }) => item.service_id)
+        const previews = new Map(
+          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots])
         );
-        nextRows = pageRows.filter(row => availableIds.has(row.service_id));
+        nextRows = pageRows
+          .filter(row => previews.has(row.service_id))
+          .map(row => ({ ...row, availability_slots: previews.get(row.service_id) ?? [] }));
       }
       setRows(current => [...current, ...nextRows]);
       const ids=[...new Set(nextRows.map(row=>row.professional_id))];
@@ -252,6 +256,11 @@ export function IndependentMarketplace() {
               <h3 className="mt-4 text-xl font-semibold">{row.service_name}</h3>
               {row.service_description && <p className="mt-2 line-clamp-2 text-sm text-muted">{row.service_description}</p>}
               <div className="mt-3 flex flex-wrap gap-1.5">{row.delivery_modes?.map(mode=><span key={mode} className="rounded-full border border-line px-2.5 py-1 text-[11px] capitalize text-muted">{mode === 'studio' ? 'Studio / meeting point' : 'Mobile service'}</span>)}</div>
+              {availabilityDate && row.availability_slots?.length ? <div className="mt-4 rounded-xl bg-surface-muted p-3">
+                <p className="text-xs font-medium text-muted">Next available on {availabilityDate}</p>
+                <div className="mt-2 flex flex-wrap gap-2">{row.availability_slots.map(value=><span key={value} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium">{new Intl.DateTimeFormat('en-KE',{hour:'numeric',minute:'2-digit',timeZone:row.timezone}).format(new Date(value))}</span>)}</div>
+                <p className="mt-2 text-[11px] text-muted">Up to three preview times. Availability is rechecked when you reserve.</p>
+              </div> : null}
               <div className="mt-5 border-t border-line pt-4">
                 <p className="text-xs uppercase tracking-wide text-muted">Professional</p><p className="mt-1 font-medium">{row.professional_name}</p>
                 {row.headline && <p className="mt-1 text-sm text-muted">{row.headline}</p>}
@@ -259,7 +268,7 @@ export function IndependentMarketplace() {
                 {row.years_experience ? <p className="mt-2 text-xs text-muted">{row.years_experience}+ years' experience</p> : null}
               </div>
               <div className="mt-auto flex items-center justify-between gap-3 pt-6"><div><p className="text-xs text-muted">From</p><p className="text-lg font-semibold text-brand">{money(row.promotional_price_minor ?? row.price_minor, row.currency_code)}</p></div>
-                <Link href={`/marketplace/professionals/${row.professional_id}?service=${row.service_id}`} className="btn-ghost inline-flex items-center gap-2">View & book <ArrowUpRight size={15}/></Link>
+                <Link href={`/marketplace/professionals/${row.professional_id}?service=${row.service_id}${availabilityDate ? `&date=${availabilityDate}` : ""}#book`} className="btn-ghost inline-flex items-center gap-2">View & book <ArrowUpRight size={15}/></Link>
               </div>
             </article>)}
           </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{availabilityDate ? `No matching services have a bookable slot on ${availabilityDate}. Try another date or clear the date filter.` : "Independent professionals will appear here after their profiles and services are approved and published."}</p></div>
