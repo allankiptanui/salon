@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   createSignedUrl: vi.fn(),
+  storageFrom: vi.fn(),
   profile: {
     id: '00000000-0000-4000-8000-000000000001',
     provider_account_id: '00000000-0000-4000-8000-000000000002',
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/supabase/admin', () => ({
   admin: vi.fn(() => ({
     from: mocks.from,
-    storage: { from: vi.fn(() => ({ createSignedUrl: mocks.createSignedUrl })) }
+    storage: { from: mocks.storageFrom }
   }))
 }));
 
@@ -41,6 +42,7 @@ function configure({ profile = mocks.profile, account = mocks.account, count = 1
     };
     return chain;
   });
+  mocks.storageFrom.mockImplementation((bucket: string) => { expect(bucket).toBe('professional-portfolio'); return { createSignedUrl: mocks.createSignedUrl }; });
   mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://storage.example/signed-image' }, error: null });
 }
 
@@ -91,10 +93,10 @@ describe('public professional profile media endpoint', () => {
     expect(mocks.createSignedUrl).not.toHaveBeenCalled();
   });
 
-  it('never signs an object from the private verification bucket', async () => {
-    configure({ profile: { ...mocks.profile, avatar_path: `${providerId}/${id}/identity.webp` } });
+  it('uses only the private portfolio bucket and never the verification bucket', async () => {
     const response = await GET(new Request('http://localhost'), context());
     expect(response.status).toBe(302);
-    expect(mocks.createSignedUrl).toHaveBeenCalledWith(`${providerId}/${id}/identity.webp`, 300);
+    expect(mocks.storageFrom).toHaveBeenCalledWith('professional-portfolio');
+    expect(mocks.storageFrom).not.toHaveBeenCalledWith('professional-verification');
   });
 });
