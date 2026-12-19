@@ -1,0 +1,223 @@
+# Claude handoff — Lilland independent marketplace
+
+**Audit date:** 19 December 2026  
+**Repository:** `allankiptanui/salon`  
+**Branch:** `feature/independent-marketplace-booking`  
+**Supabase project:** `lilland-salon` / `tqcrorcnawcdlvscztfr` / `eu-west-1`
+
+This document records verified branch and live-database facts for a second AI agent. When this document conflicts with an assumption, inspect the live schema and exact SQL files before changing anything.
+
+## 1. Historical migration recovery — completed
+
+The exact SQL for all 41 independent-provider migration records from `20261216220223` through `20261217124025` was recovered from the live database table `supabase_migrations.schema_migrations`, column `statements[1]`. Every record had one stored SQL statement; the `rollback` array was empty.
+
+This was read-only against Supabase. No migration was applied, no schema changed, and no ledger row was modified. Each exact statement was saved verbatim in `supabase/migrations/<version>_<name>.sql`. **Do not replay these files against the already-migrated Lilland project.** They restore the original migration source for clean-environment provisioning.
+
+The 41 file-creation commit SHAs (one commit per recovered file) are:
+
+| Version | File | Commit |
+|---|---|---|
+| 20261216220223 | `20261216220223_provider_account_ownership_foundation_v1.sql` | `bd49dbf1d70e9b8406d9678460b16baf302445ae` |
+| 20261216220302 | `20261216220302_provider_account_rls_membership_helper_v1.sql` | `ed22ce70c2c8f622558740b077045146e0871069` |
+| 20261216220538 | `20261216220538_provider_subscription_foundation_v1.sql` | `a908e694b7af0112f8c9d9e6a4f68574322c2a5a` |
+| 20261216220603 | `20261216220603_subscription_plan_and_invoice_integrity_v1.sql` | `2f9eba2cdf559dbbf4083f68961aac7719b3faf1` |
+| 20261216220813 | `20261216220813_enable_postgis_for_provider_locations.sql` | `de4bcbeec9a59ae9b516369f16bbd652f781b3b7` |
+| 20261216220833 | `20261216220833_provider_location_geography_foundation_v1.sql` | `dadec97e7ac9084b126ec10eb1860d13f564359b` |
+| 20261216220851 | `20261216220851_provider_service_areas_and_branch_location_mapping_v1.sql` | `03e846551d935e1b24df47a39e611caeaa76d87e` |
+| 20261217091736 | `20261217091736_independent_professional_operations_foundation_v1.sql` | `e1d5f8af6f60136a298e0580c5285a94fa363ed0` |
+| 20261217091810 | `20261217091810_independent_professional_moderation_hardening_v1.sql` | `53f0ca5c1b9d3654fc7ef09aea17e2c6f87419c1` |
+| 20261217091932 | `20261217091932_independent_professional_policy_scope_fix_v1.sql` | `eef112db6e8a39392127ff1f7c21290b9bc18a06` |
+| 20261217092009 | `20261217092009_independent_professional_availability_integrity_v1.sql` | `c5532b3f3463360e4c0d88290d086ede7741c05c` |
+| 20261217092109 | `20261217092109_move_professional_permission_helper_to_private_schema_v1.sql` | `c9ef06e41ac2aa566df3d6801f84772db87ce3ec` |
+| 20261217102159 | `20261217102159_professional_verification_and_moderation_workflows_v1.sql` | `b84adf91457309a23e54ee0ddaf8d37f6486665a` |
+| 20261217102221 | `20261217102221_professional_moderation_transition_hardening_v1.sql` | `8e7f69ac7cb6029baa2bfc9d886a8a984601e16a` |
+| 20261217102235 | `20261217102235_professional_verification_owner_submission_access_v1.sql` | `6bc75f2b1784138f77e6ee267adbaf493407fb89` |
+| 20261217102255 | `20261217102255_professional_verification_submission_guard_fix_v1.sql` | `80ce87abae758adad7020515ea83d4b5a2554d17` |
+| 20261217102313 | `20261217102313_professional_moderation_admin_read_access_v1.sql` | `63e06b8f3c6ce998fef0a3834295a51172321698` |
+| 20261217102343 | `20261217102343_professional_moderation_queue_and_audit_hardening_v1.sql` | `150f80a58853cd0d69de76863cf7a625125d33c8` |
+| 20261217102416 | `20261217102416_professional_moderation_policy_and_index_optimization_v1.sql` | `8669acf11c9b904f12f51eb2cd808915112e02d0` |
+| 20261217102631 | `20261217102631_independent_booking_foundation_v1.sql` | `977e23c854584a93eb7ffdc93ba98fe5be308538` |
+| 20261217102653 | `20261217102653_independent_booking_slot_and_confirmation_rpcs_v1.sql` | `33002a940b384b9d9a9604ab4d887a69b808b35a` |
+| 20261217102729 | `20261217102729_independent_booking_lifecycle_controls_v1.sql` | `3a2104f65d27d4423a0176ecd48b0c9233d08e17` |
+| 20261217102807 | `20261217102807_independent_booking_foreign_key_indexes_v1.sql` | `e340422c69ff2980bd717ee651b9590811f36059` |
+| 20261217102817 | `20261217102817_independent_booking_provider_lifecycle_v1.sql` | `810799fb11f600ac7c0111b04dac8bf58ef3232e` |
+| 20261217104419 | `20261217104419_independent_marketplace_discovery_privacy_v1.sql` | `d1559e5c2c951da6e06bc598475b393c759a8ee1` |
+| 20261217104451 | `20261217104451_marketplace_discovery_private_executor_v1.sql` | `dd4e2b62c67391c159a35c3a2654e9162ab7ead2` |
+| 20261217104835 | `20261217104835_independent_mobile_service_location_booking_v1.sql` | `df672ec22b5120db823bd898f3c5bbbeedbcd400` |
+| 20261217104847 | `20261217104847_mobile_booking_destination_deferred_integrity_v1.sql` | `3dbdd2d5ba17720477a0b5de54c9d7dc87331438` |
+| 20261217104913 | `20261217104913_mobile_service_area_hierarchy_and_booking_validation_v1.sql` | `2554950689f7a162d15b60499dc2108654322042` |
+| 20261217104935 | `20261217104935_independent_booking_legacy_confirmation_location_guard_v1.sql` | `4775861324f1a483d34ef6aee0749ffb05d8dd18` |
+| 20261217105213 | `20261217105213_independent_professional_location_settings_rpcs_v1.sql` | `f85375fdd3c3829328c2a042539a7c53da9ee88c` |
+| 20261217105436 | `20261217105436_independent_professional_delivery_configuration_and_settings_read_v1.sql` | `aca47083a183e55a0803b1d0fe0e6d108c7049b0` |
+| 20261217105445 | `20261217105445_independent_delivery_validation_draft_service_compatibility_v1.sql` | `4d5ebb4b07a7a30ed28ebfd01b6a05179009f2c6` |
+| 20261217123005 | `20261217123005_independent_professional_public_profile_detail_v1.sql` | `344bdf5919cab10a64e7f881fc861cecdf22eb03` |
+| 20261217123147 | `20261217123147_independent_marketplace_geographic_search_v1.sql` | `baa0aeeefbe0e139929146c0aa228f00fddaf86c` |
+| 20261217123449 | `20261217123449_independent_provider_booking_operations_read_v1.sql` | `21662b8fd545f63a3b49366920b8395feaf50c47` |
+| 20261217123505 | `20261217123505_independent_booking_operations_duplicate_index_cleanup_v1.sql` | `6c9504399324162c22ab1c9825f7cbfdc097247b` |
+| 20261217123628 | `20261217123628_independent_provider_booking_detail_history_schedule_v1.sql` | `d45db6f6153a3915a639f6f6bd26707c638fd0c8` |
+| 20261217123657 | `20261217123657_independent_provider_booking_detail_account_scope_guard_v1.sql` | `76458cf5587e4ecbb08edbd1f71dc798d6deb5e9` |
+| 20261217123942 | `20261217123942_independent_booking_action_security_idempotency_destination_guard_v1.sql` | `1cb26ec5679a1ec0cfe43dd98abf02e0ace64391` |
+| 20261217124025 | `20261217124025_independent_destination_readonly_function_stability_fix_v1.sql` | `83e15c95a6c0ae5ad72f2f4c0915f38509fd52a3` |
+
+The reconciliation report was updated in commit `b155e411376059ff6a9940dfc4ac9fe87e22ca6b` to record this recovery. The earlier report's claim that these 41 files were unrecovered is superseded. There are still 18 other filename mismatches in the broader historical reconciliation that require separate review.
+
+## 2. Where the requested CREATE TABLE definitions are
+
+These are the authoritative exact SQL files; search for the corresponding `CREATE TABLE` statement:
+
+- `provider_accounts`, `provider_account_memberships`, `provider_account_events`: `supabase/migrations/20261216220223_provider_account_ownership_foundation_v1.sql`.
+- Subscription tables: `supabase/migrations/20261216220538_provider_subscription_foundation_v1.sql` and `supabase/migrations/20261216220603_subscription_plan_and_invoice_integrity_v1.sql`.
+- `professional_profiles`, `independent_services`, `professional_availability_rules`, `professional_availability_exceptions`, `professional_time_off`, portfolio and verification tables: `supabase/migrations/20261217091736_independent_professional_operations_foundation_v1.sql`.
+- `independent_appointments`, `independent_appointment_slot_holds`, `independent_appointment_events`: `supabase/migrations/20261217102631_independent_booking_foundation_v1.sql`.
+- `private.independent_booking_destinations`: `supabase/migrations/20261217104835_independent_mobile_service_location_booking_v1.sql`; later integrity/validation changes are in the adjacent 20261217104847, 20261217104913 and 20261217104935 files.
+
+These files contain original DDL and associated indexes, constraints, policies, functions and triggers. Use them as the source, not reconstructed DDL from TypeScript types.
+
+## 3. RLS defect and correction
+
+The five policies were originally created in `20261217091736_independent_professional_operations_foundation_v1.sql`:
+- `independent_services_manager_or_owner_delete` (policy SQL around line 364)
+- `professional_availability_rules_owner_delete` (around line 385)
+- `professional_availability_exceptions_owner_delete` (around line 406)
+- `professional_time_off_owner_insert` (around line 415)
+- `professional_time_off_owner_or_manager_delete` (around line 426)
+
+They were corrected in `20261218172628_independent_provider_rls_and_verification_resubmission_hardening_v1.sql` (file lines 5, 21, 37, 53 and 72). The corrected owner predicates correlate both `professional_profiles.id` and `professional_profiles.provider_account_id` to the target row. This fixes the tautological same-column comparison.
+
+Test: `supabase/tests/independent_provider_rls_transactional_acceptance.sql`. It creates two independent provider accounts under two different active customer identities, then checks Account A cannot delete Account B's service, availability rule, exception or time-off row. It also checks Account A cannot insert time-off against Account B's profile/provider IDs. Account A can still manage its own records. The test is wrapped in a transaction and rolls back. The added cross-account INSERT assertion was committed as `8cf4d4fa0bc7333908f15c28c03d902b3922594d` and the updated test passed live. This simulates Postgres `authenticated` role/JWT claims; it is not a browser-auth E2E test.
+
+## 4. Milestones A–E
+
+| Milestone | Done | Partial / not done |
+|---|---|---|
+| A — Provider onboarding and approval | Account/profile/service setup, portfolio and private verification upload, location/delivery and availability settings, admin moderation and publish/reject; SQL rollback tests pass. | Real provider registration, media upload and admin review in browser; zero independent listings exist. |
+| B — Discovery, booking and provider operations | Search/profile, public-safe location projection, slot availability, five-minute holds, booking confirmation, customer cancellation, provider accept/decline/start/complete, event history, verified reviews/reputation; SQL acceptance passes. | Real approved-provider/customer browser E2E; live Google Geocoding API call; mobile delivery edge-case testing. |
+| C — Payment | Independent payment intent/payment/refund/settlement/webhook ledger, idempotency and audit; rollback ledger test passes. | No gateway adapter, checkout, actual payment, receipt delivery or sandbox test. M-Pesa/Daraja deliberately deferred. |
+| D — Subscriptions | Monthly/annual plan catalogue, typed features, admin controls, provider billing read workspace and schema. | No plans/prices seeded; no checkout, renewals, entitlement enforcement, grace policy or approved commission terms. |
+| E — Notifications/operations | Private outbox, retry dispatcher, signed Resend/Twilio callback routes, preferences, verified-phone consent gate, idempotent 24h/2h reminder generation, admin dashboard. | No configured delivery credentials/senders/templates, no live send test, no production schedules, no restore/load/monitoring sign-off. |
+
+## 5. UI RPC contract
+
+- Marketplace search: `search_independent_marketplace_nearby` — `components/independent-marketplace.tsx`.
+- Batched reputation: `get_independent_professional_reputations` — same component.
+- Public booking options: `get_independent_professional_booking_options` — public professional profile page/server route.
+- Slot availability: `get_independent_booking_slots` — `components/independent-booking.tsx`.
+- Five-minute hold: `hold_independent_booking_slot` — same component.
+- Confirm booking: `confirm_independent_booking_v2` — same component.
+- Customer cancellation: `cancel_independent_booking` — `components/independent-customer-bookings.tsx`.
+- Provider accept/decline: `respond_independent_booking` — `components/independent-provider-bookings.tsx`.
+- Provider start/complete: `advance_independent_booking` — same component.
+- Provider detail/contact: `get_independent_provider_booking_detail`.
+- Customer detail: `get_my_independent_booking_detail`.
+- Private mobile destination: `get_independent_booking_destination`.
+
+## 6. Booking and privacy rules actually implemented
+
+- Availability candidates are generated on 30-minute increments in the professional's timezone.
+- Slot holds expire after **5 minutes**. They snapshot service duration and before/after buffers. Advisory locks, idempotency and exclusion constraints protect against overlap.
+- Booking statuses: `pending`, `confirmed`, `in_service`, `completed`, `cancelled`, `no_show`.
+- Provider accepts or declines only a pending booking. Decline requires a reason of at least five characters. Start is blocked before `starts_at`; completion requires a recorded start; no-show is blocked until the appointment window ends.
+- Customer self-cancellation is allowed in `pending` or `confirmed`, not once `in_service` or later. It is idempotent and records `booking.customer_cancelled`. No cancellation fee or time cutoff is implemented.
+- No per-customer open-booking cap was found in the live schema/functions or current UI. Do not invent one.
+- Independent booking has no active deposit/checkout. Confirmation snapshots the full service price and mobile travel fee; it does not charge. The `MPESA_DEPOSIT_PERCENT=30` value in `.env.example` is a deferred placeholder, not an active independent-booking rule.
+- **Current privacy behavior to review with owner:** provider detail returns customer name, phone and email as soon as the provider can read a booking. The destination RPC allows the customer or active provider-account member to read a mobile destination for statuses `pending`, `confirmed` and `in_service`. Thus the provider can obtain customer contact and mobile address before accepting. There is no “release address/contact only after acceptance” gate. Do not describe it otherwise. Owner should decide whether to defer contact/address disclosure until acceptance.
+- Mobile base address and coordinates are private; marketplace projections do not return exact private base coordinates/address. Public proximity ranking uses only explicitly public studio/meeting-point addresses.
+
+## 7. Subscription schema and actual enforcement
+
+Tables:
+`subscription_plans`, `subscription_plan_versions`, `subscription_features`, `subscription_plan_version_features`, `provider_subscriptions`, `provider_subscription_entitlements`, `subscription_invoices`, `subscription_invoice_lines`, `subscription_payments`, `subscription_usage`, `subscription_events`, `subscription_payment_events`.
+
+Important fields:
+- Plans: `plan_code`, `plan_name`, `audience` (`salon|independent|both`), `active`, `sort_order`.
+- Versions: `version_number`, `billing_interval` (`monthly|annual`), `currency_code`, `amount_minor`, `trial_days`, sales window/enabled.
+- Features: `feature_key`, `feature_name`, `value_type` (`boolean|integer|number|text`), `active`; version feature values are JSONB.
+- Provider subscriptions: provider account, plan version, status (`pending|trialing|active|past_due|grace_period|incomplete|cancelled|expired`), billing interval, currency/amount snapshots, period start/end, trial/grace dates, cancel-at-period-end, cancelled/ended timestamps.
+- Entitlements: subscription/provider IDs, feature key/value, effective start/end; unique per subscription+feature.
+- Invoices: invoice number, provider/subscription, status, currency, subtotal/tax/total, period and issue/due/paid timestamps; total must equal subtotal+tax.
+- Invoice lines: description, quantity, unit/line amount, JSON metadata.
+- Subscription payments: provider, invoice, provider reference, idempotency key, amount/currency/status; unique provider-account+idempotency key.
+- Usage: provider/subscription, feature key, period, used value, limit snapshot; unique subscription+feature+period start.
+
+Core SQL and all constraints are in recovered migrations `20261216220538` and `20261216220603`. Admin catalogue RPCs are in `20261218194559_provider_subscription_catalog_admin_controls_v1.sql`.
+
+Current code: `app/app/admin/subscriptions/page.tsx` reads catalogue; `components/subscription-catalog-admin.tsx` calls six admin RPCs; `app/provider/billing/page.tsx` reads provider subscription/invoice/payment records. No subscription checkout, payment, renewal or feature-gate enforcement is wired into discovery/booking. Live row counts for all 12 subscription tables are zero. Discovery currently gates on active provider account + published/discoverable profile + active published service, **not** subscription status. “Provider must be subscribed to be discoverable” is not implemented or approved; ask owner before adding it.
+
+## 8. Favorites and rebooking
+
+There is no independent-professional favorites table. Existing `customer_favorite_stylists` and `components/favorite-stylist-button.tsx` are salon-scoped and point to salon staff, so do not reuse them for independent providers. Proposed separate table: `independent_professional_favorites`, keyed by customer and professional profile (with provider-account composite integrity). This is a proposal, not existing schema.
+
+No independent rebooking-specific table/workflow exists. Rebooking can prefill a new booking from a prior appointment's service/profile, but must re-check current published service, price, availability, delivery mode, location and travel fee; never clone a prior appointment row.
+
+## 9. Notification event routing
+
+Outbox: `public.independent_notification_delivery_jobs`, populated by trigger function `private.enqueue_independent_booking_notifications()` on `public.independent_appointment_events`.
+
+- `booking.created`: customer receives request receipt; provider receives new booking request.
+- `booking.accepted`: customer receives confirmation.
+- `booking.declined`: customer receives decline/update.
+- `booking.customer_cancelled`: provider receives customer cancellation.
+- `booking.status_changed` to `in_service`, `completed`, or `cancelled`: customer receives status update.
+- `booking.reminder_24h` and `booking.reminder_2h`: customer receives reminder; generated idempotently by `private.enqueue_independent_booking_reminders()`.
+- SMS/WhatsApp jobs require explicit channel consent and a Supabase Auth verified phone. Email is enabled by default.
+- Dispatcher: `POST /api/v1/notifications/dispatch`, uses `claim_independent_notification_delivery_jobs`; Resend/Twilio delivery and signed callback routes are implemented. The production external dispatcher schedule and reminder Cron schedule are not active.
+
+## 10. Safety boundaries and owner decisions
+
+- Use only existing Supabase project ref `tqcrorcnawcdlvscztfr`; never create/replace a project.
+- Existing salon tables/memberships/branches remain authoritative. Independent booking/provider tables remain separate.
+- Do not replay recovered historical migrations against the current live database. They are for reproducibility on a clean environment.
+- Additive live migrations have previously been applied with owner authorization. Do not run destructive changes, resets, table drops, broad grants or schema rewrites without explicit approval.
+- No merge to `main`, no production deployment and no production scheduler activation without explicit owner approval.
+- Never put service-role/secret keys in browser code, `NEXT_PUBLIC_*`, Git, docs, logs or chat. Service-role credentials stay server-only.
+- Keep RLS and caller-identity checks. Do not revoke legitimate authenticated RPC grants blindly.
+- No direct authenticated booking writes; use narrow RPCs and preserve idempotency/locking.
+- No public exact mobile-base address/coordinates, auth IDs, private verification documents or private storage paths.
+- Verification and portfolio storage stays private; use authorized short-lived server-signed URLs.
+- SQL acceptance data must roll back; do not seed persistent fake marketplace identities/bookings/reviews/payments.
+- Do not activate M-Pesa, another payment gateway, subscription pricing, commission or deposits until the owner approves commercial rules and gateway.
+- Do not activate reminder/dispatcher schedules until production URL, secrets, credentials and release approval exist.
+- Keep Google Maps key server-only; don't ask the owner to paste secrets into chat.
+
+Open owner decisions: payment gateway; independent booking deposit/full-payment policy; cancellation fee/cutoff; provider contact/address release timing; per-customer open-booking cap if desired; subscription pricing/features/grace/cancel policy; whether subscription gates discoverability; commission policy; WhatsApp templates/senders; production scheduler activation.
+
+## 11. Environment and tests
+
+Canonical variable names are in `.env.example`; credential instructions are in `docs/LILLAND_ENVIRONMENT_SETUP.md`. Known pending values/configuration at last check: Google `GOOGLE_MAPS_API_KEY`; Resend API key/from-domain/webhook secret; Twilio account/auth/senders/WhatsApp template/status callback; `NOTIFICATION_DISPATCH_SECRET`; guest and Calendar encryption/state secrets if those integrations are enabled. Supabase Auth phone provider is configured in Dashboard, not by the Twilio app env vars. The local `.env.local` cannot be inspected from this GitHub audit; do not assume any key is present. M-Pesa vars stay blank/deferred.
+
+The live database had 9 auth/profile users, 1 salon and 2 branches; zero independent provider accounts, professional profiles, services, appointments, reviews or marketplace payment records. RLS SQL tests used existing active customer profiles and one active admin profile; IDs intentionally not copied here. No dedicated independent-provider browser QA account is known.
+
+Acceptance files:
+- `supabase/tests/independent_provider_rls_transactional_acceptance.sql`
+- `supabase/tests/independent_booking_lifecycle_transactional_acceptance.sql`
+- `supabase/tests/independent_marketplace_ranking_acceptance.sql`
+- `supabase/tests/independent_marketplace_verified_reviews_acceptance.sql`
+- `supabase/tests/independent_notification_preferences_acceptance.sql`
+- `supabase/tests/independent_payment_ledger_transactional_acceptance.sql`
+- `supabase/tests/provider_subscription_catalog_admin_acceptance.sql`
+- `supabase/tests/security_advisor_hardening_acceptance.sql`
+- `supabase/tests/authenticated_security_definer_access_acceptance.sql`
+
+In this session tests were executed by reading each SQL file from GitHub and passing its contents to Supabase `execute_sql`; no local shell command was used. To run a file locally against a controlled database with `psql`, use:
+```bash
+psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/independent_provider_rls_transactional_acceptance.sql
+```
+The test scripts manage their own transaction and rollback. Do not point this at an environment where the test actors/data prerequisites are not understood.
+
+## 12. Critical unresolved security finding
+
+Supabase `list_tables` reports `private.independent_booking_destinations` with RLS **disabled**. A live privilege check found:
+- `anon`: no SELECT or INSERT table privilege.
+- `authenticated`: no SELECT or INSERT table privilege.
+- Both roles have USAGE on schema `private`.
+- The application accesses destination data through authorization-checking SECURITY DEFINER RPCs.
+
+This is still a critical advisor finding. Do not ignore it just because direct table grants are absent. Do not blindly apply `ALTER TABLE private.independent_booking_destinations ENABLE ROW LEVEL SECURITY;` until function ownership/bypass behavior and destination RPC tests are verified. Enabling RLS without a deliberate policy can break intended access. The Supabase advisor also reports leaked-password protection disabled; owner must enable it in Supabase Auth settings.
+
+## 13. Inventory branch integration
+
+The independent marketplace work did not add inventory module files or inventory-specific migration filenames. The feature branch tree contains no path named `inventory_*`. `components/site/header.tsx` is intentionally changed to add the `Marketplace` navigation link; its current blob SHA is recorded by GitHub and it must be preserved when integrating inventory navigation. Inventory branch integration is acceptable in principle after a three-way diff review of migrations, package/config files, shared components and navigation. Do not merge blindly or overwrite the Marketplace link. Inventory schema/table conflicts and any dependency on current salon services/products must be resolved before merging.
+
+## 14. Current release boundary
+
+All changes in this audit were pushed to the feature branch through GitHub. No local Windows working tree was inspected, so local uncommitted files cannot be ruled out. The latest branch CI run should be checked against the current branch head before treating the recovered migration set as CI-verified. No PR merge, `main` update or production deployment has been performed.
