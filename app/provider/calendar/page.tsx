@@ -81,9 +81,6 @@ function time(value: string, timezone: string) {
 function dayLabel(value: string, timezone: string) {
   return new Intl.DateTimeFormat('en-KE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(localMidnightUtc(value, timezone)));
 }
-function amount(value: number, currency: string) {
-  return `${currency} ${(value / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 function weekHref(account: string, week: string) {
   return `/provider/calendar?account=${encodeURIComponent(account)}&week=${encodeURIComponent(week)}`;
 }
