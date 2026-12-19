@@ -22,7 +22,7 @@ function qualificationStatus(status:string, expired:boolean) {
 }
 
 export default async function ProfessionalPage({params,searchParams}:Props){
-  const [{id},query]=await Promise.all([params,searchParams??Promise.resolve({})]);const db=await createClient();
+  const [{id},query]=await Promise.all([params,searchParams??Promise.resolve({} as {service?:string;date?:string})]);const db=await createClient();
   const [{data:profile},{data:options},{data:reputationData}]=await Promise.all([
     db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id}),
     db.rpc('get_independent_professional_booking_options',{p_professional_profile_id:id}),
