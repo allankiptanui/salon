@@ -17,7 +17,7 @@ Strengthen the independent marketplace notification outbox without activating pr
 - Resend callbacks are deduplicated by Svix event ID; Twilio callbacks are deduplicated by message SID and status.
 - A private provider-event ledger stores event metadata and a SHA-256 digest, not raw callback payloads. It has RLS enabled and is service-role-only.
 - Callback transitions are monotonic for independent jobs: delivery callbacks update only `sent` jobs, while Twilio updates only `sent` or `processing` jobs.
-- Callbacks received before the provider reference is persisted remain pending and are replayed after the dispatcher records the provider reference.
+- Callbacks received before the provider reference is persisted remain pending and are replayed after the dispatcher records the provider reference. Unfinished callback reconciliation is retried on later worker invocations.
 - Resend bounce/complaint replay also disables the independent email preference and suppresses queued/retry email jobs.
 
 ## Safeguards
