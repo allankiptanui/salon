@@ -26,6 +26,10 @@ declare
   v_appointment uuid;
   v_destination record;
   v_destination_count integer;
+  v_detail jsonb;
+  v_provider_bookings jsonb;
+  v_expected_phone text;
+  v_expected_email text;
   v_select_denied boolean := false;
   v_insert_denied boolean := false;
   v_anon_denied boolean := false;
@@ -194,7 +198,7 @@ begin
   );
 
   v_appointment := public.confirm_independent_booking_v2(
-    v_hold,null,'mobile',null,v_region,
+    v_hold,'Please call before arrival. Test-only private notes.','mobile',null,v_region,
     'Rollback-only private mobile destination, Nairobi Kenya',
     -1.286389,36.817223,'Call on arrival'
   );
@@ -213,16 +217,52 @@ begin
     raise exception 'customer_destination_rpc_returned_incorrect_data';
   end if;
 
-  -- Active provider-account member can read the destination for their appointment.
+  -- While pending, provider sees only a first-name label. Contact details,
+  -- notes, and exact mobile destination remain private until acceptance.
   perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
 
+  v_detail := public.get_independent_provider_booking_detail(v_account,v_appointment);
+  if v_detail #>> '{booking,notes}' is not null
+     or v_detail #>> '{booking,customer,phone}' is not null
+     or v_detail #>> '{booking,customer,email}' is not null then
+    raise exception 'pending_provider_detail_exposed_private_customer_data';
+  end if;
+
+  v_provider_bookings := public.get_independent_provider_bookings(v_account);
+  if jsonb_array_length(v_provider_bookings)<>1
+     or (v_provider_bookings->0) ? 'notes' then
+    raise exception 'provider_booking_list_exposed_customer_notes_or_wrong_count';
+  end if;
+
+  begin
+    perform * from public.get_independent_booking_destination(v_appointment);
+    raise exception 'pending_provider_destination_read_was_allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm='pending_provider_destination_read_was_allowed' then raise; end if;
+      if sqlerrm<>'destination_not_available' then raise; end if;
+  end;
+
+  -- Acceptance is the disclosure boundary.
+  perform public.respond_independent_booking(v_appointment,'accept',null);
+  select phone,email into v_expected_phone,v_expected_email
+  from public.profiles where id=v_customer_user;
+
+  v_detail := public.get_independent_provider_booking_detail(v_account,v_appointment);
+  if v_detail #>> '{booking,status}'<>'confirmed'
+     or v_detail #>> '{booking,notes}'<>'Please call before arrival. Test-only private notes.'
+     or v_detail #>> '{booking,customer,phone}' is distinct from v_expected_phone
+     or v_detail #>> '{booking,customer,email}' is distinct from v_expected_email then
+    raise exception 'accepted_provider_detail_did_not_disclose_authorized_customer_data';
+  end if;
+
   select count(*) into v_destination_count
   from public.get_independent_booking_destination(v_appointment);
-
   if v_destination_count<>1 then
-    raise exception 'authorized_provider_destination_read_failed';
+    raise exception 'accepted_provider_destination_read_failed';
   end if;
 
   -- Create a separate provider account owned by the outsider. This proves that
@@ -285,6 +325,33 @@ begin
   if not v_select_denied or not v_insert_denied then
     raise exception 'direct_destination_table_access_denial_not_verified';
   end if;
+
+  -- After cancellation, provider contact, notes and destination are hidden again.
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+  perform public.cancel_independent_booking(v_appointment,'Privacy regression terminal-state test');
+
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+  v_detail := public.get_independent_provider_booking_detail(v_account,v_appointment);
+  if v_detail #>> '{booking,status}'<>'cancelled'
+     or v_detail #>> '{booking,notes}' is not null
+     or v_detail #>> '{booking,customer,phone}' is not null
+     or v_detail #>> '{booking,customer,email}' is not null then
+    raise exception 'terminal_provider_detail_exposed_private_customer_data';
+  end if;
+
+  begin
+    perform * from public.get_independent_booking_destination(v_appointment);
+    raise exception 'terminal_provider_destination_read_was_allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm='terminal_provider_destination_read_was_allowed' then raise; end if;
+      if sqlerrm<>'destination_not_available' then raise; end if;
+  end;
 
   -- Anonymous callers cannot execute the public destination RPC.
   perform set_config('role','anon',true);
