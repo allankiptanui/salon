@@ -21,6 +21,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
   const [duration, setDuration] = useState('60');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
+  const [deliveryModes, setDeliveryModes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -93,14 +94,15 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
     const { data: { user } } = await db.auth.getUser();
     if (!user) { setError('Your session has expired. Sign in again.'); setBusy(false); return; }
     const amount = Math.round(Number(price) * 100);
+    if (!deliveryModes.length) { setError('Choose at least one service delivery method: studio, mobile, or both.'); setBusy(false); return; }
     if (!Number.isFinite(amount) || amount < 0) { setError('Enter a valid price in KES.'); setBusy(false); return; }
     const { error: insertError } = await db.from('independent_services').insert({
       provider_account_id: accountId, professional_profile_id: profile.id, name: serviceName.trim(),
       description: description.trim() || null, category: category.trim(), duration_minutes: Number(duration),
-      price_minor: amount, currency_code: 'KES', created_by: user.id, delivery_modes: ['studio'], publication_status: 'draft'
+      price_minor: amount, currency_code: 'KES', created_by: user.id, delivery_modes: deliveryModes, publication_status: 'draft'
     });
     if (insertError) setError('Service could not be saved. Check the service name, category, duration and price.');
-    else { setServiceName(''); setDescription(''); setPrice(''); setNotice('Service saved as a draft.'); router.refresh(); }
+    else { setServiceName(''); setDescription(''); setPrice(''); setDeliveryModes([]); setNotice('Service saved as a draft.'); router.refresh(); }
     setBusy(false);
   }
 
@@ -137,8 +139,17 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
             <label className="block text-sm font-medium">Category<input className="input mt-1 w-full" value={category} onChange={e=>setCategory(e.target.value)} minLength={2} maxLength={80} required /></label>
             <label className="block text-sm font-medium">Duration (minutes)<input className="input mt-1 w-full" type="number" min="5" max="720" step="5" value={duration} onChange={e=>setDuration(e.target.value)} required /></label>
             <label className="block text-sm font-medium">Price (KES)<input className="input mt-1 w-full" type="number" min="0" step="1" value={price} onChange={e=>setPrice(e.target.value)} required /></label>
+            <fieldset className="sm:col-span-2 rounded-xl border border-line p-3">
+              <legend className="px-1 text-sm font-medium">How can customers receive this service?</legend>
+              <p className="mb-3 text-xs text-muted">Choose studio, mobile, or both. You can change these options later in Locations and availability.</p>
+              <div className="flex flex-wrap gap-5 text-sm">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={deliveryModes.includes('studio')} onChange={e=>setDeliveryModes(current=>e.target.checked?[...current,'studio']:current.filter(mode=>mode!=='studio'))}/> At my studio</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={deliveryModes.includes('mobile')} onChange={e=>setDeliveryModes(current=>e.target.checked?[...current,'mobile']:current.filter(mode=>mode!=='mobile'))}/> At the customer's location (mobile)</label>
+              </div>
+              {!deliveryModes.length&&<p className="mt-2 text-xs text-muted">Select at least one delivery method.</p>}
+            </fieldset>
             <label className="block text-sm font-medium sm:col-span-2">Description<textarea className="input mt-1 w-full" rows={3} value={description} onChange={e=>setDescription(e.target.value)} maxLength={3000} /></label>
-            <div className="sm:col-span-2"><button className="btn" disabled={busy || serviceName.trim().length<2 || !price}>{busy?'Saving…':'Add service draft'}</button></div>
+            <div className="sm:col-span-2"><button className="btn" disabled={busy || serviceName.trim().length<2 || !price || !deliveryModes.length}>{busy?'Saving…':'Add service draft'}</button></div>
           </form>
           <div className="space-y-2">
             <h3 className="font-semibold">Your services</h3>
