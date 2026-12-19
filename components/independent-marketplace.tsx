@@ -12,7 +12,7 @@ type Listing = {
   currency_code: string; professional_name: string; headline: string | null;
   bio: string | null; years_experience: number | null; languages: string[] | null;
   specialties: string[] | null; timezone: string; location_options: unknown;
-  mobile_service_areas: unknown;
+  mobile_service_areas: unknown; delivery_modes: string[];
 };
 type Reputation = { average_rating:number; review_count:number };
 type ReputationRow = { professional_profile_id:string; average_rating:number|string; review_count:number|string };
@@ -24,6 +24,7 @@ const money = (minor: number, currency: string) => new Intl.NumberFormat('en-KE'
 export function IndependentMarketplace() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [deliveryMode, setDeliveryMode] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState<'recommended' | 'price_asc' | 'price_desc' | 'experience'>('recommended');
@@ -57,15 +58,16 @@ export function IndependentMarketplace() {
     setLoading(true); setError('');
     setOffset(0); setHasMore(false);
     const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_nearby', {
+    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_discovery', {
       p_query: query.trim() || null,
       p_category: category || null,
-      p_region_id: null,
       p_latitude: latitude,
       p_longitude: longitude,
       p_radius_meters: radius,
       p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
       p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
+      p_delivery_mode: deliveryMode || null,
+      p_sort_by: sort,
       p_limit: 30,
       p_offset: 0
     });
@@ -85,7 +87,7 @@ export function IndependentMarketplace() {
       setHasMore(nextRows.length === 30);
     }
     setLoading(false); setSearched(true);
-  }, [query, category, latitude, longitude, radius, minPrice, maxPrice]);
+  }, [query, category, deliveryMode, sort, latitude, longitude, radius, minPrice, maxPrice]);
 
   async function loadMore() {
     if (loading || !hasMore) return;
@@ -97,22 +99,14 @@ export function IndependentMarketplace() {
       p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
       p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
       p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
+      p_delivery_mode: deliveryMode || null,
+      p_sort_by: sort,
       p_limit: 30, p_offset: nextOffset
     });
     if (rpcError) setError('More listings could not be loaded. Please try again.');
     else { const nextRows = (data ?? []) as Listing[]; setRows(current => [...current, ...nextRows]); const ids=[...new Set(nextRows.map(row=>row.professional_id))]; if(ids.length){const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids}); if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries((reputationRows as ReputationRow[]).map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));} setOffset(nextOffset); setHasMore(nextRows.length === 30); }
     setLoading(false);
   }
-
-  const visibleRows = useMemo(() => {
-    const items = [...rows];
-    const price = (item: Listing) => item.promotional_price_minor ?? item.price_minor;
-    if (sort === 'price_asc') items.sort((a,b) => price(a)-price(b));
-    else if (sort === 'price_desc') items.sort((a,b) => price(b)-price(a));
-    else if (sort === 'experience') items.sort((a,b) => (b.years_experience ?? 0)-(a.years_experience ?? 0));
-    // Recommended preserves the database's global text-relevance and proximity order.
-    return items;
-  }, [rows, sort]);
 
   async function findAddress() {
     setGeocodeError(''); setCandidates([]);
@@ -174,9 +168,10 @@ export function IndependentMarketplace() {
           </select>
           <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
           <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
+            <label className="text-xs text-muted">Delivery mode<select value={deliveryMode} onChange={e=>setDeliveryMode(e.target.value)} className="field mt-1"><option value="">All delivery modes</option><option value="studio">Studio / meeting point</option><option value="mobile">Mobile / at your location</option></select></label>
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
-            <label className="text-xs text-muted">Sort loaded results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Recommended is globally ranked. Price and experience reorder the loaded results only.</span></label>
+            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Price ordering groups currencies separately so unlike currencies are not compared.</span></label></label>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
@@ -202,14 +197,15 @@ export function IndependentMarketplace() {
       </section>
 
       <section className="py-10">
-        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Recommended services</h2><p className="mt-1 text-xs text-muted">Recommendations prioritize service relevance, then proximity when you share a location.</p></div><span className="text-sm text-muted">{visibleRows.length} {visibleRows.length === 1 ? 'service' : 'services'}</span></div>
+        <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Recommended services</h2><p className="mt-1 text-xs text-muted">Recommendations prioritize service relevance, then proximity when you share a location.</p></div><span className="text-sm text-muted">{rows.length} {rows.length === 1 ? 'service' : 'services'}</span></div>
         {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{error}</p>}
         {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="card h-52 animate-pulse bg-champagne/30" />)}</div> :
           rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleRows.map(row=><article key={row.service_id} className="card flex flex-col">
+            {rows.map(row=><article key={row.service_id} className="card flex flex-col">
               <div className="flex items-start justify-between gap-3"><span className="rounded-full bg-champagne px-3 py-1 text-xs font-medium capitalize text-brand">{row.service_category || 'Beauty service'}</span><span className="text-xs text-muted">{row.duration_minutes} min</span></div>
               <h3 className="mt-4 text-xl font-semibold">{row.service_name}</h3>
               {row.service_description && <p className="mt-2 line-clamp-2 text-sm text-muted">{row.service_description}</p>}
+              <div className="mt-3 flex flex-wrap gap-1.5">{row.delivery_modes?.map(mode=><span key={mode} className="rounded-full border border-line px-2.5 py-1 text-[11px] capitalize text-muted">{mode === 'studio' ? 'Studio / meeting point' : 'Mobile service'}</span>)}</div>
               <div className="mt-5 border-t border-line pt-4">
                 <p className="text-xs uppercase tracking-wide text-muted">Professional</p><p className="mt-1 font-medium">{row.professional_name}</p>
                 {row.headline && <p className="mt-1 text-sm text-muted">{row.headline}</p>}
