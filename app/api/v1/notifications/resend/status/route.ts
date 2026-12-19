@@ -32,7 +32,7 @@ export async function POST(req:Request){
  if(eventType==='email.delivered'){
   const patch={status:'delivered',delivered_at:new Date().toISOString(),last_error:null,locked_at:null,updated_at:new Date().toISOString()};
   const [{error},{error:guestError},{error:independentError}]=await Promise.all([
-   db.from('notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed']),
+   db.from('notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').eq('status','sent'),
    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed']),
    db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',emailId).eq('channel','email').in('status',['sent','failed'])
   ]);
@@ -55,6 +55,11 @@ export async function POST(req:Request){
     user_id:independentRecipient.recipient_user_id,email_enabled:false,updated_at:new Date().toISOString()
    },{onConflict:'user_id'});
    if(independentPreferenceError)return fail(500,'preference_update_failed','Independent email delivery was marked failed, but its email preference could not be suppressed.');
+  }
+   const {error:pendingSuppressionError}=await db.from('independent_notification_delivery_jobs').update({
+    status:'suppressed',last_error:'email_recipient_suppressed',locked_at:null,updated_at:new Date().toISOString()
+   }).eq('recipient_user_id',independentRecipient.recipient_user_id).eq('channel','email').in('status',['queued','retry']);
+   if(pendingSuppressionError)return fail(500,'preference_update_failed','The email preference was disabled, but pending independent email jobs could not be suppressed.');
   }
   if(job&&(eventType==='email.bounced'||eventType==='email.complained')){
    const {error:preferenceError}=await db.from('notification_channel_preferences').update({
