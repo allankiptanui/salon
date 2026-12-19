@@ -1,6 +1,6 @@
 # Rollback notes — professional application submission and review
 
-Migration: `20261219140000_professional_application_submission_review_v1.sql`
+Migration: `20261219181057_professional_application_submission_review_v1.sql`
 
 This migration adds two RPCs and does not replace or weaken the existing profile moderation guard or append-only moderation events.
 
