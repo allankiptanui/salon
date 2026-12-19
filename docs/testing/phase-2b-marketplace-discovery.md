@@ -14,6 +14,10 @@
 - Authenticated customer booking acceptance remains separate and still requires dedicated test identities.
 - No deployment, merge or branch creation was performed.
 
+## Migration
+
+The migration is tracked in the repository as `20261219190742_marketplace_discovery_delivery_sort_v1.sql` and is recorded by Supabase under the same version.
+
 ## Verification
 - Live Supabase migration applied as `marketplace_discovery_delivery_sort_v1`.
 - Confirmed RPC is `SECURITY INVOKER`, with explicit anon/authenticated EXECUTE grants and no PUBLIC EXECUTE.
