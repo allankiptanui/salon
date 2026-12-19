@@ -18,11 +18,11 @@ async function persistIndependentSubmission(db:any,jobId:string,providerReferenc
       .eq('id',jobId).eq('status','processing').select('id').maybeSingle();
   }
   if(result.error)return {ok:false,error:result.error};
-  if(result.data)return {ok:true};
+  if(result.data)return {ok:true,error:null};
   const {data:current,error:readError}=await db.from('independent_notification_delivery_jobs')
     .select('status,provider_reference').eq('id',jobId).maybeSingle();
   if(readError)return {ok:false,error:readError};
-  return {ok:Boolean(current&&current.provider_reference===providerReference&&current.status!=='processing')};
+  return {ok:Boolean(current&&current.provider_reference===providerReference&&current.status!=='processing'),error:null};
 }
 
 async function replayPendingIndependentProviderEvents(db:any,jobId:string,providerReference:string){
