@@ -68,6 +68,54 @@ export function IndependentCustomerBookings({initial}:{initial:Booking[]}){
     finally{setBusy('');}
   }
 
+
+  async function loadRescheduleSlots(){
+    if(!rescheduleTarget||!rescheduleDate||loadingSlots)return;
+    setLoadingSlots(true);setError('');setRescheduleSlots([]);setSelectedRescheduleSlot('');
+    try{
+      const db=createClient();
+      const {data,error:slotError}=await db.rpc('get_independent_booking_slots',{
+        p_professional_profile_id:rescheduleTarget.professional_profile_id,
+        p_independent_service_id:rescheduleTarget.independent_service_id,
+        p_date:rescheduleDate
+      });
+      if(slotError)throw new Error('Available times could not be loaded. Choose another date and try again.');
+      const values=Array.isArray(data)?data.map((item:any)=>typeof item==='string'?item:item.slot).filter((item:any)=>typeof item==='string'):[];
+      setRescheduleSlots(values);
+      if(!values.length)setError('There are no available times on this date. Try another date.');
+    }catch(e){setError(e instanceof Error?e.message:'Available times could not be loaded.');}
+    finally{setLoadingSlots(false);}
+  }
+
+  async function submitReschedule(){
+    if(!rescheduleTarget||!selectedRescheduleSlot||rescheduling)return;
+    setRescheduling(true);setError('');setNotice('');
+    try{
+      const db=createClient();
+      const {data,error:rpcError}=await db.rpc('request_independent_booking_reschedule',{
+        p_appointment_id:rescheduleTarget.id,p_new_start:selectedRescheduleSlot,p_idempotency_key:crypto.randomUUID()
+      });
+      if(rpcError){
+        const message=rpcError.message;
+        setError(message.includes('customer_reschedule_cutoff_passed')
+          ?'The rescheduling deadline has passed.'
+          :message.includes('customer_reschedule_limit_reached')
+            ?'This booking has already used its one customer self-service reschedule.'
+            :message.includes('reschedule_slot_unavailable')
+              ?'That time is no longer available. Check availability and choose another time.'
+              :'The booking could not be rescheduled. Refresh and check its status before retrying.');
+        return;
+      }
+      const result=data as {result?:string};
+      setNotice(result?.result==='requested'
+        ?'Your new time has been sent to the professional for approval. Your existing confirmed time remains booked until they accept.'
+        :'Your pending booking time has been changed.');
+      setRescheduleTarget(null);setRescheduleSlots([]);setSelectedRescheduleSlot('');
+      window.location.reload();
+    }catch{setError('The connection was interrupted. Check the booking before trying again.');}
+    finally{setRescheduling(false);}
+  }
+
   return <div>
     <IndependentReviewCenter />
     {error&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
