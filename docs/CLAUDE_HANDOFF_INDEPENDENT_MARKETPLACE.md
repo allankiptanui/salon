@@ -189,6 +189,7 @@ The live database had 9 auth/profile users, 1 salon and 2 branches; zero indepen
 
 Acceptance files:
 - `supabase/tests/independent_provider_rls_transactional_acceptance.sql`
+- `supabase/tests/independent_mobile_booking_destination_rls_acceptance.sql`
 - `supabase/tests/independent_booking_lifecycle_transactional_acceptance.sql`
 - `supabase/tests/independent_marketplace_ranking_acceptance.sql`
 - `supabase/tests/independent_marketplace_verified_reviews_acceptance.sql`
@@ -212,7 +213,7 @@ The test temporarily enables RLS inside its transaction and verifies:
 - Mobile booking confirmation inserts the private destination successfully.
 - The booking customer reads the exact destination through `get_independent_booking_destination`.
 - An active member of the owning provider account reads that appointment's destination through the same RPC.
-- An unrelated active customer is denied.
+- An unrelated active customer who also owns a separate provider account is denied; provider membership in a different account does not authorize destination access.
 - Anonymous execution of the public destination RPC is denied.
 - Authenticated direct SELECT and INSERT on the private table are denied, and the role has no direct table privileges.
 - All test fixtures and the test's transaction-scoped RLS change roll back.
@@ -229,7 +230,7 @@ The inventory work is on `feature/salon-operations-workforce-redesign`, head `d1
 
 ## 14. Current release boundary
 
-All changes in this audit were pushed to the feature branch through GitHub. No local Windows working tree was inspected, so local uncommitted files cannot be ruled out. The latest verified CI run before the RLS test/migration documentation commits was commit `564f7ff620a90fb457ffc18d8740d6f63cc13e9c` (run `50449224305`, workflow `CI`, run number `3032`), completed successfully on 19 December 2026. CI for the subsequent SQL test and migration commits must be checked separately; do not treat the earlier green run as validation of later commits. The rollback-only database regression passed against the live Supabase project after the migration. This is not browser/E2E coverage or a production deployment. No PR merge, `main` update or production deployment has been performed.
+All changes in this audit were pushed to the feature branch through GitHub. No local Windows working tree was inspected, so local uncommitted files cannot be ruled out. The last completed green CI run before the latest SQL-test/doc commits was commit `564f7ff620a90fb457ffc18d8740d6f63cc13e9c` (run `50449224305`, workflow `CI`, run number `3032`). Later CI runs for the migration/test/doc changes were still running when this handoff was updated; check GitHub Actions for the current branch head before claiming a green result. The rollback-only database regression, including an unrelated user who owns a different active provider account, passed against the live Supabase project after the migration. This is not browser/E2E coverage or a production deployment. No PR merge, `main` update or production deployment has been performed.
 
 
 ## 15. Mobile destination RLS inspection and regression history
