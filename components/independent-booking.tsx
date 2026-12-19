@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock, Loader2, MapPin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -17,13 +17,17 @@ function todayInTimeZone(timeZone:string):string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function IndependentBooking({ options, initialServiceId, initialDate }: {
-  options:Options; initialServiceId?:string; initialDate?:string;
+export function IndependentBooking({ options, initialServiceId, initialDate, initialSlot }: {
+  options:Options; initialServiceId?:string; initialDate?:string; initialSlot?:string;
 }) {
   const [serviceId,setServiceId]=useState(()=>options.services.some(s=>s.service_id===initialServiceId)?initialServiceId!:options.services[0]?.service_id??'');
   const [date,setDate]=useState(initialDate??'');
   const [slots,setSlots]=useState<string[]>([]);
-  const [slot,setSlot]=useState('');
+  const [slot,setSlot]=useState(initialSlot??'');
+  const [holdId,setHoldId]=useState<string|null>(null);
+  const [holdExpiresAt,setHoldExpiresAt]=useState<number|null>(null);
+  const [holdSeconds,setHoldSeconds]=useState(0);
+  const [confirming,setConfirming]=useState(false);
   const initialService=options.services.find(s=>s.service_id===initialServiceId)??options.services[0];
   const [delivery,setDelivery]=useState<'studio'|'mobile'>(initialService?.delivery_modes?.includes('studio')?'studio':'mobile');
   const [locationId,setLocationId]=useState(options.studio_locations[0]?.location_id??'');
@@ -40,6 +44,7 @@ export function IndependentBooking({ options, initialServiceId, initialDate }: {
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   const service=options.services.find(x=>x.service_id===serviceId);
+  useEffect(()=>{if(!holdExpiresAt){setHoldSeconds(0);return;}const tick=()=>{const remaining=Math.max(0,Math.ceil((holdExpiresAt-Date.now())/1000));setHoldSeconds(remaining);if(remaining===0){setHoldId(null);setHoldExpiresAt(null);setMessage('Your five-minute hold expired. Check availability and reserve a time again.');setSlot('');setSlots([]);}};tick();const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);},[holdExpiresAt]);
   const modes=service?.delivery_modes??[];
   const availableModes=useMemo(()=>modes.filter(x=>x==='studio'||(x==='mobile'&&options.mobile_service_areas.length>0)),[modes,options.mobile_service_areas]);
   const destinationRegions=options.destination_regions??[];
@@ -96,52 +101,87 @@ export function IndependentBooking({ options, initialServiceId, initialDate }: {
     }
   }
 
-  async function book() {
+  function validateBookingDetails():boolean {
+    if(!slot||!service){setError('Choose an available time.');return false;}
+    if(delivery==='studio'&&!locationId){setError('This professional has no bookable studio location configured.');return false;}
+    if(delivery==='mobile'&&(!regionId||address.trim().length<8||latitude.trim()===''||longitude.trim()==='')){setError('Choose a destination region, enter the full address, and pin the destination on the map or enter its coordinates.');return false;}
+    if(delivery==='mobile'&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))||Number(latitude)<-90||Number(latitude)>90||Number(longitude)<-180||Number(longitude)>180)){setError('Enter valid destination coordinates.');return false;}
+    return true;
+  }
+
+  async function reserveSlot() {
     setError('');setMessage('');
-    if(!slot||!service){setError('Choose an available time.');return;}
-    if(delivery==='studio'&&!locationId){setError('This professional has no bookable studio location configured.');return;}
-    if(delivery==='mobile'&&(!regionId||address.trim().length<8||latitude.trim()===''||longitude.trim()==='')){setError('Choose a destination region, enter the full address, and pin the destination on the map or enter its coordinates.');return;}
-    if(delivery==='mobile'&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))||Number(latitude)<-90||Number(latitude)>90||Number(longitude)<-180||Number(longitude)>180)){setError('Enter valid destination coordinates.');return;}
+    if(holdId){setMessage('A five-minute hold is already active. Confirm it or wait for it to expire.');return;}
+    if(!validateBookingDetails())return;
     setLoading(true);
     try {
       const db=createClient();
       const {data:{user},error:authError}=await db.auth.getUser();
-      if(authError||!user){setError('Please sign in with your customer account before booking.');return;}
+      if(authError||!user){
+        const nextUrl=new URL(window.location.href);
+        nextUrl.searchParams.set('service',serviceId);nextUrl.searchParams.set('date',date);nextUrl.searchParams.set('slot',slot);
+        window.location.assign('/login?next='+encodeURIComponent(nextUrl.pathname+nextUrl.search+'#book'));
+        return;
+      }
       const {data:hold,error:holdError}=await db.rpc('hold_independent_booking_slot',{
         p_professional_profile_id:options.professional_id,p_independent_service_id:serviceId,
         p_start:slot,p_idempotency_key:crypto.randomUUID()
       });
-      if(holdError||!hold){setError('This time could not be reserved. It may have just been booked; check availability and try again.');return;}
-      const {error:confirmError}=await db.rpc('confirm_independent_booking_v2',{
-        p_hold_id:hold,p_notes:null,p_delivery_mode:delivery,
+      if(holdError||!hold){setError('This time could not be reserved. It may have just been booked; check availability and try another time.');setSlots([]);setSlot('');return;}
+      setHoldId(String(hold));setHoldExpiresAt(Date.now()+5*60*1000);
+      setMessage('Time held for five minutes. Review your details and confirm before the countdown ends.');
+    } catch {
+      setError('The connection was interrupted while reserving. Check My independent bookings before retrying.');
+    } finally {setLoading(false);}
+  }
+
+  async function confirmBooking() {
+    setError('');setMessage('');
+    if(!holdId||!holdExpiresAt||holdExpiresAt<=Date.now()){setHoldId(null);setHoldExpiresAt(null);setError('Your temporary hold has expired. Check availability and reserve again.');return;}
+    if(!validateBookingDetails())return;
+    if(confirming)return;
+    setConfirming(true);setLoading(true);
+    try {
+      const db=createClient();
+      const {data:appointmentId,error:confirmError}=await db.rpc('confirm_independent_booking_v2',{
+        p_hold_id:holdId,p_notes:null,p_delivery_mode:delivery,
         p_provider_location_id:delivery==='studio'?locationId:null,
         p_destination_region_id:delivery==='mobile'?regionId:null,
         p_destination_address:delivery==='mobile'?address.trim():null,
         p_destination_latitude:delivery==='mobile'?Number(latitude):null,p_destination_longitude:delivery==='mobile'?Number(longitude):null,
         p_access_instructions:delivery==='mobile'?(instructions.trim()||null):null
       });
-      if(confirmError){setError('The booking could not be confirmed. Your temporary hold will expire automatically; check availability before trying again.');return;}
-      setMessage('Your booking request has been submitted. You can track it in My independent bookings.');
-      setSlot('');setSlots([]);
+      if(confirmError||!appointmentId){
+        const message=confirmError?.message??'booking_confirmation_failed';
+        if(message.includes('slot_hold_expired')){setHoldId(null);setHoldExpiresAt(null);setSlots([]);setSlot('');setError('Your hold expired. Check availability and reserve another time.');}
+        else if(message.includes('slot_unavailable')){setHoldId(null);setHoldExpiresAt(null);setSlots([]);setSlot('');setError('That time is no longer available. Check the latest times and reserve again.');}
+        else setError('The booking was not confirmed. Your hold remains subject to its expiry; retry confirmation or check My independent bookings before starting another booking.');
+        return;
+      }
+      setMessage('Booking request created. The professional must accept it before it is confirmed.');
+      setHoldId(null);setHoldExpiresAt(null);setSlot('');setSlots([]);
       window.location.assign('/app/customer/independent-bookings');
     } catch {
-      setError('The connection was interrupted during booking. Check My independent bookings before retrying to avoid a duplicate request.');
-    } finally {
-      setLoading(false);
-    }
+      setError('We could not verify the confirmation response. Check My independent bookings before retrying; the server makes confirmation idempotent.');
+    } finally {setConfirming(false);setLoading(false);}
+  }
+
+  function releaseLocalHold() {
+    setHoldId(null);setHoldExpiresAt(null);setSlot('');setSlots([]);
+    setMessage('The booking hold has been cleared from this screen. Any unconfirmed server hold will expire automatically within five minutes.');
   }
 
   return <section className="card mt-8" id="book">
     <p className="eyebrow">Book this professional</p><h2 className="mt-1 text-2xl font-semibold">Choose a service and time</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
+      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setHoldId(null);setHoldExpiresAt(null);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
         {options.services.map(s=><option key={s.service_id} value={s.service_id}>{s.name} · {formatPrice(s.promotional_price_minor??s.price_minor,s.currency_code)}</option>)}
       </select></label>
       <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={todayInTimeZone(options.timezone)} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
     </div>
     <div className="mt-4"><p className="text-sm font-medium">Where would you like the service?</p><div className="mt-2 flex flex-wrap gap-2">
-      {availableModes.includes('studio')&&<button type="button" onClick={()=>{setDelivery('studio');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
-      {availableModes.includes('mobile')&&<button type="button" onClick={()=>{setDelivery('mobile');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
+      {availableModes.includes('studio')&&<button type="button" onClick={()=>{setDelivery('studio');setSlots([]);setSlot('');setHoldId(null);setHoldExpiresAt(null)}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
+      {availableModes.includes('mobile')&&<button type="button" onClick={()=>{setDelivery('mobile');setSlots([]);setSlot('');setHoldId(null);setHoldExpiresAt(null)}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
     </div></div>
     {delivery==='studio'?<label className="mt-4 block text-sm font-medium">Location<select className="field mt-1" value={locationId} onChange={e=>{setLocationId(e.target.value);setSlots([]);setSlot('')}}>
       {options.studio_locations.map(l=><option key={l.location_id} value={l.location_id}>{l.label} · {l.region}</option>)}
@@ -169,11 +209,16 @@ export function IndependentBooking({ options, initialServiceId, initialDate }: {
       </div>
       <label className="text-sm font-medium">Access instructions (optional)<input className="field mt-1" value={instructions} onChange={e=>setInstructions(e.target.value)} /></label>
     </div>}
-    <button type="button" onClick={loadSlots} disabled={loading} className="btn-ghost mt-5 inline-flex items-center gap-2"><CalendarDays size={16}/>{loading?'Loading…':'Check available times'}</button>
-    {slots.length>0&&<div className="mt-4"><p className="mb-2 text-sm font-medium">Available times</p><div className="flex flex-wrap gap-2">{slots.map(value=><button key={value} type="button" onClick={()=>setSlot(value)} className={`rounded-xl border px-3 py-2 text-sm ${slot===value?'border-brand bg-champagne text-brand':'border-line'}`}><Clock size={13} className="mr-1 inline"/>{new Date(value).toLocaleTimeString('en-KE',{hour:'numeric',minute:'2-digit',timeZone:options.timezone})}</button>)}</div></div>}
+    <button type="button" onClick={loadSlots} disabled={loading||!!holdId} className="btn-ghost mt-5 inline-flex items-center gap-2"><CalendarDays size={16}/>{loading?'Loading…':'Check available times'}</button>
+    {slots.length>0&&<div className="mt-4"><p className="mb-2 text-sm font-medium">Available times</p><div className="flex flex-wrap gap-2">{slots.map(value=><button key={value} type="button" disabled={!!holdId} onClick={()=>setSlot(value)} className={`rounded-xl border px-3 py-2 text-sm ${slot===value?'border-brand bg-champagne text-brand':'border-line'}`}><Clock size={13} className="mr-1 inline"/>{new Date(value).toLocaleTimeString('en-KE',{hour:'numeric',minute:'2-digit',timeZone:options.timezone})}</button>)}</div></div>}
     {error&&<p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     {message&&<p role="status" className="mt-4 text-sm text-success">{message}</p>}
-    <button type="button" onClick={book} disabled={loading||!slot} className="btn mt-5 inline-flex items-center gap-2">{loading?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>}Confirm booking</button>
-    <p className="mt-3 text-xs text-muted">A displayed time is a live availability preview, not a reservation. Sign in to place a five-minute hold; the server rechecks the slot before confirming your booking. Mobile destination details are private and shared only with authorised booking participants.</p>
+    {holdId&&<div className="mt-5 rounded-xl border border-brand/30 bg-champagne/30 p-4" role="status">
+      <p className="font-semibold text-brand">Your time is temporarily held</p>
+      <p className="mt-1 text-sm">Complete confirmation within <strong>{Math.floor(holdSeconds/60)}:{String(holdSeconds%60).padStart(2,'0')}</strong>. The appointment remains a request until the professional accepts it.</p>
+      <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={confirmBooking} disabled={loading||holdSeconds<=0} className="btn inline-flex items-center gap-2">{loading?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>}Confirm booking request</button><button type="button" onClick={releaseLocalHold} disabled={loading} className="btn-ghost text-sm">Cancel this hold</button></div>
+    </div>}
+    {!holdId&&<button type="button" onClick={reserveSlot} disabled={loading||!slot} className="btn mt-5 inline-flex items-center gap-2">{loading?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>}Reserve selected time</button>}
+    <p className="mt-3 text-xs text-muted">A displayed time is only a preview. Reserving requires sign-in and creates a five-minute server-side hold. Confirmation creates a pending booking request; the professional must accept it before it becomes confirmed. Mobile destination details are private and shared only with authorised booking participants.</p>
   </section>;
 }
