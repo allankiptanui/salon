@@ -298,3 +298,24 @@ Regression:
 - Verify customer-facing studio address visibility and exact-address visibility settings in the public profile flow.
 - Review whether an independent provider account needs an explicit operating-model field for reporting/pricing. Do not add one until the product distinction and migration/backfill behavior are defined; per-service delivery modes currently support mobile, studio, or both.
 - Pricing remains a separate commercial design step. Keep independent solo/studio plans and salon SaaS plans configurable and do not charge salon-employed stylists as independent providers.
+
+
+## 11. Three-provider-model acceptance follow-up — 19 December 2026
+
+Additional verification after the disclosure gate:
+
+- Confirmed the product has three distinct booking contexts: independent mobile professional, independent studio professional, and salon-employed stylist.
+- Independent service delivery is configured per service using `delivery_modes` (`studio`, `mobile`, or both). The booking UI only offers modes supported by the selected service and configured active locations/service areas.
+- Studio bookings require an active `independent_studio` or `meeting_point` location and no customer destination. Mobile bookings require a private customer destination, no provider studio location, and a matching active service area. The booking confirmation RPC validates these rules server-side.
+- The salon provider account is linked to an existing salon. Salon memberships and staff profiles remain the employee identity/authorization path; independent provider memberships and professional profiles are separately guarded.
+- Added `supabase/tests/provider_operating_model_separation_acceptance.sql`. Live transactional test PASS: verified account-type ownership constraint, independent delivery-mode and appointment-mode constraints, membership guard trigger, independent professional guard, and rejection of salon provider accounts as independent memberships/profiles. Transaction rolled back.
+- Re-ran live `independent_booking_lifecycle_transactional_acceptance.sql`: PASS (provider setup, moderation, booking lifecycle, notification preference/idempotency, cancellation suppression, customer cancellation; rollback).
+- Re-ran live `independent_provider_rls_transactional_acceptance.sql`: PASS (own-account operations allowed; cross-account mutations blocked; rollback).
+- Latest branch CI run for `ba49d8bc31369751db1eb28e0bc375f82f26b383` passed dependency audit, typecheck, lint, unit tests and production build.
+- Improved `/provider/bookings` empty state: users with active salon membership are told salon employment bookings remain in the salon workspace; independent account setup is clearly presented as a separate, optional workspace for private work. No salon membership or booking is copied into the independent marketplace.
+
+### Remaining acceptance boundary
+
+- No browser/mobile E2E runner is installed in the project package scripts; current GitHub CI covers static checks, unit tests and production build, while SQL acceptance tests exercise live Postgres/RLS transactions. Do not claim real-device or browser journey acceptance until a supported E2E environment is configured and executed.
+- The latest UI/doc/test commits after the `ba49d8b` run still need their own CI run to complete before calling the latest branch green.
+- No production deploy, main merge, gateway activation, subscription activation, or commercial price/commission decisions were made.
