@@ -145,21 +145,21 @@ order by t.tgname;
 
 ## Rollback notes
 
-This migration adds/replaces the two lifecycle RPC definitions; it does not create or drop
-application data tables. If isolated acceptance fails:
+The initial workflow migration and the later authorization-hardening migration have different
+rollback implications:
 
-1. First disable the new admin review action and revert the provider submission caller so no
-   application code invokes either RPC.
-2. Then remove only these new function signatures in the isolated environment:
-   `drop function if exists public.review_professional_application(uuid,text,text);`
-   `drop function if exists public.submit_professional_application(uuid);`
-3. Do not delete application, event, profile, service, location, availability or verification
-   rows as part of rollback. The RPCs may already have performed valid lifecycle transitions;
-   preserve those records for diagnosis and reconcile them deliberately.
-4. Do not edit or delete historical migration files. Any corrected database behavior must be
-   delivered in a new forward-only migration after review.
+- `20261219140000` defines both the submission and review RPCs.
+- `20261219153000` replaces only the submission RPC body. It does not add tables or change
+  application rows, and it leaves the review RPC untouched.
 
-These steps are notes for a future isolated test environment only. They have not been executed.
+If the hardening migration fails isolated acceptance, do not drop the submission RPC: it
+existed before this migration and the application still calls it. Instead, prepare a reviewed
+forward-only `CREATE OR REPLACE FUNCTION` migration restoring the prior
+`20261219140000` submission function body, then apply that rollback only in the isolated
+environment. Preserve all application, event, profile, service, location, availability and
+verification rows for diagnosis. Never edit or delete historical migration files.
+
+The rollback procedure is documentation only; it has not been executed.
 
 ## Acceptance gate
 
