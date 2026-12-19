@@ -59,6 +59,7 @@ begin
     raise exception 'submission_rpc_must_enforce_active_independent_account';
   end if;
   if position('unnest(s.delivery_modes)' in v_submission_definition)=0
+     or position('cardinality(v_modes) <> cardinality(v_service_modes)' in v_submission_definition)=0
      or position('professional_application_delivery_modes_out_of_sync' in v_submission_definition)=0 then
     raise exception 'submission_rpc_must_validate_service_delivery_mode_consistency';
   end if;
