@@ -90,8 +90,8 @@ export function IndependentMarketplace() {
           setSearched(true);
           return;
         }
-        const previews = new Map(
-          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots])
+        const previews = new Map<string,string[]>(
+          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots] as [string,string[]])
         );
         nextRows = pageRows
           .filter(row => previews.has(row.service_id))
@@ -138,8 +138,8 @@ export function IndependentMarketplace() {
           setLoading(false);
           return;
         }
-        const previews = new Map(
-          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots])
+        const previews = new Map<string,string[]>(
+          (previewRows ?? []).map((item: { service_id: string; slots: string[] }) => [item.service_id, item.slots] as [string,string[]])
         );
         nextRows = pageRows
           .filter(row => previews.has(row.service_id))
