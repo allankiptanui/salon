@@ -13,7 +13,7 @@ Strengthen the independent marketplace notification outbox without activating pr
 - Expired independent `processing` leases are moved to `failed` with `dispatch_lease_expired_outcome_unknown`; they are not automatically resent because the provider may already have accepted the message.
 - The worker reliability migration was applied to the existing Lilland Salon Supabase project as migration version `20261219210907` and the repository migration filename now matches that applied version.
 - Network exceptions, missing provider references, and provider 5xx responses are parked as `failed` with an explicit ambiguous-outcome reason. A manual administrator retry is required after review.
-- Independent sent-state writes are conditional on the job still being `processing`, preventing a late dispatcher write from overwriting a callback's terminal status.
+- Independent sent-state writes are conditional on the job still being `processing`, preventing a late dispatcher write from overwriting a callback's terminal status. A failed status persistence attempt is retried once and then reconciled by reading the job before it is treated as unresolved.
 - Resend callbacks are deduplicated by Svix event ID; Twilio callbacks are deduplicated by message SID and status.
 - A private provider-event ledger stores event metadata and a SHA-256 digest, not raw callback payloads. It has RLS enabled and is service-role-only.
 - Callback transitions are monotonic for independent jobs: delivery callbacks update only `sent` jobs, while Twilio updates only `sent` or `processing` jobs.
