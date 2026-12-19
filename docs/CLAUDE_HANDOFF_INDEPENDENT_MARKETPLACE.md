@@ -233,6 +233,25 @@ The inventory work is on `feature/salon-operations-workforce-redesign`, head `d1
 All changes in this audit were pushed to the feature branch through GitHub. No local Windows working tree was inspected, so local uncommitted files cannot be ruled out. The last completed green CI run before the latest SQL-test/doc commits was commit `564f7ff620a90fb457ffc18d8740d6f63cc13e9c` (run `50449224305`, workflow `CI`, run number `3032`). Later CI runs for the migration/test/doc changes were still running when this handoff was updated; check GitHub Actions for the current branch head before claiming a green result. The rollback-only database regression, including an unrelated user who owns a different active provider account, passed against the live Supabase project after the migration. This is not browser/E2E coverage or a production deployment. No PR merge, `main` update or production deployment has been performed.
 
 
+## 16. Provider access to customer personal data — owner decision required (19 December 2026)
+
+A live read-only inspection of `private.get_independent_provider_booking_detail(uuid,uuid)`, the public wrapper, and the provider dashboard found the following current behavior:
+
+- The private function is `SECURITY DEFINER`, owned by `postgres`, uses an empty fixed search path, requires an authenticated active profile, verifies the requested provider account is active and independent, verifies the caller has membership/access to that account, and scopes the booking by both appointment ID and provider-account ID.
+- After those authorization checks, it returns customer `full_name`, `phone`, and `email`, plus customer booking `notes`, for every booking status. There is no status-based PII disclosure gate.
+- The separate destination RPC also authorizes the customer or active provider-account member, but permits access in `pending`, `confirmed`, and `in_service` states. This was explicitly tested in the mobile destination RLS regression.
+- `components/independent-provider-bookings.tsx` calls the detail RPC when the provider opens Booking details. For mobile bookings it also calls the destination RPC for pending, confirmed and in-service states. It renders customer phone/email links and the exact mobile destination.
+- The authorization model prevents unrelated accounts from reading the details, but an authorized provider can see personal contact information and the exact home/service destination before accepting the booking.
+
+Recommended privacy-minimizing rule for owner approval:
+1. Pending: show only operational booking information needed to decide whether to accept (service, date/time, duration, delivery mode, service-area/approximate locality, price/travel fee, and customer first name or a neutral customer label). Hide phone, email, free-text customer notes and exact mobile address/coordinates/access instructions.
+2. Confirmed and in-service: reveal contact information and the exact mobile destination to active authorized provider-account members assigned/entitled to manage that booking. Consider restricting to assigned professional and authorized managers if the membership model supports that distinction.
+3. Cancelled, declined, completed and no-show: keep contact and destination hidden by default after the active service window, unless a narrowly scoped operational/legal retention workflow requires access and is audited.
+4. Customer always retains access to their own booking and destination under existing customer authorization.
+5. Apply the disclosure rule in the database RPCs, not only in React; client-side hiding is not an access control.
+
+No function, policy, schema or UI behavior was changed for this finding. This is a product/privacy decision requiring owner approval before implementation. After approval, add rollback-only RPC tests for each status, provider membership and appointment ownership, update provider UI, and migrate the database functions.
+
 ## 15. Mobile destination RLS inspection and regression history
 
 The read-only inspection established that the destination table was owned by `postgres` with BYPASSRLS, client roles had no direct table grants, and the two internal destination functions were SECURITY DEFINER with fixed empty search paths. The earlier compatibility assessment was then proven by the rollback-only test described in Section 12 and the live migration recorded there. The prior statement that RLS remained disabled is superseded.
