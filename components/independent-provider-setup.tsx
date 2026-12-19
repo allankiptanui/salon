@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/browser';
 
 type Profile = { id: string; display_name: string; headline: string | null; bio: string | null; years_experience: number | null; publication_status: string; rejection_reason?: string | null };
 type Service = { id: string; name: string; category: string; duration_minutes: number; price_minor: number; publication_status: string };
@@ -25,48 +24,47 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const db = createClient();
 
   async function createAccount() {
     setBusy(true); setError(''); setNotice('');
-    const { data: { user }, error: authError } = await db.auth.getUser();
-    if (authError || !user) { setError('Please sign in again before creating your provider account.'); setBusy(false); return; }
-    const { error: createError } = await db.rpc('create_independent_provider_account', { p_account_name: name.trim() });
-    if (createError) setError(createError.message.includes('already') ? 'An independent provider account already exists. Refresh this page.' : 'The provider account could not be created. Please try again.');
-    else { setNotice('Provider account created. Continue with your professional profile.'); router.refresh(); }
-    setBusy(false);
+    try {
+      const response = await fetch('/api/v1/professionals/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_account', account_name: name.trim() }) });
+      const body = await response.json();
+      if (!response.ok) setError(body.error?.message ?? 'The provider account could not be created. Please try again.');
+      else { setNotice('Provider account created. Continue with your professional profile.'); router.refresh(); }
+    } catch { setError('The connection was interrupted. Refresh before trying again.'); }
+    finally { setBusy(false); }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!accountId) return;
     setBusy(true); setError(''); setNotice('');
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setError('Your session has expired. Sign in again.'); setBusy(false); return; }
-    const payload = { display_name: displayName.trim(), headline: headline.trim() || null, bio: bio.trim() || null,
-      years_experience: experience ? Number(experience) : null, timezone: 'Africa/Nairobi' };
-    const result = profile
-      ? await db.from('professional_profiles').update(payload).eq('id', profile.id).select('id').maybeSingle()
-      : await db.from('professional_profiles').insert({ ...payload, provider_account_id: accountId, user_id: user.id, created_by: user.id }).select('id').single();
-    if (result.error || (profile && !result.data)) setError('Profile could not be saved. Refresh and confirm your provider access before retrying.');
-    else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
-    setBusy(false);
+    try {
+      const response = await fetch('/api/v1/professionals/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        action: 'save_profile', provider_account_id: accountId, ...(profile ? { profile_id: profile.id } : {}),
+        display_name: displayName.trim(), headline: headline.trim() || null, bio: bio.trim() || null,
+        years_experience: experience ? Number(experience) : null
+      }) });
+      const body = await response.json();
+      if (!response.ok) setError(body.error?.message ?? 'Profile could not be saved. Refresh and confirm your provider access.');
+      else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
+    } catch { setError('The connection was interrupted. Refresh before trying again.'); }
+    finally { setBusy(false); }
   }
 
   async function publishService(serviceId:string) {
     if (busy || profile?.publication_status!=='published') return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const {data,error:publishError}=await db.from('independent_services')
-        .update({publication_status:'published'})
-        .eq('id',serviceId).eq('publication_status','draft')
-        .select('id').maybeSingle();
-      if(publishError) setError('The service could not be published. Confirm that your approved profile has a compatible active studio or mobile service area in Locations and availability.');
-      else if(!data) setError('The service status has changed. Refresh the service catalogue before retrying.');
-      else {setNotice('Service published. It can now appear in marketplace search when its delivery configuration is valid.');router.refresh();}
-    } catch {
-      setError('The connection was interrupted. Refresh to confirm the service publication status.');
-    } finally {setBusy(false);}
+      const response = await fetch('/api/v1/professionals/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        action: 'publish_service', provider_account_id: accountId, professional_profile_id: profile.id, service_id: serviceId
+      }) });
+      const body = await response.json();
+      if (!response.ok) setError(body.error?.message ?? 'The service could not be published. Check its delivery configuration.');
+      else { setNotice('Service published. It can now appear in marketplace search when its delivery configuration is valid.'); router.refresh(); }
+    } catch { setError('The connection was interrupted. Refresh to confirm the service publication status.'); }
+    finally {setBusy(false);}
   }
 
   async function submitProfile() {
@@ -91,19 +89,20 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
     event.preventDefault();
     if (!accountId || !profile) return;
     setBusy(true); setError(''); setNotice('');
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setError('Your session has expired. Sign in again.'); setBusy(false); return; }
     const amount = Math.round(Number(price) * 100);
     if (!deliveryModes.length) { setError('Choose at least one service delivery method: studio, mobile, or both.'); setBusy(false); return; }
     if (!Number.isFinite(amount) || amount < 0) { setError('Enter a valid price in KES.'); setBusy(false); return; }
-    const { error: insertError } = await db.from('independent_services').insert({
-      provider_account_id: accountId, professional_profile_id: profile.id, name: serviceName.trim(),
-      description: description.trim() || null, category: category.trim(), duration_minutes: Number(duration),
-      price_minor: amount, currency_code: 'KES', created_by: user.id, delivery_modes: deliveryModes, publication_status: 'draft'
-    });
-    if (insertError) setError('Service could not be saved. Check the service name, category, duration and price.');
-    else { setServiceName(''); setDescription(''); setPrice(''); setDeliveryModes([]); setNotice('Service saved as a draft.'); router.refresh(); }
-    setBusy(false);
+    try {
+      const response = await fetch('/api/v1/professionals/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        action: 'add_service', provider_account_id: accountId, professional_profile_id: profile.id,
+        name: serviceName.trim(), description: description.trim() || null, category: category.trim(),
+        duration_minutes: Number(duration), price_minor: amount, delivery_modes: deliveryModes
+      }) });
+      const body = await response.json();
+      if (!response.ok) setError(body.error?.message ?? 'Service could not be saved. Check the service details.');
+      else { setServiceName(''); setDescription(''); setPrice(''); setDeliveryModes([]); setNotice('Service saved as a draft.'); router.refresh(); }
+    } catch { setError('The connection was interrupted. Refresh before trying again.'); }
+    finally { setBusy(false); }
   }
 
   return <div className="space-y-6">
