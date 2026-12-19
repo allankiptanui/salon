@@ -88,6 +88,22 @@ begin
   insert into public.professional_time_off(provider_account_id,professional_profile_id,starts_at,ends_at,created_by)
   values(a2,p2,now()+interval '11 days',now()+interval '11 days 1 hour',u2) returning id into t2;
 
+  -- Account A cannot insert time off against Account B's profile/provider scope.
+  -- The INSERT policy must correlate the profile's provider_account_id to the
+  -- inserted row's provider_account_id, not a tautological self-comparison.
+  perform set_config('request.jwt.claim.sub',u1::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
+  begin
+    insert into public.professional_time_off(
+      provider_account_id,professional_profile_id,starts_at,ends_at,created_by
+    ) values(
+      a2,p2,now()+interval '12 days',now()+interval '12 days 1 hour',u1
+    );
+    raise exception 'cross_account_time_off_insert_not_blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+
   -- Account A cannot delete any Account B row; RLS returns zero affected rows.
   perform set_config('request.jwt.claim.sub',u1::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
