@@ -34,3 +34,10 @@ Strengthen the independent marketplace notification outbox without activating pr
 - Exercise signed Resend and Twilio callbacks using authorized test recipients.
 - Confirm provider-side delivery and callback ordering.
 - Keep reminder and dispatch scheduler activation as a separate approval after end-to-end delivery acceptance.
+
+## Sequence 3 — administrator reconciliation visibility
+- Extended the platform administrator marketplace notification operations page with pending callback count and the latest 50 provider callback records.
+- Shows provider, event type, shortened provider reference, linked delivery job, processing state, and processing error.
+- Does not display recipient email/phone, notification body, or raw callback payload.
+- Added a source-contract test for the operations view and its data-minimization boundary.
+- This is read-only observability; it does not trigger retries, send messages, or activate schedules.
