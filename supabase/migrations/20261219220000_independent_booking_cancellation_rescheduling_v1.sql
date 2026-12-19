@@ -437,7 +437,7 @@ begin
   ) values (
     v_appointment.id,v_appointment.provider_account_id,v_appointment.professional_profile_id,
     v_actor,'booking.reschedule_accepted',v_appointment.status,v_appointment.status,
-    'Provider accepted the customer's proposed appointment time.',
+    'Provider accepted the customer''s proposed appointment time.',
     jsonb_build_object('request_id',v_request.id,
       'old_starts_at',v_appointment.starts_at,'old_ends_at',v_appointment.ends_at,
       'new_starts_at',v_request.proposed_starts_at,'new_ends_at',v_request.proposed_ends_at)
