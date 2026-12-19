@@ -94,8 +94,8 @@ export function IndependentMarketplace() {
     const nextOffset = offset + 30;
     setLoading(true); setError('');
     const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_nearby', {
-      p_query: query.trim() || null, p_category: category || null, p_region_id: null,
+    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_discovery', {
+      p_query: query.trim() || null, p_category: category || null,
       p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
       p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
       p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
@@ -171,7 +171,7 @@ export function IndependentMarketplace() {
             <label className="text-xs text-muted">Delivery mode<select value={deliveryMode} onChange={e=>setDeliveryMode(e.target.value)} className="field mt-1"><option value="">All delivery modes</option><option value="studio">Studio / meeting point</option><option value="mobile">Mobile / at your location</option></select></label>
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
-            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Price ordering groups currencies separately so unlike currencies are not compared.</span></label></label>
+            <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Price ordering groups currencies separately so unlike currencies are not compared.</span></label>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
