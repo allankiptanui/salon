@@ -106,10 +106,6 @@ begin
   set publication_status='pending_review'
   where id=v_profile;
 
-  update public.independent_services
-  set publication_status='published',active=true
-  where id=v_service;
-
   -- Admin publishes the professional profile.
   perform set_config('request.jwt.claim.sub',v_admin_user::text,true);
   perform set_config('request.jwt.claims',
@@ -147,6 +143,16 @@ begin
     travel_fee_minor,currency_code,active
   )
   values(v_account,'radius',v_location,10000,50000,'KES',true);
+
+  -- Service publication validates that a matching active service area exists.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  update public.independent_services
+  set publication_status='published',active=true
+  where id=v_service;
 
   -- Configure provider availability.
   perform set_config('role','authenticated',true);
