@@ -132,7 +132,7 @@ export function IndependentProviderSetup({ accountId, accountName, profile, serv
         </div>}
       </section>
       <section className="card space-y-4">
-        <div><p className="eyebrow">Step 2 · Service catalogue</p><h2 className="text-xl font-semibold">Add a service</h2><p className="mt-1 text-sm text-muted">Prices are entered in Kenyan shillings. Services are saved as drafts and are not bookable until configured and published.</p></div>
+        <div><p className="eyebrow">Step 2 · Service catalogue</p><h2 className="text-xl font-semibold">Add a service</h2><p className="mt-1 text-sm text-muted">Prices are entered in Kenyan shillings. Services are saved as drafts and are not bookable until configured and published.</p><p className="mt-2 text-xs text-muted">Before adding a service, configure at least one active location in Locations and availability: an independent studio or meeting point for studio services, and a mobile service area for mobile services. A service offered in both modes needs both configurations.</p></div>
         {!profile ? <p className="text-sm text-muted">Save your professional profile before adding services.</p> : <>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={addService}>
             <label className="block text-sm font-medium sm:col-span-2">Service name<input className="input mt-1 w-full" value={serviceName} onChange={e=>setServiceName(e.target.value)} minLength={2} maxLength={120} required /></label>
