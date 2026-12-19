@@ -56,7 +56,7 @@ async function sendEmail(to:string,title:string,body:string,jobId:string){
   if(!key||!from)return {configured:false as const};
   const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''})});
   const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false};
+  return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false,ambiguous:response.status>=500};
 }
 
 async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,body:string){
@@ -77,7 +77,7 @@ async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,b
     method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:form
   });
   const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.sid as string|undefined}:{configured:true as const,ok:false};
+  return response.ok?{configured:true as const,ok:true,reference:data.sid as string|undefined}:{configured:true as const,ok:false,ambiguous:response.status>=500};
 }
 
 export async function POST(req:Request){
@@ -162,6 +162,13 @@ export async function POST(req:Request){
         }
         await replayPendingIndependentProviderEvents(db,job.job_id,outcome.reference);
         results.sent++;continue;
+      }
+      if(outcome.ambiguous){
+        const {error:updateError}=await db.from('independent_notification_delivery_jobs').update({
+          status:'failed',last_error:'provider_submission_outcome_unknown',locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id).eq('status','processing');
+        if(updateError)console.error('[notification-dispatch] could not park ambiguous provider response:',updateError.message);
+        results.failed++;continue;
       }
       const exhausted=Number(job.attempts)>=10;
       await db.from('independent_notification_delivery_jobs').update({
