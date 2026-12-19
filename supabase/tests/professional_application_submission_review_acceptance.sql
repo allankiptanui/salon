@@ -1,6 +1,6 @@
 -- Structural and privilege acceptance checks; behavior is exercised in authenticated
 -- integration tests because auth.uid()/private.is_platform_admin() require sessions.
-do $
+do $acceptance$
 declare
   v_submission_definition text;
   v_admin_definition text;
@@ -79,4 +79,4 @@ begin
     where tgname='professional_application_events_no_update' and not tgisinternal
   ) then raise exception 'application_event_append_only_trigger_missing'; end if;
 end;
-$$;
+$acceptance$;
