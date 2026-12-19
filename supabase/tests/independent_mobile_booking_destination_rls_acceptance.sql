@@ -1,0 +1,265 @@
+-- Rollback-only mobile booking destination RLS regression.
+-- Enables RLS only inside this transaction; the final ROLLBACK restores the live setting.
+-- Exercises customer/provider authorization, unrelated-user denial, anonymous RPC denial,
+-- direct-table privilege denial, and successful mobile booking confirmation.
+-- This is a database/RPC regression, not browser/E2E coverage.
+
+begin;
+
+do $test$
+declare
+  v_provider_user uuid;
+  v_customer_user uuid;
+  v_outsider_user uuid;
+  v_admin_user uuid;
+  v_account uuid;
+  v_profile uuid;
+  v_service uuid;
+  v_region uuid;
+  v_date date;
+  v_target_local timestamp without time zone;
+  v_start_time time without time zone;
+  v_slot timestamptz;
+  v_hold uuid;
+  v_appointment uuid;
+  v_destination record;
+  v_destination_count integer;
+  v_select_denied boolean := false;
+  v_insert_denied boolean := false;
+  v_anon_denied boolean := false;
+begin
+  -- Choose three distinct active customers: provider owner, booking customer, outsider.
+  select id into v_provider_user
+  from public.profiles
+  where role='customer' and suspended_at is null and deleted_at is null
+  order by created_at,id limit 1;
+
+  select id into v_customer_user
+  from public.profiles
+  where role='customer' and suspended_at is null and deleted_at is null
+    and id<>v_provider_user
+  order by created_at,id limit 1;
+
+  select id into v_outsider_user
+  from public.profiles
+  where role='customer' and suspended_at is null and deleted_at is null
+    and id not in (v_provider_user,v_customer_user)
+  order by created_at,id limit 1;
+
+  select id into v_admin_user
+  from public.profiles
+  where role='admin' and suspended_at is null and deleted_at is null
+  order by created_at,id limit 1;
+
+  select id into v_region
+  from public.geo_regions
+  where country_code='KE' and parent_id is null and active
+  order by sort_order limit 1;
+
+  if v_provider_user is null or v_customer_user is null
+     or v_outsider_user is null or v_admin_user is null or v_region is null then
+    raise exception 'required_active_test_actors_or_kenya_region_missing';
+  end if;
+
+  -- This DDL is transaction-scoped and is undone by the ROLLBACK below.
+  alter table private.independent_booking_destinations enable row level security;
+
+  if not (
+    select c.relrowsecurity and not c.relforcerowsecurity
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='private' and c.relname='independent_booking_destinations'
+  ) then
+    raise exception 'destination_rls_not_enabled_without_force';
+  end if;
+
+  -- Provider account/profile/service setup.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  v_account := public.create_independent_provider_account('ROLLBACK MOBILE DESTINATION RLS TEST');
+
+  insert into public.professional_profiles(
+    provider_account_id,user_id,display_name,created_by,timezone,discoverable
+  )
+  values(
+    v_account,v_provider_user,'Rollback Mobile RLS Professional',
+    v_provider_user,'Africa/Nairobi',true
+  )
+  returning id into v_profile;
+
+  insert into public.independent_services(
+    provider_account_id,professional_profile_id,name,category,
+    duration_minutes,price_minor,currency_code,created_by,delivery_modes
+  )
+  values(
+    v_account,v_profile,'Rollback Mobile RLS Service','Hair',
+    30,250000,'KES',v_provider_user,array['mobile']
+  )
+  returning id into v_service;
+
+  -- Admin publishes the professional profile.
+  perform set_config('request.jwt.claim.sub',v_admin_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_admin_user,'role','authenticated')::text,true);
+
+  update public.professional_profiles
+  set publication_status='published'
+  where id=v_profile;
+
+  if not exists (
+    select 1 from public.professional_profiles
+    where id=v_profile and publication_status='published'
+  ) then
+    raise exception 'admin_profile_publication_failed';
+  end if;
+
+  -- Create service-area coverage as the database owner. The current table policy
+  -- intentionally grants provider members read-only access; writes are privileged.
+  perform set_config('role','postgres',true);
+  insert into public.provider_service_areas(
+    provider_account_id,area_type,region_id,travel_fee_minor,currency_code,active
+  )
+  values(v_account,'region',v_region,50000,'KES',true);
+
+  -- Configure provider availability.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  v_target_local := date_trunc(
+    'hour',(now() at time zone 'Africa/Nairobi') + interval '23 hours'
+  ) + interval '1 hour';
+  if v_target_local::time > time '22:00' then
+    v_target_local := v_target_local::date + time '22:00';
+  end if;
+  v_date := v_target_local::date;
+  v_start_time := v_target_local::time;
+
+  insert into public.professional_availability_rules(
+    provider_account_id,professional_profile_id,weekday,start_time,end_time
+  )
+  values(
+    v_account,v_profile,extract(dow from v_date)::smallint,
+    v_start_time,(v_start_time + interval '1 hour')::time
+  );
+
+  -- Customer holds a mobile slot and confirms with a private destination.
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+
+  select slot into v_slot
+  from public.get_independent_booking_slots(v_profile,v_service,v_date)
+  order by slot limit 1;
+
+  if v_slot is null then raise exception 'no_mobile_test_booking_slot_available'; end if;
+
+  v_hold := public.hold_independent_booking_slot(
+    v_profile,v_service,v_slot,'rollback-mobile-rls-'||gen_random_uuid()::text
+  );
+
+  v_appointment := public.confirm_independent_booking_v2(
+    v_hold,null,'mobile',null,v_region,
+    'Rollback-only private mobile destination, Nairobi Kenya',
+    -1.286389,36.817223,'Call on arrival'
+  );
+
+  if v_appointment is null then raise exception 'mobile_booking_confirmation_returned_null'; end if;
+
+  -- Customer must read exactly their own destination through the authorized RPC.
+  select * into v_destination
+  from public.get_independent_booking_destination(v_appointment);
+
+  if v_destination.address_text<>'Rollback-only private mobile destination, Nairobi Kenya'
+     or v_destination.region_name is null
+     or v_destination.latitude<>-1.286389
+     or v_destination.longitude<>36.817223
+     or v_destination.access_instructions<>'Call on arrival' then
+    raise exception 'customer_destination_rpc_returned_incorrect_data';
+  end if;
+
+  -- Active provider-account member can read the destination for their appointment.
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  select count(*) into v_destination_count
+  from public.get_independent_booking_destination(v_appointment);
+
+  if v_destination_count<>1 then
+    raise exception 'authorized_provider_destination_read_failed';
+  end if;
+
+  -- An unrelated customer must be denied by the RPC authorization check.
+  perform set_config('request.jwt.claim.sub',v_outsider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_outsider_user,'role','authenticated')::text,true);
+
+  begin
+    perform * from public.get_independent_booking_destination(v_appointment);
+    raise exception 'unrelated_customer_destination_read_was_allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm='unrelated_customer_destination_read_was_allowed' then raise; end if;
+      if sqlerrm<>'not_authorized' then raise; end if;
+  end;
+
+  -- No direct table privileges are granted to authenticated users.
+  if has_table_privilege('authenticated','private.independent_booking_destinations','SELECT')
+     or has_table_privilege('authenticated','private.independent_booking_destinations','INSERT') then
+    raise exception 'authenticated_role_has_direct_destination_table_privileges';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+
+  begin
+    execute 'select count(*) from private.independent_booking_destinations';
+    raise exception 'authenticated_direct_destination_select_was_allowed';
+  exception when insufficient_privilege then
+    v_select_denied:=true;
+  end;
+
+  begin
+    execute format(
+      'insert into private.independent_booking_destinations(
+        independent_appointment_id,customer_id,provider_account_id,region_id,
+        address_text,latitude,longitude
+      ) values (%L,%L,%L,%L,%L,%s,%s)',
+      v_appointment,v_customer_user,v_account,v_region,
+      'Unauthorized direct insert attempt',-1.286389,36.817223
+    );
+    raise exception 'authenticated_direct_destination_insert_was_allowed';
+  exception when insufficient_privilege then
+    v_insert_denied:=true;
+  end;
+
+  if not v_select_denied or not v_insert_denied then
+    raise exception 'direct_destination_table_access_denial_not_verified';
+  end if;
+
+  -- Anonymous callers cannot execute the public destination RPC.
+  perform set_config('role','anon',true);
+  perform set_config('request.jwt.claim.sub','',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('role','anon')::text,true);
+
+  begin
+    perform * from public.get_independent_booking_destination(v_appointment);
+    raise exception 'anonymous_destination_rpc_execution_was_allowed';
+  exception when insufficient_privilege then
+    v_anon_denied:=true;
+  end;
+
+  if not v_anon_denied then raise exception 'anonymous_rpc_denial_not_verified'; end if;
+end
+$test$;
+
+rollback;
+
+select 'PASS — mobile booking confirmation and customer/provider destination RPC access work with RLS enabled; unrelated customer, anon, and direct table access are denied; all test data and the temporary RLS change were rolled back' as result;
