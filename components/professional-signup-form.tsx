@@ -58,7 +58,7 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
           Professional setup will remain unavailable until a real email-verification step is configured and completed. Your mobile number is recorded as unverified and does not block onboarding after email verification.
         </p>
         <p className="text-sm text-muted">Your selected service arrangement: <span className="font-medium capitalize">{delivery ?? 'not selected'}</span>. You can change or add delivery methods during onboarding.</p>
-        <Link className="btn-ghost inline-flex" href="/login">Return to sign in</Link>
+        <Link className="btn-ghost inline-flex" href="/">Return to Lilland home</Link>
       </section>
     );
   }

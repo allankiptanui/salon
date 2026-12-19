@@ -53,6 +53,12 @@ export async function POST(request: Request) {
     return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or use account recovery.');
   }
 
+  if (created.user.email_confirmed_at) {
+    await db.auth.admin.deleteUser(created.user.id);
+    console.error('[professional-signup] auth configuration confirmed email without verification');
+    return fail(503, 'email_verification_not_configured', 'Professional registration is paused because email verification could not be guaranteed. Please try again later.');
+  }
+
   const ipHash = clientIp ? createHash('sha256').update(clientIp).digest('hex') : null;
   const { error: consentError } = await db.from('professional_signup_consents').insert({
     user_id: created.user.id,
