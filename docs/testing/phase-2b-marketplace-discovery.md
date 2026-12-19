@@ -48,3 +48,17 @@
 - Contract tests: `tests/marketplace-discovery-contract.test.ts` and `tests/marketplace-availability-contract.test.ts`.
 - Authenticated end-to-end booking acceptance still requires isolated test identities; none are currently available.
 - No merge or deployment was performed. Work remains on `feature/independent-marketplace-booking`.
+
+
+## Sequence 4 — customer booking completion
+
+- Reworked the customer booking CTA into two explicit server-backed stages: reserve the selected time, then confirm the booking request.
+- Sign-in is required before creating a hold. Unauthenticated customers are redirected to the existing login page with the selected service, date and slot preserved in the safe `next` URL.
+- Reservation uses the existing `hold_independent_booking_slot` RPC with a fresh idempotency key. The database remains authoritative and enforces the five-minute expiry and slot exclusion.
+- The customer sees a five-minute countdown before confirmation. Service, date, delivery mode and available-time selection are locked while the hold is active. If the hold expires, the customer must refresh availability and reserve again.
+- Confirmation uses the existing `confirm_independent_booking_v2` RPC, preserving studio and mobile destination validation, server-side travel-area checks, and atomic appointment/event creation.
+- Duplicate confirmation clicks are blocked in the client. The server confirmation RPC remains idempotent for a claimed hold; ambiguous network outcomes instruct customers to check My independent bookings before retrying.
+- The UI accurately labels the created appointment as a pending booking request. It does not claim that the professional has accepted or confirmed it. Existing appointment events and notification outbox remain responsible for customer/provider notifications.
+- The existing My independent bookings page remains the customer source of truth for request status, detail, activity history, private mobile destination and cancellation. No duplicate booking page, RPC, table, notification system or migration was added.
+- Contract coverage: `tests/independent-booking-hold-lifecycle.test.ts`.
+- Authenticated end-to-end acceptance remains outstanding because isolated customer/provider test identities are not available. Live Supabase currently has no eligible published independent listings, so a positive live booking cannot be exercised safely.
