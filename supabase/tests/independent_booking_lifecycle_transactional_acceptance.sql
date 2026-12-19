@@ -94,7 +94,7 @@ begin
 
   v_location := public.save_independent_provider_location(
     v_account,null,'independent_studio','Rollback Test Studio',
-    'Nairobi, Kenya',null,v_region,-1.286389,36.817223,'public',true
+    'Nairobi, Kenya',null,v_region,-1.286389,36.817223,'confirmed_booking_only',true
   );
 
   update public.professional_profiles
@@ -161,12 +161,38 @@ begin
     v_hold,null,'studio',v_location,null,null,null,null,null
   );
 
-  -- Provider accepts; customer cancels after provider confirmation.
+  -- A studio configured as confirmed-booking-only must not disclose its exact
+  -- address in the public profile or to a customer while the booking is pending.
+  v_status := public.get_independent_professional_public_profile(v_profile)
+    #>> '{studio_locations,0,public_address}';
+  if v_status is not null then
+    raise exception 'confirmed_booking_only_studio_address_leaked_on_public_profile';
+  end if;
+  v_status := public.get_my_independent_booking_detail(v_appointment)
+    #>> '{booking,studio_location,address}';
+  if v_status is not null then
+    raise exception 'pending_customer_received_confirmed_only_studio_address';
+  end if;
+
+  -- Provider accepts; exact studio address becomes available to this customer.
   perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
 
   perform public.respond_independent_booking(v_appointment,'accept',null);
+
+  perform set_config('request.jwt.claim.sub',v_customer_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_customer_user,'role','authenticated')::text,true);
+  v_status := public.get_my_independent_booking_detail(v_appointment)
+    #>> '{booking,studio_location,address}';
+  if v_status is distinct from 'Nairobi, Kenya' then
+    raise exception 'confirmed_customer_did_not_receive_studio_address: %',v_status;
+  end if;
+  if (public.get_my_independent_booking_detail(v_appointment)
+      #>> '{booking,studio_location,latitude}') is distinct from '-1.286389' then
+    raise exception 'confirmed_customer_did_not_receive_studio_coordinates';
+  end if;
 
   -- Authenticated users must not read or claim the private notification outbox.
   begin
