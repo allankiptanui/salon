@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 
@@ -7,7 +7,8 @@ export const runtime='nodejs';
 export async function POST(req:Request){
   const token=process.env.TWILIO_AUTH_TOKEN;
   if(!token)return fail(503,'provider_not_configured','Twilio status callbacks are not configured.');
-  const form=new URLSearchParams(await req.text());
+  const rawBody=await req.text();
+  const form=new URLSearchParams(rawBody);
   const signature=req.headers.get('x-twilio-signature')??'';
   const url=process.env.TWILIO_STATUS_CALLBACK_URL;
   if(!url)return fail(503,'callback_url_not_configured','Twilio callback URL is not configured.');
@@ -21,15 +22,34 @@ export async function POST(req:Request){
   const normalized=status==='delivered'||status==='read'?'delivered':status==='failed'||status==='undelivered'?'failed':null;
   if(!normalized)return ok({ignored:true});
   const db=admin();
+  const {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
+    .select('id').eq('provider_reference',sid).maybeSingle();
+  if(independentMatchError)return fail(500,'callback_update_failed','Could not resolve the independent delivery event.');
+  const eventKey=`${sid}:${status}`;
+  const {error:ledgerError}=await db.from('independent_notification_delivery_events').upsert({
+    provider:'twilio',provider_event_key:eventKey,provider_reference:sid,event_type:`message.${status}`,
+    delivery_job_id:independentMatch?.id??null,payload_sha256:createHash('sha256').update(rawBody).digest('hex')
+  },{onConflict:'provider,provider_event_key',ignoreDuplicates:true});
+  if(ledgerError)return fail(500,'callback_audit_failed','Could not record the provider callback.');
+  const {data:ledgerEvent,error:ledgerReadError}=await db.from('independent_notification_delivery_events')
+    .select('id,processed_at').eq('provider','twilio').eq('provider_event_key',eventKey).maybeSingle();
+  if(ledgerReadError||!ledgerEvent)return fail(500,'callback_audit_failed','Could not verify the provider callback record.');
+  if(ledgerEvent.processed_at)return ok({updated:false,duplicate:true});
   const patch={
     status:normalized,last_error:normalized==='failed'?'provider_delivery_failed':null,
     delivered_at:normalized==='delivered'?new Date().toISOString():null,locked_at:null,updated_at:new Date().toISOString()
   };
-  const [{error},{error:guestError},{error:independentError}]=await Promise.all([
+  const [{error},{error:guestError}]=await Promise.all([
     db.from('notification_delivery_jobs').update(patch).eq('provider_reference',sid),
-    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid),
-    db.from('independent_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
+    db.from('guest_notification_delivery_jobs').update(patch).eq('provider_reference',sid)
   ]);
+  const {error:independentError}=await db.from('independent_notification_delivery_jobs').update(patch)
+    .eq('provider_reference',sid).in('status',['sent','processing']);
   if(error||guestError||independentError)return fail(500,'callback_update_failed','Could not update delivery status.');
+  if(independentMatch){
+    const {error:completeError}=await db.from('independent_notification_delivery_events')
+      .update({processed_at:new Date().toISOString(),processing_error:null}).eq('id',ledgerEvent.id).is('processed_at',null);
+    if(completeError)return fail(500,'callback_audit_failed','Could not finalize the provider callback record.');
+  }
   return ok({updated:true});
 }
