@@ -317,7 +317,9 @@ export async function POST(request: Request) {
         professional_availability_required: 'Set at least one active availability rule before submitting.',
         professional_verification_submission_required: 'Submit your professional verification documents before submitting the application.',
         professional_application_not_resubmittable: 'This application is not currently eligible for submission or resubmission.',
-        professional_application_profile_link_mismatch: 'Your application and profile need administrator support before submission.'
+        professional_application_profile_link_mismatch: 'Your application and profile need administrator support before submission.',
+        active_independent_provider_owner_required: 'Active owner access to your independent provider account could not be confirmed. Contact support before submitting.',
+        professional_application_delivery_modes_out_of_sync: 'Refresh your professional setup so the application reflects the delivery methods saved on your active services, then try again.'
       };
       const code = Object.keys(requirements).find(key => message.includes(key));
       return fail(409, code ?? 'professional_application_submit_failed',
