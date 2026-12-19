@@ -61,7 +61,7 @@ export async function POST(req:Request){
       await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
       results.sent++;continue;
     }
-    const exhausted=Number(job.attempts)>=10;
+    const exhausted=Number(job.attempts)>=5;
     await db.from('notification_delivery_jobs').update({
       status:exhausted?'failed':'queued',last_error:'provider_delivery_failed',
       next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
@@ -95,7 +95,7 @@ export async function POST(req:Request){
         }).eq('id',job.job_id);
         results.sent++;continue;
       }
-      const exhausted=Number(job.attempts)>=5;
+      const exhausted=Number(job.attempts)>=10;
       await db.from('independent_notification_delivery_jobs').update({
         status:exhausted?'failed':'retry',last_error:'provider_delivery_failed',
         next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
