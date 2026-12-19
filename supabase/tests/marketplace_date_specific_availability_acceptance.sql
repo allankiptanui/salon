@@ -18,7 +18,11 @@ begin
      or not has_function_privilege('authenticated',v_filter,'EXECUTE') then
     raise exception 'public_availability_filter_grants_missing';
   end if;
-  if has_function_privilege('public',v_filter,'EXECUTE') then
+  if exists (
+    select 1 from pg_proc p,
+      lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+    where p.oid=v_filter and acl.grantee=0 and acl.privilege_type='EXECUTE'
+  ) then
     raise exception 'public_availability_filter_must_not_grant_public';
   end if;
 
