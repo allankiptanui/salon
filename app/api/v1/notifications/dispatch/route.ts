@@ -8,6 +8,49 @@ const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
+async function replayPendingIndependentProviderEvents(db:any,jobId:string,providerReference:string){
+  const {data:job,error:jobError}=await db.from('independent_notification_delivery_jobs')
+    .select('recipient_user_id,channel').eq('id',jobId).maybeSingle();
+  if(jobError||!job)return;
+  const {data:events,error:eventError}=await db.from('independent_notification_delivery_events')
+    .select('id,provider,event_type').eq('provider_reference',providerReference).is('processed_at',null)
+    .order('received_at',{ascending:true});
+  if(eventError||!events?.length)return;
+  for(const event of events){
+    const failed=['email.bounced','email.complained','email.failed','message.failed','message.undelivered'].includes(event.event_type);
+    const delivered=['email.delivered','message.delivered','message.read'].includes(event.event_type);
+    const delayed=event.event_type==='email.delivery_delayed';
+    if(failed||delivered){
+      const {error:updateError}=await db.from('independent_notification_delivery_jobs').update({
+        status:failed?'failed':'delivered',
+        last_error:failed?event.event_type:null,
+        delivered_at:delivered?new Date().toISOString():null,
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',jobId).in('status',['sent','processing']);
+      if(updateError){console.error('[notification-dispatch] pending provider callback replay failed:',updateError.message);continue;}
+      if(failed&&(event.event_type==='email.bounced'||event.event_type==='email.complained')){
+        const {error:preferenceError}=await db.from('independent_notification_preferences').upsert({
+          user_id:job.recipient_user_id,email_enabled:false,updated_at:new Date().toISOString()
+        },{onConflict:'user_id'});
+        if(preferenceError){console.error('[notification-dispatch] replayed bounce preference suppression failed:',preferenceError.message);continue;}
+        const {error:suppressionError}=await db.from('independent_notification_delivery_jobs').update({
+          status:'suppressed',last_error:'email_recipient_suppressed',locked_at:null,updated_at:new Date().toISOString()
+        }).eq('recipient_user_id',job.recipient_user_id).eq('channel','email').in('status',['queued','retry']);
+        if(suppressionError){console.error('[notification-dispatch] replayed bounce queue suppression failed:',suppressionError.message);continue;}
+      }
+    }else if(delayed){
+      const {error:delayError}=await db.from('independent_notification_delivery_jobs').update({
+        last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()
+      }).eq('id',jobId).eq('status','sent');
+      if(delayError){console.error('[notification-dispatch] delayed callback replay failed:',delayError.message);continue;}
+    }
+    const {error:completeError}=await db.from('independent_notification_delivery_events')
+      .update({delivery_job_id:jobId,processed_at:new Date().toISOString(),processing_error:null})
+      .eq('id',event.id).is('processed_at',null);
+    if(completeError)console.error('[notification-dispatch] provider callback audit completion failed:',completeError.message);
+  }
+}
+
 async function sendEmail(to:string,title:string,body:string,jobId:string){
   const key=process.env.RESEND_API_KEY,from=process.env.RESEND_FROM_EMAIL;
   if(!key||!from)return {configured:false as const};
@@ -117,6 +160,7 @@ export async function POST(req:Request){
           console.warn('[notification-dispatch] independent job state changed before sent-state update:',job.job_id);
           continue;
         }
+        await replayPendingIndependentProviderEvents(db,job.job_id,outcome.reference);
         results.sent++;continue;
       }
       const exhausted=Number(job.attempts)>=10;
