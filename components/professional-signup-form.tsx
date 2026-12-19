@@ -5,10 +5,13 @@ import Link from 'next/link';
 
 type ApiError = { error?: { message?: string } };
 
-export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mobile' | null }) {
+export function ProfessionalSignupForm({ delivery, next }: { delivery: 'studio' | 'mobile' | null; next: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(false);
+  const loginParams = new URLSearchParams({ next });
+  if (delivery) loginParams.set('delivery', delivery);
+  const loginHref = `/login?${loginParams.toString()}`;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +61,7 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
           Professional setup will remain unavailable until a real email-verification step is configured and completed. Your mobile number is recorded as unverified and does not block onboarding after email verification.
         </p>
         <p className="text-sm text-muted">Your selected service arrangement: <span className="font-medium capitalize">{delivery ?? 'not selected'}</span>. You can change or add delivery methods during onboarding.</p>
-        <Link className="btn-ghost inline-flex" href="/">Return to Lilland home</Link>
+        <Link className="btn-ghost inline-flex" href={loginHref}>Return to sign in when email verification is available</Link>
       </section>
     );
   }
@@ -100,7 +103,7 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
       <p className="rounded-lg bg-warning/5 p-3 text-xs leading-5 text-muted">These policy pages are draft versions for implementation review. They require final owner and Kenyan legal review before public launch.</p>
       <p className="text-xs leading-5 text-muted">Your legal name and contact details are used for account administration. Your public professional display name can be configured separately during onboarding.</p>
       <button className="btn w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create professional account'}</button>
-      <p className="text-center text-sm text-muted">Already registered? <Link href="/login" className="text-brand underline underline-offset-4">Sign in</Link></p>
+      <p className="text-center text-sm text-muted">Already registered? <Link href={loginHref} className="text-brand underline underline-offset-4">Sign in</Link></p>
     </form>
   );
 }

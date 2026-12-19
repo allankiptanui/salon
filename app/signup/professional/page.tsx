@@ -3,24 +3,26 @@ import { redirect } from 'next/navigation';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { ProfessionalSignupForm } from '@/components/professional-signup-form';
 import { getSession } from '@/lib/session';
-import { homeFor } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
+import { safeNext } from '@/lib/salon/auth';
 
 export const metadata: Metadata = { title: 'Register as an independent professional' };
 
 export default async function ProfessionalSignupPage({
   searchParams
 }: {
-  searchParams: Promise<{ delivery?: string }>;
+  searchParams: Promise<{ delivery?: string; next?: string; verification?: string }>;
 }) {
   const params = await searchParams;
   const delivery = params.delivery === 'studio' || params.delivery === 'mobile' ? params.delivery : null;
+  const defaultNext = `/provider/setup${delivery ? `?delivery=${delivery}` : ''}`;
+  const next = safeNext(params.next, defaultNext);
   const session = await getSession();
-  if (session) redirect(homeFor(session.role));
+  if (session) redirect(next);
 
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
-  if (user && user.email_confirmed_at) redirect('/provider/setup');
+  if (user && user.email_confirmed_at) redirect(next);
 
   if (user) {
     return (
@@ -38,7 +40,7 @@ export default async function ProfessionalSignupPage({
       title="Join Lilland as a professional."
       subtitle="Create your independent professional identity. Salon employee accounts continue to be managed by the salon."
     >
-      <ProfessionalSignupForm delivery={delivery} />
+      <ProfessionalSignupForm delivery={delivery} next={next} />
     </AuthLayout>
   );
 }

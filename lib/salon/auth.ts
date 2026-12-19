@@ -1,9 +1,29 @@
 // Small, pure helpers for the sign-in and sign-up forms (unit tested).
 
-/** Only allow redirects to paths on this site ("/app/...", never "//evil.com" or "https://..."). */
+/** Only allow redirects to paths on this site (never protocol-relative or encoded external paths). */
 export function safeNext(raw: string | null | undefined, fallback = '/app'): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\r\n]/.test(raw)) return fallback;
-  return raw;
+  if (!raw) return fallback;
+  let candidate = raw;
+  // Decode repeatedly so double-encoded slash/backslash/control characters cannot
+  // become dangerous after another layer of URL decoding.
+  for (let i = 0; i < 8; i++) {
+    if (
+      !candidate.startsWith('/') ||
+      candidate.startsWith('//') ||
+      candidate.includes('\\') ||
+      /[\u0000-\u001f\u007f]/.test(candidate)
+    ) return fallback;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(candidate);
+    } catch {
+      return fallback;
+    }
+    if (decoded === candidate) return raw;
+    candidate = decoded;
+  }
+  // Excessively nested encoding is ambiguous; fail closed.
+  return fallback;
 }
 
 export type FieldErrors = Partial<Record<'full_name' | 'phone' | 'email' | 'password' | 'confirm_password', string>>;

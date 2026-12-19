@@ -10,7 +10,11 @@ function Err({ id, msg }: { id: string; msg?: string }) { return msg ? <p id={id
 
 export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get('next'));
+  const searchParams = useSearchParams();
+  const requestedDelivery = searchParams.get('delivery');
+  const delivery = requestedDelivery === 'studio' || requestedDelivery === 'mobile' ? requestedDelivery : null;
+  const defaultNext = delivery ? `/provider/setup?delivery=${delivery}` : '/app';
+  const next = safeNext(searchParams.get('next'), defaultNext);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -19,7 +23,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [pw, setPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const strength = passwordStrength(pw);
-  useEffect(() => setReady(true), []);   // the button stays disabled until the page is interactive (no native GET submit)
+  useEffect(() => setReady(true), []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -65,6 +69,10 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     router.refresh();
   }
   const mark = (k: keyof FieldErrors) => (errs[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${k}-err` } : {});
+  const continuationQuery = next !== '/app' ? `?next=${encodeURIComponent(next)}` : '';
+  const signupHref = delivery
+    ? `/signup/professional?delivery=${delivery}&next=${encodeURIComponent(next)}`
+    : `/signup${continuationQuery}`;
 
   return (
     <form onSubmit={onSubmit} method="post" noValidate className="space-y-5">
@@ -102,8 +110,8 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
-          ? <>Have an account? <Link href={`/login${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Sign in</Link></>
-          : <>New here? <Link href={`/signup${next !== '/app' ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-brand underline underline-offset-4">Create an account</Link></>}
+          ? <>Have an account? <Link href={`/login${continuationQuery}`} className="text-brand underline underline-offset-4">Sign in</Link></>
+          : <>New here? <Link href={signupHref} className="text-brand underline underline-offset-4">Create an account</Link></>}
       </p>
     </form>
   );

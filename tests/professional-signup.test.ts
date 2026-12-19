@@ -30,8 +30,17 @@ describe('independent professional signup validation', () => {
     expect(professionalSignupSchema.safeParse({ ...valid, accept_privacy: false }).success).toBe(false);
   });
 
-  it('rejects mismatched passwords and malformed phone numbers', () => {
+  it('rejects invalid email addresses', () => {
+    expect(professionalSignupSchema.safeParse({ ...valid, email: 'not-an-email' }).success).toBe(false);
+    expect(professionalSignupSchema.safeParse({ ...valid, email: 'missing-domain@' }).success).toBe(false);
+  });
+
+  it('rejects weak passwords and mismatched confirmation', () => {
+    expect(professionalSignupSchema.safeParse({ ...valid, password: 'short', confirm_password: 'short' }).success).toBe(false);
     expect(professionalSignupSchema.safeParse({ ...valid, confirm_password: 'OtherPass123!' }).success).toBe(false);
+  });
+
+  it('rejects malformed phone numbers', () => {
     expect(professionalSignupSchema.safeParse({ ...valid, phone: '1234' }).success).toBe(false);
   });
 });

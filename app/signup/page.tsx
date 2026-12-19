@@ -36,8 +36,10 @@ const choices = [
 
 export default async function SignupChoicePage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const params = await searchParams;
+  const next = params.next ? safeNext(params.next) : null;
   const session = await getSession();
-  if (session) redirect(params.next ? safeNext(params.next) : homeFor(session.role));
+  if (session) redirect(next ?? homeFor(session.role));
+  const hrefFor = (href: string) => next ? `${href}${href.includes('?') ? '&' : '?'}next=${encodeURIComponent(next)}` : href;
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <div className="mx-auto max-w-3xl text-center">
@@ -57,7 +59,7 @@ export default async function SignupChoicePage({ searchParams }: { searchParams:
               <p className="mt-3 text-sm leading-6 text-muted">{choice.description}</p>
             </div>
             <p className="mt-auto text-xs leading-5 text-muted">{choice.note}</p>
-            <Link className="btn w-full" href={choice.href}>{choice.action}</Link>
+            <Link className="btn w-full" href={hrefFor(choice.href)}>{choice.action}</Link>
           </section>
         ))}
       </div>
@@ -74,7 +76,7 @@ export default async function SignupChoicePage({ searchParams }: { searchParams:
         Not sure which stylist option to choose? Independent professionals can offer studio services, mobile services, or both from one provider account.
       </p>
       <p className="mt-3 text-center text-sm text-muted">
-        Already have an account? <Link className="text-brand underline underline-offset-4" href="/login">Sign in</Link>
+        Already have an account? <Link className="text-brand underline underline-offset-4" href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>Sign in</Link>
       </p>
     </main>
   );
