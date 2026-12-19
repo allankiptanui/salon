@@ -319,3 +319,21 @@ Additional verification after the disclosure gate:
 - No browser/mobile E2E runner is installed in the project package scripts; current GitHub CI covers static checks, unit tests and production build, while SQL acceptance tests exercise live Postgres/RLS transactions. Do not claim real-device or browser journey acceptance until a supported E2E environment is configured and executed.
 - The latest UI/doc/test commits after the `ba49d8b` run still need their own CI run to complete before calling the latest branch green.
 - No production deploy, main merge, gateway activation, subscription activation, or commercial price/commission decisions were made.
+
+
+## 12. Studio address disclosure — 19 December 2026
+
+A customer-facing studio-address gap was found and fixed:
+
+- The public professional profile correctly omitted exact studio addresses configured as `confirmed_booking_only`, but the customer-owned booking-detail RPC previously returned only a studio label. Customers could therefore book a studio visit without receiving the exact address after acceptance.
+- Added live migration `20261219101500_independent_studio_customer_address_disclosure_v1` at `supabase/migrations/20261219101500_independent_studio_customer_address_disclosure_v1.sql`.
+- `private.get_my_independent_booking_detail(uuid)` now includes a `studio_location` object for the booking's own studio/meeting point. It returns the exact `public_address` and coordinates:
+  - for `public` visibility, to the customer who owns the appointment;
+  - for `confirmed_booking_only`, only when appointment status is `confirmed` or `in_service`;
+  - never for `private` visibility, and not while a confirmed-only booking is pending or terminal.
+- The function never returns `private_address`. It joins the booked provider location by both location ID and provider account ID. Customer ownership is checked before returning details.
+- Customer booking UI now displays the studio/meeting-point address and a Google Maps link when allowed; otherwise it explains why the exact address is not yet available.
+- Updated lifecycle acceptance test now creates a confirmed-booking-only studio location, asserts the public profile and pending customer detail do not disclose its address, then asserts the customer receives the address and coordinates after provider acceptance.
+- Tested the candidate migration and updated lifecycle acceptance in one outer transaction before applying. PASS.
+- Applied the additive migration to live Supabase. Re-ran live lifecycle, mobile destination RLS/disclosure, and provider-model separation acceptance tests: all PASS; test records rolled back.
+- No mobile destination disclosure behavior changed in this migration.
