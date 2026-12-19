@@ -6,7 +6,7 @@ import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { BOOK_HREF } from '@/lib/site-const';
 
-const LINKS = [['/services', 'Services'], ['/marketplace', 'Marketplace'], ['/#team', 'Team'], ['/gallery', 'Gallery'], ['/#visit', 'Visit us']] as const;
+const LINKS = [['/services', 'Services'], ['/marketplace', 'Marketplace'], ['/join-as-stylist', 'For professionals'], ['/#team', 'Team'], ['/gallery', 'Gallery'], ['/#visit', 'Visit us']] as const;
 
 export function SiteHeader({ name, hasTeam, hasGallery }: { name: string; hasTeam: boolean; hasGallery: boolean }) {
   const [open, setOpen] = useState(false);
