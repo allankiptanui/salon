@@ -36,13 +36,14 @@ test.describe('professional application review and feedback (mocked browser)', (
     await page.goto('/__e2e/professional-application');
     const adminSection = page.getByRole('region', { name: 'Administrator review acceptance fixture' });
     await expect(adminSection.getByText('Amina Wanjiku — Natural hair specialist')).toBeVisible();
+    await adminSection.getByLabel('Reviewer note (required when rejecting)').fill('Please clarify the studio location.');
     await adminSection.getByRole('button', { name: 'Request changes' }).click();
 
     await expect(adminSection.getByRole('status')).toContainText('Changes requested');
     await expect(adminSection.getByText('0 items awaiting action')).toBeVisible();
     expect(reviewPayload).toEqual({
       decision: 'request_changes',
-      reviewer_note: ''
+      reviewer_note: 'Please clarify the studio location.'
     });
   });
 
