@@ -43,6 +43,28 @@ begin
     raise exception 'customer_reschedule_guard_missing';
   end if;
 
+  select pg_get_functiondef('private.respond_independent_booking_reschedule(uuid,text,text)'::regprocedure) into v_definition;
+  if position('appointment, hold, request' in v_definition)=0 then
+    raise exception 'reschedule_lock_order_guard_missing';
+  end if;
+
+  select pg_get_functiondef('private.enqueue_independent_booking_notifications()'::regprocedure) into v_definition;
+  if position('booking.customer_rescheduled' in v_definition)=0
+     or position('moved the pending' in v_definition)=0 then
+    raise exception 'pending_customer_reschedule_provider_notification_missing';
+  end if;
+
+  if not exists (
+    select 1 from supabase_migrations.schema_migrations
+    where name='independent_customer_booking_professional_timezone_v1'
+  ) or not exists (
+    select 1 from supabase_migrations.schema_migrations
+    where name='notify_provider_customer_pending_reschedule_v1'
+  ) or not exists (
+    select 1 from supabase_migrations.schema_migrations
+    where name='independent_reschedule_request_lock_order_v1'
+  ) then raise exception 'phase_2c4_followup_migrations_not_recorded'; end if;
+
   if not exists (
     select 1 from information_schema.triggers
     where event_object_schema='public'
