@@ -92,6 +92,19 @@ describe('professional setup API authorization', () => {
     expect(mocks.from).toHaveBeenCalledTimes(1);
   });
 
+  it('submits applications through the atomic database workflow after checking profile ownership', async () => {
+    mocks.rpc.mockResolvedValue({ data: { application_id: 'application-1', application_status: 'submitted' }, error: null });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith('submit_professional_application', {
+      p_professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    });
+  });
+
   it('rejects duplicate service delivery modes before database writes', async () => {
     const response = await POST(request({
       action: 'add_service',
