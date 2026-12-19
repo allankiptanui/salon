@@ -136,6 +136,7 @@ $function$;
 
 revoke all on function private.compute_independent_booking_slots_core(uuid,uuid,date,boolean) from public, anon, authenticated;
 revoke all on function private.compute_independent_booking_slots(uuid,uuid,date) from public, anon, authenticated;
+grant execute on function private.compute_independent_booking_slots(uuid,uuid,date) to authenticated;
 
 -- Only service identifiers are returned. No schedules, appointments, customer
 -- records, hold identifiers or time-off details leave the database.
