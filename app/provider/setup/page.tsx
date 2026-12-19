@@ -8,7 +8,9 @@ import { IndependentProviderTrust } from '@/components/independent-provider-trus
 export const metadata: Metadata = { title: 'Independent professional setup' };
 export const dynamic = 'force-dynamic';
 
-export default async function ProviderSetupPage() {
+export default async function ProviderSetupPage({ searchParams }: { searchParams: Promise<{ delivery?: string }> }) {
+  const params = await searchParams;
+  const initialDeliveryMode = params.delivery === 'studio' || params.delivery === 'mobile' ? params.delivery : null;
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/login?next=/provider/setup');
@@ -49,6 +51,7 @@ export default async function ProviderSetupPage() {
     <p className="mb-7 mt-2 max-w-2xl text-sm text-muted">Create your independent account, introduce your work and build your service catalogue. Salon accounts and their bookings remain separate.</p>
     <div className="mb-5 flex flex-wrap gap-3"><Link className="btn-ghost inline-flex" href="/provider/bookings">Bookings</Link>{account && <><Link className="btn-ghost inline-flex" href="/provider/settings">Locations and availability</Link><Link className="btn-ghost inline-flex" href="/provider/billing">Billing</Link><Link className="btn-ghost inline-flex" href="/app/notifications">Notifications</Link></>}</div><IndependentProviderSetup accountId={account?.provider_account_id ?? null}
       accountName={account?.provider_accounts?.[0]?.account_name ?? ''}
+      initialDeliveryMode={initialDeliveryMode}
       profile={profile} services={services} />
     {account && profile && <section className="mt-8"><IndependentProviderTrust accountId={account.provider_account_id} profileId={profile.id} portfolio={portfolio} verifications={verifications} /></section>}
   </main>;
