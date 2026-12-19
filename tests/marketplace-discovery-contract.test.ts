@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const component = readFileSync('components/independent-marketplace.tsx', 'utf8');
-const migration = readFileSync('supabase/migrations/20261219223000_marketplace_discovery_delivery_sort_v1.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261219190742_marketplace_discovery_delivery_sort_v1.sql', 'utf8');
 
 describe('independent marketplace discovery', () => {
   it('uses the discovery RPC for initial and subsequent pages', () => {
