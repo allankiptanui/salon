@@ -337,3 +337,21 @@ A customer-facing studio-address gap was found and fixed:
 - Tested the candidate migration and updated lifecycle acceptance in one outer transaction before applying. PASS.
 - Applied the additive migration to live Supabase. Re-ran live lifecycle, mobile destination RLS/disclosure, and provider-model separation acceptance tests: all PASS; test records rolled back.
 - No mobile destination disclosure behavior changed in this migration.
+
+
+## 11. Independent provider setup delivery-mode UX — 19 December 2026
+
+- Audited `app/provider/setup`, `components/independent-provider-setup.tsx`, `app/provider/settings`, and the delivery-configuration RPC migration.
+- Found that new independent services were always inserted with `delivery_modes=['studio']`, even though the backend and settings UI support `studio`, `mobile`, or both. This made mobile-only providers rely on a later settings correction and could mislead first-time setup.
+- Updated the service creation form to require an explicit selection of studio and/or mobile. The selected values are written directly to `independent_services.delivery_modes`; no default provider mode is assumed.
+- Added setup guidance that the provider must first configure an active studio/meeting point for studio delivery and/or an active mobile service area for mobile delivery. This reflects the database trigger, which validates the required location/coverage at service insert/update time, including drafts.
+- The booking page already filters the available delivery choices against the selected service's configured modes and available studio/mobile options. The provider settings page already allows later changes through the authorized `set_independent_service_delivery_modes` RPC.
+- Salon-employed stylists remain on `/app/staff` and the salon booking/RBAC path. `/provider/setup` is a separate, optional independent-business workspace using the same sign-in; the page explicitly describes that account as separate from salon branch membership. Do not auto-create independent accounts for salon employees.
+- No database migration was needed for this UI correction.
+
+### Validation boundary
+
+- Existing SQL rollback-only lifecycle acceptance covers a studio booking and customer studio-address visibility before and after provider acceptance.
+- Existing mobile destination RLS/disclosure acceptance covers mobile booking and private destination lifecycle.
+- The repository does not currently define a Playwright/browser E2E script or dependency. CI validates typecheck/lint/unit tests/build, but it does not simulate authenticated browser journeys for all three provider models. Do not describe those browser journeys as passed until a real E2E harness and fixtures are added and run.
+- Current branch CI for the latest commit must be checked before calling the UI correction green.
