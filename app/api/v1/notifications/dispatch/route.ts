@@ -17,6 +17,9 @@ async function replayPendingIndependentProviderEvents(db:any,jobId:string,provid
     .order('received_at',{ascending:true});
   if(eventError||!events?.length)return;
   for(const event of events){
+    const {error:linkError}=await db.from('independent_notification_delivery_events')
+      .update({delivery_job_id:jobId}).eq('id',event.id).is('processed_at',null);
+    if(linkError){console.error('[notification-dispatch] could not link pending provider event to its job:',linkError.message);continue;}
     const failed=['email.bounced','email.complained','email.failed','message.failed','message.undelivered'].includes(event.event_type);
     const delivered=['email.delivered','message.delivered','message.read'].includes(event.event_type);
     const delayed=event.event_type==='email.delivery_delayed';
@@ -84,6 +87,13 @@ export async function POST(req:Request){
   const secret=process.env.NOTIFICATION_DISPATCH_SECRET;
   if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return fail(401,'unauthorized','Invalid dispatch credential.');
   const db=admin();
+  const {data:pendingCallbacks,error:pendingCallbackError}=await db.from('independent_notification_delivery_events')
+    .select('delivery_job_id,provider_reference').not('delivery_job_id','is',null).is('processed_at',null)
+    .order('received_at',{ascending:true}).limit(100);
+  if(pendingCallbackError)console.error('[notification-dispatch] pending callback lookup failed:',pendingCallbackError.message);
+  else for(const callback of pendingCallbacks??[]){
+    await replayPendingIndependentProviderEvents(db,callback.delivery_job_id,callback.provider_reference);
+  }
   const {data:jobs,error}=await db.rpc('claim_notification_delivery_jobs',{p_limit:25});
   if(error){console.error('[notification-dispatch] claim failed:',error.message);return fail(500,'queue_unavailable','Could not claim notification jobs.');}
   const results={sent:0,queuedForRetry:0,failed:0,suppressed:0};
