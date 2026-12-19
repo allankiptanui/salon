@@ -106,6 +106,10 @@ begin
   set publication_status='pending_review'
   where id=v_profile;
 
+  update public.independent_services
+  set publication_status='published',active=true
+  where id=v_service;
+
   -- Admin publishes the professional profile.
   perform set_config('request.jwt.claim.sub',v_admin_user::text,true);
   perform set_config('request.jwt.claims',
