@@ -28,6 +28,8 @@ describe('provider billing workspace', () => {
     expect(billing).toContain("from('provider_subscription_entitlements')");
     expect(billing).toContain("from('subscription_invoices')");
     expect(billing).toContain("from('subscription_payments')");
+    expect(billing).toContain("from('subscription_plan_version_features')");
+    expect(billing).toContain("from('subscription_features')");
     expect(billing).toContain('Subscription entitlements');
     expect(billing).toContain('Invoices');
     expect(billing).toContain('Subscription payments');
