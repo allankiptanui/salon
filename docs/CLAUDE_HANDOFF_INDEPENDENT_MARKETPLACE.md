@@ -326,7 +326,7 @@ Additional verification after the disclosure gate:
 A customer-facing studio-address gap was found and fixed:
 
 - The public professional profile correctly omitted exact studio addresses configured as `confirmed_booking_only`, but the customer-owned booking-detail RPC previously returned only a studio label. Customers could therefore book a studio visit without receiving the exact address after acceptance.
-- Added live migration `20261219101500_independent_studio_customer_address_disclosure_v1` at `supabase/migrations/20261219101500_independent_studio_customer_address_disclosure_v1.sql`.
+- Added live migration `20261219064010_independent_studio_customer_address_disclosure_v1` at `supabase/migrations/20261219064010_independent_studio_customer_address_disclosure_v1.sql`.
 - `private.get_my_independent_booking_detail(uuid)` now includes a `studio_location` object for the booking's own studio/meeting point. It returns the exact `public_address` and coordinates:
   - for `public` visibility, to the customer who owns the appointment;
   - for `confirmed_booking_only`, only when appointment status is `confirmed` or `in_service`;
