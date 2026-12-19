@@ -16,9 +16,11 @@ async function recordProviderEvent(db:any,args:{eventKey:string;reference:string
  if(readError||!data)throw readError??new Error('provider_event_not_recorded');
  return data as {id:string;processed_at:string|null};
 }
-async function completeProviderEvent(db:any,id:string){
+async function completeProviderEvent(db:any,id:string,jobId:string|null){
+ const patch:any={processed_at:new Date().toISOString(),processing_error:null};
+ if(jobId)patch.delivery_job_id=jobId;
  const {error}=await db.from('independent_notification_delivery_events')
-  .update({processed_at:new Date().toISOString(),processing_error:null}).eq('id',id).is('processed_at',null);
+  .update(patch).eq('id',id).is('processed_at',null);
  if(error)throw error;
 }
 
@@ -40,7 +42,7 @@ export async function POST(req:Request){
  const db=admin();
  const supported=['email.delivery_delayed','email.delivered','email.bounced','email.complained','email.failed'].includes(eventType);
  if(!supported)return ok({received:true,ignored:true,event:eventType});
- const {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
+ let {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
   .select('id,recipient_user_id').eq('provider_reference',emailId).eq('channel','email').maybeSingle();
  if(independentMatchError)return fail(500,'webhook_update_failed','Could not resolve the independent delivery event.');
  let providerEvent:{id:string;processed_at:string|null};
@@ -50,6 +52,12 @@ export async function POST(req:Request){
   console.error('[resend-status] event ledger write failed:',error);
   return fail(500,'webhook_audit_failed','Could not record the provider event.');
  }
+ if(!independentMatch){
+  const retryLookup=await db.from('independent_notification_delivery_jobs').select('id,recipient_user_id')
+   .eq('provider_reference',emailId).eq('channel','email').maybeSingle();
+  if(retryLookup.error)return fail(500,'webhook_update_failed','Could not recheck the independent delivery event.');
+  independentMatch=retryLookup.data;
+ }
  if(providerEvent.processed_at)return ok({received:true,duplicate:true,event:eventType});
  if(eventType==='email.delivery_delayed'){
   const [{error},{error:guestError},{error:independentError}]=await Promise.all([
@@ -58,7 +66,7 @@ export async function POST(req:Request){
    db.from('independent_notification_delivery_jobs').update({last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()}).eq('provider_reference',emailId).eq('channel','email').eq('status','sent')
   ]);
   if(error||guestError||independentError)return fail(500,'webhook_update_failed','Could not record the provider delay.');
-  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
+  if(independentMatch)try{await completeProviderEvent(db,providerEvent.id,independentMatch?.id??null);}catch{return fail(500,'webhook_audit_failed','Could not finalize the provider event.');}
   return ok({received:true,event:eventType});
  }
  if(eventType==='email.delivered'){
