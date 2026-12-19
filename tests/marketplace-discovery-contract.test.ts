@@ -25,6 +25,13 @@ describe('independent marketplace discovery', () => {
     expect(migration).toContain('offset greatest(coalesce(p_offset,0),0)');
   });
 
+  it('filters both initial and subsequent pages through the date availability RPC', () => {
+    expect(component.match(/filter_independent_marketplace_available_services/g)).toHaveLength(2);
+    expect(component).toContain("type=\"date\"");
+    expect(component).toContain("p_date: availabilityDate");
+    expect(component).toContain("p_service_ids: pageRows.map(row => row.service_id)");
+  });
+
   it('does not compare unlike currencies as though they were one price scale', () => {
     expect(migration).toContain("case when p_sort_by='price_asc' then b.currency_code end asc");
     expect(migration).toContain("case when p_sort_by='price_desc' then b.currency_code end asc");
