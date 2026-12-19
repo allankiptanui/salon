@@ -1,6 +1,9 @@
 -- Structural and privilege acceptance checks; behavior is exercised in authenticated
 -- integration tests because auth.uid()/private.is_platform_admin() require sessions.
-do $$
+do $
+declare
+  v_submission_definition text;
+  v_admin_definition text;
 begin
   if to_regprocedure('public.submit_professional_application(uuid)') is null then
     raise exception 'missing_professional_application_submission_rpc';
@@ -40,6 +43,33 @@ begin
   if not has_function_privilege('authenticated','public.review_professional_application(uuid,text,text)','EXECUTE') then
     raise exception 'professional_review_rpc_grant_missing';
   end if;
+  v_submission_definition := lower(pg_get_functiondef(
+    'public.submit_professional_application(uuid)'::regprocedure
+  ));
+  if position('provider_account_memberships' in v_submission_definition)=0
+     or position('provider_accounts' in v_submission_definition)=0
+     or position('pam.role' in v_submission_definition)=0
+     or position('pam.active' in v_submission_definition)=0
+     or position('owner_profile.suspended_at' in v_submission_definition)=0
+     or position('owner_profile.deleted_at' in v_submission_definition)=0 then
+    raise exception 'submission_rpc_must_enforce_active_independent_owner_membership';
+  end if;
+  if position('pa.provider_type=''independent''' in v_submission_definition)=0
+     or position('pa.status=''active''' in v_submission_definition)=0 then
+    raise exception 'submission_rpc_must_enforce_active_independent_account';
+  end if;
+  if position('unnest(s.delivery_modes)' in v_submission_definition)=0
+     or position('professional_application_delivery_modes_out_of_sync' in v_submission_definition)=0 then
+    raise exception 'submission_rpc_must_validate_service_delivery_mode_consistency';
+  end if;
+
+  v_admin_definition := lower(pg_get_functiondef('private.is_platform_admin()'::regprocedure));
+  if position('p.role=''admin''' in v_admin_definition)=0
+     or position('p.suspended_at is null' in v_admin_definition)=0
+     or position('p.deleted_at is null' in v_admin_definition)=0 then
+    raise exception 'platform_admin_helper_must_require_active_non_deleted_admin';
+  end if;
+
   if not exists (
     select 1 from pg_trigger
     where tgname='professional_profile_moderation_event' and not tgisinternal
