@@ -3,7 +3,7 @@ import { fail, ok } from '@/lib/api';
 import { decryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
 
 export const runtime='nodejs';
-const retryMinutes=[1,5,15,60,360];
+const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
@@ -61,7 +61,7 @@ export async function POST(req:Request){
       await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
       results.sent++;continue;
     }
-    const exhausted=Number(job.attempts)>=5;
+    const exhausted=Number(job.attempts)>=10;
     await db.from('notification_delivery_jobs').update({
       status:exhausted?'failed':'queued',last_error:'provider_delivery_failed',
       next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
