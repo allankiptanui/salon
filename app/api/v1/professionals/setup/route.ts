@@ -304,14 +304,27 @@ export async function POST(request: Request) {
     if (!(await requireOwnedProfile(db, user.id, input.provider_account_id, input.professional_profile_id))) {
       return fail(403, 'provider_access_denied', 'You do not have access to this professional profile.');
     }
-    const { data, error } = await db.from('professional_profiles')
-      .update({ publication_status: 'pending_review' })
-      .eq('id', input.professional_profile_id).eq('provider_account_id', input.provider_account_id)
-      .eq('user_id', user.id).in('publication_status', ['draft','rejected'])
-      .select('id').maybeSingle();
-    if (error || !data) return fail(409, 'professional_profile_submit_failed', 'The profile was not submitted. Refresh and check its current review status.');
+    const { data, error } = await db.rpc('submit_professional_application', {
+      p_professional_profile_id: input.professional_profile_id
+    });
+    if (error || !data) {
+      const message = error?.message ?? '';
+      const requirements: Record<string, string> = {
+        professional_services_required: 'Add at least one active service before submitting.',
+        professional_studio_location_required: 'Add an active studio or meeting-point location before submitting.',
+        professional_mobile_service_area_required: 'Add a mobile base and at least one active service area before submitting.',
+        professional_location_required: 'Add an active service location before submitting.',
+        professional_availability_required: 'Set at least one active availability rule before submitting.',
+        professional_verification_submission_required: 'Submit your professional verification documents before submitting the application.',
+        professional_application_not_resubmittable: 'This application is not currently eligible for submission or resubmission.',
+        professional_application_profile_link_mismatch: 'Your application and profile need administrator support before submission.'
+      };
+      const code = Object.keys(requirements).find(key => message.includes(key));
+      return fail(409, code ?? 'professional_application_submit_failed',
+        code ? requirements[code] : 'The application was not submitted. Refresh and check its current status.');
+    }
     try { await syncApplicationProgress(db, user.id, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] submission progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
-    return ok({ submitted: true });
+    return ok({ submitted: true, application: data });
   }
 
   if (body.action === 'publish_service') {
