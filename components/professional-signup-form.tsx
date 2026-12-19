@@ -55,7 +55,7 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
           Your email address is still unverified. We have not sent a verification email from this environment because Lilland’s email sender and domain verification are not yet enabled.
         </p>
         <p className="text-sm leading-6 text-muted">
-          For account security, professional setup remains unavailable until a real email-verification step is configured and completed. Your mobile number is recorded as unverified and does not block onboarding after email verification.
+          Professional setup will remain unavailable until a real email-verification step is configured and completed. Your mobile number is recorded as unverified and does not block onboarding after email verification.
         </p>
         <p className="text-sm text-muted">Your selected service arrangement: <span className="font-medium capitalize">{delivery ?? 'not selected'}</span>. You can change or add delivery methods during onboarding.</p>
         <Link className="btn-ghost inline-flex" href="/login">Return to sign in</Link>
@@ -97,6 +97,7 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
           <span>I acknowledge the <Link className="text-brand underline underline-offset-4" href="/privacy" target="_blank">Privacy Policy</Link> and how my registration information is used.</span>
         </label>
       </div>
+      <p className="rounded-lg bg-warning/5 p-3 text-xs leading-5 text-muted">These policy pages are draft versions for implementation review. They require final owner and Kenyan legal review before public launch.</p>
       <p className="text-xs leading-5 text-muted">Your legal name and contact details are used for account administration. Your public professional display name can be configured separately during onboarding.</p>
       <button className="btn w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create professional account'}</button>
       <p className="text-center text-sm text-muted">Already registered? <Link href="/login" className="text-brand underline underline-offset-4">Sign in</Link></p>

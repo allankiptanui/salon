@@ -14,6 +14,7 @@ export default async function ProviderSetupPage({ searchParams }: { searchParams
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/login?next=/provider/setup');
+  if (!user.email_confirmed_at) redirect('/signup/professional?verification=pending');
 
   const { data: memberships, error } = await db.from('provider_account_memberships')
     .select('provider_account_id,provider_accounts!inner(id,account_name,provider_type,status)')

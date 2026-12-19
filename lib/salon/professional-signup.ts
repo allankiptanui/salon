@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-export const PROFESSIONAL_TERMS_VERSION = '2026-12-19';
-export const PROFESSIONAL_PRIVACY_VERSION = '2026-12-19';
+export const PROFESSIONAL_TERMS_VERSION = '2026-12-19-draft-1';
+export const PROFESSIONAL_PRIVACY_VERSION = '2026-12-19-draft-1';
 
 function normalizePhone(value: string): string {
   const compact = value.trim().replace(/[\s().-]/g, '');
