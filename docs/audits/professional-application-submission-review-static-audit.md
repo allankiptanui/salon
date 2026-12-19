@@ -57,6 +57,20 @@ was queried or changed, and no migration was applied.
    `PUBLIC` and `anon` execution and grants `authenticated`; confirm the resulting ACLs,
    owner, and `search_path` after applying to an isolated test database. Both functions are
    `SECURITY DEFINER`, so their effective owner privileges must be intentional.
+6. **Enforce active provider ownership inside the submission RPC.** The HTTP setup route
+   checks an active `owner` membership and an active independent provider account before
+   calling the RPC. The RPC itself currently verifies profile ownership and application linkage
+   but does not repeat those membership/account checks. Because `authenticated` has direct
+   EXECUTE permission, a former owner whose membership was revoked may still call the RPC
+   directly if they retain a valid session and profile ownership. Add database-side checks for
+   an active owner membership and active independent provider account before accepting
+   submission.
+7. **Keep delivery modes consistent at the database boundary.** The submission RPC reads
+   `professional_applications.delivery_modes`, while active services also carry delivery
+   modes. Confirm the server-side progress synchronizer always keeps these aligned, or have
+   the RPC reject a stale/missing mode set before evaluating locations. A direct RPC caller
+   must not be able to submit against an incomplete location checklist by relying on stale
+   denormalized application modes.
 5. **Confirm review-queue visibility after each decision.** The page reads the existing
    moderation queue and joins application status separately. Confirm the existing queue view
    emits only `pending_review` profiles and that the existing profile status trigger/audit
