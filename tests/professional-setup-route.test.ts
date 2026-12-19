@@ -14,6 +14,10 @@ vi.mock('@/lib/api', () => ({
   fail: (status: number, code: string, message: string) => new Response(JSON.stringify({ error: { code, message } }), { status, headers: { 'content-type': 'application/json' } })
 }));
 
+vi.mock('@/lib/supabase/admin', () => ({
+  admin: vi.fn(() => { throw new Error('admin client is not part of this route unit-test fixture'); })
+}));
+
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({
     auth: { getUser: mocks.getUser },
