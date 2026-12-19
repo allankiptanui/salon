@@ -19,7 +19,10 @@ begin
      or not has_function_privilege('authenticated',v_oid,'EXECUTE') then
     raise exception 'discovery_rpc_grants_missing';
   end if;
-  if has_function_privilege('public',v_oid,'EXECUTE') then
+  if exists (
+    select 1 from pg_proc p, lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+    where p.oid=v_oid and acl.grantee=0 and acl.privilege_type='EXECUTE'
+  ) then
     raise exception 'public_role_must_not_have_direct_execute';
   end if;
 end $$;
