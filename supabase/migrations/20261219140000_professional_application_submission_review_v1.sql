@@ -145,7 +145,7 @@ begin
   if v_actor_id is null or not coalesce(private.is_platform_admin(),false) then
     raise exception 'platform_admin_required';
   end if;
-  if p_decision not in ('approve','request_changes','reject') then
+  if p_decision is null or p_decision not in ('approve','request_changes','reject') then
     raise exception 'invalid_professional_application_decision';
   end if;
   if p_decision in ('request_changes','reject') and (v_note is null or length(v_note)<5 or length(v_note)>2000) then
