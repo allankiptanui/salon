@@ -12,7 +12,7 @@
 - Customer booking read data includes the professional timezone, and customer booking/reschedule times are rendered in that timezone.
 - Provider request decisions use a consistent appointment → slot-hold → request lock order to avoid a cancellation/approval deadlock.
 - Pending proposals are released when the appointment leaves the confirmed state.
-- The new request table has RLS enabled and no direct client table privileges; scoped SECURITY DEFINER read RPCs expose only the customer's own request status or the authorized provider account's pending requests.
+- The new request table has RLS enabled and no direct client table privileges; public read wrappers are SECURITY INVOKER and delegate to private SECURITY DEFINER functions that scope results to the customer's own requests or an authorized provider account.
 
 ## Live database
 
@@ -20,7 +20,8 @@ Applied to the existing Lilland Salon Supabase project:
 - `20261219203551_independent_booking_cancellation_rescheduling_v1`
 - `20261219203819_independent_customer_booking_professional_timezone_v1`
 - `20261219203910_notify_provider_customer_pending_reschedule_v1`
-- `20261219203929_independent_reschedule_request_lock_order_v1` The migration creates one request table and the guarded RPCs; it does not create a second appointment or notification model.
+- `20261219203929_independent_reschedule_request_lock_order_v1`
+- `20261219204238_independent_reschedule_read_rpc_invoker_wrappers_v1` The migration creates one request table and the guarded RPCs; it does not create a second appointment or notification model.
 
 Catalog checks verified:
 - RLS enabled on the request table; direct anon/authenticated SELECT denied.
