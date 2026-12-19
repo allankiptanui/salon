@@ -1,27 +1,36 @@
-# Phase 2B — Marketplace discovery, sequence 1
+# Phase 2B — Marketplace discovery
 
-## Implemented
+## Sequence 1 — delivery mode and server-side ordering
+
 - Added `public.search_independent_marketplace_discovery`, an invoker-security RPC that reuses the existing public nearby search and published-service eligibility rules.
-- Added delivery-mode filtering for the only supported modes: studio/meeting point and mobile service.
+- Added delivery-mode filtering for studio/meeting point and mobile service.
 - Added server-side sort modes: recommended, price ascending, price descending and professional experience.
-- Kept currency-aware price ordering: currencies are grouped before comparing minor-unit prices, avoiding a false cross-currency comparison.
-- Updated both initial search and pagination to use the discovery RPC.
-- Search results display the delivery modes offered by each service.
+- Kept currency-aware price ordering so unlike currencies are not compared as a single minor-unit scale.
+- Updated initial search and pagination; result cards show the delivery modes offered.
+- The existing nearby search is capped at 50 candidate rows, so global ordering is bounded to those candidates.
 
-## Limits and remaining Phase 2B work
-- The existing nearby search is capped at 50 candidate rows; this sequence preserves that cap. It does not yet provide a complete global sort across an unbounded result set.
-- Date-specific availability filtering is not included in this sequence. It must use the real slot/conflict engine (availability rules, exceptions, approved time off, appointments and active holds), not infer availability from weekly schedules.
-- Authenticated customer booking acceptance remains separate and still requires dedicated test identities.
-- No deployment, merge or branch creation was performed.
+## Sequence 2 — date-specific availability
 
-## Migration
+- Added a date selector to marketplace discovery. When set, initial search and load-more pages are filtered to services with at least one actual bookable slot on that date.
+- Added `public.filter_independent_marketplace_available_services(date,uuid[])`. It returns only matching service IDs; it does not expose schedules, appointment records, customer details, hold IDs or time-off details.
+- Refactored the existing slot computation into `private.compute_independent_booking_slots_core`. The existing authenticated booking-slot function delegates to this core with public discovery disabled; the public filter invokes the same core in read-only discovery mode.
+- The shared slot engine applies professional-local timezone, active weekly rules, date-specific custom-hour/closed-day exceptions, approved time off, pending/confirmed/in-service appointments, active unexpired slot holds, service duration, and before/after buffers.
+- Public discovery is read-only. It does not create holds, reserve slots, or alter booking state.
+- The batch filter accepts at most 50 service IDs and rejects missing dates or dates more than 366 days ahead.
 
-The migration is tracked in the repository as `20261219190742_marketplace_discovery_delivery_sort_v1.sql` and is recorded by Supabase under the same version.
+## Migration and live database
+
+- Migration file: `20261219191900_marketplace_date_specific_availability_v1.sql`.
+- Supabase recorded the migration as `20261219191900`.
+- The public filter is SECURITY DEFINER because it exposes only the boolean-equivalent service-ID result from the private slot engine. It has explicit anon/authenticated EXECUTE grants and no PUBLIC EXECUTE.
+- The private core is not directly executable by anon or authenticated roles. The existing private three-argument slot wrapper remains executable by authenticated users only and continues to enforce the active-customer check.
 
 ## Verification
-- Live Supabase migration applied as `marketplace_discovery_delivery_sort_v1`.
-- Confirmed RPC is `SECURITY INVOKER`, with explicit anon/authenticated EXECUTE grants and no PUBLIC EXECUTE.
-- Anonymous SQL smoke call returned successfully (no currently matching published listings returned).
-- Invalid delivery-mode rejection was verified.
-- Run `supabase/tests/marketplace_discovery_delivery_sort_acceptance.sql` for the full SQL acceptance assertions.
-- Vitest contract test: `tests/marketplace-discovery-contract.test.ts`.
+
+- Live Supabase migration applied successfully.
+- Live privilege check: anon/authenticated can execute the public filter; PUBLIC cannot; anon/authenticated cannot directly execute the private core; authenticated can still execute the legacy private slot wrapper; anon cannot.
+- Empty-input smoke call returned zero rows.
+- SQL acceptance: `supabase/tests/marketplace_date_specific_availability_acceptance.sql`.
+- Contract tests: `tests/marketplace-discovery-contract.test.ts` and `tests/marketplace-availability-contract.test.ts`.
+- Authenticated end-to-end booking acceptance still requires isolated test identities; none are currently available.
+- No merge or deployment was performed. Work remains on `feature/independent-marketplace-booking`.
