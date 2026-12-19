@@ -67,7 +67,8 @@ describe('independent booking cancellation and rescheduling', () => {
     expect(notificationFix).toContain("'booking.customer_rescheduled') then v_provider_message:=true");
     expect(notificationFix).toContain('moved the pending %s booking');
     expect(lockOrderFix).toContain('appointment, hold, request');
-    expect(lockOrderFix.indexOf('where id=v_appointment_id for update')).toBe(-1);
+    expect(lockOrderFix.indexOf('where id=v_request.independent_appointment_id for update')).toBeLessThan(lockOrderFix.indexOf('where id=v_request.slot_hold_id for update'));
+    expect(lockOrderFix.indexOf('where id=v_request.slot_hold_id for update')).toBeLessThan(lockOrderFix.indexOf('where id=p_request_id for update'));
     expect(timezoneRead).toContain('pp.timezone as professional_timezone');
     expect(customer).toContain('dateLabel(row.starts_at,row.professional_timezone)');
   });
