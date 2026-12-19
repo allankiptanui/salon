@@ -119,4 +119,12 @@ test.describe('professional application review and feedback (mocked browser)', (
       reviewer_note: 'The required credentials were not supplied.'
     });
   });
+
+  test('an approved professional sees published status and no resubmission action', async ({ page }) => {
+    await mockSetupApi(page);
+    await page.goto('/e2e-mocks/professional-application?state=approved');
+    const providerSection = page.getByRole('region', { name: 'Professional application feedback acceptance fixture' });
+    await expect(providerSection.getByText('Your profile is approved.')).toBeVisible();
+    await expect(providerSection.getByRole('button', { name: /submit profile for review|resubmit application/i })).toHaveCount(0);
+  });
 });
