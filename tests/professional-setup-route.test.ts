@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   maybeSingle: vi.fn()
 }));
 
+vi.mock('@/lib/api', () => ({
+  ok: (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status, headers: { 'content-type': 'application/json' } }),
+  fail: (status: number, code: string, message: string) => new Response(JSON.stringify({ error: { code, message } }), { status, headers: { 'content-type': 'application/json' } })
+}));
+
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({
     auth: { getUser: mocks.getUser },
