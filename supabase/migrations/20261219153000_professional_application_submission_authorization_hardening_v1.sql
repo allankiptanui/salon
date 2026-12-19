@@ -87,8 +87,20 @@ begin
     and s.active=true;
 
   v_modes := coalesce(v_application.delivery_modes,'{}'::text[]);
-  if cardinality(v_service_modes)=0 or
-     v_service_modes is distinct from (
+  if cardinality(v_service_modes)=0
+     or cardinality(v_modes) <> cardinality(v_service_modes)
+     or exists (
+       select 1
+       from public.independent_services s
+       where s.professional_profile_id=v_profile.id
+         and s.provider_account_id=v_profile.provider_account_id
+         and s.active=true
+         and cardinality(s.delivery_modes) <> (
+           select count(distinct service_delivery.delivery_mode)
+           from unnest(s.delivery_modes) as service_delivery(delivery_mode)
+         )
+     )
+     or v_service_modes is distinct from (
        select coalesce(array_agg(distinct application_mode.delivery_mode order by application_mode.delivery_mode), '{}'::text[])
        from unnest(v_modes) as application_mode(delivery_mode)
      ) then
