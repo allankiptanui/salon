@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/session';
+import { homeFor } from '@/lib/permissions';
+import { safeNext } from '@/lib/salon/auth';
 
 export const metadata: Metadata = { title: 'Join Lilland' };
 
@@ -17,7 +21,7 @@ const choices = [
     title: 'I am a stylist with a studio',
     description: 'Create your own professional profile, publish your studio location, list your services and manage your own bookings.',
     action: 'Register as a studio stylist',
-    href: '/signup/customer?next=%2Fprovider%2Fsetup',
+    href: '/signup/customer?next=%2Fprovider%2Fsetup%3Fdelivery%3Dstudio',
     note: 'You manage your own professional business and marketplace listing.',
   },
   {
@@ -25,12 +29,15 @@ const choices = [
     title: 'I am a mobile stylist',
     description: 'Offer services at customers’ locations. Set your service areas and travel availability, while customer destination details remain private until a booking is accepted.',
     action: 'Register as a mobile stylist',
-    href: '/signup/customer?next=%2Fprovider%2Fsetup',
+    href: '/signup/customer?next=%2Fprovider%2Fsetup%3Fdelivery%3Dmobile',
     note: 'You can add studio services later from the same provider account.',
   },
 ];
 
-export default function SignupChoicePage() {
+export default async function SignupChoicePage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const params = await searchParams;
+  const session = await getSession();
+  if (session) redirect(params.next ? safeNext(params.next) : homeFor(session.role));
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <div className="mx-auto max-w-3xl text-center">
