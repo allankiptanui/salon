@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Loader2, MapPin, Play, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -8,6 +8,16 @@ type Booking={id:string;professional_profile_id:string;professional_name:string;
 type Event={id:string;event_type:string;from_status:string|null;to_status:string|null;reason:string|null;created_at:string;actor_name:string|null};
 type Detail={booking:{customer:{full_name:string|null;phone:string|null;email:string|null};notes:string|null};events:Event[]};
 type Destination={address_text:string;region_name:string;latitude:number;longitude:number;access_instructions:string|null};
+type RescheduleRequest={id:string;appointment_id:string;customer_name:string;service_name:string;old_starts_at:string;proposed_starts_at:string;proposed_ends_at:string;reason:string|null;expires_at:string};
+function localDateTimeToUtc(value:string,timeZone:string){
+  const [date,time]=value.split('T');const [year,month,day]=date.split('-').map(Number);const [hour,minute]=time.split(':').map(Number);
+  const target=Date.UTC(year,month-1,day,hour,minute);let instant=target;
+  const formatter=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  for(let i=0;i<5;i++){const parts=Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));const represented=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second));const delta=target-represented;instant+=delta;if(delta===0)break;}
+  const check=Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));
+  if(Number(check.year)!==year||Number(check.month)!==month||Number(check.day)!==day||Number(check.hour)!==hour||Number(check.minute)!==minute)throw new Error('That local time is invalid in the professional timezone.');
+  return new Date(instant).toISOString();
+}
 const when=(value:string,timeZone:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone}).format(new Date(value));
 const money=(n:number,c:string)=>new Intl.NumberFormat('en-KE',{style:'currency',currency:c,maximumFractionDigits:0}).format(n/100);
 
@@ -22,6 +32,10 @@ export function IndependentProviderBookings({accountId,initial,canManage,timezon
   const [notice,setNotice]=useState('');
   const [reasonTarget,setReasonTarget]=useState<{booking:Booking;action:'decline'|'cancel'|'no_show'}|null>(null);
   const [reasonDraft,setReasonDraft]=useState('');
+  const [rescheduleRequests,setRescheduleRequests]=useState<RescheduleRequest[]>([]);
+  const [rescheduleTarget,setRescheduleTarget]=useState<Booking|null>(null);const [rescheduleStart,setRescheduleStart]=useState('');const [rescheduleReason,setRescheduleReason]=useState('');
+  const [rescheduleDecision,setRescheduleDecision]=useState<RescheduleRequest|null>(null);const [rescheduleDecisionReason,setRescheduleDecisionReason]=useState('');
+  useEffect(()=>{if(!canManage)return;let active=true;const db=createClient();db.rpc('get_independent_provider_reschedule_requests',{p_provider_account_id:accountId}).then(({data,error})=>{if(!active||error||!Array.isArray(data))return;setRescheduleRequests(data as RescheduleRequest[]);});return()=>{active=false;};},[accountId,canManage]);
 
   async function loadDetails(row:Booking){
     if(expanded[row.id]){setExpanded(current=>({...current,[row.id]:false}));return;}
@@ -80,6 +94,21 @@ export function IndependentProviderBookings({accountId,initial,canManage,timezon
   return <div>
     {error&&<p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="mb-4 rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
+    {canManage&&rescheduleRequests.length>0&&<section className="mb-5 rounded-xl border border-brand/25 bg-champagne/20 p-4">
+      <h2 className="font-semibold">Customer reschedule requests</h2>
+      <p className="mt-1 text-xs text-muted">The original confirmed appointment remains booked until you accept a request. Requests expire after 24 hours.</p>
+      <ul className="mt-3 space-y-3">{rescheduleRequests.map(request=><li key={request.id} className="rounded-lg border border-line bg-surface p-3">
+        <p className="text-sm font-semibold">{request.customer_name} · {request.service_name}</p>
+        <p className="mt-1 text-xs text-muted">Current: {when(request.old_starts_at,timezone)}</p>
+        <p className="text-sm">Requested: {when(request.proposed_starts_at,timezone)} – {when(request.proposed_ends_at,timezone)}</p>
+        <p className="mt-1 text-xs text-muted">Expires: {when(request.expires_at,timezone)}</p>
+        {rescheduleDecision?.id===request.id?<form className="mt-3 space-y-2" onSubmit={event=>{event.preventDefault();if(rescheduleDecisionReason.trim().length<5){setError('Enter a reason of at least five characters.');return;}void respondToReschedule(request,'decline',rescheduleDecisionReason.trim());}}>
+          <label className="block text-sm" htmlFor={'reschedule-decline-'+request.id}>Reason for declining</label>
+          <textarea id={'reschedule-decline-'+request.id} className="field w-full" rows={2} minLength={5} maxLength={500} value={rescheduleDecisionReason} onChange={event=>setRescheduleDecisionReason(event.target.value)}/>
+          <div className="flex gap-2"><button className="btn" type="submit" disabled={busy===request.appointment_id||rescheduleDecisionReason.trim().length<5}>Confirm decline</button><button className="btn-ghost" type="button" onClick={()=>setRescheduleDecision(null)}>Keep request</button></div>
+        </form>:<div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn" disabled={busy===request.appointment_id} onClick={()=>void respondToReschedule(request,'accept')}>Accept new time</button><button type="button" className="btn-ghost text-danger" disabled={busy===request.appointment_id} onClick={()=>{setRescheduleDecision(request);setRescheduleDecisionReason('');}}>Decline request</button></div>}
+      </li>)}</ul>
+    </section>}
     {!rows.length?<div className="card py-12 text-center"><h2 className="font-semibold">No bookings to display</h2><p className="mt-1 text-sm text-muted">New independent bookings will appear here.</p></div>:
     <ul className="space-y-3">{rows.map(row=><li key={row.id} className="card">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-wide text-muted">{row.customer?.full_name??'Customer'}</p><h2 className="mt-1 text-lg font-semibold">{row.service_name_snapshot}</h2><p className="mt-1 text-sm text-muted">{when(row.starts_at,timezone)} · {row.delivery_mode==='mobile'?'Mobile':'Studio'}</p>{row.location_label_snapshot&&<p className="text-xs text-muted">{row.location_label_snapshot}</p>}</div><span className="rounded-full bg-champagne px-3 py-1 text-xs capitalize text-brand">{row.status.replace('_',' ')}</span></div>
@@ -88,9 +117,18 @@ export function IndependentProviderBookings({accountId,initial,canManage,timezon
         {canManage&&row.status==='pending'&&<><button type="button" disabled={busy===row.id} onClick={()=>act(row,'accept')} className="btn-ghost inline-flex items-center gap-1"><Check size={14}/>Accept</button><button type="button" disabled={busy===row.id} onClick={()=>{setReasonTarget({booking:row,action:'decline'});setReasonDraft('');}} className="btn-ghost inline-flex items-center gap-1 text-danger"><X size={14}/>Decline</button></>}
         {canManage&&row.status==='confirmed'&&<><button type="button" disabled={busy===row.id} onClick={()=>act(row,'in_service')} className="btn inline-flex items-center gap-1"><Play size={14}/>Start service</button><button type="button" disabled={busy===row.id} onClick={()=>{setReasonTarget({booking:row,action:'no_show'});setReasonDraft('');}} className="btn-ghost inline-flex items-center gap-1 text-danger">Mark no-show</button></>}
         {canManage&&['pending','confirmed'].includes(row.status)&&<button type="button" disabled={busy===row.id} onClick={()=>{setReasonTarget({booking:row,action:'cancel'});setReasonDraft('');}} className="btn-ghost inline-flex items-center gap-1 text-danger">Cancel booking</button>}
+        {canManage&&row.status==='confirmed'&&<button type="button" disabled={busy===row.id} className="btn-ghost" onClick={()=>{setRescheduleTarget(row);setRescheduleStart('');setRescheduleReason('');}}>Change appointment time</button>}
         {canManage&&row.status==='in_service'&&<button type="button" disabled={busy===row.id} onClick={()=>act(row,'completed')} className="btn inline-flex items-center gap-1"><Check size={14}/>Complete</button>}
         {busy===row.id&&<Loader2 size={16} className="animate-spin"/>}
       </div></div>
+      {rescheduleTarget?.id===row.id&&<form className="mt-4 space-y-3 rounded-xl border border-line p-3" onSubmit={event=>{event.preventDefault();void submitProviderReschedule(row);}}>
+        <div><h3 className="font-semibold">Change appointment time</h3><p className="mt-1 text-xs text-muted">Select the new time in the professional timezone ({timezone}). The customer will be notified and the reason will be recorded.</p></div>
+        <label className="block text-sm font-medium" htmlFor={'provider-reschedule-time-'+row.id}>New date and time</label>
+        <input id={'provider-reschedule-time-'+row.id} className="field" type="datetime-local" required value={rescheduleStart} onChange={event=>setRescheduleStart(event.target.value)}/>
+        <label className="block text-sm font-medium" htmlFor={'provider-reschedule-reason-'+row.id}>Reason</label>
+        <textarea id={'provider-reschedule-reason-'+row.id} className="field w-full" rows={2} minLength={5} maxLength={500} required value={rescheduleReason} onChange={event=>setRescheduleReason(event.target.value)} placeholder="Explain why the appointment needs to move"/>
+        <div className="flex flex-wrap gap-2"><button className="btn" type="submit" disabled={busy===row.id||!rescheduleStart||rescheduleReason.trim().length<5}>{busy===row.id?'Saving…':'Confirm new time'}</button><button type="button" className="btn-ghost" disabled={busy===row.id} onClick={()=>setRescheduleTarget(null)}>Keep current time</button></div>
+      </form>}
       {reasonTarget?.booking.id===row.id&&<form className="mt-4 space-y-3 rounded-xl border border-danger/30 bg-danger/5 p-3" onSubmit={event=>{event.preventDefault();if(reasonDraft.trim().length<5){setError('Enter a reason of at least five characters.');return;}void act(row,reasonTarget.action,reasonDraft.trim());}}>
         <div><h3 className="font-semibold">{reasonTarget.action==='decline'?'Decline booking':reasonTarget.action==='cancel'?'Cancel booking':'Mark appointment as no-show'}</h3><p className="mt-1 text-xs text-muted">{reasonTarget.action==='no_show'?'Record why the customer did not attend. The appointment must have passed its scheduled end time.':'A reason is required and will be recorded in the booking history.'}</p></div>
         <label className="block text-sm font-medium" htmlFor={'booking-reason-' + row.id}>Reason</label>
