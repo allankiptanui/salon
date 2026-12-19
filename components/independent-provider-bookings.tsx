@@ -55,9 +55,14 @@ export function IndependentProviderBookings({accountId,initial,canManage,timezon
         ?await db.rpc('respond_independent_booking',{p_appointment_id:row.id,p_decision:action,p_reason:reason??null})
         :await db.rpc('advance_independent_booking',{p_appointment_id:row.id,p_next_status:action,p_reason:reason??null});
       if(result.error){
-        setError(result.error.message.includes('appointment_not_started')
+        const message=result.error.message;
+        setError(message.includes('appointment_not_started')
           ?'The appointment cannot be started before its scheduled time.'
-          :'The booking action failed. Refresh and check the current status before retrying.');
+          :message.includes('appointment_window_not_finished')
+            ?'A no-show can only be recorded after the scheduled appointment end time.'
+            :message.includes('cancellation_reason_required')||message.includes('decline_reason_required')
+              ?'Enter a reason of at least five characters.'
+              :'The booking action failed. Refresh and check the current status before retrying.');
         return;
       }
       const nextStatus=action==='accept'?'confirmed':action==='decline'||action==='cancel'?'cancelled':action;
