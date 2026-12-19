@@ -51,8 +51,9 @@ routes and the two relevant UI components on `feature/independent-marketplace-bo
 4. **Grants and RLS verified; ownership review remains.** Live checks confirmed the workflow
    tables have RLS enabled, no direct `anon`/`authenticated` SELECT access, and service-role
    SELECT access. The acceptance script confirmed the submission/review RPC execution grants.
-   Function owner and effective `search_path` should still be reviewed as part of the next
-   security audit because both RPCs are `SECURITY DEFINER`.
+   Both RPCs are owned by `postgres`, use `search_path=pg_catalog, public, auth, private`,
+   deny `anon` execution, and allow `authenticated` execution as intended. The review RPC
+   performs the platform-admin check inside the database function.
 5. **Review-queue visibility remains to be exercised.** Confirm the queue displays submitted
    applications, removes approved/rejected applications from pending review, and shows
    changes-requested feedback without duplicate queue entries.
