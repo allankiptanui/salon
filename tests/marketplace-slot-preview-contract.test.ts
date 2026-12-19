@@ -17,7 +17,7 @@ describe('marketplace public slot previews', () => {
 
   it('carries the chosen service and date into the booking profile', () => {
     expect(marketplace).toContain('&date=${availabilityDate}');
-    expect(profile).toContain('searchParams?:Promise<{service?:string;date?:string}>');
+    expect(profile).toContain('searchParams?:Promise<{service?:string;date?:string;slot?:string}>');
     expect(profile).toContain('initialServiceId={query.service} initialDate={query.date}');
   });
 
@@ -25,7 +25,8 @@ describe('marketplace public slot previews', () => {
     expect(booking).toContain("db.rpc('preview_independent_marketplace_service_slots'");
     expect(booking).toContain("db.rpc('hold_independent_booking_slot'");
     expect(booking).toContain("db.rpc('confirm_independent_booking_v2'");
-    expect(booking).toContain('Sign in to place a five-minute hold');
+    expect(booking).toContain('if(authError||!user)');
+    expect(booking).toContain("window.location.assign('/login?next='+encodeURIComponent(nextUrl.pathname+nextUrl.search+'#book'))");
   });
 
   it('returns only bounded service slot previews to anon and authenticated callers', () => {
