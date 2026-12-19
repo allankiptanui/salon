@@ -80,8 +80,17 @@ export async function POST(req:Request){
         results.suppressed++;continue;
       }
       let outcome:any;
-      if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
-      else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+      try {
+        if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
+        else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+      } catch(error) {
+        console.error('[notification-dispatch] independent provider submission outcome unknown:',error);
+        const {error:updateError}=await db.from('independent_notification_delivery_jobs').update({
+          status:'failed',last_error:'provider_submission_outcome_unknown',locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id).eq('status','processing');
+        if(updateError)console.error('[notification-dispatch] could not park ambiguous independent job:',updateError.message);
+        results.failed++;continue;
+      }
       if(!outcome.configured){
         await db.from('independent_notification_delivery_jobs').update({
           status:'retry',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
@@ -89,10 +98,25 @@ export async function POST(req:Request){
         }).eq('id',job.job_id);
         results.queuedForRetry++;continue;
       }
+      if(outcome.ok && !outcome.reference){
+        const {error:updateError}=await db.from('independent_notification_delivery_jobs').update({
+          status:'failed',last_error:'provider_submission_reference_missing',locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id).eq('status','processing');
+        if(updateError)console.error('[notification-dispatch] could not park independent job without provider reference:',updateError.message);
+        results.failed++;continue;
+      }
       if(outcome.ok){
-        await db.from('independent_notification_delivery_jobs').update({
-          status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()
-        }).eq('id',job.job_id);
+        const {data:markedSent,error:markSentError}=await db.from('independent_notification_delivery_jobs').update({
+          status:'sent',provider_reference:outcome.reference,last_error:null,locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id).eq('status','processing').select('id').maybeSingle();
+        if(markSentError){
+          console.error('[notification-dispatch] provider accepted independent message but sent-state update failed:',markSentError.message);
+          results.failed++;continue;
+        }
+        if(!markedSent){
+          console.warn('[notification-dispatch] independent job state changed before sent-state update:',job.job_id);
+          continue;
+        }
         results.sent++;continue;
       }
       const exhausted=Number(job.attempts)>=10;
