@@ -22,7 +22,7 @@ export async function POST(req:Request){
   const normalized=status==='delivered'||status==='read'?'delivered':status==='failed'||status==='undelivered'?'failed':null;
   if(!normalized)return ok({ignored:true});
   const db=admin();
-  const {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
+  let {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
     .select('id').eq('provider_reference',sid).maybeSingle();
   if(independentMatchError)return fail(500,'callback_update_failed','Could not resolve the independent delivery event.');
   const eventKey=`${sid}:${status}`;
@@ -34,6 +34,11 @@ export async function POST(req:Request){
   const {data:ledgerEvent,error:ledgerReadError}=await db.from('independent_notification_delivery_events')
     .select('id,processed_at').eq('provider','twilio').eq('provider_event_key',eventKey).maybeSingle();
   if(ledgerReadError||!ledgerEvent)return fail(500,'callback_audit_failed','Could not verify the provider callback record.');
+  if(!independentMatch){
+    const retryLookup=await db.from('independent_notification_delivery_jobs').select('id').eq('provider_reference',sid).maybeSingle();
+    if(retryLookup.error)return fail(500,'callback_update_failed','Could not recheck the independent delivery event.');
+    independentMatch=retryLookup.data;
+  }
   if(ledgerEvent.processed_at)return ok({updated:false,duplicate:true});
   const patch={
     status:normalized,last_error:normalized==='failed'?'provider_delivery_failed':null,
@@ -48,7 +53,7 @@ export async function POST(req:Request){
   if(error||guestError||independentError)return fail(500,'callback_update_failed','Could not update delivery status.');
   if(independentMatch){
     const {error:completeError}=await db.from('independent_notification_delivery_events')
-      .update({processed_at:new Date().toISOString(),processing_error:null}).eq('id',ledgerEvent.id).is('processed_at',null);
+      .update({delivery_job_id:independentMatch.id,processed_at:new Date().toISOString(),processing_error:null}).eq('id',ledgerEvent.id).is('processed_at',null);
     if(completeError)return fail(500,'callback_audit_failed','Could not finalize the provider callback record.');
   }
   return ok({updated:true});
