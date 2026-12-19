@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const migration = readFileSync('supabase/migrations/20261219220000_independent_booking_cancellation_rescheduling_v1.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261219203551_independent_booking_cancellation_rescheduling_v1.sql', 'utf8');
 const customer = readFileSync('components/independent-customer-bookings.tsx', 'utf8');
 const provider = readFileSync('components/independent-provider-bookings.tsx', 'utf8');
 
