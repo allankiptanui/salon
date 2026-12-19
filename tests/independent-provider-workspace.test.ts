@@ -44,6 +44,11 @@ describe('independent provider workspace and booking inbox', () => {
     expect(component).toContain('canManage&&row.status');
   });
 
+  it('hides customer contact details until a booking is accepted', () => {
+    expect(component).toContain("['confirmed','in_service'].includes(row.status)?");
+    expect(component).toContain('Customer contact details and private mobile destination are shared after you accept this booking.');
+  });
+
   it('provides workspace navigation and uses the professional timezone for booking times', () => {
     expect(layout).toContain('Independent provider navigation');
     expect(layout).toContain("href: '/provider/bookings'");
