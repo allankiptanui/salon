@@ -11,6 +11,7 @@ Strengthen the independent marketplace notification outbox without activating pr
 
 ## Sequence 2 changes
 - Expired independent `processing` leases are moved to `failed` with `dispatch_lease_expired_outcome_unknown`; they are not automatically resent because the provider may already have accepted the message.
+- The worker reliability migration was applied to the existing Lilland Salon Supabase project as migration version `20261219210907` and the repository migration filename now matches that applied version.
 - Network exceptions, missing provider references, and provider 5xx responses are parked as `failed` with an explicit ambiguous-outcome reason. A manual administrator retry is required after review.
 - Independent sent-state writes are conditional on the job still being `processing`, preventing a late dispatcher write from overwriting a callback's terminal status.
 - Resend callbacks are deduplicated by Svix event ID; Twilio callbacks are deduplicated by message SID and status.
@@ -28,7 +29,7 @@ Strengthen the independent marketplace notification outbox without activating pr
 
 ## Acceptance still required
 - Run the new Vitest contract tests and the full CI build/typecheck suite.
-- Apply and verify the forward-only worker reliability migration on the existing Lilland Salon Supabase project.
+- Complete authenticated runtime verification of the applied worker reliability migration using isolated test jobs.
 - Exercise stale-lease recovery and callback replay with isolated test jobs.
 - Exercise signed Resend and Twilio callbacks using authorized test recipients.
 - Confirm provider-side delivery and callback ordering.
