@@ -16,6 +16,7 @@ declare
   v_profile uuid;
   v_service uuid;
   v_region uuid;
+  v_location uuid;
   v_date date;
   v_target_local timestamp without time zone;
   v_start_time time without time zone;
@@ -121,13 +122,27 @@ begin
     raise exception 'admin_profile_publication_failed';
   end if;
 
-  -- Create service-area coverage as the database owner. The current table policy
-  -- intentionally grants provider members read-only access; writes are privileged.
+  -- Create an active, geocoded provider origin and radius coverage.
+  -- The live geo seed currently has Kenya country-level data only, so radius coverage
+  -- is the valid way to test a Nairobi destination without inventing a county record.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',v_provider_user::text,true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_provider_user,'role','authenticated')::text,true);
+
+  v_location := public.save_independent_provider_location(
+    v_account,null,'independent_studio','Rollback Mobile Test Studio',
+    'Nairobi, Kenya',null,v_region,-1.286389,36.817223,'public',true
+  );
+
+  -- Create service-area coverage as the database owner. Provider members currently
+  -- have read-only access to this table; the production write workflow is privileged.
   perform set_config('role','postgres',true);
   insert into public.provider_service_areas(
-    provider_account_id,area_type,region_id,travel_fee_minor,currency_code,active
+    provider_account_id,area_type,origin_location_id,radius_meters,
+    travel_fee_minor,currency_code,active
   )
-  values(v_account,'region',v_region,50000,'KES',true);
+  values(v_account,'radius',v_location,10000,50000,'KES',true);
 
   -- Configure provider availability.
   perform set_config('role','authenticated',true);
