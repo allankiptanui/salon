@@ -7,6 +7,7 @@ const component = readFileSync('components/independent-provider-bookings.tsx', '
 const bookingRead = readFileSync('supabase/migrations/20261217123449_independent_provider_booking_operations_read_v1.sql', 'utf8');
 const bookingDetailGuard = readFileSync('supabase/migrations/20261217123657_independent_provider_booking_detail_account_scope_guard_v1.sql', 'utf8');
 const actionGuard = readFileSync('supabase/migrations/20261217123942_independent_booking_action_security_idempotency_destination_guard_v1.sql', 'utf8');
+const disclosureGate = readFileSync('supabase/migrations/20261219062917_independent_provider_booking_disclosure_gate_v1.sql', 'utf8');
 
 describe('independent provider workspace and booking inbox', () => {
   it('requires an authenticated user and resolves only active independent memberships', () => {
@@ -37,6 +38,8 @@ describe('independent provider workspace and booking inbox', () => {
     expect(component).toContain("db.rpc('advance_independent_booking'");
     expect(bookingDetailGuard).toContain('a.provider_account_id=p_provider_account_id');
     expect(actionGuard).toContain('private.provider_account_can_manage_professionals(v_appointment.provider_account_id)');
+    expect(disclosureGate).toContain("v_contact_visible := v_appointment.status in ('confirmed','in_service')");
+    expect(disclosureGate).toContain("if v_appointment.status not in ('confirmed','in_service') then");
   });
 
   it('does not show mutation controls to read-only provider members', () => {
