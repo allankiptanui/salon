@@ -90,11 +90,11 @@ export function ProfessionalSignupForm({ delivery }: { delivery: 'studio' | 'mob
       <div className="space-y-3 rounded-xl border border-line p-4">
         <label className="flex items-start gap-3 text-sm">
           <input className="mt-1" type="checkbox" name="accept_terms" required />
-          <span>I have read and agree to the <Link className="text-brand underline underline-offset-4" href="/terms" target="_blank">Terms of Service</Link>.</span>
+          <span>I have read and agree to the <Link className="text-brand underline underline-offset-4" href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</Link>.</span>
         </label>
         <label className="flex items-start gap-3 text-sm">
           <input className="mt-1" type="checkbox" name="accept_privacy" required />
-          <span>I acknowledge the <Link className="text-brand underline underline-offset-4" href="/privacy" target="_blank">Privacy Policy</Link> and how my registration information is used.</span>
+          <span>I acknowledge the <Link className="text-brand underline underline-offset-4" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link> and how my registration information is used.</span>
         </label>
       </div>
       <p className="rounded-lg bg-warning/5 p-3 text-xs leading-5 text-muted">These policy pages are draft versions for implementation review. They require final owner and Kenyan legal review before public launch.</p>

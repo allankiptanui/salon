@@ -1,4 +1,4 @@
--- Immutable-by-default record of the legal documents accepted during independent
+-- Server-written record of the legal documents accepted during independent
 -- professional account creation. This migration is forward-only; review and apply
 -- on the isolated project before any production rollout.
 
