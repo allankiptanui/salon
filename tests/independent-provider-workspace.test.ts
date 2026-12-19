@@ -42,6 +42,19 @@ describe('independent provider workspace and booking inbox', () => {
     expect(disclosureGate).toContain("if v_appointment.status not in ('confirmed','in_service') then");
   });
 
+  it('captures reasons for provider decline, cancellation and no-show actions', () => {
+    expect(component).toContain("action:'decline'|'cancel'|'no_show'");
+    expect(component).toContain("setReasonTarget({booking:row,action:'cancel'})");
+    expect(component).toContain("setReasonTarget({booking:row,action:'no_show'})");
+    expect(component).toContain('reasonDraft.trim().length<5');
+    expect(component).toContain('maxLength={500}');
+    expect(component).toContain("p_next_status:action,p_reason:reason??null");
+    expect(component).toContain("reasonTarget.action==='no_show'");
+    expect(actionGuard).toContain("length(btrim(coalesce(p_reason,'')))<5");
+    expect(actionGuard).toContain("p_next_status='no_show'");
+    expect(actionGuard).toContain("now()<v_appointment.ends_at");
+  });
+
   it('does not show mutation controls to read-only provider members', () => {
     expect(page).toContain("['owner', 'admin', 'manager'].includes(account.role)");
     expect(component).toContain('canManage&&row.status');
