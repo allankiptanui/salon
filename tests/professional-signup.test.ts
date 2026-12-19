@@ -9,7 +9,8 @@ const valid = {
   password: 'StrongPass123!',
   confirm_password: 'StrongPass123!',
   accept_terms: true,
-  accept_privacy: true
+  accept_privacy: true,
+  delivery_mode: 'studio' as const
 };
 
 describe('independent professional signup validation', () => {
@@ -38,6 +39,11 @@ describe('independent professional signup validation', () => {
   it('rejects weak passwords and mismatched confirmation', () => {
     expect(professionalSignupSchema.safeParse({ ...valid, password: 'short', confirm_password: 'short' }).success).toBe(false);
     expect(professionalSignupSchema.safeParse({ ...valid, confirm_password: 'OtherPass123!' }).success).toBe(false);
+  });
+
+  it('retains the selected delivery mode and rejects unknown values', () => {
+    expect(professionalSignupSchema.parse(valid).delivery_mode).toBe('studio');
+    expect(professionalSignupSchema.safeParse({ ...valid, delivery_mode: 'unknown' }).success).toBe(false);
   });
 
   it('rejects malformed phone numbers', () => {

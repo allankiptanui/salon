@@ -48,7 +48,6 @@ export async function POST(request: Request) {
   });
 
   if (createError || !created.user) {
-    // Deliberately do not disclose whether the email is already registered.
     console.error('[professional-signup] identity creation failed:', createError?.code ?? 'unknown');
     return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or use account recovery.');
   }
@@ -75,8 +74,21 @@ export async function POST(request: Request) {
     return fail(503, 'signup_unavailable', 'Registration could not be completed safely. Please try again later.');
   }
 
+  const { data: applicationId, error: applicationError } = await db.rpc('create_professional_application', {
+    p_user_id: created.user.id,
+    p_delivery_modes: input.delivery_mode ? [input.delivery_mode] : []
+  });
+
+  if (applicationError || !applicationId) {
+    await db.auth.admin.deleteUser(created.user.id);
+    console.error('[professional-signup] application initialization failed:', applicationError?.code ?? 'unknown');
+    return fail(503, 'signup_unavailable', 'Your account could not be initialized safely. Please try again later.');
+  }
+
   return ok({
     created: true,
+    application_id: applicationId,
+    application_status: 'draft',
     email_verification: 'pending',
     phone_verification: 'not_started',
     next_step: 'email_verification'

@@ -26,7 +26,8 @@ export function ProfessionalSignupForm({ delivery, next }: { delivery: 'studio' 
       password: String(form.get('password') ?? ''),
       confirm_password: String(form.get('confirm_password') ?? ''),
       accept_terms: form.get('accept_terms') === 'on',
-      accept_privacy: form.get('accept_privacy') === 'on'
+      accept_privacy: form.get('accept_privacy') === 'on',
+      delivery_mode: delivery
     };
 
     try {
