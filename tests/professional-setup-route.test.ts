@@ -166,4 +166,36 @@ describe('professional setup API authorization', () => {
     expect(response.status).toBe(409);
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
+
+  it('explains when the database no longer recognizes active independent owner access', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'active_independent_provider_owner_required' }
+    });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe('active_independent_provider_owner_required');
+    expect(body.error.message).toContain('Active owner access');
+  });
+
+  it('explains when active service delivery modes differ from the application checklist', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'professional_application_delivery_modes_out_of_sync' }
+    });
+    const response = await POST(request({
+      action: 'submit_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe('professional_application_delivery_modes_out_of_sync');
+    expect(body.error.message).toContain('Refresh your professional setup');
+  });
 });
