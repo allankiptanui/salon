@@ -21,6 +21,8 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
   const [duration, setDuration] = useState('60');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [deliveryModes, setDeliveryModes] = useState<string[]>(initialDeliveryMode ? [initialDeliveryMode] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -80,6 +82,29 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
       if (!response.ok) setError(body.error?.message ?? 'Profile could not be saved. Refresh and confirm your provider access.');
       else { setNotice('Professional profile saved as a draft.'); router.refresh(); }
     } catch { setError('The connection was interrupted. Refresh before trying again.'); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadProfileImage(kind: 'avatar' | 'cover') {
+    if (!accountId || !profile || busy) return;
+    const file = kind === 'avatar' ? avatarFile : coverFile;
+    if (!file) { setError(`Choose a ${kind === 'avatar' ? 'profile' : 'cover'} image first.`); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const form = new FormData();
+      form.set('provider_account_id', accountId);
+      form.set('professional_profile_id', profile.id);
+      form.set('kind', kind);
+      form.set('file', file);
+      const response = await fetch('/api/v1/professionals/profile-media', { method: 'POST', body: form });
+      const body = await response.json();
+      if (!response.ok) setError(body.error ?? 'The profile image could not be uploaded.');
+      else {
+        if (kind === 'avatar') setAvatarFile(null); else setCoverFile(null);
+        setNotice(kind === 'avatar' ? 'Profile photograph updated.' : 'Cover photograph updated.');
+        router.refresh();
+      }
+    } catch { setError('The connection was interrupted. Refresh to confirm the image upload.'); }
     finally { setBusy(false); }
   }
 
@@ -165,6 +190,20 @@ export function IndependentProviderSetup({ accountId, accountName, initialDelive
           <label className="block text-sm font-medium">Years of experience<input className="input mt-1 w-full" type="number" min="0" max="70" value={experience} onChange={e=>setExperience(e.target.value)} /></label>
           <button className="btn" disabled={busy || displayName.trim().length < 2}>{busy?'Saving…':'Save profile draft'}</button>
         </form>
+        {profile && <div className="rounded-xl border border-line p-4">
+          <h3 className="font-semibold">Profile photography</h3>
+          <p className="mt-1 text-xs text-muted">Upload a clear JPEG, PNG or WebP image (maximum 8 MB). Images are stored privately and only shown through the public profile when it is published.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">Profile photograph<input className="input mt-1 w-full" type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setAvatarFile(e.target.files?.[0]??null)} /></label>
+              <button type="button" className="btn-ghost" disabled={busy||!avatarFile} onClick={()=>uploadProfileImage('avatar')}>{busy?'Uploading…':'Upload profile photograph'}</button>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">Cover photograph<input className="input mt-1 w-full" type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setCoverFile(e.target.files?.[0]??null)} /></label>
+              <button type="button" className="btn-ghost" disabled={busy||!coverFile} onClick={()=>uploadProfileImage('cover')}>{busy?'Uploading…':'Upload cover photograph'}</button>
+            </div>
+          </div>
+        </div>}
         {profile && <div className="space-y-2">
           <p className="text-xs text-muted">Publication status: <span className="font-medium capitalize">{profile.publication_status.replace('_',' ')}</span></p>
           {profile.publication_status==='rejected'&&(applicationProgress?.reviewer_note||profile.rejection_reason)&&<p className="rounded-lg bg-danger/5 p-3 text-sm text-danger">Reviewer feedback: {applicationProgress?.reviewer_note||profile.rejection_reason}</p>}
