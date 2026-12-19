@@ -8,13 +8,13 @@ describe('independent marketplace date availability', () => {
   it('offers a date filter and checks both initial and subsequent pages', () => {
     expect(component).toContain('const [availabilityDate, setAvailabilityDate] = useState');
     expect(component).toContain('type="date"');
-    expect(component.match(/filter_independent_marketplace_available_services/g)).toHaveLength(2);
+    expect(component.match(/preview_independent_marketplace_service_slots/g)).toHaveLength(2);
     expect(component).toContain('p_date: availabilityDate');
   });
 
   it('filters results by service IDs returned from the availability RPC', () => {
     expect(component).toContain('p_service_ids: pageRows.map(row => row.service_id)');
-    expect(component).toContain('pageRows.filter(row => availableIds.has(row.service_id))');
+    expect(component).toContain('pageRows.filter(row => previews.has(row.service_id))');
     expect(component).toContain('setHasMore(pageRows.length === 30)');
   });
 
