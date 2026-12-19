@@ -75,4 +75,48 @@ test.describe('professional application review and feedback (mocked browser)', (
     await expect(providerSection.getByRole('status')).toContainText('cannot be resubmitted');
     await expect(providerSection.getByRole('button', { name: /resubmit application/i })).toHaveCount(0);
   });
+
+  test('administrator approval publishes the application through the mocked review API', async ({ page }) => {
+    let decision;
+    await page.route('**/api/admin/marketplace/applications/' + applicationId, async route => {
+      decision = route.request().postDataJSON().decision;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ application: { application_id: applicationId, application_status: 'approved' } })
+      });
+    });
+    await mockSetupApi(page);
+    page.on('dialog', dialog => dialog.accept());
+
+    await page.goto('/e2e-mocks/professional-application');
+    const adminSection = page.getByRole('region', { name: 'Administrator review acceptance fixture' });
+    await adminSection.getByRole('button', { name: 'Approve' }).click();
+    await expect(adminSection.getByRole('status')).toContainText('Professional application approved');
+    expect(decision).toBe('approve');
+  });
+
+  test('administrator final rejection requires feedback and records the reject decision', async ({ page }) => {
+    let payload;
+    await page.route('**/api/admin/marketplace/applications/' + applicationId, async route => {
+      payload = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ application: { application_id: applicationId, application_status: 'rejected' } })
+      });
+    });
+    await mockSetupApi(page);
+    page.on('dialog', dialog => dialog.accept());
+
+    await page.goto('/e2e-mocks/professional-application');
+    const adminSection = page.getByRole('region', { name: 'Administrator review acceptance fixture' });
+    await adminSection.getByLabel('Reviewer note (required when rejecting)').fill('The required credentials were not supplied.');
+    await adminSection.getByRole('button', { name: 'Reject' }).click();
+    await expect(adminSection.getByRole('status')).toContainText('Professional application rejected');
+    expect(payload).toEqual({
+      decision: 'reject',
+      reviewer_note: 'The required credentials were not supplied.'
+    });
+  });
 });
