@@ -391,3 +391,47 @@ Live schema inspection confirms:
 ### Browser acceptance limitation
 
 The current package scripts include Next.js build, lint, typecheck and Vitest only. No Playwright/Cypress dependency or browser E2E configuration is present. The successful CI and SQL tests are not authenticated browser/device journey tests. Browser acceptance still needs a deliberate test environment, controlled test identities for customer/provider/salon staff, and safe test credentials; do not use real customer records or claim those journeys passed before execution.
+
+## 14. Browser acceptance preparation — 19 December 2026
+
+### Route and auth inspection
+
+Inspected the current Next.js route handlers and server components:
+
+- `/marketplace` is a public discovery route and renders `IndependentMarketplace`.
+- `/provider/setup`, `/provider/bookings`, and `/provider/billing` each call Supabase server auth and redirect unauthenticated visitors to `/login?next=<requested route>`.
+- `/provider/setup` reads only active provider-account memberships whose account is independent and active; its copy explicitly says salon accounts/bookings remain separate.
+- `/provider/bookings` reads the independent provider account only. If no independent account exists but the user has active salon membership, it directs them to the salon workspace and presents independent work as a separate optional account.
+- `/provider/billing` requires an active independent provider account membership with owner/admin role. Salon employees and independent assistants/managers must not see the owner billing workspace.
+- `/app/*` routes are session-gated by middleware; role authorization is enforced server-side by the session/permission layer.
+- Marketplace booking UI obtains service options from the selected professional and presents only configured delivery modes/locations/areas. Provider booking UI only requests private mobile destination after a booking is confirmed or in service.
+
+### Browser E2E scenarios to automate
+
+1. Anonymous visitor can load `/marketplace`; no authentication cookie is required for public discovery.
+2. Anonymous visitor opening `/provider/setup`, `/provider/bookings`, or `/provider/billing` is redirected to login with a safe `next` target.
+3. Independent owner can set up a studio-only service and complete a studio booking; customer sees the studio address according to the location's visibility setting.
+4. Independent owner can set up a mobile-only service and complete a mobile booking; customer enters a destination; pending provider view cannot reveal contact, notes or exact destination; after acceptance authorized provider can access them.
+5. A provider offering both modes can book each service in the mode configured for that service, without an unsupported mode appearing.
+6. Salon-employed stylist sees salon workspace/appointments; `/provider/bookings` does not copy salon bookings into independent provider workspace.
+7. Salon-employed stylist can optionally establish a separate independent provider account; independent bookings remain separate from salon bookings and customer data.
+8. Independent non-owner member cannot access owner/admin billing page; independent owner/admin can.
+9. Cross-account provider cannot read or mutate another independent provider's resources.
+10. Customer can view own appointment and permitted studio/mobile location information; another customer cannot.
+
+### Safe test environment prerequisites — not yet available/verified
+
+Do not point state-changing E2E tests at production or use existing customer records. Before implementing runnable authenticated journeys, establish:
+
+- A dedicated non-production Supabase project (or a formally isolated test tenant with disposable identities and data). Do not reuse the live production Lilland project for browser tests.
+- A test deployment or local app URL configured only for that non-production Supabase project.
+- Dedicated test identities for customer, independent owner (studio), independent owner (mobile/both), independent assistant/manager, salon employee, salon manager/admin, and unrelated provider/customer.
+- A controlled test-data provisioning/cleanup strategy. Prefer API/RPC fixtures in the isolated project; no hard-coded production IDs and no persistent fake users in production.
+- GitHub Actions secrets/environment variables for the non-production Supabase public URL/key and test identity credentials. Never commit auth credentials, service-role keys, storage tokens or session-state files.
+- Browser runner and pinned lockfile changes committed together; CI should run Chromium first and publish traces/screenshots only as protected artifacts without PII.
+
+The repository has no Playwright/Cypress package, config or E2E script at this audit point. The current package lock is npm lockfile v3 and CI uses `npm ci`; therefore do not add an unpinned ad-hoc `npx playwright` invocation or edit only `package.json`. Add the browser dependency and matching lockfile through a real npm install, then pin the browser version in CI.
+
+### Current decision
+
+Route inspection is complete. Runnable authenticated browser E2E remains blocked on a non-production test environment and dedicated test identities. No browser tests have been claimed as passing, no live test identities/data were created, and no production DB or application behavior was changed during this preparation.
