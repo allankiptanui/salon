@@ -174,14 +174,14 @@ export function IndependentBooking({ options, initialServiceId, initialDate, ini
   return <section className="card mt-8" id="book">
     <p className="eyebrow">Book this professional</p><h2 className="mt-1 text-2xl font-semibold">Choose a service and time</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} onChange={e=>{setServiceId(e.target.value);setHoldId(null);setHoldExpiresAt(null);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
+      <label className="text-sm font-medium">Service<select className="field mt-1" value={serviceId} disabled={!!holdId} onChange={e=>{setServiceId(e.target.value);setHoldId(null);setHoldExpiresAt(null);setDelivery(options.services.find(x=>x.service_id===e.target.value)?.delivery_modes?.includes('studio')?'studio':'mobile');setSlots([]);setSlot('')}}>
         {options.services.map(s=><option key={s.service_id} value={s.service_id}>{s.name} · {formatPrice(s.promotional_price_minor??s.price_minor,s.currency_code)}</option>)}
       </select></label>
-      <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={todayInTimeZone(options.timezone)} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
+      <label className="text-sm font-medium">Date<input className="field mt-1" type="date" min={todayInTimeZone(options.timezone)} disabled={!!holdId} value={date} onChange={e=>{setDate(e.target.value);setSlots([]);setSlot('')}} /></label>
     </div>
     <div className="mt-4"><p className="text-sm font-medium">Where would you like the service?</p><div className="mt-2 flex flex-wrap gap-2">
-      {availableModes.includes('studio')&&<button type="button" onClick={()=>{setDelivery('studio');setSlots([]);setSlot('');setHoldId(null);setHoldExpiresAt(null)}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
-      {availableModes.includes('mobile')&&<button type="button" onClick={()=>{setDelivery('mobile');setSlots([]);setSlot('');setHoldId(null);setHoldExpiresAt(null)}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
+      {availableModes.includes('studio')&&<button type="button" disabled={!!holdId} onClick={()=>{setDelivery('studio');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='studio'?'border-brand bg-champagne text-brand':'border-line'}`}>Studio / meeting point</button>}
+      {availableModes.includes('mobile')&&<button type="button" disabled={!!holdId} onClick={()=>{setDelivery('mobile');setSlots([]);setSlot('')}} className={`rounded-full border px-4 py-2 text-sm ${delivery==='mobile'?'border-brand bg-champagne text-brand':'border-line'}`}>At my location</button>}
     </div></div>
     {delivery==='studio'?<label className="mt-4 block text-sm font-medium">Location<select className="field mt-1" value={locationId} onChange={e=>{setLocationId(e.target.value);setSlots([]);setSlot('')}}>
       {options.studio_locations.map(l=><option key={l.location_id} value={l.location_id}>{l.label} · {l.region}</option>)}
