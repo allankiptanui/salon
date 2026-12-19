@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  rpc: vi.fn(),
+  from: vi.fn(),
+  select: vi.fn(),
+  eq: vi.fn(),
+  maybeSingle: vi.fn()
+}));
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: vi.fn(async () => ({
+    auth: { getUser: mocks.getUser },
+    rpc: mocks.rpc,
+    from: mocks.from
+  }))
+}));
+
+import { POST } from '../app/api/v1/professionals/setup/route';
+
+function request(body: unknown) {
+  return new Request('http://localhost/api/v1/professionals/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+describe('professional setup API authorization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email_confirmed_at: '2026-12-19T10:00:00Z' } },
+      error: null
+    });
+    mocks.rpc.mockResolvedValue({ data: 'provider-1', error: null });
+    const chain = { select: mocks.select, eq: mocks.eq, maybeSingle: mocks.maybeSingle };
+    mocks.select.mockReturnValue(chain);
+    mocks.eq.mockReturnValue(chain);
+    mocks.maybeSingle.mockResolvedValue({ data: { id: 'membership-1' }, error: null });
+    mocks.from.mockReturnValue(chain);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    const response = await POST(request({ action: 'create_account', account_name: 'Amina Studio' }));
+    expect(response.status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmed email before provider setup', async () => {
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email_confirmed_at: null } },
+      error: null
+    });
+    const response = await POST(request({ action: 'create_account', account_name: 'Amina Studio' }));
+    expect(response.status).toBe(403);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('creates provider accounts through the authenticated database function', async () => {
+    const response = await POST(request({ action: 'create_account', account_name: 'Amina Studio' }));
+    const body = await response.json();
+    expect(response.status).toBe(201);
+    expect(body.data.provider_account_id).toBe('provider-1');
+    expect(mocks.rpc).toHaveBeenCalledWith('create_independent_provider_account', {
+      p_account_name: 'Amina Studio'
+    });
+  });
+
+  it('does not write a profile when the caller is not an active owner', async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    const response = await POST(request({
+      action: 'save_profile',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      display_name: 'Amina',
+      headline: null,
+      bio: null,
+      years_experience: 5
+    }));
+    expect(response.status).toBe(403);
+    expect(mocks.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects duplicate service delivery modes before database writes', async () => {
+    const response = await POST(request({
+      action: 'add_service',
+      provider_account_id: '00000000-0000-4000-8000-000000000001',
+      professional_profile_id: '00000000-0000-4000-8000-000000000002',
+      name: 'Braiding',
+      description: null,
+      category: 'Hair',
+      duration_minutes: 60,
+      price_minor: 250000,
+      delivery_modes: ['studio','studio']
+    }));
+    expect(response.status).toBe(400);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+});
