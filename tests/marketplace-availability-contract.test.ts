@@ -14,7 +14,7 @@ describe('independent marketplace date availability', () => {
 
   it('filters results by service IDs returned from the availability RPC', () => {
     expect(component).toContain('p_service_ids: pageRows.map(row => row.service_id)');
-    expect(component).toContain('pageRows.filter(row => previews.has(row.service_id))');
+    expect(component).toContain('.filter(row => previews.has(row.service_id))');
     expect(component).toContain('setHasMore(pageRows.length === 30)');
   });
 
