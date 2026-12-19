@@ -8,13 +8,19 @@
 - Confirmed customer bookings remain unchanged while a proposed replacement slot is reserved for 24 hours and awaits provider approval.
 - Provider approval rechecks the appointment state and slot availability before changing the confirmed booking. Declining releases the held replacement slot and preserves the original booking.
 - Providers can directly move confirmed bookings with a required reason. The operation validates professional-local availability, appointment conflicts, holds and buffer windows.
-- Reschedule lifecycle events use the existing immutable appointment-event history and notification outbox. UI wording says notifications are queued, not delivered.
+- Reschedule lifecycle events use the existing immutable appointment-event history and notification outbox. Customer changes to pending bookings notify the provider inbox; UI wording says notifications are queued, not delivered.
+- Customer booking read data includes the professional timezone, and customer booking/reschedule times are rendered in that timezone.
+- Provider request decisions use a consistent appointment → slot-hold → request lock order to avoid a cancellation/approval deadlock.
 - Pending proposals are released when the appointment leaves the confirmed state.
 - The new request table has RLS enabled and no direct client table privileges; scoped SECURITY DEFINER read RPCs expose only the customer's own request status or the authorized provider account's pending requests.
 
 ## Live database
 
-Migration `20261219203551_independent_booking_cancellation_rescheduling_v1` was applied to the existing Lilland Salon Supabase project. The migration creates one request table and the guarded RPCs; it does not create a second appointment or notification model.
+Applied to the existing Lilland Salon Supabase project:
+- `20261219203551_independent_booking_cancellation_rescheduling_v1`
+- `20261219203819_independent_customer_booking_professional_timezone_v1`
+- `20261219203910_notify_provider_customer_pending_reschedule_v1`
+- `20261219203929_independent_reschedule_request_lock_order_v1` The migration creates one request table and the guarded RPCs; it does not create a second appointment or notification model.
 
 Catalog checks verified:
 - RLS enabled on the request table; direct anon/authenticated SELECT denied.
