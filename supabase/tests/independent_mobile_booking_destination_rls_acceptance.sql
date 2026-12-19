@@ -13,6 +13,7 @@ declare
   v_outsider_user uuid;
   v_admin_user uuid;
   v_account uuid;
+  v_unrelated_provider_account uuid;
   v_profile uuid;
   v_service uuid;
   v_region uuid;
@@ -224,18 +225,29 @@ begin
     raise exception 'authorized_provider_destination_read_failed';
   end if;
 
-  -- An unrelated customer must be denied by the RPC authorization check.
+  -- Create a separate provider account owned by the outsider. This proves that
+  -- provider membership alone is insufficient unless it is the appointment's account.
   perform set_config('request.jwt.claim.sub',v_outsider_user::text,true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_outsider_user,'role','authenticated')::text,true);
 
+  v_unrelated_provider_account := public.create_independent_provider_account(
+    'ROLLBACK UNRELATED PROVIDER ACCOUNT'
+  );
+
+  if not public.provider_account_has_access(v_unrelated_provider_account) then
+    raise exception 'unrelated_provider_fixture_membership_not_active';
+  end if;
+
+  -- An unrelated customer and an active member of a different provider account
+  -- must both be denied by the destination RPC authorization check.
   begin
     perform * from public.get_independent_booking_destination(v_appointment);
-    raise exception 'unrelated_customer_destination_read_was_allowed';
+    raise exception 'unrelated_provider_destination_read_was_allowed';
   exception
     when insufficient_privilege then null;
     when others then
-      if sqlerrm='unrelated_customer_destination_read_was_allowed' then raise; end if;
+      if sqlerrm='unrelated_provider_destination_read_was_allowed' then raise; end if;
       if sqlerrm<>'not_authorized' then raise; end if;
   end;
 
