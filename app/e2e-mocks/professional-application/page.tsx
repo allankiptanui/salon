@@ -16,6 +16,7 @@ export default async function ProfessionalApplicationMockPage({
   if (process.env.NODE_ENV === 'production' || process.env.E2E_MOCKS_ENABLED !== 'true') notFound();
   const { state } = await searchParams;
   const finalRejected = state === 'rejected';
+  const approved = state === 'approved';
 
   return (
     <main className="mx-auto max-w-5xl space-y-12 px-4 py-10">
@@ -47,8 +48,8 @@ export default async function ProfessionalApplicationMockPage({
             headline: 'Natural hair specialist',
             bio: 'Protective styling and natural hair care.',
             years_experience: 6,
-            publication_status: finalRejected ? 'rejected' : 'rejected',
-            rejection_reason: finalRejected ? 'Final decision: application rejected.' : 'Please clarify your studio location.'
+            publication_status: approved ? 'published' : 'rejected',
+            rejection_reason: finalRejected ? 'Final decision: application rejected.' : approved ? null : 'Please clarify your studio location.'
           }}
           services={[{
             id: '00000000-0000-4000-8000-000000000104',
@@ -60,8 +61,8 @@ export default async function ProfessionalApplicationMockPage({
           }]}
           applicationProgress={{
             id: applicationId,
-            application_status: finalRejected ? 'rejected' : 'changes_requested',
-            reviewer_note: finalRejected ? 'Final decision: application rejected.' : 'Please clarify your studio location and update the service area details.',
+            application_status: finalRejected ? 'rejected' : approved ? 'approved' : 'changes_requested',
+            reviewer_note: finalRejected ? 'Final decision: application rejected.' : approved ? null : 'Please clarify your studio location and update the service area details.',
             current_section: 'locations',
             sections: [
               { section_key: 'professional_profile', section_status: 'completed', completed_at: '2026-12-19T09:00:00.000Z' },
