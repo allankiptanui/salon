@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const retry = readFileSync('app/api/v1/notifications/retry/route.ts', 'utf8');
+const resend = readFileSync('app/api/v1/notifications/resend/status/route.ts', 'utf8');
+const dispatch = readFileSync('app/api/v1/notifications/dispatch/route.ts', 'utf8');
+const outbox = readFileSync('supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql', 'utf8');
+const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
+
+describe('independent notification delivery operations', () => {
+  it('allows only an administrator to retry failed or suppressed independent jobs', () => {
+    expect(retry).toContain("if(s.role!=='admin')");
+    expect(retry).toContain("z.enum(['user','guest','independent'])");
+    expect(retry).toContain("from('independent_notification_delivery_jobs')");
+    expect(retry).toContain(".in('status',['failed','suppressed'])");
+    expect(retry).toContain("action:'notification.independent_delivery.retry'");
+    expect(retry).toContain("'concurrent_update'");
+  });
+
+  it('suppresses independent email after a verified bounce or complaint', () => {
+    expect(resend).toContain('independentRecipient');
+    expect(resend).toContain("from('independent_notification_preferences').upsert");
+    expect(resend).toContain('email_enabled:false');
+    expect(resend).toContain("eventType==='email.bounced'||eventType==='email.complained'");
+    expect(preferences).toContain('email_enabled boolean not null default true');
+  });
+
+  it('uses the full ten-attempt retry budget declared by the independent outbox', () => {
+    expect(outbox).toContain('attempts between 0 and 10');
+    expect(outbox).toContain('set status=\'processing\',attempts=j.attempts+1');
+    expect(dispatch).toContain('const exhausted=Number(job.attempts)>=10;');
+    expect(dispatch).toContain('const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];');
+    expect(dispatch).toContain("status:exhausted?'failed':'retry'");
+  });
+
+  it('keeps independent jobs private from browser roles', () => {
+    expect(outbox).toContain('enable row level security');
+    expect(outbox).toContain('revoke all on public.independent_notification_delivery_jobs from anon,authenticated');
+    expect(outbox).toContain('grant all on public.independent_notification_delivery_jobs to service_role');
+  });
+});
