@@ -257,3 +257,44 @@ No function, policy, schema or UI behavior was changed for this finding. This is
 The read-only inspection established that the destination table was owned by `postgres` with BYPASSRLS, client roles had no direct table grants, and the two internal destination functions were SECURITY DEFINER with fixed empty search paths. The earlier compatibility assessment was then proven by the rollback-only test described in Section 12 and the live migration recorded there. The prior statement that RLS remained disabled is superseded.
 
 Current product/privacy behavior is unchanged: the customer and active provider-account members can read the mobile destination while the appointment is pending, confirmed or in service. Whether provider address/contact release should be delayed until acceptance remains an owner decision.
+
+
+## 10. Provider operating-model separation and disclosure gate — 19 December 2026
+
+Verified against the live schema and branch SQL:
+
+- `provider_accounts.provider_type` is constrained to `salon` or `independent`.
+- Salon provider accounts are linked one-to-one to an existing `salons` record and use the existing salon membership model. Independent accounts have no `salon_id` and use `provider_account_memberships` with owner/admin/manager/assistant roles. The membership trigger rejects membership rows for salon provider accounts.
+- Independent professional profiles/services are guarded to independent provider accounts. Independent services declare `delivery_modes` as `mobile`, `studio`, or both. This supports a professional who offers both modes without creating a second provider account.
+- Independent studio appointments use an active `independent_studio` or `meeting_point` provider location and have no customer destination row. Mobile appointments require a private customer destination and service-area validation.
+- Salon branches use `salon_branch` locations linked to the salon and branch. Independent booking confirmation does not accept `salon_branch` locations. Salon-employed stylists therefore remain on the existing salon booking and salon RBAC path; they are not automatically independent marketplace providers. Do not merge the two permission systems.
+- Provider subscriptions are associated with provider accounts, but subscription prices, limits, commission rules and entitlements remain unapproved/configurable. Do not invent pricing or make salon employees buy separate independent subscriptions.
+
+### Approved provider disclosure rule and live implementation
+
+The owner approved disclosure of customer contact details, customer notes and exact mobile destination only after an independent provider accepts the booking.
+
+Migration applied to live Supabase:
+- Live migration ledger version: `20261219062917`
+- Repository file: `supabase/migrations/20261219062917_independent_provider_booking_disclosure_gate_v1.sql`
+- It updates the provider booking list/detail RPCs and mobile destination RPC.
+- Pending requests: provider list shows only a first-name label and does not return notes; detail RPC redacts phone, email, notes and full name; provider destination RPC denies access.
+- Confirmed/in-service bookings: authorized members of the same independent provider account can access contact details, notes and mobile destination.
+- Cancelled/completed/no-show: provider contact details, notes and mobile destination are redacted/denied.
+- Customers retain access to their own mobile destination while their booking is pending, confirmed or in service.
+- Studio bookings never use the private customer-destination RPC. Their service location is the professional's studio location.
+- Salon provider accounts and salon employee access are unchanged.
+
+Regression:
+- Updated `supabase/tests/independent_mobile_booking_destination_rls_acceptance.sql`.
+- Test ran successfully inside an outer transaction with the candidate migration applied; outer rollback left no test schema changes or synthetic records.
+- Re-ran the updated acceptance test against the live migrated database: PASS. It checks pending redaction, pending provider destination denial, post-acceptance disclosure, cancellation redaction, unrelated provider denial, customer access, anonymous denial, direct-table privilege denial, and rollback.
+- Live checks confirm both private RPCs remain SECURITY DEFINER and the acceptance gates are present.
+- This is database/RPC acceptance coverage, not browser/mobile end-to-end testing.
+
+### Still required before claiming full product acceptance
+
+- Browser/mobile E2E for independent mobile booking, independent studio booking, salon-employed stylist booking, and the transition between provider account types.
+- Verify customer-facing studio address visibility and exact-address visibility settings in the public profile flow.
+- Review whether an independent provider account needs an explicit operating-model field for reporting/pricing. Do not add one until the product distinction and migration/backfill behavior are defined; per-service delivery modes currently support mobile, studio, or both.
+- Pricing remains a separate commercial design step. Keep independent solo/studio plans and salon SaaS plans configurable and do not charge salon-employed stylists as independent providers.
