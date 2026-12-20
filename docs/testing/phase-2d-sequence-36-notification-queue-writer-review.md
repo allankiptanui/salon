@@ -23,4 +23,4 @@
 
 Notification dispatch, retry, callback processing, delivery status recovery and queue/invitation expiry are transactional obligations. Do not subscription-gate delivery retries, provider callbacks, customer cancellation or cleanup of expired holds. Do not activate external message providers or scheduled dispatch as part of this audit.
 
-**Outcome:** Cross-provider independent notification retry is a concrete P1 authorization finding. Audit only; no messages sent and no live changes.
+**Outcome:** Cross-provider independent notification retry was a confirmed P1 finding and is remediated in Phase 2D Sequence 38. The route now authenticates provider-only identities from verified Supabase claims, requires an active owner/admin membership on the job's exact provider account, scopes the status update to that provider account, and writes a provider-account event. Regression source-contract coverage was added. No messages were sent; live database schema/data were not changed.
