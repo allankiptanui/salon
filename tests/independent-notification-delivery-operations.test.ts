@@ -11,13 +11,26 @@ const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', '
 const operationsPage = readFileSync('app/app/admin/marketplace-notifications/page.tsx', 'utf8');
 
 describe('independent notification delivery operations', () => {
-  it('allows only an administrator to retry failed or suppressed independent jobs', () => {
-    expect(retry).toContain("if(s.role!=='admin')");
+  it('requires active provider-account owner/admin membership for independent retries', () => {
     expect(retry).toContain("z.enum(['user','guest','independent'])");
     expect(retry).toContain("from('independent_notification_delivery_jobs')");
+    expect(retry).toContain("from('provider_account_memberships')");
+    expect(retry).toContain(".eq('provider_account_id',independent.provider_account_id)");
+    expect(retry).toContain(".eq('user_id',s.userId)");
+    expect(retry).toContain(".eq('active',true)");
+    expect(retry).toContain(".in('role',['owner','admin'])");
+    expect(retry).toContain("'provider_access_required'");
+    expect(retry).toContain(".eq('id',independent.id).eq('provider_account_id',independent.provider_account_id)");
+    expect(retry).toContain("from('provider_account_events')");
+    expect(retry).toContain("notification.independent_delivery.retry_requested");
     expect(retry).toContain(".in('status',['failed','suppressed'])");
-    expect(retry).toContain("action:'notification.independent_delivery.retry'");
     expect(retry).toContain("'concurrent_update'");
+  });
+
+  it('keeps salon and guest retries scoped to the active salon', () => {
+    expect(retry).toContain(".eq('salon_id',s.salonId)");
+    expect(retry).toContain("from('guest_notification_delivery_jobs')");
+    expect(retry).toContain("from('notification_delivery_jobs')");
   });
 
   it('suppresses independent email after a verified bounce or complaint', () => {
