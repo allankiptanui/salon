@@ -53,7 +53,7 @@ Migration `marketplace_availability_filter_discoverability_guard_v1` (version `2
 ## Acceptance limits
 
 - No isolated undiscoverable professional/service test fixture exists, so positive/negative end-to-end API tests against real provider profiles were not run.
-- Source-contract regression tests were added; CI is pending.
+- Source-contract regression tests passed CI run #3544: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. End-to-end testing with an undiscoverable provider fixture remains outstanding.
 - The three advisor findings remain expected because these are intentional public read RPCs with bounded, explicitly filtered outputs. They should not be blanket-revoked.
 - Broader trigger/helper/Storage linkage and authenticated owner/provider acceptance remain outstanding.
 
