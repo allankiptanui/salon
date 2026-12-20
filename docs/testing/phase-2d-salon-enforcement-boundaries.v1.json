@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "b04650deebded6b7a6050b405c6f8f91481d78b0",
+  "source_commit": "7f617996e7bd3d380c0f7d36684fa6d8fa32560e",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4023,5 +4023,97 @@
       "Library helper writers, indirect worker/trigger writers and every Storage object policy still require cross-reference.",
       "No authenticated owner AAL2, non-owner denial or real customer/provider role acceptance was performed."
     ]
+  },
+  "function_body_reviews": [
+    {
+      "routine": "public.book_appointment_for_salon_with_age",
+      "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)",
+      "result": "medium — idempotency replay compares only recipient_age; omits recipient_name, service_id, staff_id, starts_at and branch_id.",
+      "required": "Compare every material request field before returning an existing appointment; retain unique index."
+    },
+    {
+      "routine": "public.book_appointment_for_salon",
+      "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text)",
+      "result": "medium — delegated replay returns existing appointment by customer/key without payload equivalence.",
+      "required": "Ensure caller validates full payload before replay or make the writer itself payload-aware."
+    },
+    {
+      "routine": "public.book_walk_in_appointment_for_salon_with_age",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)",
+      "result": "medium — replay compares age/name/service/staff/start but omits branch_id.",
+      "required": "Add branch_id to payload-equivalence comparison."
+    },
+    {
+      "routine": "public.create_public_walkin_checkin",
+      "signature": "(p_qr_token_hash text,...)",
+      "result": "low — concurrent identical requests can race past pre-read and one receives unique violation; uniqueness and transaction rollback prevent duplicate queue rows/counter leakage.",
+      "required": "Use advisory key lock or conflict recovery that re-reads and compares request_fingerprint."
+    },
+    {
+      "routine": "public.accept_waitlist_offer_for_salon",
+      "signature": "(p_customer uuid,p_salon uuid,p_waitlist uuid)",
+      "result": "informational — service-role-only writer; current authed() route derives and scopes customer/salon IDs; RPC checks active customer link and locks offer.",
+      "required": "Preserve trusted sole caller or bind actor internally if invocation model changes."
+    },
+    {
+      "routine": "private.create_independent_booking_slot_hold",
+      "signature": "(p_professional_profile_id uuid,p_independent_service_id uuid,p_start timestamptz,p_idempotency_key text)",
+      "result": "reviewed — auth.uid, active customer, per-professional advisory lock, idempotency, published provider/service and computed slot checks.",
+      "required": "Authenticated concurrency and cross-customer acceptance remains outstanding."
+    },
+    {
+      "routine": "private.confirm_independent_booking_v2",
+      "signature": "(p_hold_id uuid,...)",
+      "result": "reviewed — auth.uid, hold row lock, advisory lock, ownership/expiry, provider/service/location/delivery validation, overlap/exclusion and event write.",
+      "required": "Authenticated studio/mobile E2E and concurrent confirmation acceptance."
+    },
+    {
+      "routine": "private.cancel_independent_booking",
+      "signature": "(p_appointment_id uuid,p_reason text)",
+      "result": "reviewed — auth.uid, active customer, appointment lock/ownership, cancellation cutoff and event append.",
+      "required": "Preserve existing booking cancellation rights."
+    },
+    {
+      "routine": "public.submit_professional_application",
+      "signature": "(p_professional_profile_id uuid)",
+      "result": "reviewed — auth.uid, confirmed email, application/profile locks, owner membership and application readiness revalidation.",
+      "required": "Keep onboarding/compliance submission baseline."
+    },
+    {
+      "routine": "public.review_professional_application",
+      "signature": "(p_application_id uuid,p_decision text,p_reviewer_note text)",
+      "result": "reviewed — auth.uid, platform-admin predicate, linked row locks and application event; moderation distinct from commercial owner authority.",
+      "required": "Keep moderation separate from subscription catalogue publication."
+    },
+    {
+      "routine": "public.record_cash_payment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_session uuid,p_amount_received integer,p_idempotency_key text,p_confirmed boolean)",
+      "result": "reviewed — actor branch check, appointment/drawer locks, idempotency payload check and atomic payment/drawer/appointment/audit writes.",
+      "required": "Preserve ledger atomicity and refunds/reconciliation access."
+    },
+    {
+      "routine": "public.record_salon_balance_payment",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_method text,p_reference text,p_idempotency_key text)",
+      "result": "low — RPC checks active membership but not manager branch assignment; sole current route checks assigned branch before service-role call.",
+      "required": "Add internal branch validation before adding additional callers."
+    },
+    {
+      "routine": "public.process_mpesa_callback",
+      "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_result_code integer,p_result_description text,p_receipt_number text,p_amount numeric,p_phone text,p_payload jsonb)",
+      "result": "reviewed — service-role callback writer; route timing-safe token; payment row lock and amount/phone/receipt verification; terminal replay.",
+      "required": "Never gate callback, inbox, replay or reconciliation."
+    }
+  ],
+  "sequence_31": {
+    "reviewed_body_routines": 13,
+    "metadata_distinct_rpc_names": 87,
+    "metadata_exact_signatures": 90,
+    "metadata_security_definer_signatures": 90,
+    "metadata_anon_executable": 0,
+    "metadata_authenticated_executable": 3,
+    "metadata_service_role_executable": 90,
+    "enforcement_enabled": false,
+    "readiness_gate_ready": false,
+    "body_review_scope": "Targeted critical booking, public check-in, independent booking, professional onboarding/moderation, cash settlement and M-Pesa callback functions. Remaining admin, workforce, cash-management, commission, notification and queue function bodies remain open."
   }
 }
