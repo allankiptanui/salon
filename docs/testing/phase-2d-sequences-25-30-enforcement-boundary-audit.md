@@ -9,7 +9,7 @@
 
 Sequences 25–30 advanced the enforcement-boundary audit using repository source and live Supabase metadata. This is an inventory and safety review, not authorization to enable subscription restrictions.
 
-The repository tree at the audited branch head reported **102 API route handlers**. Sequence 24 had 16 route mappings. In this pass, **85 additional route files were source-inspected**. A one-route count/reconciliation discrepancy remains, so the route inventory is **101/102 reconciled**, not complete. Do not treat this as a complete 102-route handler-to-writer manifest.
+Repository-tree reconciliation found **102 API route handlers**. Sequence 24 had 16 mappings. The previous Sequence 25 pass reported 85 additional files source-inspected, but those 85 were not serialized into the canonical manifest. A fresh comparison therefore found **86 route paths absent from the 16-entry manifest**; the apparent one-route discrepancy was a documentation/serialization error, not a missing handler. This update added all 86 missing entries. The canonical manifest now contains **102 unique handler paths matching all 102 route files**. All 102 are mapped at the static route-source level; this does not mean every downstream function body, helper, trigger, worker or Storage policy has been exhaustively traced.
 
 ## Sequence 25 — remaining API handler inspection
 
@@ -27,7 +27,7 @@ The additional source review covered marketplace moderation and media, salon adm
 - Notification provider status callbacks verify provider signatures and update delivery ledgers/jobs. Callback replay, suppression and delivery recovery are protected operations.
 - Reports are read/export operations with role/branch scope and audit records; report visibility may be classified separately from mutation capability.
 
-**Outstanding:** identify and inspect the single API route not reconciled against the tree count before marking Sequence 25 complete.
+**Sequence 25 closure:** all 102 route paths are now represented in the canonical manifest. The previous 'one missing route' statement is superseded: 86 paths were missing from the serialized manifest, despite the earlier source-inspection note. They have now been added and independently reconciled against the repository tree.
 
 ## Sequence 26 — RPC and SECURITY DEFINER metadata cross-check
 
@@ -116,4 +116,4 @@ No database DDL or DML, grants, RLS policies, functions, triggers, Storage polic
 
 ## Next required work
 
-Close the one-route discrepancy and serialize the complete route set into the canonical manifest, then continue full function-body, table-policy, trigger, worker and Storage writer cross-reference. Do not implement feature gates until the manifest is complete and owner-approved commercial and rollback decisions exist.
+The next audit should complete the RPC function-body/overload review and statement-level table, trigger, worker and Storage cross-reference. The route-level manifest is now complete, but it is not yet a complete database-writer manifest. Do not implement feature gates until those remaining boundaries are verified and owner-approved commercial and rollback decisions exist.
