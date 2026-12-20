@@ -75,32 +75,34 @@ export async function POST(req: Request) {
     return fail(500, 'upload_failed', 'The upload failed. Check that the storage bucket exists (run migration 0007).');
   }
 
-  let dbError: { message?: string } | null = null;
   if (target === 'gallery') {
     const alt = String(form?.get('alt') ?? '').trim().slice(0, 160);
     const { data: last } = await db.from('gallery_images').select('sort_order').eq('salon_id', g.s.salonId).order('sort_order', { ascending: false }).limit(1).maybeSingle();
-    ({ error: dbError } = await db.from('gallery_images').insert({ salon_id: g.s.salonId, path, alt, sort_order: (last?.sort_order ?? 0) + 1, created_by: g.s.userId }));
-  } else if (target === 'service') {
-    let update = db.from('salon_services').update({ image_path: path }).eq('id', entityId).eq('salon_id', g.s.salonId);
-    update = targetBranchId ? update.eq('branch_id', targetBranchId) : update.is('branch_id', null);
-    ({ error: dbError } = await update);
+    const { error } = await db.from('gallery_images').insert({ salon_id: g.s.salonId, path, alt, sort_order: (last?.sort_order ?? 0) + 1, created_by: g.s.userId });
+    if (error) {
+      await db.storage.from(BUCKET).remove([path]);
+      return fail(500, 'server_error', 'Could not save the image.');
+    }
+    await db.from('audit_logs').insert({ actor_id: g.s.userId, salon_id: g.s.salonId, action: 'media.gallery.upload', entity: 'gallery', entity_id: null, meta: { path } });
   } else {
-    let update = db.from('staff_profiles').update({ photo_path: path }).eq('user_id', entityId).eq('salon_id', g.s.salonId);
-    update = targetBranchId ? update.eq('branch_id', targetBranchId) : update.is('branch_id', null);
-    ({ error: dbError } = await update);
-  }
-  if (dbError) {
-    await db.storage.from(BUCKET).remove([path]);
-    return fail(500, 'server_error', 'Could not save the image.');
+    const { data: oldPath, error } = await db.rpc('set_salon_media_target_for_actor', {
+      p_actor: g.s.userId,
+      p_salon_id: g.s.salonId,
+      p_target: target,
+      p_entity_id: String(id),
+      p_path: path
+    });
+    if (error) {
+      await db.storage.from(BUCKET).remove([path]);
+      if (error.message.includes('branch_scope_required')) return fail(403, 'branch_scope_required', 'You can only manage media for your assigned active branch.');
+      if (error.message.includes('not_found')) return fail(404, 'not_found', 'The target was not found.');
+      if (error.message.includes('inactive_actor')) return fail(401, 'unauthorized', 'Please sign in.');
+      if (error.message.includes('salon_access_required')) return fail(403, 'forbidden', 'You are not allowed to manage media for this salon.');
+      if (error.message.includes('invalid_path')) return fail(400, 'invalid_path', 'The media path is invalid.');
+      return fail(500, 'server_error', 'Could not save the image.');
+    }
+    previous = oldPath;
   }
   if (previous) await db.storage.from(BUCKET).remove([previous]);
-  await db.from('audit_logs').insert({
-    actor_id: g.s.userId,
-    salon_id: g.s.salonId,
-    action: `media.${target}.upload`,
-    entity: target,
-    entity_id: entityId,
-    meta: { path, branch_id: targetBranchId }
-  });
   return ok({ path }, 201);
 }
