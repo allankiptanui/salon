@@ -588,3 +588,26 @@ This sequence deliberately provides a read-only draft status panel. It does not 
 ### Acceptance boundary
 
 Added source-contract tests for owner-guard ordering and the non-activating panel. CI must pass before this sequence is accepted. Authenticated owner AAL2 save success and non-owner direct-RPC denial with separate dedicated identities remain outstanding. No enforcement was activated, no deployment or merge was performed, and M-Pesa remains reserved and inactive.
+
+
+## Sequence 17: owner-only rollout draft editor — implemented, non-activating
+
+### Owner portal draft editor
+
+Added an MFA-gated server action that:
+- calls `requirePlatformOwner()` before processing the mutation;
+- validates the proposed stage, integer pilot percentage, monitoring window, provider UUIDs, duplicate IDs, cohort maximum and mandatory rationale;
+- requires compatibility proposals to use 0% and an empty cohort;
+- requires pilot/monitoring proposals to use a 1–100% pilot and at least one provider;
+- uses the request-bound authenticated Supabase client and the existing `platform_owner_save_subscription_rollout_draft` RPC, preserving the owner JWT for the database's independent AAL2 and owner-principal checks;
+- revalidates the owner control centre after a successful save.
+
+The owner page now loads active provider-account options and the currently selected cohort only after the owner gate. The editor exposes stage, percentage, monitoring window, provider cohort and a reason for the change. A browser confirmation is required before saving.
+
+### Non-activation boundary
+
+Saving edits only the proposed rollout draft and its audit history. Effective enforcement remains compatibility/off. No traffic sampling, provider restriction, subscription entitlement change, activation, monitoring automation or rollback operation is introduced. No provider, plan, price, subscription, payment or feature classification is changed by this sequence.
+
+### Verification still required
+
+CI must pass. Authenticated owner AAL2 save acceptance and a separate non-owner direct-RPC denial test remain outstanding; no live test draft was written and no real provider cohort was selected by this implementation. No merge or deployment was performed. M-Pesa remains reserved and inactive.
