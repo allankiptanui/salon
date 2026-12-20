@@ -1062,19 +1062,20 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequences 51-54 passed CI; Sequence 55 trigger ACL and Sequence 56 public-location search privacy fixes are applied with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed. Five public marketplace read functions reviewed; all use empty search paths after Sequences 53, 56 and 57. Sequences 51-55 are CI-passed; Sequences 56-57 final CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
     "independent_provider_metadata_policies_hardened": "20/20",
     "independent_provider_storage_write_policies_hardened": "4/4",
-    "public_marketplace_read_functions_reviewed": 3,
+    "public_marketplace_read_functions_reviewed": 5,
     "public_marketplace_availability_filter_discoverability_guard": true,
     "approved_portfolio_content_immutable": true,
     "private_security_definer_functions_with_default_public_execute": 0,
     "private_schema_exposure_status": "not verifiable from available SQL/project metadata; do not assume private is or is not exposed",
     "marketplace_private_location_region_filter_hardened": true,
-    "marketplace_proximity_ranking_public_only": true
+    "marketplace_proximity_ranking_public_only": true,
+    "public_marketplace_search_paths_hardened": true
   },
   "handler_verified_routes": [
     {
@@ -4811,5 +4812,21 @@
     },
     "ci": "pending; unit tests passed in run 3569, production build and browser acceptance still running",
     "authenticated_fixture_acceptance": "outstanding; no isolated private-location provider fixture"
+  },
+  "sequence_57": {
+    "status": "complete — public reputation read search-path hardening",
+    "migration": "20261220123803_public_marketplace_reputation_read_empty_search_path_v1",
+    "functions": [
+      "private.get_independent_professional_reputation(uuid)",
+      "private.get_independent_professional_reputations(uuid[])"
+    ],
+    "remediation": "ALTER FUNCTION SET search_path TO '' for both SECURITY DEFINER functions; bodies, signatures and existing anon/authenticated grants unchanged.",
+    "verification": {
+      "both_security_definer": true,
+      "both_empty_search_path": true,
+      "anon_authenticated_execute_preserved": true,
+      "anon_empty_array_probe": "0 rows; rolled back"
+    },
+    "ci": "pending"
   }
 }
