@@ -277,3 +277,23 @@ The database remains the authorization boundary. Removing controls from the ordi
 The direct database authorization checks were verified after the live Supabase change. This application update has been committed to `feature/independent-marketplace-booking`; it has not been deployed. CI and authenticated browser acceptance remain to be run.
 
 The owner-only publication controls in `/platform-owner` are the next implementation sequence. They must use server-side owner authorization and must not call the privileged RPCs from an ordinary client component. No plan activation, price publication, subscription charge or payment operation was performed in this sequence.
+
+
+## Sequence 8: owner-only catalogue publication controls
+
+### Delivered
+
+The `/platform-owner` control centre now includes plan activation/deactivation and price-version publication/withdrawal controls.
+
+- Controls render only inside the existing platform-owner route, which requires the explicit owner principal and an AAL2 session.
+- Mutations are implemented as server actions. Each action independently calls `requirePlatformOwner()`, validates UUID and boolean inputs, and revalidates the owner page after success.
+- Actions use the request-bound authenticated Supabase server client—not the service-role client—so the database receives the owner's JWT context. This is required because the protected database functions verify `auth.uid()` and the JWT `aal` claim themselves.
+- The database remains authoritative: both RPCs independently check the singleton owner principal, active profile and AAL2 claim.
+- Browser confirmation is required before activating/deactivating a plan or publishing/withdrawing a price version.
+- Ordinary admin catalogue UI remains draft-preparation-only.
+
+### Scope and acceptance boundary
+
+This sequence does not create plans, set prices, publish a price version, activate a plan, start a provider subscription, charge a customer/provider, enable M-Pesa, or activate enforcement. The owner controls are available for deliberate future use once commercial terms have been approved.
+
+Source-contract tests cover the owner gate, authenticated JWT-preserving client, input validation and owner-page wiring. CI must still pass, and authenticated browser acceptance using the owner's AAL2 session remains outstanding. No deployment or merge was performed.
