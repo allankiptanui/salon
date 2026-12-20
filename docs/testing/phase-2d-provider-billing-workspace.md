@@ -602,7 +602,7 @@ Added an MFA-gated server action that:
 - uses the request-bound authenticated Supabase client and the existing `platform_owner_save_subscription_rollout_draft` RPC, preserving the owner JWT for the database's independent AAL2 and owner-principal checks;
 - revalidates the owner control centre after a successful save.
 
-The owner page now loads active provider-account options and the currently selected cohort only after the owner gate. The editor exposes stage, percentage, monitoring window, provider cohort and a reason for the change. A browser confirmation is required before saving.
+The owner page now loads active provider-account options and the currently selected cohort only after the owner gate. Selected cohort IDs are returned by the service-role-only read RPC; the application does not expose or query the private cohort table through the Data API. The editor exposes stage, percentage, monitoring window, provider cohort and a reason for the change. A browser confirmation is required before saving.
 
 ### Non-activation boundary
 
