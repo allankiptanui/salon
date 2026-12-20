@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "f34fb538e29058253fcb52d8ff710f8f78983c38",
+  "source_commit": "7f909d77b691d9821db068d4488f00c75db8f7d5",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -3379,23 +3379,29 @@
         "DELETE"
       ],
       "guard": "guard('media:manage') plus safe object-path validation; service-role Storage removal",
-      "rpc": [],
+      "rpc": [
+        "set_salon_media_target_for_actor"
+      ],
       "direct_table_operations": [
         [
-          "gallery_images",
-          "SELECT + WRITE"
-        ],
-        [
           "salon_services",
-          "SELECT + WRITE"
+          "SELECT"
         ],
         [
           "staff_profiles",
-          "SELECT + WRITE"
+          "SELECT"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "gallery_images",
+          "SELECT + UPDATE/DELETE"
         ],
         [
           "audit_logs",
-          "SELECT + WRITE"
+          "INSERT (gallery only)"
         ]
       ],
       "storage_operations": [
@@ -3405,9 +3411,9 @@
         }
       ],
       "feature_key": "salon.media.management",
-      "notes": "Metadata edit and media deletion; Storage removal is best-effort after row/path validation.",
+      "notes": "Salon-wide gallery metadata edits/deletes are owner/admin only. Service/staff image deletion is checked against active assigned branch and uses atomic service-role-only writer RPC; object removal follows successful DB mutation.",
       "source_inspected": true,
-      "verification_level": "static route source inspection; no authenticated runtime test"
+      "verification_level": "static source + live RPC metadata; authenticated manager cross-branch acceptance outstanding"
     },
     {
       "path": "app/api/v1/salon/manage/media/route.ts",
@@ -3415,23 +3421,29 @@
         "POST"
       ],
       "guard": "guard('media:manage'); service-role upload; MIME/size/path checks and compensating object deletion",
-      "rpc": [],
+      "rpc": [
+        "set_salon_media_target_for_actor"
+      ],
       "direct_table_operations": [
         [
           "salon_services",
-          "SELECT + WRITE"
+          "SELECT"
         ],
         [
           "staff_profiles",
-          "SELECT + WRITE"
+          "SELECT"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
         ],
         [
           "gallery_images",
-          "SELECT + WRITE"
+          "SELECT + INSERT"
         ],
         [
           "audit_logs",
-          "SELECT + WRITE"
+          "INSERT (gallery only)"
         ]
       ],
       "storage_operations": [
@@ -3441,9 +3453,9 @@
         }
       ],
       "feature_key": "salon.media.management",
-      "notes": "Uploads salon media, links to gallery/service/staff and cleans orphaned/replaced objects.",
+      "notes": "Salon-wide gallery uploads are owner/admin only. Service/staff image uploads are checked against active assigned branch and use atomic service-role-only writer RPC; public salon-media bucket uploads are server-side with compensating object cleanup.",
       "source_inspected": true,
-      "verification_level": "static route source inspection; no authenticated runtime test"
+      "verification_level": "static source + live RPC metadata; authenticated manager cross-branch acceptance outstanding"
     },
     {
       "path": "app/api/v1/salon/manage/staff/[id]/route.ts",
@@ -4439,6 +4451,12 @@
       "signature": "()",
       "result": "Reviewed/remediated in Sequence 53 — before creating a time entry, locks and revalidates active profile, active staff salon membership, active staff profile on request branch and active branch; inactive targets move to needs_review with audit; service-role cron worker, empty search_path.",
       "follow_up": "Authenticated/cron E2E for deactivated staff/branch and concurrent deactivation remains outstanding."
+    },
+    {
+      "routine": "public.set_salon_media_target_for_actor",
+      "signature": "(p_actor uuid,p_salon_id uuid,p_target text,p_entity_id uuid,p_path text)",
+      "result": "Reviewed/implemented in Sequence 60 — SECURITY DEFINER empty-search-path service-role-only writer; locks active profile, salon membership, target service/staff row and manager branch/assignment; validates salon-scoped object path; updates target media path and writes audit atomically.",
+      "follow_up": "Authenticated owner/admin success, assigned-manager success, cross-branch manager denial and inactive-actor denial E2E acceptance remain outstanding."
     }
   ],
   "sequence_31": {
@@ -4581,9 +4599,9 @@
     "authenticated_acceptance": "outstanding"
   },
   "post_sequence_37_remediation": {
-    "reviewed_rpc_signatures_targeted": 78,
-    "reviewed_rpc_names_targeted": 77,
-    "open_rpc_signatures_estimate": 13,
+    "reviewed_rpc_signatures_targeted": 91,
+    "reviewed_rpc_names_targeted": 87,
+    "open_rpc_signatures_estimate": 0,
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
     "authenticated_acceptance": "outstanding",
@@ -4600,10 +4618,23 @@
     "sequence_48": "cash/reward administrative active-actor guards; CI passed",
     "sequence_49": "subscription financial parent-row concurrency locks; CI passed",
     "sequences_completed": [
-      53
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
     ],
     "workforce_cron_integrity": "remediated",
-    "sequence_53_ci": "passed"
+    "sequence_53_ci": "passed",
+    "salon_media_branch_scope": "remediated",
+    "sequence_58_ci": "passed",
+    "sequence_59_ci": "pending",
+    "sequence_60_ci": "passed",
+    "targeted_rpc_signatures_reviewed": "91/91",
+    "estimated_unreviewed_signatures": 0
   },
   "sequence_43": {
     "status": "complete",
@@ -4750,7 +4781,10 @@
   "validation": {
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
-    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Three public marketplace read SECURITY DEFINER functions have separate privacy/discoverability review. Broader trigger/helper/Storage writer linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled."
+    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Current route tree remains 102/102 mapped; the additional salon media writer RPC is reviewed. Broader trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "additional_route_writer_signatures_reviewed": 1,
+    "route_rpc_names_current": 91,
+    "route_rpc_signatures_current": 92
   },
   "sequence_54": {
     "status": "complete — approved portfolio content moderation integrity",
@@ -4877,5 +4911,36 @@
     "ci": "pending",
     "authenticated_fixture_acceptance": "outstanding; no isolated public profile fixture",
     "enforcement_enabled": false
+  },
+  "sequence_60": {
+    "status": "complete — salon media branch authorization",
+    "migrations": [
+      "20261220123455_salon_media_branch_scoped_writer_v1",
+      "20261220123520_salon_media_writer_null_target_guard_v1"
+    ],
+    "rpc": "public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text)",
+    "findings": [
+      "manager media permission was not scoped to target staff/service branch",
+      "salon-wide gallery could be modified by branch managers despite having no branch scope"
+    ],
+    "remediation": "gallery owner/admin only; service/staff media branch checks in API plus atomic service-role-only RPC revalidating active profile/membership/branch and locking target rows",
+    "verification": {
+      "rpc_security": "SECURITY DEFINER, empty search_path",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_role_execute": true,
+      "object_path_validation": true,
+      "branch_assignment_row_lock": true
+    },
+    "ci": "run 3594 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
+    "authenticated_acceptance": "outstanding"
+  },
+  "route_rpc_reconciliation": {
+    "route_handlers": 102,
+    "unique_handler_paths": 102,
+    "distinct_route_rpc_names": 91,
+    "exact_live_signatures": 92,
+    "unreviewed_route_rpc_names": 0,
+    "last_reconciled_sequence": 60
   }
 }
