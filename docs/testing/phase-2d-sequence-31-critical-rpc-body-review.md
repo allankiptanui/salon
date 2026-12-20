@@ -29,13 +29,9 @@ The delegated `book_appointment_for_salon` also returns an existing appointment 
 
 **Remediated in Sequence 40:** both walk-in writers now serialize same-customer/key requests and compare salon, branch, service, stylist, start time and normalized walk-in notes; the age-aware wrapper additionally compares recipient age and name. The existing unique index is preserved.
 
-### 3. Public QR check-in — low severity concurrent replay behavior
+### 3. Public QR check-in — concurrent replay
 
-`create_public_walkin_checkin` validates the hashed QR token, access token, request fingerprint, consent fields and service/age pricing. It uses the unique `(branch_id,idempotency_key)` constraint and an atomic queue-counter upsert.
-
-The initial same-key lookup is not locked. Concurrent identical requests can race: the unique index prevents a duplicate queue row, but the losing transaction can surface a unique-violation error rather than return the existing check-in. Because the counter and entry insert share a transaction, the failed transaction rolls back its counter increment.
-
-**Required correction:** consider an advisory transaction lock on the branch/idempotency key or an `INSERT ... ON CONFLICT` recovery path that re-reads and compares the request fingerprint. Do not remove the uniqueness constraint.
+**Remediated in Sequence 41:** `create_public_walkin_checkin` now takes a transaction-scoped advisory lock on the resolved branch and idempotency key before looking up an existing entry. The existing request fingerprint comparison then deterministically returns the original queue record for an identical retry or raises `idempotency_key_conflict` for changed details. The existing unique constraints and atomic counter upsert remain intact.
 
 ### 4. Waitlist offer acceptance — actor binding is at the route boundary
 
@@ -61,7 +57,7 @@ Application submission is provider onboarding/compliance, not a paid entitlement
 ### 7. Cash payments and balance settlement
 
 - `record_cash_payment_for_salon` locks the appointment and drawer, checks branch access through `cash_actor_can_access_branch`, validates actual cash confirmation, checks idempotency payload equivalence and writes payment, drawer entry, appointment status, notification and audit records in one transaction.
-- `record_salon_balance_payment` locks the appointment, checks active salon membership role and payment state, then writes the payment and appointment update with an audit event. The function itself does not check a manager's branch assignment; its current route caller checks the appointment's branch against the authenticated session's assigned branches before invoking the service-role RPC. Keep this callsite restriction explicit and consider moving the branch check into the RPC before adding any caller.
+- **Remediated in Sequence 41:** `record_salon_balance_payment` now independently requires an active owner/admin membership or an active branch-assignment row for the appointment branch. The assignment row is locked `FOR SHARE` for the duration of the payment transaction. The route-level branch check remains as defense in depth.
 
 Refund, reconciliation, ledger repair and earned-commission obligations must remain available regardless of future subscription status.
 
@@ -79,15 +75,17 @@ M-Pesa initiation remains disabled/reserved. Do not gate callback receipt, inbox
 
 ## Sequence 31 outcome
 
-**Status:** Critical booking idempotency findings 1 and 2 remediated in Sequence 40; remaining Sequence 31 findings and acceptance gaps keep the overall gate not ready.
+**Status:** The four targeted findings described in this report have been remediated across Sequences 38–41. The overall subscription enforcement readiness gate remains blocked by the separate authenticated acceptance, full writer review, and rollout/rollback prerequisites.
 
-**Confirmed issues to remediate before enforcement design relies on these writers:**
-1. Public QR check-in should return a deterministic replay result for concurrent identical requests.
-2. Balance-payment branch authorization currently depends on the API caller and should be strengthened before adding any additional RPC caller.
+**Sequence 31 findings addressed:**
+1. Age-aware salon booking full-payload idempotency — Sequence 40.
+2. Age-aware walk-in branch and full-payload idempotency — Sequence 40.
+3. Public QR check-in concurrent replay — Sequence 41.
+4. Balance-payment branch authorization at the database boundary — Sequence 41.
 
 **Still outstanding:** full function-body review for the remaining admin configuration, workforce attendance/break/overtime, cash drawer/reconciliation, refunds, commissions/payouts, notification claim/dispatch, queue offer lifecycle, appointment status/replacement and M-Pesa initiation/recovery functions; complete helper/trigger/worker caller linkage; authenticated owner AAL2 and non-owner acceptance.
 
-Sequence 40 changed four booking function definitions only; no tables, rows, unique indexes, grants, RLS policies, triggers, Storage, cron, provider records, subscriptions, payments, feature classifications or enforcement settings were changed. CI for Sequence 40 is pending. No merge, branch creation or deployment was performed.
+Sequences 40 and 41 changed six existing function definitions and one route error mapping; no tables, rows, unique indexes, grants, RLS policies, triggers, Storage, cron, provider records, subscriptions, payments, feature classifications or enforcement settings were changed. Sequence 40 CI passed; Sequence 41 CI is pending. No merge, branch creation or deployment was performed.
 
 ## Next sequence
 
