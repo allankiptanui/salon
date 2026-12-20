@@ -532,3 +532,59 @@ Sequence 14 CI run #3379 passed all configured jobs, including dependency audit,
 Sequence 15 changes are committed on the existing `feature/independent-marketplace-booking` branch and require a fresh CI run. No new branch was created. No database schema/data changes were needed for this sequence.
 
 No feature was classified, no plan/price/subscription was created or published, no provider workflow was gated, and no enforcement/rollout switch was added. M-Pesa remains reserved and inactive. No merge or deployment was performed.
+
+
+## Sequence 16: staged enforcement rollout draft foundation — implemented, hard-off
+
+### Live Supabase foundation
+
+Applied forward-only migrations directly to the existing Lilland Salon Supabase project:
+
+- `platform_owner_subscription_rollout_draft_foundation_v1`
+- `platform_owner_subscription_rollout_draft_alias_fix_v1`
+- `platform_owner_subscription_rollout_draft_read_model_v1`
+
+The migrations add three private tables, without replacing existing subscription or audit infrastructure:
+
+- `private.subscription_enforcement_rollout_drafts`: singleton proposal with a proposed stage, pilot percentage, monitoring window, last editor, timestamp and required reason.
+- `private.subscription_enforcement_rollout_cohorts`: selected provider-account IDs for a proposed pilot/monitoring cohort, with foreign-key protection against deleting referenced providers.
+- `private.subscription_enforcement_rollout_events`: append-only draft-change evidence containing actor, previous/new snapshots, reason and timestamp.
+
+All three tables have RLS enabled. API roles have no direct table access. The service role has SELECT only for the server-side owner dashboard; it has no direct INSERT, UPDATE or DELETE grant. The event ledger has no API-role mutation path.
+
+Added `public.platform_owner_save_subscription_rollout_draft(...)`:
+- SECURITY DEFINER with an empty search path and fully qualified object references.
+- Requires the explicit platform-owner principal, active profile and AAL2 JWT.
+- Requires a 12–1000 character reason.
+- Validates stage, pilot percentage, monitoring window, unique cohort IDs, maximum cohort size and active provider-account membership.
+- Compatibility proposals must have a zero pilot percentage and an empty cohort.
+- Pilot/monitoring proposals require a non-empty cohort and a positive percentage.
+- Updates the draft, cohort and append-only event in one transaction.
+- Does not create an active rollout, change provider entitlements, or enforce feature restrictions.
+- EXECUTE is revoked from public, anon and service_role and granted to authenticated sessions; the function body enforces owner/AAL2 authorization.
+
+Added `public.platform_owner_get_subscription_rollout_draft()`, a read-only SECURITY DEFINER function available only to service_role. It returns the draft, cohort count and recent audit events for the already MFA-gated owner page. Authenticated and anonymous EXECUTE are revoked.
+
+### Owner portal
+
+The owner control centre now displays:
+- Proposed stage, pilot percentage and monitoring window.
+- Number of provider accounts in the proposed cohort.
+- Last update and draft rationale.
+- Recent draft audit history.
+- Explicit effective mode: compatibility; enforcement off.
+
+This sequence deliberately provides a read-only draft status panel. It does not yet expose draft editing, activation, traffic sampling, automated monitoring, emergency rollback or provider restriction controls. Those require separate implementation and acceptance.
+
+### Live verification
+
+- All three private tables exist and have RLS enabled.
+- Direct table grants: service_role SELECT only; no grants to anon, authenticated or public.
+- Save RPC: SECURITY DEFINER, `search_path=''`; anon EXECUTE false, authenticated EXECUTE true, service_role EXECUTE false.
+- Read RPC: service_role-only EXECUTE.
+- Initial draft is `compatibility`, pilot percentage 0, monitoring window 1440 minutes, no selected providers and no draft events.
+- No provider accounts were added to a cohort; no provider subscription, entitlement, price, payment or feature classification changed.
+
+### Acceptance boundary
+
+Added source-contract tests for owner-guard ordering and the non-activating panel. CI must pass before this sequence is accepted. Authenticated owner AAL2 save success and non-owner direct-RPC denial with separate dedicated identities remain outstanding. No enforcement was activated, no deployment or merge was performed, and M-Pesa remains reserved and inactive.
