@@ -403,3 +403,16 @@ This sequence does not decide which features are baseline, paid or metered. It d
 ### Verification status
 
 Source-level tests were added. CI is required before this sequence is accepted. No live database schema, policies, data, subscriptions, entitlement snapshots, usage records, provider access or payment settings were changed. Compatibility remains the only enforcement mode. No merge or deployment.
+
+
+## Sequence 12: subscription enforcement boundary map — completed (audit only)
+
+Created `docs/testing/phase-2d-subscription-enforcement-boundary-map.md`. The map covers provider onboarding, public marketplace discovery, booking/availability, services/team, workforce, payments/refunds, cash operations, reporting/exports, notifications, loyalty/rewards/discounts, optional integrations and the platform-owner control plane.
+
+The audit identifies the correct future enforcement boundary for each family: authenticated provider membership and tenant scope at the server layer, plus database-side authorization/atomicity for protected writes. It explicitly protects customer booking continuity, historic financial records, refunds/reconciliation, essential transactional notifications, earned rewards and marketplace/customer access from simplistic subscription-expiry gates.
+
+Potential metering dimensions (staff seats, branches, booking volume, advanced reporting, marketing broadcasts and optional integrations) are recorded only as candidates. No commercial classification, quota, price, trial, grace or grandfathering rule has been approved or encoded.
+
+The map also records current gaps: the resolver is not wired into routes; the feature registry is empty; no central enforcement switch or atomic usage reservation RPC exists; and inventory routes are not present in this branch's current API inventory and will need a separate mapping when integrated.
+
+No application routes, database objects, RLS policies, provider access or subscription/payment data changed. Enforcement remains disabled. No merge or deployment.
