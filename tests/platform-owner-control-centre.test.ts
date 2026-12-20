@@ -27,7 +27,11 @@ describe('platform owner control centre', () => {
     expect(page).not.toContain('.insert(');
     expect(page).not.toContain('.update(');
     expect(page).not.toContain('.upsert(');
-    expect(page).not.toContain('.rpc(');
+    expect(page).toContain("db.rpc('platform_owner_get_subscription_rollout_draft')");
+    expect(page).not.toContain("platform_owner_save_subscription_rollout_draft");
+    expect(page).not.toContain("platform_owner_set_subscription_feature_classification");
+    expect(page).not.toContain("admin_set_subscription_plan_active");
+    expect(page).not.toContain("admin_set_subscription_plan_version_sales");
     expect(page).toContain('This release has no enforcement switch');
     expect(page).toContain('Owner-only catalogue controls are available behind MFA and database authorization.');
     expect(page).toContain('Provider subscription charges, refunds, enforcement, commission changes and M-Pesa remain unavailable.');
