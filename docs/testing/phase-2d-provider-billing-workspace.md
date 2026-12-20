@@ -710,3 +710,66 @@ Mapped representative high-value salon API write paths against the current subsc
 ### Sequence 19 decision
 
 No runtime feature gates are added. No feature is assigned a commercial classification. The next implementation must first complete the exhaustive route/RPC writer inventory and obtain the owner's baseline/paid/metered decisions. Only then can a per-capability enforcement adapter be implemented with database-level coverage and regression tests.
+
+
+## Sequence 20: provider and marketplace enforcement surface inventory
+
+### Scope
+
+Completed a repository/API-client inventory for the independent-provider marketplace and its main salon operations surfaces, then cross-checked the live Supabase RPC catalogue, relevant table grants, RLS policies and triggers. This is a mapping exercise only. No code, schema, plan, feature classification, provider record, payment, notification or scheduler state was changed.
+
+### Independent-provider marketplace: write surfaces
+
+| Capability | Client/server entry point | Mutation surface | Enforcement placement requirement |
+|---|---|---|---|
+| Professional application signup | `POST /api/v1/professionals/signup` | Consent insert; `create_professional_application` RPC | Do not gate legal consent, account/application submission or access to application status. A future paid plan should apply only after provider account activation and owner-approved policy. |
+| Provider account and onboarding | `POST /api/v1/professionals/setup` | `create_independent_provider_account`, professional profile/service inserts, application section upserts, submission RPC and publication transition | Separate account bootstrap and required onboarding from optional commercial capabilities. No provider should be locked out of completing required trust/compliance steps because of subscription status. |
+| Profile media | `POST /api/v1/professionals/profile-media` | Storage upload, profile path update, cleanup of replaced/failed objects | If media storage is ever metered, enforce quota before upload and reconcile file+row lifecycle; preserve deletion and correction rights. |
+| Provider location and service areas | `components/independent-provider-settings.tsx` | `save_independent_provider_location`, `set_independent_provider_location_active`, `save_independent_provider_service_area`, `set_independent_provider_service_area_active` | Candidate policy boundary, but public address/privacy controls and location safety cannot be disabled in a way that misrepresents availability. RPCs must retain provider membership and ownership checks. |
+| Availability and time off | Provider settings component | Direct inserts/deletes on `professional_availability_rules`, `professional_availability_exceptions`, `professional_time_off` | Preserve existing availability and accepted bookings. Do not block availability changes, time-off recording or cancellation of pending requests as a side effect of billing expiry. |
+| Service delivery modes | Provider settings component | `set_independent_service_delivery_modes` RPC | Any future restriction must be explicit per delivery mode and checked by both provider settings and public booking validation. |
+| Independent service catalogue | `POST /api/v1/professionals/setup` plus authenticated direct `independent_services` writes in setup flow | Service creation/update through onboarding flow and RLS-governed direct writes | Paid service-count limits require an atomic DB-side cap at insert/update; UI counters alone are bypassable. |
+| Provider bookings and calendar | `components/independent-provider-bookings.tsx`, `/provider/bookings`, `/provider/calendar` | `respond_independent_booking`, `advance_independent_booking`, `respond_independent_booking_reschedule`, `provider_reschedule_independent_booking` | Do not restrict viewing, responding to, completing, cancelling or rescheduling already accepted bookings. Existing state-machine RPCs remain authoritative. |
+| Customer marketplace booking | `components/independent-booking.tsx` | `hold_independent_booking_slot`, `confirm_independent_booking_v2`; slot preview RPCs | Do not introduce subscription gating in public discovery or customer checkout that prevents fulfilment of previously accepted obligations. If booking volume is metered, enforce atomically at the provider booking write boundary and handle concurrent holds. |
+| Customer booking management | `components/independent-customer-bookings.tsx` | `cancel_independent_booking`, `request_independent_booking_reschedule` | Customer cancellation/reschedule rights and provider response workflow must remain available regardless of provider subscription changes. |
+| Portfolio and verification | `components/independent-provider-trust.tsx` | Direct storage uploads and writes to `professional_portfolio_items`, `professional_verifications`, `professional_verification_documents` | Trust, verification, consent and required safety evidence are not optional paid entitlements. Optional portfolio capacity is a possible quota only after explicit owner approval. |
+| Reviews and reputation | `components/independent-review-center.tsx`, moderation component | `submit_independent_appointment_review`, `moderate_independent_appointment_review` | Preserve customer review rights, moderation integrity and reputation history. Do not make reviews purchasable or erase them on plan changes. |
+| Notification preferences | `components/independent-notification-preferences.tsx` | `save_my_independent_notification_preferences` | Preference management and required transactional notice controls must remain accessible. Paid channel allowances need a separate delivery-provider policy and consent model. |
+
+### Salon provider business surfaces
+
+The existing salon API inventory from Sequence 19 was expanded to cover the remaining operational write groups:
+
+- Booking lifecycle: appointment creation, status transitions, cancellation, reschedule, replacement, reactivation, deposit waiver, waitlist offers, walk-ins, queue transitions and booking invites.
+- Payments and finance: cash drawer, expenses, payment collection, balance collection, M-Pesa request/callback, reconciliation, refunds, commission attribution/adjustments/payouts and tips.
+- Provider operations: service catalogue, staff/service assignments, media, workforce schedules, attendance, breaks, overtime, time off, missed clock-ins and attendance corrections.
+- Customer operations: favorites, loyalty/referral codes, referral claims, rewards/redemptions, tips, reviews, waitlist and follow-ups.
+- Platform and integration surfaces: notification preferences/dispatch/retry, Google Calendar connect/sync/disconnect, public check-in/queue tokens and reports.
+
+The route handlers use a mixture of request-bound Supabase clients, explicit role/branch guards and service-role RPCs. A future subscription adapter must be placed after current authentication, role, tenant and branch checks; it must not replace those controls. Financial ledgers, refunds/reconciliation, safety-critical workforce records, accepted bookings and legally required customer rights are protected operations, not generic feature flags.
+
+### Live database cross-check
+
+- The live public RPC catalogue includes the independent booking, provider settings, review and notification-preference RPCs used by the repository. Authenticated execution is granted for member-facing functions; public discovery/profile/slot-preview functions have anon execution where intended. Notification delivery job claiming and the canonical usage-event writer are service-role-only.
+- The independent-provider booking and provider settings functions inspected are predominantly SECURITY INVOKER. Several narrowly scoped application/bootstrap and public-profile functions are SECURITY DEFINER; their function bodies and execution grants must be reviewed individually before any policy adapter is introduced.
+- RLS is enabled on the inspected provider/profile/service/availability/time-off/portfolio and booking tables.
+- Authenticated table-level INSERT/UPDATE/DELETE grants exist on selected provider-owned tables such as `independent_services`, `professional_profiles`, availability rules/exceptions, time off and portfolio items. The live policies constrain these operations through provider-account membership/management or the professional's own profile linkage. Therefore any future DB-level quota must cover both direct table writes and RPC writes; guarding only one API route or RPC is insufficient.
+- Provider locations and service areas are readable to provider members but their mutations are exposed through owner-scoped RPCs rather than direct authenticated table writes.
+- Appointment and application/event tables inspected do not grant direct authenticated table writes; writes use controlled RPC/service-role paths.
+- Relevant triggers enforce professional/profile ownership linkage, publication/verification workflow rules, independent-record consistency, and immutability of moderation/application event records. These guards are existing business invariants and must remain intact.
+
+### Feature boundary classification status
+
+No feature has been classified as baseline, paid or metered. The inventory identifies candidate boundaries but does not make commercial decisions. The platform-owner control centre remains the place where those decisions will be made after the owner reviews the matrix.
+
+### Remaining audit gaps before any enforcement code
+
+1. Inspect every relevant SECURITY DEFINER function body, including its actor derivation, membership checks, row locks and transaction boundaries; grants alone do not prove the function is safe.
+2. Trace direct writes from every provider client component, including any routes not currently grouped under the provider workspace, and confirm the corresponding RLS policy for each table.
+3. Build a machine-checkable map from each approved feature key to every route, RPC, direct table writer, storage bucket and background worker that can perform that capability.
+4. Define database-side atomic quota semantics for each metered capability, including concurrency, idempotency, retries, refunds and reversals.
+5. Obtain explicit owner classification decisions and a separately approved baseline/paid/metered policy. Until then, no entitlement is enforced.
+
+### Sequence 20 outcome
+
+The inventory now covers the primary independent-provider marketplace and salon operational write surfaces and has identified an important architectural requirement: provider-owned tables have authenticated direct-write grants protected by RLS, so any future limits must cover both direct table writes and RPC paths. No restriction has been implemented. Enforcement remains OFF and compatibility mode remains effective. No merge or deployment was performed. M-Pesa remains reserved and inactive.
