@@ -204,3 +204,8 @@ The shared settings helper allowed any professional-profile owner to manage acco
 ### Sequence 68 — private SECURITY DEFINER and booking-read scope
 
 Catalogued 56 private SECURITY DEFINER functions: 45 have empty search paths, 11 have non-empty configured paths, five are anon-executable intentional public read projections, and 37 are authenticated-executable. Active provider membership predicates reject suspended/deleted profiles. Assistants are read-only in the UI but currently can view account-wide booking lists and accepted/in-service details, including customer contact and private mobile destination. This is not yet classified as a defect; owner confirmation is required before changing that role policy. Current live independent accounts have four owners and no professional profiles or assistant memberships. The 11 non-empty-path functions and PostgREST exposed-schema configuration remain open review items.
+
+
+### Sequence 69 — non-empty-search-path private trigger review
+
+Reviewed all 11 private SECURITY DEFINER functions with non-empty configured search paths. Every one is attached to one or more live triggers, every path starts with `pg_catalog` and uses only trusted schemas, none contains dynamic SQL, and none grants EXECUTE to anon/authenticated. Two are service_role executable but return `trigger` and are not ordinary RPCs. No changes were justified. CI runs #3679/#3680 are in progress.
