@@ -62,9 +62,9 @@ No production callback or payment was modified.
 
 ## Acceptance limits
 
-- CI is pending for Sequence 46.
+- CI run #3490 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - No real Daraja callback payload was replayed; authenticated callback-secret integration tests remain outstanding.
 - No deployment, merge, cron activation or subscription enforcement occurred.
 - Full direct table/trigger/worker/Storage review and authenticated owner/provider acceptance remain open.
 
-**Result:** The M-Pesa callback inbox is now first-payload-wins and mismatched duplicates cannot overwrite or trigger replay of conflicting payment details. M-Pesa remains disabled.
+**Result:** The M-Pesa callback inbox is now first-payload-wins and mismatched duplicates cannot overwrite or trigger replay of conflicting payment details. The rolled-back behavioral probe and CI passed. M-Pesa remains disabled.

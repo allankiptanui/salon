@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "fcddc6ea008fcb2cad81f634c0a96ec8f4352d96",
+  "source_commit": "3c56bc8519e1c8b78728754f2f09eab31cbec18c",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -1483,12 +1483,12 @@
       "guard": "constant-time callback token check + payload size/shape validation",
       "rpc": [
         "process_mpesa_callback",
-        "store_mpesa_callback_for_later",
+        "store_mpesa_callback_for_later_v2",
         "replay_pending_mpesa_callback"
       ],
       "direct_table_operations": [],
       "feature_key": "salon.mpesa.callback_integrity",
-      "notes": "Webhook is non-user actor path; never subscription-gate callback or replay."
+      "notes": "Webhook is non-user actor path; constant-time secret; first-payload-wins inbox; mismatched duplicates are quarantined and not replayed. Never subscription-gate callback or replay."
     },
     {
       "path": "app/api/v1/notifications/dispatch/route.ts",
@@ -1531,8 +1531,10 @@
       "methods": [
         "POST"
       ],
-      "guard": "getSession role admin + salon/job-type scoping",
-      "rpc": [],
+      "guard": "salon session/admin for salon and guest jobs; verified Supabase claims plus exact active provider-account owner/admin membership for independent retry",
+      "rpc": [
+        "retry_independent_notification_delivery_job"
+      ],
       "direct_table_operations": [
         [
           "notification_delivery_jobs",
@@ -1543,16 +1545,12 @@
           "SELECT/UPDATE"
         ],
         [
-          "independent_notification_delivery_jobs",
-          "SELECT/UPDATE"
-        ],
-        [
           "audit_logs",
           "INSERT"
         ]
       ],
       "feature_key": "salon.notifications.delivery",
-      "notes": "Retry path is operational recovery, not an entitlement-controlled feature."
+      "notes": "Independent retry is provider-account scoped and atomic; salon/guest recovery remains salon-scoped."
     },
     {
       "path": "app/api/admin/marketplace/applications/[applicationId]/route.ts",
@@ -1756,7 +1754,9 @@
         "PATCH"
       ],
       "guard": "guard('user:manage') plus active branch/member validation; service-role writes",
-      "rpc": [],
+      "rpc": [
+        "set_salon_branch_assignment_for_salon"
+      ],
       "direct_table_operations": [
         [
           "salon_branches",
@@ -1765,19 +1765,11 @@
         [
           "salon_memberships",
           "SELECT"
-        ],
-        [
-          "salon_branch_assignments",
-          "SELECT + WRITE"
-        ],
-        [
-          "audit_logs",
-          "SELECT + WRITE"
         ]
       ],
       "storage_operations": [],
       "feature_key": "salon.policy_configuration",
-      "notes": "Branch assignment is tenant- and branch-scoped.",
+      "notes": "Branch assignment mutations use atomic membership/assignment row locks and enforce the final-active-branch invariant.",
       "source_inspected": true,
       "verification_level": "static route source inspection; no authenticated runtime test"
     },
@@ -1788,7 +1780,9 @@
         "POST"
       ],
       "guard": "guard('branch:assign') plus manager membership and active branch checks",
-      "rpc": [],
+      "rpc": [
+        "set_salon_branch_assignment_for_salon"
+      ],
       "direct_table_operations": [
         [
           "salon_memberships",
@@ -1796,20 +1790,16 @@
         ],
         [
           "salon_branch_assignments",
-          "SELECT + WRITE"
+          "SELECT"
         ],
         [
           "salon_branches",
           "SELECT"
-        ],
-        [
-          "audit_logs",
-          "SELECT + WRITE"
         ]
       ],
       "storage_operations": [],
       "feature_key": "salon.policy_configuration",
-      "notes": "POST upserts branch assignment; GET is read-only.",
+      "notes": "POST uses the atomic branch-assignment RPC; GET is read-only.",
       "source_inspected": true,
       "verification_level": "static route source inspection; no authenticated runtime test"
     },
@@ -4378,6 +4368,54 @@
       "signature": "(p_salon uuid,p_branch uuid,p_service uuid,p_staff uuid,p_date date)",
       "result": "Reviewed in Sequence 45 — read-only availability derived from service duration, staff schedule/readiness, breaks, time off and appointment overlaps; service-role-only.",
       "follow_up": "Final booking/reschedule writer must continue revalidating slots; preview is not authorization."
+    },
+    {
+      "routine": "public.create_independent_provider_account",
+      "signature": "(p_account_name text)",
+      "result": "Reviewed in Sequence 46 — authenticated EXECUTE, actor derived from auth.uid(), active profile required, application row locked and provider account/owner membership created transactionally.",
+      "follow_up": "Review provider-account creation rate/quotas as a product policy, not a cross-tenant authorization defect."
+    },
+    {
+      "routine": "public.create_professional_application",
+      "signature": "(p_user_id uuid,p_delivery_modes text[])",
+      "result": "Reviewed in Sequence 46 — service-role-only application writer validates auth user and delivery modes, then writes application, sections and event transactionally; route owns verified onboarding context.",
+      "follow_up": "Preserve service-role-only caller contract and onboarding acceptance."
+    },
+    {
+      "routine": "public.manage_staff_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_staff uuid,p_active boolean,p_services uuid[],p_hours jsonb)",
+      "result": "Reviewed in Sequence 46 — service-role-only; manager/admin membership and manager branch assignment checks precede staff profile/service/hours writes.",
+      "follow_up": "Keep route session/role/branch checks; authenticated staff lifecycle acceptance remains outstanding."
+    },
+    {
+      "routine": "public.setting_int_for_salon",
+      "signature": "(p_salon uuid,p_key text,p_default integer)",
+      "result": "Reviewed in Sequence 46 — read-only typed salon setting helper; no write path.",
+      "follow_up": "No additional action."
+    },
+    {
+      "routine": "public.store_mpesa_callback_for_later",
+      "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_payload jsonb)",
+      "result": "Remediated in Sequence 46 — legacy void RPC delegates to v2 and no longer overwrites inbox payload on conflict; service-role-only and empty search_path.",
+      "follow_up": "M-Pesa remains disabled; preserve legacy wrapper until all callers are migrated."
+    },
+    {
+      "routine": "public.store_mpesa_callback_for_later_v2",
+      "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_payload jsonb)",
+      "result": "Added in Sequence 46 — first-payload-wins insert, row-locked JSONB equivalence check, mismatch marker and boolean result; service-role-only and empty search_path.",
+      "follow_up": "Authenticated callback-secret integration and operational reconciliation acceptance remain outstanding."
+    },
+    {
+      "routine": "public.update_manager_request_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_expected_updated_at timestamptz,p_update_status boolean,p_status text,p_update_response boolean,p_response text,p_update_assignee boolean,p_assigned_admin uuid,p_update_resolution boolean,p_resolution_summary text)",
+      "result": "Reviewed in Sequence 46 — active owner/admin authority, request row lock, optimistic updated_at check, allowed status and resolution validation, assignee membership check and transactional audit/notification.",
+      "follow_up": "Authenticated manager/admin workflow acceptance remains outstanding."
+    },
+    {
+      "routine": "public.can_read_salon_branch",
+      "signature": "(p_salon_id uuid,p_branch_id uuid)",
+      "result": "Reviewed in Sequence 46 — separate applied appointments RLS migration; SECURITY DEFINER, empty search_path, authenticated/service_role execute only; requires active profile, active manager/receptionist membership and active branch assignment.",
+      "follow_up": "Retain profile-active and branch-scope predicates in appointments SELECT policy."
     }
   ],
   "sequence_31": {
@@ -4526,13 +4564,15 @@
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
     "authenticated_acceptance": "outstanding",
-    "ci_passed_through_sequence": 44,
+    "ci_passed_through_sequence": 46,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
     "sequence_43_ci": "passed",
     "branch_assignment_concurrency": "remediated",
     "sequence_44_ci": "passed",
-    "sequence_45": "read-only review complete; no defect"
+    "sequence_45": "read-only review complete; no defect",
+    "mpesa_callback_inbox_integrity": "remediated",
+    "sequence_46_ci": "passed"
   },
   "sequence_43": {
     "status": "complete",
@@ -4560,5 +4600,16 @@
     "findings": [],
     "result": "read-only targeted review; no defect; no database or code changes",
     "ci": "not run"
+  },
+  "sequence_46": {
+    "status": "complete",
+    "signatures_reviewed": 7,
+    "findings": [
+      "unprocessed callback inbox payload could be overwritten by a duplicate with changed JSON"
+    ],
+    "remediation": "first-payload-wins v2 RPC, mismatch quarantine, route replay only for exact payload; legacy wrapper delegates",
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding",
+    "mpesa_enabled": false
   }
 }

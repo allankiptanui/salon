@@ -102,3 +102,8 @@ Sequence 45 reviewed salon appointment status transitions, reason-aware cancella
 Sequence 46 reviewed platform-admin/platform-owner catalogue authority, provider membership helpers, independent-provider bootstrap, public marketplace read surfaces and notification preferences. It found that the appointments SELECT RLS policy did not globally reject suspended/deleted profiles, and its manager/receptionist branch helper omitted the same active-profile check. Migration `20261220120618_appointments_read_rls_active_profile_guard_v1` now requires a non-suspended, non-deleted actor for every appointment SELECT path and adds the check inside the branch helper. Live catalog/policy verification passed; source-contract tests were added. CI run #3484 is in progress. Authenticated suspended-session RLS testing remains open because no isolated identity is available.
 
 Subscription enforcement remains disabled, the owner rollout draft remains non-authorizing, all feature classifications remain unclassified, and M-Pesa remains reserved/inactive. No production deployment, merge, external messaging or cron activation occurred.
+
+
+### Sequence 46 update
+
+Sequence 46 reviewed the six residual route-linked RPCs and fixed the M-Pesa callback inbox overwrite defect. The callback inbox now preserves the first payload, marks a mismatched duplicate and prevents automatic replay of that conflicting payload. The legacy RPC delegates to the safe implementation. A rolled-back live SQL probe verified first-payload preservation. CI run #3490 passed all configured checks. M-Pesa initiation remains disabled.

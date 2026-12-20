@@ -2,7 +2,7 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "fcddc6ea008fcb2cad81f634c0a96ec8f4352d96",
+  "source_commit": "3c56bc8519e1c8b78728754f2f09eab31cbec18c",
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "implementation_and_audit",
   "sequence_status": {
@@ -26,7 +26,8 @@
     "42": "complete — guest booking notes and reserved M-Pesa replay payload hardened; M-Pesa remains disabled; CI passed; authenticated guest replay/claim acceptance outstanding",
     "43": "complete — appointment discount idempotency payload and concurrency hardened; lifecycle, replacement and walk-in invite writers reviewed; CI passed; authenticated acceptance outstanding",
     "44": "complete — last-active-branch assignment race remediated through atomic RPC; membership, QR, refund, callback and manager-request writers reviewed; CI passed; authenticated concurrency acceptance outstanding",
-    "45": "complete — appointment status, reschedule, hold expiry and slot lookup reviewed; no new defect; read-only audit"
+    "45": "complete — appointment status, reschedule, hold expiry and slot lookup reviewed; no new defect; read-only audit",
+    "46": "complete — residual onboarding/manager-request/callback routines reviewed; M-Pesa callback inbox changed to first-payload-wins with mismatch quarantine; CI passed; M-Pesa initiation remains disabled"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -182,7 +183,8 @@
       42,
       43,
       44,
-      45
+      45,
+      46
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -192,12 +194,14 @@
     "guest_booking_notes_idempotency": "remediated",
     "mpesa_replay_payload": "hardened_while_disabled",
     "mpesa_enabled": false,
-    "ci_passed_through_sequence": 44,
+    "ci_passed_through_sequence": 46,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
     "sequence_43_ci": "passed",
     "branch_assignment_concurrency": "remediated",
     "sequence_44_ci": "passed",
-    "sequence_45": "read-only review complete; no defect"
+    "sequence_45": "read-only review complete; no defect",
+    "mpesa_callback_inbox_integrity": "remediated",
+    "sequence_46_ci": "passed"
   }
 }
