@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "7f909d77b691d9821db068d4488f00c75db8f7d5",
+  "source_commit": "f97a5f0e4a9049fbc2654b614a41b26cb297771b",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4643,18 +4643,21 @@
       58,
       59,
       60,
-      59,
-      60
+      61,
+      62
     ],
     "workforce_cron_integrity": "remediated",
     "sequence_53_ci": "passed",
     "salon_media_branch_scope": "remediated",
     "sequence_58_ci": "passed",
-    "sequence_59_ci": "pending",
-    "sequence_60_ci": "passed",
+    "sequence_59_ci": "passed run 3614",
+    "sequence_60_ci": "passed run 3594",
     "targeted_rpc_signatures_reviewed": "91/91",
     "estimated_unreviewed_signatures": 0,
-    "private_marketplace_profile_helper_acl": "remediated"
+    "private_marketplace_profile_helper_acl": "remediated",
+    "sequence_61_ci": "pending",
+    "sequence_62": "read-only Storage inventory complete",
+    "storage_inventory": "3 buckets / 5 object policies reviewed"
   },
   "sequence_43": {
     "status": "complete",
@@ -4801,11 +4804,13 @@
   "validation": {
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
-    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Current route tree remains 102/102 mapped with 91 distinct route RPC names and 92 exact signatures. Three public marketplace read functions and their private helper ACL have separate privacy review. Broader trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Current route tree remains 102/102 mapped with 91 distinct route RPC names and 92 exact signatures. Three public marketplace read functions and their private helper ACL have separate privacy review. All three Storage buckets and five object policies are inventoried. Broader trigger/helper indirect call chains and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "additional_route_writer_signatures_reviewed": 1,
     "route_rpc_names_current": 91,
     "route_rpc_signatures_current": 92,
-    "additional_private_helper_acl_reviews": 1
+    "additional_private_helper_acl_reviews": 1,
+    "storage_buckets_reviewed": 3,
+    "storage_object_policies_reviewed": 5
   },
   "sequence_54": {
     "status": "complete — approved portfolio content moderation integrity",
@@ -4981,23 +4986,50 @@
     "enforcement_enabled": false
   },
   "sequence_62": {
-    "status": "complete — Storage policy and object-write boundary review",
-    "inventory": {
-      "buckets": 3,
-      "storage_objects_rls": true,
-      "storage_buckets_rls": true,
-      "storage_object_policies": 5,
-      "private_buckets": 2,
-      "public_buckets": 1,
-      "existing_salon_media_objects": 2
-    },
-    "findings": [
-      "Portfolio object write/delete/update policies are provider/profile path-scoped and use active-profile or provider-manager predicates.",
-      "Verification uploads require active profile, own profile, matching verification row/path and an eligible verification status; no client SELECT policy.",
-      "salon-media has no anon/authenticated Storage write policy; public reads are intentional and mutations remain behind the Sequence 60 branch-authorized API writer."
+    "status": "complete — full Storage bucket/object-policy inventory",
+    "buckets": [
+      {
+        "name": "salon-media",
+        "visibility": "public",
+        "max_bytes": 5242880,
+        "mime": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ]
+      },
+      {
+        "name": "professional-portfolio",
+        "visibility": "private",
+        "max_bytes": 52428800,
+        "mime": [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "video/mp4"
+        ]
+      },
+      {
+        "name": "professional-verification",
+        "visibility": "private",
+        "max_bytes": 15728640,
+        "mime": [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "application/pdf"
+        ]
+      }
     ],
-    "remediation": "No change; no additional policy bypass confirmed.",
-    "authenticated_storage_acceptance": "outstanding; isolated cross-provider/branch/verification fixtures unavailable",
-    "ci": "documentation-only; pending"
+    "storage_objects_rls": true,
+    "object_policies": 5,
+    "findings": [
+      "salon-media is public-read and has no direct anon/authenticated object-write policy; service-role API is the only writer",
+      "professional-portfolio is private with provider/profile path-scoped active-member read/write policies; public exposure uses short-lived signed URLs after moderation/consent/discoverability checks",
+      "professional-verification is private and has upload-only authenticated policy bound to the active user's verification row; admin reads use short-lived signed URLs",
+      "no cross-bucket or cross-provider path bypass confirmed after sequences 51,54 and 60"
+    ],
+    "ci": "documentation-only; no CI required",
+    "authenticated_storage_acceptance": "outstanding"
   }
 }
