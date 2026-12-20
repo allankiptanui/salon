@@ -4785,7 +4785,7 @@
       "business_rows_changed": 0,
       "cron_or_function_callers": 0
     },
-    "ci": "pending",
+    "ci": "run 3564 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "limitation": "PostgREST exposed-schema configuration could not be read through the available SQL/project metadata; no broad private-schema grant changes were made."
   },
   "sequence_56": {
@@ -4806,9 +4806,10 @@
       "anon_authenticated_public_search_grants_preserved": true,
       "region_public_location_guard": true,
       "ranking_public_exact_address_guard": true,
-      "business_rows_changed": 0
+      "business_rows_changed": 0,
+      "acceptance_sql": "passed against live Supabase in a rollback-safe read-only transaction"
     },
-    "ci": "pending",
+    "ci": "pending; unit tests passed in run 3569, production build and browser acceptance still running",
     "authenticated_fixture_acceptance": "outstanding; no isolated private-location provider fixture"
   }
 }
