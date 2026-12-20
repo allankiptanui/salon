@@ -61,11 +61,16 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
     if (!await canManageBranchTarget(db, g.s, targetBranchId)) {
       return fail(403, 'branch_scope_required', 'You can only manage service media for your assigned active branch. Salon-wide services require an owner or administrator.');
     }
-    path = data.image_path;
-    let update = db.from('salon_services').update({ image_path: null }).eq('id', id).eq('salon_id', g.s.salonId);
-    update = targetBranchId ? update.eq('branch_id', targetBranchId) : update.is('branch_id', null);
-    const { error } = await update;
-    if (error) return fail(500, 'server_error', 'Could not remove.');
+    const { data: oldPath, error } = await db.rpc('set_salon_media_target_for_actor', {
+      p_actor: g.s.userId, p_salon_id: g.s.salonId, p_target: 'service', p_entity_id: id, p_path: null
+    });
+    if (error) {
+      if (error.message.includes('branch_scope_required')) return fail(403, 'branch_scope_required', 'You can only manage media for your assigned active branch.');
+      if (error.message.includes('not_found')) return fail(404, 'not_found', 'Service not found.');
+      if (error.message.includes('inactive_actor')) return fail(401, 'unauthorized', 'Please sign in.');
+      return fail(500, 'server_error', 'Could not remove.');
+    }
+    path = oldPath;
   } else {
     const { data } = await db.from('staff_profiles').select('photo_path,branch_id').eq('user_id', id).eq('salon_id', g.s.salonId).maybeSingle();
     if (!data) return fail(404, 'not_found', 'Stylist not found.');
@@ -73,20 +78,26 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
     if (!await canManageBranchTarget(db, g.s, targetBranchId)) {
       return fail(403, 'branch_scope_required', 'You can only manage staff media for your assigned active branch.');
     }
-    path = data.photo_path;
-    let update = db.from('staff_profiles').update({ photo_path: null }).eq('user_id', id).eq('salon_id', g.s.salonId);
-    update = targetBranchId ? update.eq('branch_id', targetBranchId) : update.is('branch_id', null);
-    const { error } = await update;
-    if (error) return fail(500, 'server_error', 'Could not remove.');
+    const { data: oldPath, error } = await db.rpc('set_salon_media_target_for_actor', {
+      p_actor: g.s.userId, p_salon_id: g.s.salonId, p_target: 'staff', p_entity_id: id, p_path: null
+    });
+    if (error) {
+      if (error.message.includes('branch_scope_required')) return fail(403, 'branch_scope_required', 'You can only manage media for your assigned active branch.');
+      if (error.message.includes('not_found')) return fail(404, 'not_found', 'Stylist not found.');
+      if (error.message.includes('inactive_actor')) return fail(401, 'unauthorized', 'Please sign in.');
+      return fail(500, 'server_error', 'Could not remove.');
+    }
+    path = oldPath;
   }
   if (isSafePath(path)) await db.storage.from(BUCKET).remove([path]);
-  await db.from('audit_logs').insert({
-    actor_id: g.s.userId,
-    salon_id: g.s.salonId,
-    action: `media.${target}.delete`,
-    entity: target,
-    entity_id: id,
-    meta: { branch_id: targetBranchId }
-  });
+  if (target === 'gallery') {
+    await db.from('audit_logs').insert({
+      actor_id: g.s.userId,
+      salon_id: g.s.salonId,
+      action: 'media.gallery.delete',
+      entity: 'gallery',
+      entity_id: id
+    });
+  }
   return ok({ id });
 }
