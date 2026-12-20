@@ -182,7 +182,8 @@ export async function getProviderEntitlementContext(
   const now = new Date().toISOString();
   const [
     { data: snapshots, error: snapshotError },
-    { data: usageRows, error: usageError }
+    { data: usageRows, error: usageError },
+    { data: featureDefinitions, error: featureDefinitionError }
   ] = await Promise.all([
     privilegedDb.from('provider_subscription_entitlements')
       .select('feature_key,feature_value,effective_from,effective_until')
@@ -197,12 +198,21 @@ export async function getProviderEntitlementContext(
       .eq('subscription_id', current.id)
       .lte('period_start', now)
       .gt('period_end', now)
-      .order('feature_key')
+      .order('feature_key'),
+    privilegedDb.from('subscription_features')
+      .select('feature_key,commercial_classification')
   ]);
 
-  if (snapshotError || usageError) {
+  if (snapshotError || usageError || featureDefinitionError) {
     return { ok: false, reason: 'entitlement_context_unavailable' };
   }
+
+  const classifications = new Map(
+    (featureDefinitions ?? []).map(feature => [
+      feature.feature_key,
+      feature.commercial_classification
+    ])
+  );
 
   return {
     ok: true,
@@ -221,7 +231,10 @@ export async function getProviderEntitlementContext(
     features: (snapshots ?? []).map(row => ({
       key: row.feature_key,
       value: row.feature_value,
-      classification: classifySubscriptionFeature(row.feature_key),
+      classification: classifySubscriptionFeature(
+        row.feature_key,
+        classifications.get(row.feature_key)
+      ),
       enforced: false,
       effectiveFrom: row.effective_from,
       effectiveUntil: row.effective_until
