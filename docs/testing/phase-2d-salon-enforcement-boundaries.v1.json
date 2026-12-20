@@ -1062,13 +1062,13 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; five public marketplace read functions separately reviewed. Sequences 51-57 are CI-passed. Sequence 58 sets empty search paths on 14 authenticated private booking/review functions with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature RPC body inventory reviewed; public marketplace reads reviewed through Sequence 59. Sequences 51-57 CI-passed; Sequence 58 and 59 CI status pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
     "independent_provider_metadata_policies_hardened": "20/20",
     "independent_provider_storage_write_policies_hardened": "4/4",
-    "public_marketplace_read_functions_reviewed": 5,
+    "public_marketplace_read_functions_reviewed": 8,
     "public_marketplace_availability_filter_discoverability_guard": true,
     "approved_portfolio_content_immutable": true,
     "private_security_definer_functions_with_default_public_execute": 0,
@@ -4850,5 +4850,32 @@
       "service_role_execute": "0/14"
     },
     "ci": "run 3597 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance"
+  },
+  "sequence_59": {
+    "status": "complete — public marketplace profile helper ACL boundary",
+    "functions_reviewed": [
+      "public.get_independent_professional_public_profile(uuid)",
+      "public.filter_independent_marketplace_available_services(date,uuid[])",
+      "public.preview_independent_marketplace_service_slots(date,uuid[])",
+      "private.get_independent_professional_public_profile(uuid)"
+    ],
+    "findings": [
+      "Three public wrappers intentionally retain anon/authenticated EXECUTE and use empty search_path.",
+      "Public profile projection filters to published/discoverable active independent providers, public qualifications, approved/consented portfolio, public studio/meeting-point locations and active mobile service areas.",
+      "Private profile helper unexpectedly had explicit anon/authenticated EXECUTE although only the public wrapper needs it."
+    ],
+    "migration": "20261220124244_marketplace_public_profile_private_helper_acl_v1",
+    "remediation": "Revoked PUBLIC, anon, authenticated and service_role EXECUTE from the private helper; retained postgres owner execution. Public wrapper and availability grants/bodies unchanged.",
+    "verification": {
+      "private_helper_anon_execute": false,
+      "private_helper_authenticated_execute": false,
+      "private_helper_service_role_execute": false,
+      "public_wrappers_anon_authenticated_execute_preserved": true,
+      "all_three_public_wrappers_empty_search_path": true,
+      "anon_role_probe": "private helper denied; public wrapper completed for unknown UUID"
+    },
+    "ci": "pending",
+    "authenticated_fixture_acceptance": "outstanding; no isolated public profile fixture",
+    "enforcement_enabled": false
   }
 }
