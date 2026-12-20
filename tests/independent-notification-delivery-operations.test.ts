@@ -13,8 +13,12 @@ const operationsPage = readFileSync('app/app/admin/marketplace-notifications/pag
 describe('independent notification delivery operations', () => {
   it('requires active provider-account owner/admin membership for independent retries', () => {
     expect(retry).toContain("z.enum(['user','guest','independent'])");
+    expect(retry).toContain("const {data:claimsData}=await supabase.auth.getClaims()");
+    expect(retry).toContain("select('suspended_at,deleted_at')");
     expect(retry).toContain("from('independent_notification_delivery_jobs')");
     expect(retry).toContain("from('provider_account_memberships')");
+    expect(retry).toContain("const supabase=await createClient()");
+    expect(retry).toContain("if(typeof actorId!=='string')return fail(401");
     expect(retry).toContain(".eq('provider_account_id',independent.provider_account_id)");
     expect(retry).toContain(".eq('user_id',s.userId)");
     expect(retry).toContain(".eq('active',true)");
