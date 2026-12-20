@@ -616,3 +616,66 @@ CI must pass. Authenticated owner AAL2 save acceptance and a separate non-owner 
 ### Live read-model extension
 
 Extended the existing `platform_owner_get_subscription_rollout_draft()` read model to return the selected provider-account UUIDs as `cohort_provider_account_ids`. This avoids querying the private cohort table through the Supabase Data API. The function remains SECURITY DEFINER with an empty search path and service-role-only EXECUTE. Live privilege verification returned anon=false, authenticated=false and service_role=true. The initial live snapshot remains compatibility / 0% / 1440 minutes / empty cohort; no rollout draft was saved and no provider was selected.
+
+
+## Sequence 18: enforcement isolation and rollout safety audit
+
+### Scope
+
+Read-only audit of the live Lilland Salon Supabase project and the current owner-control-plane implementation after Sequence 17. No rollout draft was saved. No provider cohort was selected. No schema, application, subscription, price, payment, entitlement, feature-classification or scheduler mutation was performed in this sequence.
+
+### Live data state
+
+The live database currently reports:
+
+- 0 subscription feature definitions
+- 0 subscription plans and 0 price versions
+- 0 provider subscriptions
+- 0 provider entitlement snapshots
+- 0 subscription usage rows and 0 canonical usage-event rows
+- 1 rollout draft singleton, 0 selected provider cohort rows and 0 rollout audit events
+
+The rollout singleton remains at the compatibility proposal defaults. There is no commercial catalogue or provider subscription population from which a real paid-feature pilot can be safely selected.
+
+### Enforcement isolation
+
+The current application resolver and feature-policy registry were inspected:
+
+- `isSubscriptionEnforcementEnabled()` is statically typed and implemented as `false`.
+- Provider entitlement context is read only after validating the authenticated user and active membership for the requested provider account.
+- The resolver reports `enforcementMode: 'compatibility'` and `enforcementEnabled: false`; feature snapshots are marked `enforced: false`.
+- The static feature-policy registry is empty. Unknown or unclassified feature keys remain unclassified rather than authorizing a restriction.
+- The readiness assessment is non-authorizing by construction: its return type is permanently `ready: false` / `status: 'blocked'`, and it always includes a blocker requiring a separately approved rollout and rollback design.
+
+No application-level feature restriction is currently enabled by this subscription system.
+
+### Database boundary checks
+
+- RLS is enabled on the rollout draft, cohort and event tables and on the canonical usage-event ledger.
+- The rollout tables grant no SELECT/INSERT/UPDATE/DELETE privileges to `anon` or `authenticated`.
+- `service_role` has SELECT-only access to rollout tables; writes occur through the owner-authorized SECURITY DEFINER save RPC, not direct table grants.
+- The rollout read-model RPC remains SECURITY DEFINER with an empty search path and service-role-only EXECUTE.
+- The rollout save RPC remains SECURITY DEFINER with an empty search path; EXECUTE is denied to anon and service_role and granted to authenticated, with the function body enforcing the explicit owner principal, active profile and AAL2 requirement.
+- The canonical usage-event writer remains service-role-only. No duplicate usage ledger or replacement writer was introduced.
+
+The Supabase advisor continues to report broad pre-existing RLS-without-policy informational findings and SECURITY DEFINER execution warnings. These findings must be reviewed function-by-function: the advisor flags callable SECURITY DEFINER functions, but the presence of EXECUTE permission alone does not establish a bypass when the function body enforces an authorization predicate. The three anon-callable SECURITY DEFINER findings are existing independent-marketplace public profile/availability functions and are outside this subscription rollout audit; they were not changed here.
+
+### Scheduler isolation
+
+The live `pg_cron` catalog contains two active workforce jobs (scheduled shift auto-clockout and approved early-start transition). No subscription enforcement, billing lifecycle, entitlement refresh or rollout sampling job is registered. No job was created, edited or disabled. The `pg_cron` and `pg_net` extensions are present, but their presence alone does not mean subscription automation is active.
+
+### Sequence 18 decision
+
+**Do not implement an enforcement activation switch or traffic sampler yet.** The live commercial catalogue and subscription population are empty, no feature is classified, authenticated owner AAL2 acceptance and non-owner direct-RPC denial acceptance remain outstanding, and there is no separately approved staged rollout/rollback design.
+
+Before any enforcement implementation, the next work must define and test:
+1. A concrete feature-to-server-action/API/database-write boundary matrix, including baseline operations that must remain available.
+2. Provider cohort selection semantics, including whether pilot percentage is a cap, deterministic sampling rate or descriptive proposal; the current draft percentage is not executable traffic sampling.
+3. Monitoring signals, thresholds, alert ownership and observation-window completion criteria.
+4. Rollback triggers and an atomic owner-only return-to-compatibility operation, with immutable audit evidence.
+5. Authenticated owner AAL2 acceptance, non-owner direct-RPC denial, provider-owner isolation, and booking/workforce/finance/notification/marketplace regression acceptance.
+6. An explicit owner approval of the commercial catalogue, provider cohort and rollout/rollback runbook before any enforcement can be activated.
+
+### Outcome
+
+Sequence 18 is an audit and implementation gate, not a rollout activation. Enforcement remains OFF; the effective mode remains compatibility. No database or provider business state changed. No deployment or merge was performed. M-Pesa remains reserved and inactive.
