@@ -1062,14 +1062,15 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. The original targeted 91-signature body inventory is reviewed and three public marketplace read SECURITY DEFINER functions have received a separate privacy review. Broader trigger/helper/Storage writer linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequence 51/52 provider actor guards, Sequence 53 discoverability guard, and Sequence 54 approved portfolio content immutability are applied. Broader trigger/helper/Storage linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
     "independent_provider_metadata_policies_hardened": "20/20",
     "independent_provider_storage_write_policies_hardened": "4/4",
     "public_marketplace_read_functions_reviewed": 3,
-    "public_marketplace_availability_filter_discoverability_guard": true
+    "public_marketplace_availability_filter_discoverability_guard": true,
+    "approved_portfolio_content_immutable": true
   },
   "handler_verified_routes": [
     {
@@ -4744,5 +4745,25 @@
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Three public marketplace read SECURITY DEFINER functions have separate privacy/discoverability review. Broader trigger/helper/Storage writer linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled."
+  },
+  "sequence_54": {
+    "status": "complete — approved portfolio content moderation integrity",
+    "migrations": [
+      "20261220122729_approved_portfolio_content_immutable_v1",
+      "20261220122742_approved_portfolio_content_guard_service_role_execution_v1"
+    ],
+    "finding": "Approved portfolio rows could have title, description, media_kind or media_path changed by a non-admin while retaining approved/public state, allowing replacement of reviewed media with unreviewed media.",
+    "remediation": "Adds an invoker trigger that freezes title, description, media_kind and media_path on approved rows for non-admin actors; trusted service-role/Postgres and platform-admin operations remain permitted. New content must be submitted as a new moderation item.",
+    "verification": {
+      "trigger_present": true,
+      "function_security": "SECURITY INVOKER, empty search_path",
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "current_portfolio_rows": 0,
+      "existing_content_changed": 0
+    },
+    "ci": "pending",
+    "authenticated_moderation_acceptance": "outstanding; no isolated provider/admin identities"
   }
 }
