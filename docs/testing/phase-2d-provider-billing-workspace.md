@@ -331,3 +331,42 @@ GitHub Actions CI run #3357 for commit `64b896ec305716c37246d5dd593d14b352586bf3
 - `Browser acceptance (anonymous + mocked lifecycle)`: passed.
 
 This does not prove authenticated owner AAL2 browser acceptance or non-owner direct-RPC denial with separate live identities. Those checks remain blocked on safe dedicated test identities and an authorized preview/test environment. No subscription enforcement, checkout, provider charge, refund, commission policy or M-Pesa flow was activated. No merge or deployment was performed.
+
+
+## Sequence 10: entitlement enforcement coverage — audit
+
+### Live catalogue and entitlement state
+
+A fresh read-only query against the existing Lilland Salon Supabase project returned:
+
+- Subscription feature definitions: 0
+- Plan-version feature assignments: 0
+- Provider subscriptions: 0
+- Provider entitlement snapshots: 0
+- Subscription usage rows: 0
+
+There are no configured commercial feature definitions or provider entitlement records to resolve today. The existing schema structures remain available; no substitute feature catalogue or fallback plan was invented.
+
+### Application architecture inspection
+
+The current branch contains the provider billing read-only page, subscription catalogue preparation UI, owner-only publication controls, and the platform-owner guard. The `lib/` tree contains no central subscription entitlement resolver or shared feature-policy enforcement module. No subscription enforcement middleware or shared gate was identified in the inspected application/API route structure.
+
+The application has numerous existing salon and independent-provider booking, workforce, reporting, messaging, rewards, and payment routes. They must not be individually restricted by scattered UI checks or a client-side feature flag. A future entitlement rollout must inventory each protected server action/API route and any database write boundary, then route all applicable checks through one server-side resolver.
+
+### Security and compatibility decision
+
+Do not add a global enforcement toggle or mark any current feature paid in this sequence. With no feature catalogue, subscription snapshots or approved baseline/paid classification, an enforcement control would either be ineffective or could block existing providers. The control centre continues to state that compatibility safeguards are retained and that no paid-only gates are active.
+
+The next implementation must establish a typed feature-policy registry and a central resolver with these properties:
+
+1. The provider account is derived from authenticated server context and verified membership, never accepted as an arbitrary client account ID.
+2. The resolver reads the current valid subscription and persisted immutable entitlement snapshot for that provider.
+3. It distinguishes baseline, paid, metered and not-yet-classified features; missing policy must not silently grant paid access.
+4. Compatibility mode preserves existing provider workflows until a deliberate rollout is approved.
+5. Usage limits are checked and incremented atomically at the write boundary to prevent concurrent over-consumption.
+6. Any owner override is separately authorized, reason-required, time-bounded and audited.
+7. Booking, payment, cash, workforce, inventory, notification and marketplace regression suites remain mandatory before enforcement can be enabled.
+
+### Sequence 10 outcome
+
+Audit only. No application code, SQL, schema, policies, subscription data, feature definitions, provider access, payment configuration or enforcement state was changed. This sequence does not claim that paid-feature enforcement is implemented. M-Pesa remains reserved and inactive; no merge or deployment was performed.
