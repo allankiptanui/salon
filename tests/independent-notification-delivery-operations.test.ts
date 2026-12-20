@@ -15,8 +15,8 @@ describe('independent notification delivery operations', () => {
   it('requires active provider-account owner/admin membership for independent retries', () => {
     expect(retry).toContain("z.enum(['user','guest','independent'])");
     expect(retry).toContain("const {data:claimsData}=await supabase.auth.getClaims()");
-    expect(retry).toContain("select('suspended_at,deleted_at')");
-    expect(retry).toContain("from('independent_notification_delivery_jobs')");
+    expect(retryAuthorization).toContain("p.suspended_at is null");
+    expect(retryAuthorization).toContain("p.deleted_at is null");
     expect(retry).toContain("const supabase=await createClient()");
     expect(retry).toContain("if(typeof actorId!=='string')return fail(401");
     expect(retry).toContain("rpc('retry_independent_notification_delivery_job'");
@@ -29,8 +29,8 @@ describe('independent notification delivery operations', () => {
     expect(retryAuthorization).toContain("notification.independent_delivery.retry_requested");
     expect(retryAuthorization).toContain("revoke all on function public.retry_independent_notification_delivery_job(uuid, uuid) from public, anon, authenticated");
     expect(retryAuthorization).toContain("to service_role");
-    expect(retry).toContain(".in('status',['failed','suppressed'])");
-    expect(retry).toContain("'concurrent_update'");
+    expect(retryAuthorization).toContain("status in ('failed', 'suppressed')");
+    expect(retryAuthorization).toContain("raise exception 'concurrent_update'");
   });
 
   it('keeps salon and guest retries scoped to the active salon', () => {
