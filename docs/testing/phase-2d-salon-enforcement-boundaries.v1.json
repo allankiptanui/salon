@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped; original 91-signature RPC body inventory reviewed. Sequences 51-60 remediation is recorded; Sequence 61 refund parent-lock CI pending. Sequence 62 mapped all three Storage buckets and five object policies; authenticated cross-provider/branch and verification-object acceptance remains outstanding. PostgREST exposed-schema configuration and broader indirect worker/helper linkage remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped; original targeted 91-signature RPC body inventory reviewed. Sequence 59 public helper ACL and Sequence 60 salon media branch authorization are CI-passed. Sequence 61 trigger inventory/refund parent-row serialization is CI-passed. Sequence 62 Storage policy review is documentation-only with CI pending. Authenticated and concurrent acceptance, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -4981,7 +4981,7 @@
       "authenticated_execute": false,
       "service_role_execute": false
     },
-    "ci": "pending",
+    "ci": "runs 3618 and 3619 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "concurrent_database_acceptance": "outstanding; no isolated payment/refund fixtures",
     "enforcement_enabled": false
   },
@@ -5029,7 +5029,7 @@
       "professional-verification is private and has upload-only authenticated policy bound to the active user's verification row; admin reads use short-lived signed URLs",
       "no cross-bucket or cross-provider path bypass confirmed after sequences 51,54 and 60"
     ],
-    "ci": "documentation-only; no CI required",
+    "ci": "documentation-only CI run 3630 in progress",
     "authenticated_storage_acceptance": "outstanding"
   }
 }
