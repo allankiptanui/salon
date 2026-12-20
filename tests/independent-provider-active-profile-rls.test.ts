@@ -17,7 +17,7 @@ describe('independent provider active-profile RLS and Storage boundaries', () =>
   });
 
   it('makes provider-account manager checks reject suspended and deleted profiles', () => {
-    expect(migration).toMatch(/JOIN public\\.profiles p\\s+ON p\\.id = m\\.user_id/);
+    expect(migration).toMatch(/JOIN public\.profiles p\s+ON p\.id = m\.user_id/);
     expect(migration).toContain("m.role IN ('owner', 'admin', 'manager')");
     expect(migration).toContain('a.provider_type = \'independent\'');
     expect(migration).toContain('AND p.suspended_at IS NULL');
