@@ -107,3 +107,14 @@ Subscription enforcement remains disabled, the owner rollout draft remains non-a
 ### Sequence 46 update
 
 Sequence 46 reviewed the six residual route-linked RPCs and fixed the M-Pesa callback inbox overwrite defect. The callback inbox now preserves the first payload, marks a mismatched duplicate and prevents automatic replay of that conflicting payload. The legacy RPC delegates to the safe implementation. A rolled-back live SQL probe verified first-payload preservation. CI run #3490 passed all configured checks. M-Pesa initiation remains disabled.
+
+
+### Sequence 47 update
+
+Sequence 47 reviewed loyalty/referral accrual, reward redemption/review, commission attribution, cash drawer/expense decisions, refund approval, manager-request updates, dashboards, queue-position lookup and rate limiting. It found three service-role administrative decision RPCs that trusted an active salon membership role without independently checking profile suspension/deletion. Migration `20261220120905_cash_reward_writer_active_actor_guard_v1` now adds active-profile checks to cash drawer-open approval, cash-expense approval and reward-redemption review; all three remain service-role-only with empty search paths. Live grants were verified. CI run #3496 has passed audit, typecheck, lint, unit tests and browser acceptance; production build is still running.
+
+### Sequence 48 update
+
+Sequence 48 audited subscription invoice/payment/plan trigger boundaries and active cron jobs. It closed four concurrency windows: invoice-line draft validation now locks the invoice, payment validation locks the invoice, provider-subscription creation share-locks provider/plan/version rows, and draft feature assignment locks its version against owner publication. Migration `20261220121116_subscription_financial_writer_parent_lock_v1` is applied and catalog-verified. The project still has zero plans, versions, provider subscriptions, invoices and subscription payments. CI run #3501 is in progress. No billing records or schedules were activated.
+
+The active cron inventory remains only the two workforce jobs (scheduled shift auto-clockout and approved early-start transition). Subscription enforcement is disabled, feature classifications remain unclassified, and M-Pesa remains reserved/inactive. Authenticated RLS and concurrency acceptance with isolated test identities remains outstanding. No production deployment, merge, external messaging or branch creation occurred.
