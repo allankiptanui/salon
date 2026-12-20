@@ -37,3 +37,6 @@ Extended `tests/professional-profile-media-upload-route.test.ts` to cover:
 - Live concurrent upload testing needs an isolated professional profile and Storage fixture.
 
 **Result:** Concurrent profile-media replacements now have an explicit compare-and-swap winner; losing uploads are cleaned up instead of being silently orphaned.
+
+
+CI note: initial runs #3640–#3643 found the old mock did not support the new compare-and-swap query and the new previous-path fixture inferred `null` too narrowly. The mock and fixture typing were corrected; CI rerun #3649 is queued. Do not treat Sequence 63 as CI-passed until that rerun succeeds.
