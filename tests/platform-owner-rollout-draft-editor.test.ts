@@ -11,7 +11,8 @@ describe('platform-owner staged rollout draft', () => {
       page.indexOf("db.rpc('platform_owner_get_subscription_rollout_draft')")
     );
     expect(page).toContain("db.from('provider_accounts').select('id,provider_type,account_name,status')");
-    expect(page).toContain("db.schema('private').from('subscription_enforcement_rollout_cohorts')");
+    expect(page).toContain('cohort_provider_account_ids: string[];');
+    expect(page).toContain('selectedProviderIds={rolloutSnapshot?.cohort_provider_account_ids ?? []}');
     expect(page).toContain('OwnerRolloutDraftPanel');
   });
 
