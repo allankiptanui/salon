@@ -7,6 +7,7 @@ const dispatch = readFileSync('app/api/v1/notifications/dispatch/route.ts', 'utf
 const outbox = readFileSync('supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql', 'utf8');
 const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
 const reliability = readFileSync('supabase/migrations/20261219210907_independent_notification_worker_reliability_v1.sql', 'utf8');
+const retryAuthorization = readFileSync('supabase/migrations/20261220114000_independent_notification_retry_authorization_v1.sql', 'utf8');
 const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', 'utf8');
 const operationsPage = readFileSync('app/app/admin/marketplace-notifications/page.tsx', 'utf8');
 
@@ -16,17 +17,18 @@ describe('independent notification delivery operations', () => {
     expect(retry).toContain("const {data:claimsData}=await supabase.auth.getClaims()");
     expect(retry).toContain("select('suspended_at,deleted_at')");
     expect(retry).toContain("from('independent_notification_delivery_jobs')");
-    expect(retry).toContain("from('provider_account_memberships')");
     expect(retry).toContain("const supabase=await createClient()");
     expect(retry).toContain("if(typeof actorId!=='string')return fail(401");
-    expect(retry).toContain(".eq('provider_account_id',independent.provider_account_id)");
-    expect(retry).toContain(".eq('user_id',s.userId)");
-    expect(retry).toContain(".eq('active',true)");
-    expect(retry).toContain(".in('role',['owner','admin'])");
-    expect(retry).toContain("'provider_access_required'");
-    expect(retry).toContain(".eq('id',independent.id).eq('provider_account_id',independent.provider_account_id)");
-    expect(retry).toContain("from('provider_account_events')");
-    expect(retry).toContain("notification.independent_delivery.retry_requested");
+    expect(retry).toContain("rpc('retry_independent_notification_delivery_job'");
+    expect(retryAuthorization).toContain("m.provider_account_id = v_provider_account_id");
+    expect(retryAuthorization).toContain("m.user_id = p_actor");
+    expect(retryAuthorization).toContain("m.active");
+    expect(retryAuthorization).toContain("m.role in ('owner', 'admin')");
+    expect(retryAuthorization).toContain("for update");
+    expect(retryAuthorization).toContain("for share");
+    expect(retryAuthorization).toContain("notification.independent_delivery.retry_requested");
+    expect(retryAuthorization).toContain("revoke all on function public.retry_independent_notification_delivery_job(uuid, uuid) from public, anon, authenticated");
+    expect(retryAuthorization).toContain("to service_role");
     expect(retry).toContain(".in('status',['failed','suppressed'])");
     expect(retry).toContain("'concurrent_update'");
   });
