@@ -29,7 +29,7 @@ Applied migration `independent_provider_settings_manager_scope_v1` (version `202
 - Existing helper grants and security-definer/search-path settings are preserved.
 - No independent provider currently has professional-profile rows; four active independent accounts each have an owner membership.
 - Added source-contract tests for helper authority, page loading and component visibility.
-- CI runs #3665–#3669 are in progress.
+- CI runs #3666–#3670 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Initial run #3665 failed before the component prop update and was superseded by the passing runs.
 
 ## Acceptance limits
 
