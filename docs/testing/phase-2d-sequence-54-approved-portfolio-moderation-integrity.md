@@ -34,7 +34,7 @@ Existing ownership/path trigger, consent policy, public/approved/consent deliver
 - anon EXECUTE is false; authenticated and service_role EXECUTE are true.
 - Live `professional_portfolio_items` count is zero, so no existing portfolio content was modified.
 - No Storage objects were uploaded, replaced or deleted.
-- Source-contract tests were added; CI is pending.
+- Source-contract tests passed CI run #3549: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated owner/admin moderation E2E remains outstanding.
 - Authenticated owner/admin moderation E2E is unavailable without isolated identities.
 
 ## Boundaries
