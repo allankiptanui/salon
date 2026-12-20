@@ -43,7 +43,7 @@ Added source-contract tests for both insert/update parent locks and the preserve
 - SECURITY DEFINER and configured search path are unchanged.
 - Function ACL remains owner-only; anon, authenticated and service_role EXECUTE are false.
 - No concurrent refund test was run because the live project has no isolated test database or disposable payment fixtures.
-- CI for the Sequence 59 and 60 code/test changes is running; results will be recorded after completion.
+- CI runs #3618 and #3619 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 
 ## Remaining limits
 
