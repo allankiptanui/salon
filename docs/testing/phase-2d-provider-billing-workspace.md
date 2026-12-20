@@ -773,3 +773,66 @@ No feature has been classified as baseline, paid or metered. The inventory ident
 ### Sequence 20 outcome
 
 The inventory now covers the primary independent-provider marketplace and salon operational write surfaces and has identified an important architectural requirement: provider-owned tables have authenticated direct-write grants protected by RLS, so any future limits must cover both direct table writes and RPC paths. No restriction has been implemented. Enforcement remains OFF and compatibility mode remains effective. No merge or deployment was performed. M-Pesa remains reserved and inactive.
+
+## Sequence 21: SECURITY DEFINER and database writer boundary review
+
+### Scope
+Read-only review of live Supabase function definitions, execution grants, schema usage, provider-table RLS policies, provider Storage bucket policies and table triggers. Focus: independent onboarding, public discovery, booking lifecycle, provider settings, reviews, notifications, portfolio/verification and payment integrity. No code, SQL, grants, policies, functions, triggers, storage objects or data were changed.
+
+### SECURITY DEFINER review
+
+| Function group | Database enforcement observed | Subscription-design treatment |
+|---|---|---|
+| create_independent_provider_account | Derives actor from auth.uid(), requires active profile, creates provider account and owner membership together, and records provider-account event. | Account bootstrap remains baseline; do not apply paid-plan gating. |
+| submit_professional_application | Derives actor from auth.uid(), verifies confirmed email, locks application/profile, checks ownership and active owner membership, validates service/delivery/location/availability/verification prerequisites, then updates state and appends event. | Onboarding and compliance readiness remain baseline. Preserve locks and atomic event. |
+| review_professional_application | Requires authenticated private.is_platform_admin(), validates decision/note, locks application/profile, updates review/publication state and appends event. | Platform moderation authority is separate from subscription enforcement authority. |
+| create_independent_booking_slot_hold | Requires active customer profile, validates idempotency key, takes per-professional advisory transaction lock, verifies published provider/service and computed availability, expires stale holds and creates timed hold. | Any future booking-volume quota must be checked atomically with idempotency/concurrency. |
+| confirm_independent_booking_v2 | Derives customer from auth.uid(), locks hold, takes professional advisory lock, handles claimed-hold idempotency, revalidates provider/service/delivery/location/destination and creates appointment/event transactionally. | Do not strand a customer or provider after a valid hold. A future cap must distinguish new confirmation from idempotent replay. |
+| cancel/advance/respond/reschedule booking RPCs | Derive actor from auth.uid(), verify customer/provider authority, lock affected rows, enforce legal transitions and append booking events. | Cancellation, fulfilment, provider response and customer rescheduling are protected lifecycle operations; subscription expiry must not disable them. |
+| Provider location/service-area/delivery-mode RPCs | Derive authenticated actor, call provider settings authorization helper, validate provider account and field constraints, and scope writes to supplied provider account. | Future checks come after existing authorization and preserve privacy and delivery-mode invariants. |
+| Public profile/booking-options/search/reputation functions | Filter to active independent accounts, published/discoverable profiles and active published services. Profile output uses explicit fields; qualifications require is_public, portfolio requires public visibility/approval/consent, and exact addresses follow visibility settings. Public availability previews bound input sizes. | Public discovery is a marketplace baseline surface. Preserve privacy and truthful availability. |
+| save_my_independent_notification_preferences | Derives actor from auth.uid(), requires active profile, checks verified phone before enabling SMS/WhatsApp and records consent timestamps. | Preference and consent controls remain baseline. |
+| Review submission/moderation RPCs | Authenticated actor-bound review submission and moderation; eligibility and moderation queue are separate from public reputation aggregation. | Preserve customer review rights and historical reputation. |
+| Canonical subscription usage writer | record_provider_subscription_usage_event is SECURITY DEFINER with empty search_path and service-role-only EXECUTE; server wrapper checks provider membership/subscription period. | Metering ledger primitive only, not feature authorization or limit enforcement. |
+
+### SECURITY DEFINER grants and schema observations
+
+- Public marketplace wrapper functions with anon EXECUTE are intentional read surfaces: public professional profile, marketplace availability filtering/slot previews, and discovery search/reputation. Definitions filter to active/published/discoverable records and public fields. They need privacy regression tests, not automatic classification as vulnerabilities.
+- Customer booking mutations and provider lifecycle RPCs reviewed require authenticated EXECUTE and derive the actor from auth.uid(). Booking functions enforce ownership/provider authority in the database.
+- Worker/trigger functions and the canonical usage writer are service-role-only or trigger-only as appropriate.
+- The private schema currently has USAGE for anon and authenticated; some private SECURITY DEFINER functions inherit EXECUTE through PostgreSQL's default PUBLIC grant. This does not prove a remotely callable endpoint: PostgREST only exposes configured schemas. The exposed-schema setting was not available through the SQL setting queried in this audit. Before rollout, verify in Supabase Data API settings that private is not exposed; preferably revoke default PUBLIC EXECUTE from private functions and grant only exact required roles in a separately reviewed hardening change. No grants were changed here.
+- Some SECURITY DEFINER definitions use non-empty search paths, but inspected business references are schema-qualified. Continue function-by-function review rather than changing search paths indiscriminately.
+
+### Direct-write and Storage boundaries
+
+- Authenticated direct writes exist on selected provider tables: independent services, professional profiles, availability rules/exceptions, time off and portfolio items. RLS binds writes to provider management or the professional's own linked profile; update policies include WITH CHECK.
+- Provider locations/service areas are member-readable and mutated through provider-scoped SECURITY DEFINER RPCs.
+- Application/event and appointment/payment ledger tables have narrower direct grants; mutations use guarded RPCs/triggers.
+- professional-portfolio and professional-verification Storage buckets are private. Portfolio policies bind object paths to provider/profile and actor/provider manager. Verification upload requires a matching verification record in an allowed status and the professional's own profile. Limits: 50 MiB portfolio, 15 MiB verification; explicit MIME allowlists.
+- Portfolio upload and record creation are separate client operations with compensating object deletion if row insertion fails. Future quota enforcement must account for partial failures, retries, cleanup and the database record.
+- Verification evidence is a trust/compliance workflow, not a paid feature. Portfolio capacity could be metered only after owner approval and must not block evidence submission/correction.
+
+### Trigger and ledger invariants
+
+Live triggers include immutable appointment/payment event records; booking busy-window calculation and release of pending reschedule holds; booking notification outbox enqueue; payment intent/transaction/refund/webhook guards and ledger audit; payment-to-intent status synchronization; settlement guard/audit; provider/profile/service/availability/time-off/portfolio/verification ownership and consistency guards; publication/moderation workflow guards; provider-account membership/location/service-area guards; and subscription plan validation.
+
+Several trigger functions are SECURITY DEFINER. This is not inherently a defect: they execute as part of table writes and preserve integrity. Include them in the writer map. Subscription gating must not prevent payment callbacks, refunds, reversals, settlement reconciliation or ledger repair.
+
+### Machine-checkable boundary map requirements
+
+The implementation map must contain one row per capability and writer, not one row per screen. Each row must record: stable feature_key (currently unclassified); provider audience; capability operation and owner-approved baseline/paid/metered decision; route/server action and HTTP verb; exact RPC name/signature; direct table target/operation; Storage bucket/object operation; worker/trigger/webhook writer; existing auth/tenant/branch/provider membership and row-lock/idempotency controls; authoritative future enforcement point; protected-obligation exception; and test identifiers.
+
+A capability is not mapped until all writer types are accounted for. Cross-check repository references against live pg_proc, pg_policies, grants, information_schema.triggers and Storage policies. A route-only entry is incomplete.
+
+### Findings and next work
+
+1. No immediate authorization defect was confirmed in the reviewed booking/provider RPCs. They derive actors from auth.uid() and enforce customer/provider ownership or active membership, with transactional locks where needed.
+2. Private-schema exposure must be confirmed in Dashboard settings. Private-schema USAGE and inherited EXECUTE exist; the SQL setting did not reveal PostgREST's exposed schemas. Treat this as a hardening verification item, not a confirmed public endpoint.
+3. Public discovery wrappers require privacy regression coverage for private addresses, unapproved portfolio media and non-public qualifications.
+4. Direct-write quota coverage is mandatory. Authenticated RLS-protected writes bypass route-only adapters. Any future metered limit must be atomic at table/RPC boundary.
+5. Trigger and financial paths are protected invariants. Do not add subscription checks to audit triggers, accepted-booking transitions, notification consent, payment callbacks, refunds or settlement repair.
+6. The map is not yet exhaustive for salon-specific SECURITY DEFINER RPCs and every app server action. Those writers must be inventoried before the first enforcement adapter.
+
+### Sequence 21 outcome
+
+The review confirms subscription design must be additive to actor, tenant, membership, state-machine, consent, privacy, storage and ledger protections. No feature has been classified and no runtime gate has been introduced. Enforcement remains OFF; compatibility remains effective. No live database changes, deployment or merge occurred. M-Pesa remains reserved and inactive.
