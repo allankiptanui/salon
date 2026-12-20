@@ -4102,6 +4102,69 @@
       "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_result_code integer,p_result_description text,p_receipt_number text,p_amount numeric,p_phone text,p_payload jsonb)",
       "result": "reviewed — service-role callback writer; route timing-safe token; payment row lock and amount/phone/receipt verification; terminal replay.",
       "required": "Never gate callback, inbox, replay or reconciliation."
+    },
+    {
+      "routine": "workforce attendance and break writer family",
+      "signatures_reviewed": 24,
+      "result": "Actor/session binding at current service-role-only API callers; membership and branch checks; row locks for transitions/corrections; uniqueness for open shift/open break/pending correction; audit records. No confirmed immediate writer bypass.",
+      "follow_up": "Authenticated cross-branch, reviewer hierarchy and concurrency tests remain unavailable."
+    },
+    {
+      "routine": "workforce time-off/overtime/transfer family",
+      "signatures_reviewed": 0,
+      "result": "Time-off request locks staff profile before overlap check; approval locks request and validates appointment/time-off conflicts. Overtime uses advisory lock and time-entry row lock; reviewer hierarchy and branch checks. Transfer review is admin/owner-only and validates active target branch, open shift, future appointment and time-off conflicts.",
+      "follow_up": "Preserve payroll evidence and correction workflows as baseline."
+    },
+    {
+      "routine": "public.cash_actor_can_access_branch",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_roles text[])",
+      "result": "Active membership, non-suspended/non-deleted profile, allowed role and branch assignment for non-owner/admin; used by cash drawer operations.",
+      "follow_up": "Preserve helper as the shared cash branch boundary."
+    },
+    {
+      "routine": "cash drawer/refund/reconciliation writer family",
+      "signatures_reviewed": 9,
+      "result": "Drawer and payment locks; one-open-drawer and one-pending-open-request uniqueness; expense idempotency; refund request serializes on payment lock; completion writes payment/drawer/appointment/audit atomically; daily reconciliation unique by salon/branch/date.",
+      "follow_up": "Authenticated financial acceptance and clean domain response on concurrent duplicate reconciliation."
+    },
+    {
+      "routine": "public.record_staff_commission_adjustment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_amount integer,p_type text,p_reason text,p_idempotency_key text)",
+      "result": "Confirmed idempotency replay returns existing adjustment by salon/key without comparing ledger, amount, type or reason.",
+      "severity": "medium",
+      "follow_up": "Compare all material payload fields and raise idempotency_key_conflict on mismatch."
+    },
+    {
+      "routine": "public.record_staff_commission_payout_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_adjustment uuid,p_method text,p_reference text,p_idempotency_key text)",
+      "result": "Locks approved target, unique payout per ledger/adjustment and unique salon/key. Same-key replay compares target only; method/reference mismatch is not rejected. Existing target payout lookup also lacks salon filter and returns existing payout ID before validating caller payload.",
+      "severity": "low",
+      "follow_up": "Compare method/reference on replay and scope target lookup to salon; return explicit already-paid conflict for alternate key."
+    },
+    {
+      "routine": "public.record_appointment_service_attribution_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_service uuid,p_staff uuid,p_gross_amount integer,p_reason text)",
+      "result": "Appointment row lock, active manager/admin/owner membership, manager branch check, active service/staff-service validation, gross attribution ceiling and unique appointment/service/staff upsert.",
+      "follow_up": "Keep appointment gross ceiling and branch constraints."
+    },
+    {
+      "routine": "public.save_salon_settings and public.save_salon_policy_for_salon",
+      "signatures_reviewed": 2,
+      "result": "Settings use active membership/profile helper, key allowlist, numeric bounds and audit. Policy publication requires active owner/admin membership and profile, versions records and sends customer notification on publication.",
+      "follow_up": "Keep policy notices available and do not conflate salon authority with Lilland platform-owner authority."
+    },
+    {
+      "routine": "app/api/v1/notifications/retry/route.ts independent job branch",
+      "result": "P1 cross-provider authorization gap: salon role admin is sufficient; independent job lookup/update is by ID/status only and does not verify provider_account_id membership or platform-admin authority. Audit event is written under caller salon.",
+      "severity": "high",
+      "follow_up": "Restrict to explicit platform-admin or verified provider-account owner/admin; audit verified provider scope; test cross-provider denial."
+    },
+    {
+      "routine": "public.claim_independent_notification_delivery_jobs",
+      "signature": "(p_limit integer)",
+      "result": "Service-role-only SECURITY DEFINER, FOR UPDATE SKIP LOCKED worker claim, but retains deprecated auth.role() role check.",
+      "severity": "low",
+      "follow_up": "Replace deprecated role check in separately tested hardening change; preserve service-role-only grant."
     }
   ],
   "sequence_31": {
@@ -4115,5 +4178,80 @@
     "enforcement_enabled": false,
     "readiness_gate_ready": false,
     "body_review_scope": "Targeted critical booking, public check-in, independent booking, professional onboarding/moderation, cash settlement and M-Pesa callback functions. Remaining admin, workforce, cash-management, commission, notification and queue function bodies remain open."
+  },
+  "sequence_32": {
+    "status": "reviewed",
+    "distinct_routines": 23,
+    "exact_signatures": 24,
+    "findings": [
+      "No immediate writer bypass found in targeted workforce paths",
+      "Verified actor binding, branch checks, row locks, reviewer hierarchy and uniqueness constraints"
+    ],
+    "enforcement_exception": "Attendance, break, readiness, time-off, overtime, correction, transfer and payroll evidence must remain baseline."
+  },
+  "sequence_33": {
+    "status": "reviewed",
+    "distinct_routines": 9,
+    "exact_signatures": 9,
+    "findings": [
+      "Cash branch helper checks active membership/profile/role/branch",
+      "Drawer and payment locks plus unique indexes protect concurrency",
+      "Refund and reconciliation writers preserve ledger atomicity"
+    ],
+    "enforcement_exception": "Collections, refunds, reversals, drawer reconciliation and ledger repair must remain baseline."
+  },
+  "sequence_34": {
+    "status": "reviewed",
+    "distinct_routines": 3,
+    "exact_signatures": 3,
+    "findings": [
+      "Commission adjustment idempotency replay does not compare payload",
+      "Payout replay omits method/reference comparison and target lookup is not salon-scoped",
+      "Attribution uses appointment lock, branch/service/staff checks and gross ceiling"
+    ],
+    "enforcement_exception": "Earned commissions, payouts and recoveries are protected financial obligations."
+  },
+  "sequence_35": {
+    "status": "reviewed",
+    "distinct_routines": 4,
+    "exact_signatures": 4,
+    "findings": [
+      "Owner-only salon approvals",
+      "Settings allowlist and profile-active helper",
+      "Policy publication versioning and audit",
+      "Manager staff activation branch and future-appointment checks"
+    ],
+    "enforcement_exception": "Policy/safety notices and required administrative compliance actions remain available."
+  },
+  "sequence_36": {
+    "status": "reviewed",
+    "distinct_routines": 7,
+    "exact_signatures": 7,
+    "findings": [
+      "Dispatch requires bearer secret; worker claims are service-role-only and use SKIP LOCKED",
+      "Queue transition and offer RPCs lock rows and enforce branch access",
+      "Independent notification retry route fails to verify provider account/platform admin scope"
+    ],
+    "enforcement_exception": "Notification delivery recovery, callbacks, queue expiry and existing booking lifecycle must remain baseline."
+  },
+  "sequence_37": {
+    "status": "complete — consolidated audit and readiness review",
+    "route_handlers": 102,
+    "route_paths_unique": 102,
+    "reviewed_rpc_signatures_targeted": 60,
+    "reviewed_rpc_names_targeted": 59,
+    "open_rpc_signatures_estimate": 30,
+    "confirmed_blockers": [
+      "Salon booking idempotency payload mismatch from Sequence 31",
+      "Walk-in booking idempotency branch mismatch from Sequence 31",
+      "Concurrent QR check-in deterministic replay gap from Sequence 31",
+      "Commission adjustment idempotency payload mismatch",
+      "Commission payout replay payload/scope weakness",
+      "Independent notification retry cross-provider authorization gap"
+    ],
+    "enforcement_enabled": false,
+    "readiness_gate_ready": false,
+    "authenticated_acceptance": "not completed; no isolated test identities",
+    "deploy_authorized": false
   }
 }
