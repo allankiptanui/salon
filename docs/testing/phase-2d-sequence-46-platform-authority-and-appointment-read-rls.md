@@ -64,7 +64,7 @@ Applied migration `appointments_read_rls_active_profile_guard_v1` (version `2026
 
 No platform-owner identity, catalogue, plan, price, subscription, invoice, payment, provider membership, appointment, workforce or customer records were modified. No external notification, M-Pesa operation, cron activation, deployment, merge or branch creation occurred. Subscription enforcement remains disabled and M-Pesa remains reserved/inactive.
 
-**Result:** The appointment-read RLS gap is remediated in the live policy and helper. Post-migration privilege/policy verification is complete. CI is running; authenticated suspended-session RLS acceptance remains outstanding.
+**Result:** The appointment-read RLS gap is remediated in the live policy and helper. Post-migration privilege/policy verification is complete. CI run #3484 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated suspended-session RLS acceptance remains outstanding.
 
 ## Security advisor context
 
