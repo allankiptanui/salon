@@ -748,15 +748,15 @@
       "rpc": [
         {
           "name": "process_mpesa_callback",
-          "signature": "not captured in source inventory"
+          "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_result_code integer,p_result_description text,p_receipt_number text,p_amount numeric,p_phone text,p_payload jsonb)"
         },
         {
           "name": "store_mpesa_callback_for_later",
-          "signature": "not captured in source inventory"
+          "signature": "(p_checkout_request_id text,p_merchant_request_id text,p_payload jsonb)"
         },
         {
           "name": "replay_pending_mpesa_callback",
-          "signature": "not captured in source inventory"
+          "signature": "(p_checkout_request_id text,p_merchant_request_id text)"
         }
       ],
       "direct_table_operations": "Payment and callback inbox mutations through database RPCs.",
@@ -1363,5 +1363,19 @@
     "direct_writes": "Supabase client table targets and operations extracted from handler source; ancillary operations may be dynamic",
     "status": "verified_subset_not_exhaustive",
     "remaining": "Inspect all 97 route.ts handlers, resolve exact RPC argument signatures against live pg_proc, and enumerate every dynamic table/worker/trigger/storage writer. Do not treat uninspected routes as covered."
+  },
+  "live_rpc_signature_crosscheck": {
+    "checked_at": "2026-12-20",
+    "project_id": "tqcrorcnawcdlvscztfr",
+    "function_count": 16,
+    "findings": [
+      "All 16 named live functions are SECURITY DEFINER.",
+      "All 16 named functions deny EXECUTE to anon and authenticated; these are service-role/trigger paths or intentionally not directly user-callable.",
+      "record_workforce_time_for_salon has two overloads: with and without p_break_minutes.",
+      "process_mpesa_callback, store_mpesa_callback_for_later and replay_pending_mpesa_callback signatures now match live pg_proc.",
+      "Several reviewed functions have search_path=public; do not mass-edit. Their complete bodies and caller/trigger dependencies require per-function review before any hardening.",
+      "Live privilege query did not establish which worker/trigger caller is responsible for each non-authenticated function; map owner and service_role grants separately before enforcement."
+    ],
+    "status": "targeted_signature_check_complete_not_full_catalogue_audit"
   }
 }
