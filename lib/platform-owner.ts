@@ -2,6 +2,7 @@ import 'server-only';
 
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
 
 /**
  * Platform-owner gate for future control-plane routes.
@@ -22,7 +23,11 @@ export async function requirePlatformOwner(): Promise<void> {
     notFound();
   }
 
-  const { data: isOwner, error: ownerError } = await supabase.rpc('is_platform_owner');
+  // The database predicate is executable only by service_role. This client is
+  // server-only; the user ID above comes from verified request claims.
+  const { data: isOwner, error: ownerError } = await admin().rpc('is_platform_owner', {
+    p_user_id: userId
+  });
   if (ownerError || isOwner !== true) {
     notFound();
   }
