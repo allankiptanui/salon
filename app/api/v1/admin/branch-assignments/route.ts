@@ -29,15 +29,20 @@ export async function POST(req: Request) {
   ]);
   if (managerError || branchError) return dbFail(managerError ?? branchError);
   if (!manager || !branch) return fail(400,'invalid_assignment','The manager and branch must both be active in this salon.');
-  const {data,error}=await db.from('salon_branch_assignments').upsert({
-    salon_id:g.s.salonId,user_id:parsed.data.userId,branch_id:parsed.data.branchId,
-    assigned_by:g.s.userId,active:parsed.data.active
-  },{onConflict:'salon_id,branch_id,user_id'}).select('id,user_id,branch_id,active').single();
-  if(error) return dbFail(error);
-  const {error:auditError}=await db.from('audit_logs').insert({
-    actor_id:g.s.userId,salon_id:g.s.salonId,action:parsed.data.active?'branch_assignment.create':'branch_assignment.revoke',
-    entity:'salon_branch_assignment',entity_id:data.id,meta:{user_id:data.user_id,branch_id:data.branch_id}
+  const {data:assignmentId,error}=await db.rpc('set_salon_branch_assignment_for_salon',{
+    p_actor:g.s.userId,p_salon:g.s.salonId,p_user:parsed.data.userId,p_branch:parsed.data.branchId,p_active:parsed.data.active
   });
-  if(auditError){console.error('[branch-assignments] audit failed:',auditError.message);return fail(500,'audit_failed','Assignment could not be safely audited.');}
-  return ok({assignment:data});
+  if(error){
+    const message=String(error.message??'');
+    if(message.includes('last_branch_access'))return fail(409,'last_branch_access','At least one active branch assignment must remain.');
+    if(message.includes('cannot_change_self'))return fail(409,'cannot_change_self','You cannot change your own branch access.');
+    if(message.includes('branch_not_found'))return fail(404,'branch_not_found','Branch not found.');
+    if(message.includes('not_found'))return fail(404,'not_found','An active manager assignment was not found.');
+    if(message.includes('forbidden'))return fail(403,'forbidden','Only an authorised salon owner or admin can manage branch assignments.');
+    return dbFail(error);
+  }
+  const {data:assignment,error:readError}=await db.from('salon_branch_assignments')
+    .select('id,user_id,branch_id,active').eq('id',assignmentId).single();
+  if(readError)return dbFail(readError);
+  return ok({assignment});
 }
