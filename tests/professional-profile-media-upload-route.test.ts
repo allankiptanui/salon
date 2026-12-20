@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   upload: vi.fn(),
   remove: vi.fn(),
+  filters: [] as Array<{ method: string; column: string; value: unknown }>,
   tables: new Map<string, unknown>()
 }));
 
@@ -33,21 +34,31 @@ function makeRequest(file = new File(['image-bytes'], 'portrait.webp', { type: '
   return new Request('http://localhost/api/v1/professionals/profile-media', { method: 'POST', body: form });
 }
 
-function configure({ membership = true, account = true, profile = true } = {}) {
+function configure({ membership = true, account = true, profile = true, updateMatches = true, previousPath = null } = {}) {
   mocks.from.mockImplementation((table: string) => {
+    let updating = false;
     const chain: any = {
       select: () => chain,
-      update: () => chain,
-      eq: () => chain,
+      update: () => { updating = true; return chain; },
+      eq: (column: string, value: unknown) => {
+        if (updating) mocks.filters.push({ method: 'eq', column, value });
+        return chain;
+      },
+      is: (column: string, value: unknown) => {
+        if (updating) mocks.filters.push({ method: 'is', column, value });
+        return chain;
+      },
       maybeSingle: async () => ({
-        data: table === 'provider_account_memberships'
-          ? membership ? { id: 'membership-1' } : null
-          : table === 'provider_accounts'
-            ? account ? { id: providerId } : null
-            : profile ? {
-                id: profileId, provider_account_id: providerId,
-                user_id: 'professional-1', avatar_path: null, cover_path: null
-              } : null,
+        data: updating
+          ? updateMatches ? { id: profileId } : null
+          : table === 'provider_account_memberships'
+            ? membership ? { id: 'membership-1' } : null
+            : table === 'provider_accounts'
+              ? account ? { id: providerId } : null
+              : profile ? {
+                  id: profileId, provider_account_id: providerId,
+                  user_id: 'professional-1', avatar_path: previousPath, cover_path: null
+                } : null,
         error: null
       }),
       then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
@@ -60,6 +71,7 @@ function configure({ membership = true, account = true, profile = true } = {}) {
 describe('professional profile media upload endpoint', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.filters = [];
     mocks.getUser.mockResolvedValue({ data: { user: { id: 'professional-1', email_confirmed_at: '2026-12-19T10:00:00Z' } }, error: null });
     mocks.upload.mockResolvedValue({ error: null });
     mocks.remove.mockResolvedValue({ error: null });
@@ -99,6 +111,25 @@ describe('professional profile media upload endpoint', () => {
     expect(path).toMatch(new RegExp(`^${providerId}/${profileId}/avatar-[0-9a-f-]+\\.webp$`));
     expect(file.type).toBe('image/webp');
     expect(options.upsert).toBe(false);
+    expect(mocks.filters).toContainEqual({ method: 'is', column: 'avatar_path', value: null });
+  });
+
+  it('uses compare-and-swap when replacing an existing profile image', async () => {
+    const previousPath = `${providerId}/${profileId}/avatar-old.webp`;
+    configure({ previousPath });
+    const response = await POST(makeRequest());
+    expect(response.status).toBe(200);
+    expect(mocks.filters).toContainEqual({ method: 'eq', column: 'avatar_path', value: previousPath });
+    expect(mocks.remove).toHaveBeenCalledWith([previousPath]);
+  });
+
+  it('cleans up a losing upload when another request changes the profile image first', async () => {
+    configure({ updateMatches: false });
+    const response = await POST(makeRequest());
+    expect(response.status).toBe(409);
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    const [uploadedPath] = mocks.upload.mock.calls[0];
+    expect(mocks.remove).toHaveBeenCalledWith([uploadedPath]);
   });
 
   it('does not upload for a profile the user does not own', async () => {
