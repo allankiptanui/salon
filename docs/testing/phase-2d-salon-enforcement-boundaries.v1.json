@@ -1062,12 +1062,14 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. The original targeted 91-signature body inventory is reviewed. Three public marketplace read SECURITY DEFINER functions, broader trigger/helper/Storage linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. The original targeted 91-signature body inventory is reviewed and three public marketplace read SECURITY DEFINER functions have received a separate privacy review. Broader trigger/helper/Storage writer linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
     "independent_provider_metadata_policies_hardened": "20/20",
-    "independent_provider_storage_write_policies_hardened": "4/4"
+    "independent_provider_storage_write_policies_hardened": "4/4",
+    "public_marketplace_read_functions_reviewed": 3,
+    "public_marketplace_availability_filter_discoverability_guard": true
   },
   "handler_verified_routes": [
     {
@@ -4708,5 +4710,31 @@
     "ci": "pending",
     "authenticated_acceptance": "outstanding; no isolated suspended actor identity",
     "global_scope_limit": "Three public marketplace read SECURITY DEFINER functions and broader trigger/helper linkage remain for separate review."
+  },
+  "sequence_53": {
+    "status": "complete — public marketplace SECURITY DEFINER read-surface review",
+    "reviewed_functions": [
+      "public.get_independent_professional_public_profile(uuid)",
+      "public.preview_independent_marketplace_service_slots(date,uuid[])",
+      "public.filter_independent_marketplace_available_services(date,uuid[])"
+    ],
+    "findings": [
+      "Public profile selector limits output to discoverable/published profiles, active independent providers and explicit public fields; qualifications require is_public; portfolio requires public visibility, approval and consent; exact addresses obey visibility settings.",
+      "Public slot preview requires discoverable/published profile, active provider/service, caps service IDs at 30 and returns at most three slot timestamps.",
+      "Public availability filter omitted professional_profiles.discoverable=true, unlike the other public surfaces."
+    ],
+    "remediation": {
+      "migration": "20261220122519_marketplace_availability_filter_discoverability_guard_v1",
+      "change": "Added p.discoverable = true to the public availability filter profile join.",
+      "grants": "Preserved anon/authenticated public-read EXECUTE and SECURITY DEFINER with empty search_path",
+      "bounded_inputs": "50 service IDs and date no more than 366 days ahead retained"
+    },
+    "verification": {
+      "function_catalog": "SECURITY DEFINER, empty search_path, anon/authenticated EXECUTE retained",
+      "discoverability_predicate": true,
+      "empty_service_list_probe": "0 rows"
+    },
+    "ci": "pending",
+    "authenticated_end_to_end": "outstanding; no isolated undiscoverable provider fixture"
   }
 }
