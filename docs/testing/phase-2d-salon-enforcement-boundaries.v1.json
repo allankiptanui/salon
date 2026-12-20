@@ -861,8 +861,8 @@
   ],
   "validation_result": {
     "json_structure": "valid_by_construction",
-    "record_count": 13,
-    "unique_feature_keys": 13,
+    "record_count": 14,
+    "unique_feature_keys": 14,
     "all_records_unclassified": true,
     "enforcement_disabled": true,
     "gate_ready": false,
