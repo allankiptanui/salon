@@ -36,8 +36,10 @@
     "56": "complete — marketplace region/nearby search filters and ranking honor provider location visibility; CI passed; authenticated private-location fixture acceptance outstanding",
     "57": "complete — public reputation read SECURITY DEFINER functions use empty search_path; public grants preserved; CI passed",
     "58": "complete — 14 independent booking/review SECURITY DEFINER functions use empty search_path; CI passed; authenticated booking/review acceptance outstanding",
-    "59": "complete implementation — private marketplace profile helper EXECUTE revoked; public wrappers preserved; CI pending",
-    "60": "complete — salon-wide gallery owner/admin only; service/staff media writes use active branch-scoped atomic RPC; CI passed; authenticated cross-branch acceptance outstanding"
+    "59": "complete — private marketplace profile helper direct EXECUTE revoked; public wrapper preserved; CI passed run #3614; authenticated public-fixture acceptance outstanding",
+    "60": "complete — salon-wide gallery owner/admin only; service/staff media writes use active branch-scoped atomic RPC; CI passed; authenticated cross-branch acceptance outstanding",
+    "61": "complete implementation — trigger financial integrity audit found and serialized independent refund parent-payment locking; CI pending",
+    "62": "complete — all 3 Storage buckets and 5 object policies inventoried; upload/read routes and object path constraints cross-referenced; read-only/no CI required"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -202,7 +204,9 @@
       57,
       58,
       59,
-      60
+      60,
+      61,
+      62
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -229,7 +233,10 @@
     "open_rpc_signatures_estimate": 0,
     "salon_media_branch_scope": "remediated",
     "sequence_58_ci": "passed",
-    "sequence_59_ci": "pending",
-    "sequence_60_ci": "passed"
+    "sequence_59_ci": "passed run 3614",
+    "sequence_60_ci": "passed run 3594",
+    "sequence_61_ci": "pending",
+    "sequence_62": "read-only Storage inventory complete",
+    "storage_inventory": "3 buckets / 5 object policies reviewed"
   }
 }
