@@ -461,3 +461,46 @@ There are currently no provider subscriptions in the live project, so a successf
 This is atomic usage accounting only. It does not compare usage against a limit, deny an operation, set a plan quota, classify a feature, reserve usage before a business write, or connect metering to booking/staff/branch/reporting operations. The feature registry remains empty and enforcement remains disabled. Future metered business writes must call the usage operation in the same database transaction as the protected write (or use an equivalent transactional trigger/RPC); calling it afterward would not provide atomic business-operation enforcement.
 
 No existing provider access, booking, workforce, payment, cash, inventory, notification or marketplace workflow changed. No plan or subscription was created, no payment was made, M-Pesa remains inactive, and no merge or deployment was performed.
+
+## Sequence 14: owner-controlled feature policy classification — implemented, enforcement disabled
+
+### Live Supabase policy metadata
+
+Applied forward-only migrations directly to the existing Lilland Salon Supabase project:
+
+- `platform_owner_feature_classification_drafts_v1`
+- `platform_owner_feature_classification_null_guard_v1`
+
+Extended the existing `public.subscription_features` catalogue with `commercial_classification`, defaulting to `unclassified`, constrained to:
+
+- `unclassified`
+- `baseline`
+- `paid`
+- `metered`
+
+No replacement feature catalogue or duplicate policy table was created.
+
+Added `public.platform_owner_set_subscription_feature_classification(...)`. The RPC is SECURITY DEFINER with an empty search path, requires the explicit singleton platform-owner principal, active profile and AAL2 JWT assurance, and requires a reason for each change. It locks the feature row, updates only its classification and appends an immutable `subscription_catalog_events` record with the previous/new classification and reason. Anonymous and service-role EXECUTE are revoked; authenticated EXECUTE is granted so the owner session can call it. The function body is the authorization boundary.
+
+### Owner portal and resolver
+
+- Added an MFA-gated server action that validates the feature ID, classification and reason before calling the owner RPC with the request-bound authenticated client.
+- Added owner portal controls for `baseline`, `paid`, `metered` and `unclassified`.
+- The portal explains that classification does not set prices, quotas, entitlements or restrictions.
+- The server-side entitlement resolver now loads the persisted feature classification after membership verification and includes it in the read-only entitlement context.
+- The hard-disabled enforcement function remains `false`; no route or database business-write path applies a paid/metered gate.
+
+### Live verification
+
+- `subscription_features.commercial_classification` exists, is NOT NULL and defaults to `unclassified`.
+- Owner classification RPC: SECURITY DEFINER, `search_path=''`, anon EXECUTE false, authenticated EXECUTE true, service_role EXECUTE false.
+- A null-actor call under the authenticated database role was denied with SQLSTATE `42501`.
+- Live feature definitions: 0; baseline: 0; paid: 0; metered: 0; unclassified: 0. No feature was classified.
+- The existing canonical usage RPC `record_provider_subscription_usage_event(...)` remains service-role-only. An overlapping exploratory RPC was removed with cleanup migration `subscription_usage_duplicate_rpc_cleanup_v1`; the canonical usage ledger and RPC were preserved.
+- The Supabase advisor continues to report pre-existing RLS-without-policy informational findings and generic SECURITY DEFINER warnings. It now also reports the owner classification RPC under the generic authenticated SECURITY DEFINER warning category; its function body independently enforces owner principal, active profile and AAL2. No unrelated advisor finding was changed.
+
+### Acceptance boundary
+
+CI for the Sequence 13 baseline (run #3371) passed dependency audit, type-check, lint, unit tests, production build and anonymous/mock browser acceptance. Sequence 14 code changes still require a fresh CI run. Authenticated owner AAL2 acceptance and real non-owner denial using dedicated test identities remain outstanding.
+
+No feature classification, price, quota, plan, subscription, entitlement snapshot, provider access, charge, refund or payment was changed. No enforcement switch was added or enabled. M-Pesa remains reserved and inactive. No merge or deployment was performed.
