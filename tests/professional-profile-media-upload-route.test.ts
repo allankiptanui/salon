@@ -34,7 +34,7 @@ function makeRequest(file = new File(['image-bytes'], 'portrait.webp', { type: '
   return new Request('http://localhost/api/v1/professionals/profile-media', { method: 'POST', body: form });
 }
 
-function configure({ membership = true, account = true, profile = true, updateMatches = true, previousPath = null } = {}) {
+function configure({ membership = true, account = true, profile = true, updateMatches = true, previousPath = null }: { membership?: boolean; account?: boolean; profile?: boolean; updateMatches?: boolean; previousPath?: string | null } = {}) {
   mocks.from.mockImplementation((table: string) => {
     let updating = false;
     const chain: any = {
