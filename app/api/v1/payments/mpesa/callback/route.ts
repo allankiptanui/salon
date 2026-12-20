@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   }
   if (data !== true) {
     // Preserve callbacks that arrive before their STK references are committed.
-    const { error: inboxError } = await db.rpc('store_mpesa_callback_for_later', {
+    const { data: stored, error: inboxError } = await db.rpc('store_mpesa_callback_for_later_v2', {
       p_checkout_request_id: callback.checkoutRequestId,
       p_merchant_request_id: callback.merchantRequestId,
       p_payload: body
@@ -60,13 +60,18 @@ export async function POST(req: Request) {
       console.error('mpesa_callback_inbox_failed', inboxError.message);
       return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
     }
-    const { error: replayError } = await db.rpc('replay_pending_mpesa_callback', {
-      p_checkout_request_id: callback.checkoutRequestId,
-      p_merchant_request_id: callback.merchantRequestId
-    });
-    if (replayError) {
-      console.error('mpesa_callback_replay_failed', replayError.message);
-      return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
+    if (stored === true) {
+      const { error: replayError } = await db.rpc('replay_pending_mpesa_callback', {
+        p_checkout_request_id: callback.checkoutRequestId,
+        p_merchant_request_id: callback.merchantRequestId
+      });
+      if (replayError) {
+        console.error('mpesa_callback_replay_failed', replayError.message);
+        return Response.json({ error: 'callback_processing_failed' }, { status: 500 });
+      }
+    } else {
+      // Keep the first payload intact; mismatched duplicate callbacks require reconciliation.
+      console.error('mpesa_callback_duplicate_payload_mismatch', callback.checkoutRequestId);
     }
   }
 
