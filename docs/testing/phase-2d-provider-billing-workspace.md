@@ -611,3 +611,8 @@ Saving edits only the proposed rollout draft and its audit history. Effective en
 ### Verification still required
 
 CI must pass. Authenticated owner AAL2 save acceptance and a separate non-owner direct-RPC denial test remain outstanding; no live test draft was written and no real provider cohort was selected by this implementation. No merge or deployment was performed. M-Pesa remains reserved and inactive.
+
+
+### Live read-model extension
+
+Extended the existing `platform_owner_get_subscription_rollout_draft()` read model to return the selected provider-account UUIDs as `cohort_provider_account_ids`. This avoids querying the private cohort table through the Supabase Data API. The function remains SECURITY DEFINER with an empty search path and service-role-only EXECUTE. Live privilege verification returned anon=false, authenticated=false and service_role=true. The initial live snapshot remains compatibility / 0% / 1440 minutes / empty cohort; no rollout draft was saved and no provider was selected.
