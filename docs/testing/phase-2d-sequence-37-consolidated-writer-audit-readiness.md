@@ -86,3 +86,8 @@ Sequence 43 reviewed ten appointment lifecycle, policy consent, discount, waiver
 ### Sequence 44 update
 
 Sequence 44 reviewed salon member activation/role changes, receptionist provisioning, primary-branch changes, QR rotation, non-cash refunds, pending M-Pesa callback replay, salon broadcasts and both manager-request overloads. It fixed a last-active-branch race by routing both admin branch-assignment interfaces through a single database RPC that locks the target membership and assignment rows before counting and updating. CI run #3479 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated concurrent branch-deactivation acceptance remains outstanding.
+
+
+### Sequence 45 update
+
+Sequence 45 reviewed appointment status transitions, reason-aware cancellation, rescheduling, unpaid hold expiry and slot availability. No additional defect was confirmed. The database writers retain appointment row locks, actor/customer/branch authorization, payment guards, legal state transitions, hold-expiry protection for pending payment attempts and final slot revalidation. This was a read-only audit; no CI run or database change was required.

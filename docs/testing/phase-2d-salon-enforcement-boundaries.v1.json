@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "7992d10c7539f73b221c030a7f93411426dbbf3e",
+  "source_commit": "fcddc6ea008fcb2cad81f634c0a96ec8f4352d96",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4342,6 +4342,42 @@
       "signature": "(p_actor uuid,p_salon uuid,p_user uuid,p_branch uuid,p_active boolean)",
       "result": "Added/remediated in Sequence 44 — locks target membership and active assignment rows, serializes last-branch count/update, validates branch and role, writes assignment plus audit atomically; service-role-only.",
       "follow_up": "Authenticated concurrent last-branch rejection acceptance remains outstanding."
+    },
+    {
+      "routine": "public.set_appointment_status_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_id uuid,p_status text)",
+      "result": "Reviewed in Sequence 45 — active profile and appointment row lock; customer/staff/manager/admin actor scope, legal transition graph, deposit/no-show/full-payment guards and transactional workflow/notification/audit.",
+      "follow_up": "Authenticated status-transition and cancellation cutoff acceptance remains outstanding."
+    },
+    {
+      "routine": "public.set_appointment_status_with_reason_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_id uuid,p_status text,p_reason text)",
+      "result": "Reviewed in Sequence 45 — cancellation-only wrapper; staff reason requirement, delegates authorization/transition to primary status writer, then persists reason in workflow history.",
+      "follow_up": "Authenticated staff cancellation reason acceptance remains outstanding."
+    },
+    {
+      "routine": "public.reschedule_appointment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_new_start timestamptz,p_reason text)",
+      "result": "Reviewed in Sequence 45 — appointment row lock, customer cutoff/ownership and manager branch scope, state/payment-hold checks, future slot revalidation, workflow/notification/audit.",
+      "follow_up": "Authenticated concurrent reschedule and branch denial acceptance remains outstanding."
+    },
+    {
+      "routine": "public.expire_unpaid_appointment_holds",
+      "signature": "(p_actor uuid,p_salon uuid)",
+      "result": "Reviewed in Sequence 45 — owner/admin wrapper delegates to branch-aware cleanup writer; service-role-only.",
+      "follow_up": "Preserve pending payment recovery."
+    },
+    {
+      "routine": "public.expire_unpaid_appointment_holds",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid)",
+      "result": "Reviewed in Sequence 45 — active profile/role/branch checks; expires only elapsed unpaid holds without initiating/pending payments; handles partial cash and transactional notifications/audit.",
+      "follow_up": "Authenticated branch cleanup and payment-hold recovery acceptance remains outstanding."
+    },
+    {
+      "routine": "public.get_slots_for_salon",
+      "signature": "(p_salon uuid,p_branch uuid,p_service uuid,p_staff uuid,p_date date)",
+      "result": "Reviewed in Sequence 45 — read-only availability derived from service duration, staff schedule/readiness, breaks, time off and appointment overlaps; service-role-only.",
+      "follow_up": "Final booking/reschedule writer must continue revalidating slots; preview is not authorization."
     }
   ],
   "sequence_31": {
@@ -4495,7 +4531,8 @@
     "appointment_discount_idempotency": "remediated",
     "sequence_43_ci": "passed",
     "branch_assignment_concurrency": "remediated",
-    "sequence_44_ci": "passed"
+    "sequence_44_ci": "passed",
+    "sequence_45": "read-only review complete; no defect"
   },
   "sequence_43": {
     "status": "complete",
@@ -4516,5 +4553,12 @@
     "remediation": "new service-role-only atomic RPC locks target membership and assignment rows; both admin endpoints use it",
     "ci": "passed",
     "authenticated_acceptance": "outstanding"
+  },
+  "sequence_45": {
+    "status": "complete",
+    "signatures_reviewed": 6,
+    "findings": [],
+    "result": "read-only targeted review; no defect; no database or code changes",
+    "ci": "not run"
   }
 }
