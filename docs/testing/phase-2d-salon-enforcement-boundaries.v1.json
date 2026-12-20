@@ -4763,7 +4763,7 @@
       "current_portfolio_rows": 0,
       "existing_content_changed": 0
     },
-    "ci": "pending",
+    "ci": "run 3549 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_moderation_acceptance": "outstanding; no isolated provider/admin identities"
   }
 }
