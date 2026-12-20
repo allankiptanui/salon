@@ -59,8 +59,7 @@ export default async function PlatformOwnerPage() {
     unclassifiedFeatures,
     entitlementSnapshots,
     rolloutDraftResult,
-    activeProviderOptions,
-    selectedRolloutCohort
+    activeProviderOptions
   ] = await Promise.all([
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'salon'),
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'independent'),
@@ -91,8 +90,7 @@ export default async function PlatformOwnerPage() {
       .eq('active', true).eq('commercial_classification', 'unclassified'),
     db.from('provider_subscription_entitlements').select('id', { count: 'exact', head: true }),
     db.rpc('platform_owner_get_subscription_rollout_draft'),
-    db.from('provider_accounts').select('id,provider_type,account_name,status').eq('status', 'active').order('account_name').limit(100),
-    db.schema('private').from('subscription_enforcement_rollout_cohorts').select('provider_account_id').limit(100)
+    db.from('provider_accounts').select('id,provider_type,account_name,status').eq('status', 'active').order('account_name').limit(100)
   ]);
 
   const queryErrors = [
@@ -101,7 +99,7 @@ export default async function PlatformOwnerPage() {
     invoices.error, payments.error, plansResult.error, versionsResult.error,
     eventsResult.error, featureDefinitionsResult.error, unclassifiedFeatures.error,
     entitlementSnapshots.error, rolloutDraftResult.error,
-    activeProviderOptions.error, selectedRolloutCohort.error
+    activeProviderOptions.error
   ].filter(Boolean);
 
   const versionsByPlan = new Map<string, typeof versionsResult.data>();
@@ -121,6 +119,7 @@ export default async function PlatformOwnerPage() {
     recent_events: Array<{ event_type: string; created_at: string; reason: string; new_draft: Record<string, unknown> }>;
     active_enforcement_mode: 'compatibility';
     activation_available: false;
+    cohort_provider_account_ids: string[];
   } | null;
   const readiness = assessSubscriptionEnforcementReadiness({
     activeFeatureCount: featureCount.count ?? 0,
@@ -264,7 +263,7 @@ export default async function PlatformOwnerPage() {
           provider_type: provider.provider_type,
           account_name: provider.account_name
         }))}
-        selectedProviderIds={(selectedRolloutCohort.data ?? []).map(row => row.provider_account_id)}
+        selectedProviderIds={rolloutSnapshot?.cohort_provider_account_ids ?? []}
       />
 
       <section className="mt-10" aria-labelledby="readiness-heading">
