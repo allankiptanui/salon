@@ -35,6 +35,6 @@ The provider workspace navigation is account-aware: salon-only billing users see
 
 ### Verification
 
-Source-contract coverage is in `tests/provider-billing-workspace.test.ts`. CI run #3317 is the acceptance gate for type-check, lint, unit tests, production build and anonymous browser acceptance.
+Source-contract coverage is in `tests/provider-billing-workspace.test.ts`. CI run #3317 showed type-check, lint and anonymous browser acceptance passing, but the unit suite exposed an existing provider-layout source-contract mismatch. The navigation label was restored in a follow-up commit; a fresh full CI run is required to confirm the correction.
 
 Authenticated salon/provider account acceptance still requires dedicated test identities and an isolated test environment. This sequence does not claim that authenticated E2E acceptance has passed.
