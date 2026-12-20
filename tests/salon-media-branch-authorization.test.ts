@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const upload = readFileSync('app/api/v1/salon/manage/media/route.ts', 'utf8');
 const mutate = readFileSync('app/api/v1/salon/manage/media/[id]/route.ts', 'utf8');
+const writer = readFileSync('supabase/migrations/20261220123455_salon_media_branch_scoped_writer_v1.sql', 'utf8');
 
 describe('salon media branch authorization', () => {
   it('restricts salon-wide gallery upload, edit and deletion to owner/admin sessions', () => {
@@ -25,8 +26,18 @@ describe('salon media branch authorization', () => {
   });
 
   it('rechecks branch_id on writes to prevent target reassignment races', () => {
-    expect(upload).toContain("update.eq('branch_id', targetBranchId)");
-    expect(mutate).toContain("update.eq('branch_id', targetBranchId)");
+    expect(upload).toContain("rpc('set_salon_media_target_for_actor'");
+    expect(mutate).toContain("rpc('set_salon_media_target_for_actor'");
+    expect(writer).toContain("m.role in ('owner','admin','manager')");
+    expect(writer).toContain("ba.user_id = p_actor");
+    expect(writer).toContain('ba.active');
+    expect(writer).toContain('for share of b, ba');
+    expect(writer).toContain('for update');
+    expect(writer).toContain('branch_scope_required');
+    expect(writer).toContain('set image_path = p_path');
+    expect(writer).toContain('set photo_path = p_path');
+    expect(writer).toContain("revoke all on function public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text) from public,anon,authenticated");
+    expect(writer).toContain('to service_role');
     expect(upload).toContain(".eq('salon_id', g.s.salonId)");
     expect(mutate).toContain(".eq('salon_id', g.s.salonId)");
   });
