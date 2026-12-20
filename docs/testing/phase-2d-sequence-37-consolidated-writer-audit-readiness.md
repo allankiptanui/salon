@@ -194,3 +194,8 @@ The verification-document endpoint requires an active platform-admin profile, re
 ### Sequence 66 — verification document-existence helper ACL
 
 The `private.professional_verification_has_documents(uuid)` SECURITY DEFINER helper had authenticated EXECUTE even though it was intended only for the verification workflow trigger. Sequence 66 changed `public.guard_professional_verification_workflow()` to SECURITY DEFINER with an empty search path, preserving actor-aware submission and platform-admin review rules, then revoked API-role execution from both the helper and trigger function. Live ACL verification confirms owner-only execution and the trigger remains attached. CI runs #3658/#3659 are in progress. No verification data changed.
+
+
+### Sequence 67 — independent provider-wide settings authority
+
+The shared settings helper allowed any professional-profile owner to manage account-wide locations, mobile service areas and service delivery, even when their provider membership role was `assistant`. Migration `20261220125725_independent_provider_settings_manager_scope_v1` now requires owner/admin/manager membership. The provider settings page loads and displays shared settings only for those roles; assistants retain their personal availability, date-exception and time-off controls. Live verification found four independent accounts, four active owner memberships and no professional profiles, so no live provider data changed. CI runs #3665–#3669 are in progress; authenticated assistant denial remains outstanding.
