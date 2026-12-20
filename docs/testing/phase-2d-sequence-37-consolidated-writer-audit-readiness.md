@@ -199,3 +199,8 @@ The `private.professional_verification_has_documents(uuid)` SECURITY DEFINER hel
 ### Sequence 67 — independent provider-wide settings authority
 
 The shared settings helper allowed any professional-profile owner to manage account-wide locations, mobile service areas and service delivery, even when their provider membership role was `assistant`. Migration `20261220125725_independent_provider_settings_manager_scope_v1` now requires owner/admin/manager membership. The provider settings page loads and displays shared settings only for those roles; assistants retain their personal availability, date-exception and time-off controls. Live verification found four independent accounts, four active owner memberships and no professional profiles, so no live provider data changed. CI runs #3665–#3669 are in progress; authenticated assistant denial remains outstanding.
+
+
+### Sequence 68 — private SECURITY DEFINER and booking-read scope
+
+Catalogued 56 private SECURITY DEFINER functions: 45 have empty search paths, 11 have non-empty configured paths, five are anon-executable intentional public read projections, and 37 are authenticated-executable. Active provider membership predicates reject suspended/deleted profiles. Assistants are read-only in the UI but currently can view account-wide booking lists and accepted/in-service details, including customer contact and private mobile destination. This is not yet classified as a defect; owner confirmation is required before changing that role policy. Current live independent accounts have four owners and no professional profiles or assistant memberships. The 11 non-empty-path functions and PostgREST exposed-schema configuration remain open review items.
