@@ -162,14 +162,15 @@ Two forward-only migrations were applied to the existing Lilland Salon Supabase 
 
 - `20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql`
 - `20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql`
+- `20261220072520_platform_owner_server_rpc_hardening_v1.sql`
 
 They add a singleton `private.platform_owner_principal` record referencing `auth.users(id)`. The table has RLS enabled and no table privileges for `public`, `anon`, `authenticated` or `service_role`. There is no application-facing insert, update, delete or bootstrap RPC.
 
-The public predicate `public.is_platform_owner()` is a stable `SECURITY DEFINER` function with an empty search path. It returns true only when the request's verified `auth.uid()` matches the explicitly assigned principal and that user's profile is neither suspended nor deleted. It does not use `profiles.role`, email, user metadata or provider memberships. Execute permission is granted to authenticated sessions only; public, anonymous and service-role execution is revoked.
+The final predicate `public.is_platform_owner(p_user_id uuid)` is a stable `SECURITY DEFINER` function with an empty search path. It returns true only when the supplied user ID matches the explicitly assigned principal and that user's profile is neither suspended nor deleted. The predicate is executable by `service_role` only; public, anonymous and authenticated execution is revoked. The server-only caller supplies the subject from verified request claims, never a browser-provided ID. It does not use `profiles.role`, email, user metadata or provider memberships.
 
 ### Application route guard
 
-Added `lib/platform-owner.ts` with `requirePlatformOwner()`. It uses the request-bound authenticated Supabase client, verifies the session claims, requires MFA assurance level `aal2`, and calls the database predicate. Missing claims, insufficient assurance, predicate errors and non-owner identities fail closed. It does not use the service-role client and does not rely on `requireRole(['admin'])`, which is tied to a salon membership.
+Added `lib/platform-owner.ts` with `requirePlatformOwner()`. It uses the request-bound authenticated Supabase client to verify the session claims and require MFA assurance level `aal2`. It then calls the service-role-only database predicate from a server-only module, passing only the verified Auth subject. Missing claims, insufficient assurance, predicate errors and non-owner identities fail closed. It does not rely on `requireRole(['admin'])`, which is tied to a salon membership.
 
 ### Deliberately not done
 
@@ -181,7 +182,7 @@ Added `lib/platform-owner.ts` with `requirePlatformOwner()`. It uses the request
 
 ### Verification
 
-Live schema checks confirmed the principal table and predicate exist, RLS is enabled, the table has no application-role grants, and the owner-assignment count is zero. A separate privilege-hardening migration was applied after inspecting the routine grants. Source-contract tests were added in `tests/platform-owner-principal.test.ts`; a fresh CI run is still required.
+Live schema checks confirmed the principal table and predicate exist, RLS is enabled, the table has no application-role grants, and the owner-assignment count is zero. A separate privilege-hardening migration was applied after inspecting the routine grants. The initial authenticated RPC was then replaced with a service-role-only predicate after the Supabase security advisor flagged the authenticated `SECURITY DEFINER` exposure; the advisor no longer lists this owner predicate. Source-contract tests were added in `tests/platform-owner-principal.test.ts`; a fresh CI run is still required.
 
 ### Remaining prerequisite
 
