@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(
-  'supabase/migrations/20261220102200_platform_owner_principal_foundation_v1.sql',
+  'supabase/migrations/20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql',
   'utf8'
 );
 const hardening = readFileSync(
-  'supabase/migrations/20261220103000_platform_owner_rpc_privilege_hardening_v1.sql',
+  'supabase/migrations/20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql',
   'utf8'
 );
 const gate = readFileSync('lib/platform-owner.ts', 'utf8');
