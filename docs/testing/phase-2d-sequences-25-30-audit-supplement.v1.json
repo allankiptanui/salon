@@ -30,7 +30,14 @@
     "46": "complete — residual onboarding/manager-request/callback routines reviewed; M-Pesa callback inbox changed to first-payload-wins with mismatch quarantine; CI passed; M-Pesa initiation remains disabled",
     "51": "complete — independent-provider metadata and Storage active-profile guards applied (20 metadata policies, 4 Storage write policies); CI passed; authenticated suspended-actor acceptance outstanding",
     "52": "complete — 13 residual helper/RPC signatures reviewed; salon staff management now independently rejects suspended/deleted actors; CI passed; authenticated suspended-actor acceptance outstanding",
-    "53": "complete — scheduled shift auto-clockout protects active appointments and uses actual service end; early-start transition revalidates active staff/profile/branch; CI passed; authenticated cron acceptance outstanding"
+    "53": "complete — scheduled shift auto-clockout protects active appointments and uses actual service end; early-start transition revalidates active staff/profile/branch; CI passed; authenticated cron acceptance outstanding",
+    "54": "complete — approved portfolio content fields are immutable after approval until re-moderation; CI passed; authenticated provider/admin moderation acceptance outstanding",
+    "55": "complete — private reschedule trigger helper PUBLIC EXECUTE revoked; trigger behavior and service-role execution preserved; CI passed",
+    "56": "complete — marketplace region/nearby search filters and ranking honor provider location visibility; CI passed; authenticated private-location fixture acceptance outstanding",
+    "57": "complete — public reputation read SECURITY DEFINER functions use empty search_path; public grants preserved; CI passed",
+    "58": "complete — 14 independent booking/review SECURITY DEFINER functions use empty search_path; CI passed; authenticated booking/review acceptance outstanding",
+    "59": "complete implementation — private marketplace profile helper EXECUTE revoked; public wrappers preserved; CI pending",
+    "60": "complete — salon-wide gallery owner/admin only; service/staff media writes use active branch-scoped atomic RPC; CI passed; authenticated cross-branch acceptance outstanding"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -188,7 +195,14 @@
       44,
       45,
       46,
-      53
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -210,6 +224,12 @@
     "targeted_rpc_signatures_reviewed": "91/91",
     "estimated_unreviewed_signatures": 0,
     "workforce_cron_integrity": "remediated",
-    "sequence_53_ci": "passed"
+    "sequence_53_ci": "passed",
+    "reviewed_rpc_signatures_targeted": 91,
+    "open_rpc_signatures_estimate": 0,
+    "salon_media_branch_scope": "remediated",
+    "sequence_58_ci": "passed",
+    "sequence_59_ci": "pending",
+    "sequence_60_ci": "passed"
   }
 }
