@@ -679,3 +679,34 @@ Before any enforcement implementation, the next work must define and test:
 ### Outcome
 
 Sequence 18 is an audit and implementation gate, not a rollout activation. Enforcement remains OFF; the effective mode remains compatibility. No database or provider business state changed. No deployment or merge was performed. M-Pesa remains reserved and inactive.
+
+
+## Sequence 19: provider feature enforcement boundary inventory
+
+### Purpose and limitation
+
+Mapped representative high-value salon API write paths against the current subscription resolver and usage-metering service. This is an implementation-boundary inventory only. It does not classify any capability as paid, baseline or metered; the live feature catalogue is empty, and commercial policy remains an owner decision.
+
+### Boundary inventory
+
+| Business capability | Current server entry point | Existing authorization / mutation boundary | Future subscription integration rule |
+|---|---|---|---|
+| Appointment creation | `POST /api/v1/salon/appointments` | `guard('appointment:book')`, server-resolved salon/customer context, branch/service validation, idempotency key, then `book_appointment_for_salon_with_age` RPC | Preserve booking as an available baseline path unless the owner explicitly approves a narrower policy. If a paid booking capability is ever defined, enforce before the booking RPC and repeat the entitlement decision at the authoritative database write boundary. |
+| Appointment status / cancellation | `PATCH /api/v1/salon/appointments/[id]` | Authenticated session, rate limit, then actor/salon-scoped status RPC validates role and legal transitions | Do not bypass the status RPC. Any approved restriction must preserve customer cancellation rights, staff safety and valid appointment state transitions. |
+| Service catalogue writes | `POST /api/v1/salon/manage/services` | `guard('service:manage')`, manager branch scope, active branch validation, service insert and audit record | Candidate commercial boundary only after policy definition. Place checks after tenant/branch authorization and before insert; ensure no direct alternate service-write path bypasses it. |
+| Workforce attendance and operations | `POST /api/v1/salon/workforce` | Authenticated session, action-specific role/branch checks, numerous guarded RPCs and selected ledger updates | Do not gate clock-in/out, breaks, attendance corrections, or other safety-critical workforce operations as a side effect of plan expiry. Any paid workforce module needs a precise sub-capability map and fallback policy. |
+| Refund workflow | `POST /api/v1/salon/payments/[id]/refund` | Session/role/branch validation; reception and manager approval requests; final refund recorded through `record_salon_payment_refund` | Preserve ledger integrity and approval controls. A subscription gate must not prevent recording/refunding an already accepted customer payment or corrupt historical finance records. |
+| Payment reconciliation | `POST /api/v1/salon/payments/[id]/reconcile` | Manager/admin session, branch and payment-state checks, provider status query and audit | Treat payment reconciliation and dispute handling as protected financial operations, not an ordinary paid feature toggle. |
+| Usage metering | `recordProviderSubscriptionUsage()` server-only service | Request-bound authentication and active provider membership; validates subscription period; invokes service-role-only idempotent database writer, which repeats critical checks | Metering must be added only at a clearly defined business event. The existing writer records usage but does not itself impose a limit or authorize a feature. Keep event creation atomic/idempotent and never rely on browser counters. |
+
+### Findings
+
+1. The current provider entitlement resolver is observational and hardcodes compatibility/off. It is not wired into these representative business write paths as a restriction.
+2. The usage writer is a recording primitive, not an enforcement primitive. It does not decide whether a provider may perform a business operation and must not be treated as a quota gate.
+3. Several existing routes use the service-role client after their own server-side session/role/branch checks. Future subscription enforcement must be placed after those existing authorization checks and before mutation, with a database-side check for critical writes; adding a client-only feature flag would be bypassable.
+4. Existing appointment, workforce, refund and payment state machines have business invariants that subscription expiry must not override. Subscription state changes must not retroactively invalidate appointments, stop attendance recording or erase financial evidence.
+5. This inventory is not yet exhaustive. Before enforcement, the same analysis must cover independent-provider booking and profile writes, customer-facing booking flows, service availability, reports/exports, notifications, media/storage and every database RPC or direct table writer that can reach a proposed paid capability.
+
+### Sequence 19 decision
+
+No runtime feature gates are added. No feature is assigned a commercial classification. The next implementation must first complete the exhaustive route/RPC writer inventory and obtain the owner's baseline/paid/metered decisions. Only then can a per-capability enforcement adapter be implemented with database-level coverage and regression tests.
