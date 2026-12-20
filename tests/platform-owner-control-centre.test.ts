@@ -29,7 +29,8 @@ describe('platform owner control centre', () => {
     expect(page).not.toContain('.upsert(');
     expect(page).not.toContain('.rpc(');
     expect(page).toContain('This release has no enforcement switch');
-    expect(page).toContain('No provider changes, plan publication, charges, refunds');
+    expect(page).toContain('Owner-only catalogue controls are available behind MFA and database authorization.');
+    expect(page).toContain('Provider subscription charges, refunds, enforcement, commission changes and M-Pesa remain unavailable.');
   });
 
   it('clearly communicates that compatibility safeguards remain in place', () => {
