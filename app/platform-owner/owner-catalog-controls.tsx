@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { setSubscriptionPlanActiveAction, setSubscriptionPlanVersionSalesAction } from './actions';
 
 type Version = { id: string; sales_enabled: boolean; version_number: number; billing_interval: string };
@@ -14,8 +13,6 @@ export function OwnerCatalogControls({
   active: boolean;
   versions: Version[];
 }) {
-  const [confirming, setConfirming] = useState<string | null>(null);
-
   return (
     <div className="mt-4 space-y-3 rounded-xl border border-line bg-canvas p-3">
       <p className="text-xs font-medium text-muted">Owner-only commercial controls · MFA session required</p>
@@ -48,7 +45,6 @@ export function OwnerCatalogControls({
           </button>
         </form>
       ))}
-      {confirming && <span className="sr-only">{confirming}</span>}
     </div>
   );
 }
