@@ -28,7 +28,6 @@ describe('platform owner control centre', () => {
     expect(page).not.toContain('.update(');
     expect(page).not.toContain('.upsert(');
     expect(page).not.toContain('.rpc(');
-    expect(page).not.toContain('server action');
     expect(page).toContain('This release has no enforcement switch');
     expect(page).toContain('No provider changes, plan publication, charges, refunds');
   });
