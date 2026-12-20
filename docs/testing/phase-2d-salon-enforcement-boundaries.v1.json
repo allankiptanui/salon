@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature RPC body inventory reviewed; public marketplace reads reviewed through Sequence 59. Sequences 51-57 CI-passed; Sequence 58 and 59 CI status pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature RPC body inventory reviewed. Public marketplace read functions reviewed through Sequence 59; salon media branch authorization completed in Sequence 60; trigger inventory and independent refund parent-row serialization reviewed in Sequence 61. Sequence 58 and 59 CI passed; Sequence 60 CI passed. Sequence 61 CI pending. Broader indirect worker/helper linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1076,7 +1076,15 @@
     "marketplace_private_location_region_filter_hardened": true,
     "marketplace_proximity_ranking_public_only": true,
     "public_marketplace_search_paths_hardened": true,
-    "authenticated_private_functions_empty_search_path_hardened": "14/14 in Sequence 58"
+    "authenticated_private_functions_empty_search_path_hardened": "14/14 in Sequence 58",
+    "trigger_inventory": {
+      "public_non_internal": 91,
+      "storage_non_internal": 11,
+      "public_security_definer_attachments": 50,
+      "storage_security_definer_attachments": 3,
+      "security_definer_trigger_functions_without_search_path": 0,
+      "security_definer_trigger_functions_callable_by_anon_or_authenticated": 0
+    }
   },
   "handler_verified_routes": [
     {
@@ -4908,7 +4916,7 @@
       "public_wrapper_anon_authenticated_execute_preserved": true,
       "rollback_safe_anon_probe": "denied"
     },
-    "ci": "pending",
+    "ci": "run 3610 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_acceptance": "outstanding"
   },
   "sequence_60": {
@@ -4941,5 +4949,32 @@
     "exact_live_signatures": 92,
     "unreviewed_route_rpc_names": 0,
     "last_reconciled_sequence": 60
+  },
+  "sequence_61": {
+    "status": "complete — trigger and financial writer integrity review",
+    "trigger_inventory": {
+      "public_non_internal_triggers": 91,
+      "storage_non_internal_triggers": 11,
+      "public_security_definer_trigger_attachments": 50,
+      "storage_security_definer_trigger_attachments": 3,
+      "security_definer_trigger_functions_with_explicit_search_path": "all",
+      "security_definer_trigger_functions_anon_or_authenticated_callable": 0
+    },
+    "finding": "private.guard_independent_payment_refund checked reserved refund totals without locking the parent payment; concurrent refund inserts or refund status changes could race the aggregate balance check.",
+    "migration": "20261220124448_independent_refund_parent_payment_serialization_v1",
+    "remediation": "Refund INSERT and UPDATE paths both lock the parent independent_appointment_payments row FOR UPDATE before checking scope/reservation or status transition. Trigger SECURITY DEFINER, search_path, trigger attachment and owner-only ACL preserved.",
+    "verification": {
+      "migration_applied": true,
+      "parent_payment_for_update_insert": true,
+      "parent_payment_for_update_update": true,
+      "security_definer": true,
+      "search_path": "pg_catalog, public, auth, private",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_role_execute": false
+    },
+    "ci": "pending",
+    "concurrent_database_acceptance": "outstanding; no isolated payment/refund fixtures",
+    "enforcement_enabled": false
   }
 }
