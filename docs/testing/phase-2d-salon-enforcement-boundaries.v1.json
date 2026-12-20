@@ -1062,7 +1062,10 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "Route handler coverage is complete at the static source-inspection level. Full RPC body, direct table statement, helper, trigger, worker and Storage-policy cross-reference and authenticated acceptance remain open."
+    "limitations": "102/102 route handler paths are represented. Targeted function-body reviews cover critical booking, workforce, cash, commission, admin, notification and queue paths. Approximately 30 of the earlier 90 exact RPC signatures remain without full body review; trigger/helper/Storage writer linkage and authenticated acceptance remain open. Enforcement stays disabled.",
+    "targeted_function_body_signatures_reviewed": 60,
+    "estimated_unreviewed_function_signatures": 30,
+    "confirmed_p1_writer_authorization_finding": "Independent notification retry route lacks provider-account/platform-admin authorization"
   },
   "handler_verified_routes": [
     {
