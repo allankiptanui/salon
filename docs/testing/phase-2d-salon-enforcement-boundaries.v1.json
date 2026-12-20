@@ -4849,6 +4849,6 @@
       "authenticated_execute": "14/14",
       "service_role_execute": "0/14"
     },
-    "ci": "pending"
+    "ci": "run 3597 unit tests passed; production build and anonymous/mock browser acceptance still running"
   }
 }
