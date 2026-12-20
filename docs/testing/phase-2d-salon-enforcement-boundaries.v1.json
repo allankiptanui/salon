@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-64 CI-passed, including profile-media compare-and-swap. Sequence 65 verification document route review CI is running. Sequence 66 verification document-existence helper ACL hardening is implemented and live-verified; CI is running. Authenticated verification submission/review, provider/branch isolation, concurrent refund/upload acceptance, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
+    "limitations": "102/102 API routes mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-66 CI-passed. Sequence 67 provider-wide settings role boundary is implemented and live-verified; CI runs 3665-3669 are in progress. Authenticated assistant denial and personal availability acceptance, verification workflow acceptance, concurrent refund/upload fixtures, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1091,7 +1091,8 @@
     "profile_media_compare_and_swap": true,
     "qualification_privacy_boundary_reviewed": true,
     "verification_document_access_reviewed": true,
-    "verification_document_probe_acl_hardened": true
+    "verification_document_probe_acl_hardened": true,
+    "provider_wide_settings_owner_admin_manager_only": true
   },
   "handler_verified_routes": [
     {
@@ -5091,7 +5092,7 @@
     "remediation": "No change; existing access controls are appropriately scoped.",
     "security_policy_note": "AAL2 for platform-admin access to verification documents may be considered separately; current route does not enforce AAL2.",
     "authenticated_acceptance": "outstanding; no isolated admin/provider identities or verification document fixture",
-    "ci": "run 3654 in progress"
+    "ci": "run 3654 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance"
   },
   "sequence_66": {
     "status": "complete — verification document-existence helper ACL hardening",
@@ -5106,8 +5107,30 @@
       "trigger_attachment_preserved": true,
       "anon_authenticated_service_role_execute": false
     },
-    "ci": "runs 3658 and 3659 in progress",
+    "ci": "runs 3658 and 3659 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_submit_review_acceptance": "outstanding; no isolated provider/admin identities or verification documents",
+    "enforcement_enabled": false
+  },
+  "sequence_67": {
+    "status": "complete — independent provider settings authority boundary",
+    "finding": "private.can_manage_independent_provider_settings(uuid) allowed any active professional profile owner to manage provider-account-wide locations, mobile service areas and delivery modes, including members with assistant role.",
+    "live_context": {
+      "independent_provider_accounts": 4,
+      "active_owner_memberships": 4,
+      "professional_profiles": 0,
+      "profile_users_without_owner_membership": 0
+    },
+    "migration": "20261220125725_independent_provider_settings_manager_scope_v1",
+    "remediation": "The helper now delegates only to private.provider_account_can_manage_professionals, requiring active owner/admin/manager membership. Provider settings page loads shared settings only for those roles; shared location/service-area/delivery controls are hidden from assistants while personal availability, date exceptions and time-off remain available.",
+    "verification": {
+      "security_definer": true,
+      "empty_search_path": true,
+      "authenticated_execute_preserved": true,
+      "anon_execute": false,
+      "service_role_execute": false
+    },
+    "ci": "runs 3665-3669 in progress",
+    "authenticated_role_acceptance": "outstanding; no assistant/provider fixture",
     "enforcement_enabled": false
   }
 }
