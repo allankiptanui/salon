@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API routes mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-61 remediations are CI-passed; Sequence 62 Storage policy mapping and Sequence 63 profile-media compare-and-swap are pending CI. Sequence 64 found qualification table RLS enabled, no anon/authenticated grants/policies and public wrapper restricted to is_public rows; fixture acceptance is outstanding. Broader indirect worker/helper linkage, PostgREST exposed-schema and authenticated/concurrency acceptance remain open.",
+    "limitations": "102/102 API route handlers mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-62 CI-passed. Sequence 63 profile-media compare-and-swap is implemented; initial CI exposed test mock/type fixture issues, corrected in latest commit with rerun #3649 queued. Sequence 64 qualification privacy review is documentation-only, CI #3648 in progress. Authenticated cross-provider/branch, concurrent refund/upload and public qualification fixture acceptance remain open. Indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -5031,7 +5031,7 @@
       "professional-verification is private and has upload-only authenticated policy bound to the active user's verification row; admin reads use short-lived signed URLs",
       "no cross-bucket or cross-provider path bypass confirmed after sequences 51,54 and 60"
     ],
-    "ci": "documentation-only CI run 3630 pending at last check",
+    "ci": "run 3630 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_storage_acceptance": "outstanding"
   },
   "sequence_63": {
@@ -5045,7 +5045,7 @@
       "losing upload cleanup on concurrent conflict"
     ],
     "authorization_unchanged": true,
-    "ci": "pending",
+    "ci": "initial CI runs 3640-3643 exposed unit-test mock and fixture typing issues; updated mock/type fixture committed, rerun #3649 queued",
     "live_storage_objects_changed": 0,
     "authenticated_concurrency_acceptance": "outstanding; isolated profile/Storage fixture unavailable"
   },
@@ -5071,6 +5071,6 @@
     "finding": "No direct anon/authenticated table access; qualification metadata is disclosed only through the public profile wrapper when explicitly marked public.",
     "remediation": "No change; existing RLS/grants and public projection are appropriately bounded.",
     "fixture_acceptance": "outstanding; no qualification rows or isolated provider fixtures",
-    "ci": "documentation-only; pending"
+    "ci": "run 3648 in progress"
   }
 }
