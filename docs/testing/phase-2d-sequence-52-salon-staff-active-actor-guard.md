@@ -35,3 +35,25 @@ Applied migration `salon_staff_management_active_actor_guard_v1` (version `20261
 No workforce schedule, payroll, appointment, payment, provider, subscription, notification or M-Pesa record was changed. No production deployment, merge, external messaging or cron activation occurred.
 
 **Result:** The salon staff management writer now independently rejects suspended/deleted actors while retaining existing branch and staff-operation rules.
+
+## Residual helper/RPC body review completed in this sequence
+
+The remaining estimated 13 exact signatures from the earlier targeted inventory were read in full and classified:
+
+| Signature | Observed boundary |
+|---|---|
+| `admin_set_role(uuid,uuid,text)` | No EXECUTE for anon, authenticated or service_role; legacy actor-parameter writer not directly callable by current API roles |
+| `admin_set_suspended(uuid,uuid,boolean)` | No EXECUTE for anon, authenticated or service_role; legacy actor-parameter writer not directly callable by current API roles |
+| `manage_staff(uuid,uuid,boolean,uuid[],jsonb)` | No EXECUTE for anon, authenticated or service_role; legacy unscoped writer not directly callable by current API roles |
+| `manage_staff_for_salon(uuid,uuid,uuid,boolean,uuid[],jsonb)` | Service-role-only; route guard/getSession validate actor; this sequence adds independent DB profile validation |
+| `save_settings(uuid,jsonb)` | No EXECUTE for anon, authenticated or service_role |
+| `setting_int(text,integer)` | No EXECUTE for anon, authenticated or service_role; internal settings helper |
+| `setting_int_for_salon(uuid,text,integer)` | Service-role-only, salon-scoped read helper |
+| `has_salon_membership(uuid,uuid,text[])` | Service-role-only; checks active membership and active profile |
+| `cash_actor_can_access_branch(uuid,uuid,uuid,text[])` | Service-role-only; checks active profile, membership role and branch assignment |
+| `provider_account_can_manage_billing(uuid)` | Authenticated/service-role; derives actor from auth.uid and requires active owner/admin membership |
+| `provider_account_has_access(uuid)` | Authenticated/service-role; delegates to active salon/provider membership predicates |
+| `provider_account_is_member(uuid)` | Authenticated/service-role; derives auth.uid and checks active profile/membership |
+| `provider_account_is_salon_member(uuid)` | Authenticated/service-role; derives auth.uid and checks active profile/membership |
+
+No broad grant changes were made. The three public marketplace read SECURITY DEFINER functions surfaced by the advisor are outside this 13-signature residual set and remain queued for separate privacy/body review. The original targeted body inventory is now 91 signatures reviewed (78 previously documented plus these 13); this does not mean every SECURITY DEFINER trigger/helper in the database has been exhaustively reviewed.
