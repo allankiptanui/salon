@@ -35,7 +35,7 @@ Migration `marketplace_public_location_only_search_v1` (version `20261220123335`
 - Live function definitions contain the public-location region predicate.
 - Nearby ranking subquery contains both `pl.is_public` and `pl.exact_address_visibility='public'`.
 - No location, provider, service, availability or customer data was changed.
-- The rollback-safe SQL acceptance script passed against live Supabase. Source-contract unit tests passed in CI run #3569; production build and browser acceptance were still running at report time.
+- The rollback-safe SQL acceptance script passed against live Supabase. Final branch CI run #3582 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - No isolated private-location provider fixture exists for an end-to-end ordering test.
 
 ## Boundaries
