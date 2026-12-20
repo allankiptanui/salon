@@ -6,8 +6,8 @@ import { admin } from '@/lib/supabase/admin';
 
 /**
  * Platform-owner gate for future control-plane routes.
- * Uses the request-bound authenticated client so auth.uid() is preserved by
- * the database predicate. Never replace this with the service-role client.
+ * Verifies the request-bound Auth claims, then calls a service-role-only
+ * database predicate from this server-only module with the verified subject.
  */
 export async function requirePlatformOwner(): Promise<void> {
   const supabase = await createClient();
