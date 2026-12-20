@@ -52,7 +52,7 @@ The CI does not constitute authenticated owner, provider, customer or suspended-
 
 ## Remaining release blockers
 
-1. Trigger/helper/Storage writer linkage is not yet exhaustive, despite the targeted trigger/worker and independent-provider Storage reviews.
+1. Trigger/helper/Storage linkage has a catalog-level trigger inventory (91 public and 11 Storage triggers), but indirect worker/helper call chains and PostgREST exposed-schema configuration are not exhaustively verified.
 2. Dedicated isolated identities are still unavailable for authenticated platform-owner AAL2 acceptance, non-owner direct-RPC denial, provider cross-tenant isolation, and suspended-profile RLS tests.
 3. Concurrent booking, invoice/payment and callback replay acceptance needs an isolated test database; source-contract tests and live catalog inspection are not substitutes.
 4. Commercial feature classifications, pricing and rollout/rollback policy remain intentionally undecided. Do not enable subscription enforcement until the owner-approved feature map, cohort semantics, monitoring, rollback and acceptance gates are complete.
@@ -60,6 +60,6 @@ The CI does not constitute authenticated owner, provider, customer or suspended-
 
 ## Final disposition
 
-**Sequences 38–60 implementation work is recorded. CI has passed through Sequence 58 and Sequence 60; Sequence 59 CI is pending. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
+**Sequences 38–61 implementation work is recorded. CI passed through Sequence 60, including Sequence 59's private helper ACL change. Sequence 61 CI is pending; concurrent refund acceptance remains outstanding. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
 
 No branch was created. No merge, deployment, production cron activation, provider billing, M-Pesa activation, or external notification delivery occurred.
