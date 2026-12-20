@@ -179,3 +179,8 @@ Sequence 62 mapped all three Storage buckets and five `storage.objects` policies
 ### Sequence 63 — professional profile-media replacement concurrency
 
 The profile-media upload endpoint previously updated avatar/cover paths without checking that the old path was still current. Concurrent uploads could both succeed and leave a losing uploaded object orphaned. The route now uses compare-and-swap on the previous path, checks that an updated row was returned, cleans up a losing upload and only removes the prior object after a successful replacement. Tests cover null-path updates, existing-path comparison and losing-upload cleanup. CI run #3641 is in progress. No live profile or Storage object was changed.
+
+
+### Sequence 64 — public professional qualification privacy boundary
+
+The `professional_qualifications` table has RLS enabled, no anon/authenticated policies and no anon/authenticated table grants; only `service_role` has table privileges. The public profile wrapper returns a curated qualification projection only for rows explicitly marked `is_public=true`. The live table has zero rows. No change was needed; provider/public fixture acceptance remains outstanding. CI run #3630 passed for Sequence 62; Sequence 63's initial CI runs exposed test mock/fixture typing issues and the corrected rerun #3649 is queued. Sequence 64 CI run #3648 is in progress.
