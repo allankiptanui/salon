@@ -1062,10 +1062,12 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers are mapped. Sequences 38-49 remediation is implemented and CI-verified. Approximately 13 exact RPC signatures from the original targeted set remain estimated for full body review; trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Sequences 38-49 remediations and Sequence 51 independent-provider RLS/Storage hardening are implemented. Approximately 13 exact RPC signatures remain estimated for full body review; broader trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 78,
     "estimated_unreviewed_function_signatures": 13,
-    "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38"
+    "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
+    "independent_provider_metadata_policies_hardened": "20/20",
+    "independent_provider_storage_write_policies_hardened": "4/4"
   },
   "handler_verified_routes": [
     {
@@ -4665,5 +4667,33 @@
       "owner-approved feature classifications, pricing and rollout/rollback policy are not complete"
     ],
     "disposition": "Sequences 38-49 remediation work is implemented; final code/test revision passed CI run 3501. Sequence 45 was read-only. Phase not production/enforcement-ready."
+  },
+  "sequence_51": {
+    "status": "complete — independent-provider RLS and Storage active-profile hardening",
+    "migration": "20261220122059_independent_provider_active_profile_rls_storage_v1",
+    "findings": [
+      "private.provider_account_can_manage_professionals did not independently reject suspended/deleted profiles",
+      "self-professional direct-write policy branches did not consistently reject suspended/deleted profiles",
+      "portfolio and verification Storage write policies inherited the same active-profile gap"
+    ],
+    "remediation": {
+      "helper": "private.is_active_profile() SECURITY DEFINER, stable, empty search_path; authenticated EXECUTE only",
+      "manager_helper": "provider_account_can_manage_professionals now joins active profiles and retains provider membership/role/type checks",
+      "metadata_policies": 20,
+      "storage_write_policies": 4
+    },
+    "verification": {
+      "metadata_policies_hardened": "20/20",
+      "storage_write_policies_hardened": "4/4",
+      "anon_execute_on_active_profile": false,
+      "authenticated_execute_on_active_profile": true,
+      "service_role_execute_on_active_profile": false,
+      "fake_subject_probe": "false for both active-profile and manager predicates under authenticated role; transaction rolled back",
+      "buckets_remain_private": true,
+      "storage_objects_changed": 0
+    },
+    "ci": "pending",
+    "authenticated_suspended_actor_acceptance": "outstanding; isolated identity unavailable",
+    "enforcement_enabled": false
   }
 }
