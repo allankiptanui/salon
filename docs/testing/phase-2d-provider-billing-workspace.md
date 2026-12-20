@@ -256,3 +256,24 @@ This sequence is an audit only. No SQL, migration, application code, catalogue d
 The next implementation must be a forward-only migration that introduces a narrowly scoped database-side owner predicate and replaces the activation/publication RPC authorization checks. The migration must preserve draft preparation for ordinary admins, keep existing plan/version records intact, retain append-only audit events, and add regression tests before the owner UI is enabled. Do not activate subscription enforcement or payment lifecycle features as part of this remediation.
 
 The branch's latest verified CI run for the preceding Sequence 5 work is GitHub Actions run #3345: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance all passed. This does not constitute authenticated owner AAL2 browser acceptance.
+
+
+## Sequence 7: separate draft catalogue preparation from owner publication
+
+### Delivered
+
+The ordinary platform-admin catalogue interface at `/app/admin/subscriptions` is now limited to draft preparation:
+
+- Platform admins can prepare plan catalogue entries, price-version drafts, feature definitions and typed feature assignments.
+- Plan activation/deactivation controls have been removed from this interface.
+- Price-version publish/withdraw controls have been removed from this interface.
+- Existing activation and sales status is displayed read-only so administrators can understand catalogue state.
+- The component no longer invokes either owner-only publication RPC.
+
+The database remains the authorization boundary. Removing controls from the ordinary admin UI is a usability and least-privilege measure, not a substitute for the owner/MFA checks now enforced inside the two database functions.
+
+### Verification boundary
+
+The direct database authorization checks were verified after the live Supabase change. This application update has been committed to `feature/independent-marketplace-booking`; it has not been deployed. CI and authenticated browser acceptance remain to be run.
+
+The owner-only publication controls in `/platform-owner` are the next implementation sequence. They must use server-side owner authorization and must not call the privileged RPCs from an ordinary client component. No plan activation, price publication, subscription charge or payment operation was performed in this sequence.
