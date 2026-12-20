@@ -14,35 +14,18 @@ export async function POST(req:Request){
   const actorId=claimsData?.claims?.sub;
   if(typeof actorId!=='string')return fail(401,'unauthorized','Please sign in.');
   const db=admin();
-  const {data:profile,error:profileError}=await db.from('profiles')
-   .select('suspended_at,deleted_at').eq('id',actorId).maybeSingle();
-  if(profileError)return fail(500,'identity_unavailable','Could not verify the signed-in account.');
-  if(!profile||profile.suspended_at||profile.deleted_at)return fail(401,'unauthorized','Please sign in.');
-
-  const {data:independent,error:independentLoadError}=await db.from('independent_notification_delivery_jobs')
-   .select('id,status,provider_account_id,channel,appointment_id')
-   .eq('id',p.data.jobId).maybeSingle();
-  if(independentLoadError)return fail(500,'queue_unavailable','Could not load the independent delivery job.');
-  if(!independent)return fail(404,'not_found','Independent delivery job not found.');
-  const {data:providerMembership,error:membershipError}=await db.from('provider_account_memberships')
-   .select('id,role')
-   .eq('provider_account_id',independent.provider_account_id)
-   .eq('user_id',actorId)
-   .eq('active',true)
-   .in('role',['owner','admin'])
-   .maybeSingle();
-  if(membershipError)return fail(500,'provider_access_unavailable','Could not verify provider account access.');
-  if(!providerMembership)return fail(403,'provider_access_required','Only an active owner or administrator of this provider account can retry its delivery jobs.');
-  if(!['failed','suppressed'].includes(independent.status))return fail(409,'invalid_transition','Only failed or suppressed independent jobs can be retried.');
-  const {data:retried,error:retryError}=await db.from('independent_notification_delivery_jobs')
-   .update({status:'queued',attempts:0,next_attempt_at:new Date().toISOString(),locked_at:null,last_error:null,updated_at:new Date().toISOString()})
-   .eq('id',independent.id).eq('provider_account_id',independent.provider_account_id).in('status',['failed','suppressed']).select('id').maybeSingle();
-  if(retryError)return fail(500,'retry_failed','Could not retry the independent delivery job.');
-  if(!retried)return fail(409,'concurrent_update','The independent delivery job changed before it could be retried.');
-  await db.from('provider_account_events').insert({actor_user_id:actorId,provider_account_id:independent.provider_account_id,event_type:'notification.independent_delivery.retry_requested',event_data:{job_id:independent.id,channel:independent.channel,appointment_id:independent.appointment_id}});
-  return ok({jobId:independent.id,status:'queued',jobType:'independent'});
+  const {data:retriedId,error:retryError}=await db.rpc('retry_independent_notification_delivery_job',{p_actor:actorId,p_job_id:p.data.jobId});
+  if(retryError){
+   if(retryError.message.includes('provider_access_required'))return fail(403,'provider_access_required','Only an active owner or administrator of this provider account can retry its delivery jobs.');
+   if(retryError.message.includes('not_found'))return fail(404,'not_found','Independent delivery job not found.');
+   if(retryError.message.includes('invalid_transition'))return fail(409,'invalid_transition','Only failed or suppressed independent jobs can be retried.');
+   if(retryError.message.includes('concurrent_update'))return fail(409,'concurrent_update','The independent delivery job changed before it could be retried.');
+   if(retryError.message.includes('unauthorized'))return fail(401,'unauthorized','Please sign in.');
+   return fail(500,'retry_failed','Could not retry the independent delivery job.');
+  }
+  if(!retriedId)return fail(409,'concurrent_update','The independent delivery job changed before it could be retried.');
+  return ok({jobId:retriedId,status:'queued',jobType:'independent'});
  }
-
  const s=await getSession();if(!s)return fail(401,'unauthorized','Please sign in.');
  if(s.role!=='admin')return fail(403,'admin_required','Only an administrator can retry delivery jobs.');
  const db=admin();
