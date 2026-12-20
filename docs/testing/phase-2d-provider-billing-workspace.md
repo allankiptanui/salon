@@ -152,3 +152,37 @@ A secure owner control centre can be implemented in the existing admin portal af
 ### Sequence 3 outcome
 
 The architecture and authorization boundary are now specified. No owner identity was assigned, no privileges were broadened, no billing lifecycle was activated, and no live schema or subscription records were changed. The owner control centre is a planned implementation target, not yet delivered.
+
+
+## Sequence 4: exclusive platform-owner principal foundation — implemented
+
+### Database foundation
+
+Two forward-only migrations were applied to the existing Lilland Salon Supabase project:
+
+- `20261220102200_platform_owner_principal_foundation_v1`
+- `20261220103000_platform_owner_rpc_privilege_hardening_v1`
+
+They add a singleton `private.platform_owner_principal` record referencing `auth.users(id)`. The table has RLS enabled and no table privileges for `public`, `anon`, `authenticated` or `service_role`. There is no application-facing insert, update, delete or bootstrap RPC.
+
+The public predicate `public.is_platform_owner()` is a stable `SECURITY DEFINER` function with an empty search path. It returns true only when the request's verified `auth.uid()` matches the explicitly assigned principal and that user's profile is neither suspended nor deleted. It does not use `profiles.role`, email, user metadata or provider memberships. Execute permission is granted to authenticated sessions only; public, anonymous and service-role execution is revoked.
+
+### Application route guard
+
+Added `lib/platform-owner.ts` with `requirePlatformOwner()`. It uses the request-bound authenticated Supabase client, verifies the session claims, requires MFA assurance level `aal2`, and calls the database predicate. Missing claims, insufficient assurance, predicate errors and non-owner identities fail closed. It does not use the service-role client and does not rely on `requireRole(['admin'])`, which is tied to a salon membership.
+
+### Deliberately not done
+
+- The principal table currently contains **zero owner assignments**. No account was guessed or promoted.
+- No owner control-centre page or privileged action is exposed until the principal is explicitly bootstrapped.
+- No existing platform-admin or provider-owner permissions were expanded or changed.
+- No subscription prices, feature restrictions, provider overrides, commission rules or payment flows were activated.
+- Enforcement remains in compatibility mode; M-Pesa remains reserved and inactive.
+
+### Verification
+
+Live schema checks confirmed the principal table and predicate exist, RLS is enabled, the table has no application-role grants, and the owner-assignment count is zero. A separate privilege-hardening migration was applied after inspecting the routine grants. Source-contract tests were added in `tests/platform-owner-principal.test.ts`; a fresh CI run is still required.
+
+### Remaining prerequisite
+
+The owner principal must be bootstrapped using the exact Supabase Auth user UUID intended to own the Lilland platform, through a controlled database operation after identity verification. The next sequence can then implement the owner control-centre route and split owner-only permissions from ordinary platform-admin catalogue permissions. MFA enrollment/recovery UX must also be completed before the owner portal is made operational.
