@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed. Five public marketplace read functions reviewed; all use empty search paths after Sequences 53, 56 and 57. Sequences 51-55 are CI-passed; Sequences 56-57 final CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; five public marketplace read functions separately reviewed. Sequences 51-57 are CI-passed. Sequence 58 sets empty search paths on 14 authenticated private booking/review functions with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1075,7 +1075,8 @@
     "private_schema_exposure_status": "not verifiable from available SQL/project metadata; do not assume private is or is not exposed",
     "marketplace_private_location_region_filter_hardened": true,
     "marketplace_proximity_ranking_public_only": true,
-    "public_marketplace_search_paths_hardened": true
+    "public_marketplace_search_paths_hardened": true,
+    "authenticated_private_functions_empty_search_path_hardened": "14/14 in Sequence 58"
   },
   "handler_verified_routes": [
     {
@@ -4827,6 +4828,27 @@
       "anon_authenticated_execute_preserved": true,
       "anon_empty_array_probe": "0 rows; rolled back"
     },
-    "ci": "pending; unit tests and production build running"
+    "ci": "run 3594 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance"
+  },
+  "sequence_58": {
+    "status": "complete — independent booking/review SECURITY DEFINER search-path hardening",
+    "migration": "20261220124049_independent_booking_review_empty_search_path_v1",
+    "function_count": 14,
+    "function_families": [
+      "independent booking status/cancellation/confirmation",
+      "slot holds and provider/customer rescheduling",
+      "provider booking responses",
+      "review eligibility/submission/moderation",
+      "platform-admin predicate",
+      "verification-document lookup"
+    ],
+    "remediation": "ALTER FUNCTION SET search_path TO '' for all 14; bodies, signatures, SECURITY DEFINER status and existing grants unchanged.",
+    "verification": {
+      "functions_empty_search_path": "14/14",
+      "anon_execute": "0/14",
+      "authenticated_execute": "14/14",
+      "service_role_execute": "0/14"
+    },
+    "ci": "pending"
   }
 }
