@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequences 51-54 are CI-passed; Sequence 55 private trigger ACL hardening is applied with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequences 51-54 passed CI; Sequence 55 trigger ACL and Sequence 56 public-location search privacy fixes are applied with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1072,7 +1072,9 @@
     "public_marketplace_availability_filter_discoverability_guard": true,
     "approved_portfolio_content_immutable": true,
     "private_security_definer_functions_with_default_public_execute": 0,
-    "private_schema_exposure_status": "not verifiable from available SQL/project metadata; do not assume private is or is not exposed"
+    "private_schema_exposure_status": "not verifiable from available SQL/project metadata; do not assume private is or is not exposed",
+    "marketplace_private_location_region_filter_hardened": true,
+    "marketplace_proximity_ranking_public_only": true
   },
   "handler_verified_routes": [
     {
@@ -4785,5 +4787,28 @@
     },
     "ci": "pending",
     "limitation": "PostgREST exposed-schema configuration could not be read through the available SQL/project metadata; no broad private-schema grant changes were made."
+  },
+  "sequence_56": {
+    "status": "complete — marketplace private-location search privacy",
+    "migration": "20261220123335_marketplace_public_location_only_search_v1",
+    "functions": [
+      "private.search_independent_marketplace(text,text,uuid,bigint,bigint,integer,integer)",
+      "private.search_independent_marketplace_nearby(text,text,uuid,double precision,double precision,integer,bigint,bigint,integer,integer)"
+    ],
+    "findings": [
+      "Regional search could match active but non-public provider_locations rows.",
+      "Nearby ranking calculated relative distance using active studio/meeting-point coordinates without requiring is_public and exact_address_visibility='public'."
+    ],
+    "remediation": "Both region filters now require public studio/meeting-point locations; nearby ranking uses only public locations with explicitly public exact-address visibility. Explicitly configured active mobile service-area region/radius eligibility remains unchanged.",
+    "verification": {
+      "both_functions_security_definer": true,
+      "both_functions_empty_search_path": true,
+      "anon_authenticated_public_search_grants_preserved": true,
+      "region_public_location_guard": true,
+      "ranking_public_exact_address_guard": true,
+      "business_rows_changed": 0
+    },
+    "ci": "pending",
+    "authenticated_fixture_acceptance": "outstanding; no isolated private-location provider fixture"
   }
 }
