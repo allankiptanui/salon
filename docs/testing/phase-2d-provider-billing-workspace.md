@@ -174,16 +174,45 @@ Added `lib/platform-owner.ts` with `requirePlatformOwner()`. It uses the request
 
 ### Deliberately not done
 
-- The principal table currently contains **zero owner assignments**. No account was guessed or promoted.
-- No owner control-centre page or privileged action is exposed until the principal is explicitly bootstrapped.
+- The principal table was initially empty when Sequence 4 was implemented. The owner subsequently supplied the exact Auth UUID; it was verified as an existing, active Auth user/profile and explicitly assigned as the singleton platform-owner principal. A live predicate check returned true and confirmed exactly one assignment.
+- The first owner control-centre page is delivered in Sequence 5 as a read-only view behind the owner + AAL2 server guard.
 - No existing platform-admin or provider-owner permissions were expanded or changed.
 - No subscription prices, feature restrictions, provider overrides, commission rules or payment flows were activated.
 - Enforcement remains in compatibility mode; M-Pesa remains reserved and inactive.
 
 ### Verification
 
-Live schema checks confirmed the principal table and predicate exist, RLS is enabled, the table has no application-role grants, and the owner-assignment count is zero. A separate privilege-hardening migration was applied after inspecting the routine grants. The initial authenticated RPC was then replaced with a service-role-only predicate after the Supabase security advisor flagged the authenticated `SECURITY DEFINER` exposure; the advisor no longer lists this owner predicate. Source-contract tests were added in `tests/platform-owner-principal.test.ts`; a fresh CI run is still required.
+Live schema checks confirmed the principal table and predicate exist, RLS is enabled, the table has no application-role grants, and the singleton owner assignment is present. A separate privilege-hardening migration was applied after inspecting the routine grants. The initial authenticated RPC was then replaced with a service-role-only predicate after the Supabase security advisor flagged the authenticated `SECURITY DEFINER` exposure; the advisor no longer lists this owner predicate. Source-contract tests were added in `tests/platform-owner-principal.test.ts`; a fresh CI run is still required.
 
 ### Remaining prerequisite
 
-The owner principal must be bootstrapped using the exact Supabase Auth user UUID intended to own the Lilland platform, through a controlled database operation after identity verification. The next sequence can then implement the owner control-centre route and split owner-only permissions from ordinary platform-admin catalogue permissions. MFA enrollment/recovery UX must also be completed before the owner portal is made operational.
+The principal bootstrap prerequisite is complete. MFA enrollment/recovery UX and the broader separation of owner-only catalogue, enforcement and override permissions remain follow-on work; the owner portal currently requires an already MFA-assured session.
+
+
+## Sequence 5: read-only platform owner control centre — implemented
+
+### Delivered
+
+Added `app/platform-owner/page.tsx` at `/platform-owner`. The page calls `requirePlatformOwner()` before creating or using the service-role client. The existing guard verifies request-bound Supabase Auth claims, requires AAL2, and checks the explicit singleton owner principal through the service-role-only database predicate.
+
+The first release provides read-only visibility into:
+
+- Salon and independent provider-account totals, plus active provider accounts.
+- Active subscription plans, currently sales-enabled price versions and active feature definitions.
+- Recorded provider subscriptions, current subscription states, invoices and subscription payments.
+- Existing plan audiences, version numbers, billing intervals, currency/amount, trial duration and sales windows.
+- Recent subscription-catalogue event types and timestamps.
+
+### Safety boundary
+
+- The page contains no insert, update, upsert or RPC mutation path.
+- It does not expose plan creation/editing/publication, feature entitlement changes, global enforcement, provider overrides, commission changes, checkout, refunds or payment initiation.
+- It explicitly reports that compatibility safeguards remain in place and no paid-only feature gates have been activated.
+- It does not link ordinary platform admins into the owner control plane.
+- M-Pesa remains reserved and inactive. No scheduler, external payment provider, merge or deployment was activated.
+
+### Tests and acceptance
+
+Added `tests/platform-owner-control-centre.test.ts` to assert that the owner guard executes before service-role reads, the required platform datasets are visible, no mutation methods are exposed and compatibility mode remains explicit.
+
+The page is a read-only control-plane shell, not completion of owner operations. Authenticated browser acceptance using the owner's actual AAL2 session is still outstanding; CI source-contract and mocked browser tests do not prove that live MFA login or real browser access works. MFA enrollment and recovery, owner/admin permission separation for catalogue changes, central entitlement resolution, audited overrides and atomic billing lifecycle operations remain subsequent sequences.
