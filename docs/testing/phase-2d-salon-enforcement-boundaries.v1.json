@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API routes mapped. Sequences 59-67 CI-passed. Sequence 68 catalogued 56 private SECURITY DEFINER functions. Sequence 69 reviewed all 11 non-empty-search-path private SECURITY DEFINER functions: all are attached trigger functions, search paths begin with pg_catalog and no dynamic SQL or anon/authenticated EXECUTE exists. Assistant account-wide booking detail/private destination visibility remains an owner policy decision; PostgREST exposed-schema and authenticated/concurrency acceptance remain open.",
+    "limitations": "102/102 API routes mapped. Sequences 59-67 are CI-passed. Sequence 68 catalogued 56 private SECURITY DEFINER functions; five anonymous functions are intentional public projections, 37 are authenticated, and 11 have non-empty configured search paths. Sequence 69 reviewed all 11 non-empty-path routines as trigger-only, controlled-path, no dynamic SQL, no anon/auth EXECUTE. Assistant account-wide booking details/private destination visibility requires owner policy confirmation. PostgREST exposed-schema and authenticated/concurrency acceptance remain open.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -5138,7 +5138,7 @@
       "anon_execute": false,
       "service_role_execute": false
     },
-    "ci": "runs 3666-3670 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance; initial run 3665 failed before component prop update and was superseded by passing runs",
+    "ci": "runs 3666-3674 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance; initial run 3665 failed before component prop update and was superseded by passing runs",
     "authenticated_role_acceptance": "outstanding; no assistant/provider fixture",
     "enforcement_enabled": false
   },
@@ -5173,7 +5173,7 @@
       "confirm PostgREST exposed schemas",
       "authenticated assistant vs assigned-professional booking detail/destination acceptance"
     ],
-    "ci": "documentation-only; pending"
+    "ci": "run 3675 in progress"
   },
   "sequence_69": {
     "status": "complete — non-empty-search-path private trigger-function review",
@@ -5196,6 +5196,6 @@
       "PostgREST exposed-schema configuration confirmation",
       "external worker linkage and authenticated/concurrent acceptance"
     ],
-    "ci": "documentation-only; pending"
+    "ci": "runs 3679 and 3680 in progress"
   }
 }
