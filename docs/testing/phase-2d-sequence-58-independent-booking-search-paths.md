@@ -46,7 +46,7 @@ Function bodies, signatures, SECURITY DEFINER status and grants were not changed
 - anon EXECUTE: 0/14.
 - authenticated EXECUTE: 14/14, unchanged.
 - service_role EXECUTE: 0/14, unchanged.
-- Source-contract tests were added; CI is pending.
+- Source-contract tests passed the unit-test stage in CI run #3597; production build and anonymous/mock browser acceptance are still running.
 - No booking, appointment, slot hold, reschedule request, review, verification or provider records were changed.
 
 ## Boundaries
