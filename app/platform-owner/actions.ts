@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requirePlatformOwner } from '@/lib/platform-owner';
-import { admin } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -14,7 +14,8 @@ export async function setSubscriptionPlanActiveAction(formData: FormData) {
     throw new Error('Invalid plan activation request.');
   }
 
-  const { error } = await admin().rpc('admin_set_subscription_plan_active', {
+  const db = await createClient();
+  const { error } = await db.rpc('admin_set_subscription_plan_active', {
     p_plan_id: planId,
     p_active: activeValue === 'true'
   });
@@ -30,7 +31,8 @@ export async function setSubscriptionPlanVersionSalesAction(formData: FormData) 
     throw new Error('Invalid price publication request.');
   }
 
-  const { error } = await admin().rpc('admin_set_subscription_plan_version_sales', {
+  const db = await createClient();
+  const { error } = await db.rpc('admin_set_subscription_plan_version_sales', {
     p_version_id: versionId,
     p_sales_enabled: enabledValue === 'true',
     p_sales_starts_at: null,
