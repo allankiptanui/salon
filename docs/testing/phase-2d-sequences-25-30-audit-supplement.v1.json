@@ -2,7 +2,7 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "9fdd7cf360da5ce15669dd217b48b96d0aa65ed9",
+  "source_commit": "34d741341ce4884fc2515049cf4131a52bd8ad1e",
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "implementation_and_audit",
   "sequence_status": {
@@ -23,7 +23,7 @@
     "39": "complete — commission adjustment and payout idempotency payload conflicts remediated; CI passed; authenticated concurrency acceptance outstanding",
     "40": "complete — salon customer and walk-in booking idempotency payloads remediated; CI passed; authenticated concurrency acceptance outstanding",
     "41": "complete — public QR check-in concurrency and balance-payment branch authorization remediated; CI passed; authenticated role/branch acceptance outstanding",
-    "42": "implementation complete — guest booking notes and reserved M-Pesa replay payload checks remediated; M-Pesa remains disabled; CI pending"
+    "42": "complete — guest booking notes and reserved M-Pesa replay payload hardened; M-Pesa remains disabled; CI passed; authenticated guest replay/claim acceptance outstanding"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -186,7 +186,7 @@
     "guest_booking_notes_idempotency": "remediated",
     "mpesa_replay_payload": "hardened_while_disabled",
     "mpesa_enabled": false,
-    "ci_passed_through_sequence": 41,
-    "sequence_42_ci": "pending"
+    "ci_passed_through_sequence": 42,
+    "sequence_42_ci": "passed"
   }
 }

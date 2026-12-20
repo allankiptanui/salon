@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "9fdd7cf360da5ce15669dd217b48b96d0aa65ed9",
+  "source_commit": "34d741341ce4884fc2515049cf4131a52bd8ad1e",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4347,14 +4347,15 @@
     "authenticated_acceptance": "outstanding"
   },
   "sequence_42": {
-    "status": "implementation complete",
+    "status": "complete",
     "signatures_reviewed": 7,
     "changes": [
       "guest booking notes payload equality",
-      "M-Pesa phone and amount replay equality"
+      "M-Pesa phone and computed amount replay equality"
     ],
     "mpesa_enabled": false,
-    "ci": "pending"
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
   },
   "post_sequence_37_remediation": {
     "reviewed_rpc_signatures_targeted": 68,
@@ -4362,6 +4363,8 @@
     "open_rpc_signatures_estimate": 23,
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
-    "authenticated_acceptance": "outstanding"
+    "authenticated_acceptance": "outstanding",
+    "ci_passed_through_sequence": 42,
+    "sequence_42_ci": "passed"
   }
 }

@@ -45,9 +45,9 @@ The repository now contains exact-version mirror files for the first two applied
 
 ## Acceptance limits
 
-- Source-contract tests were added in `tests/guest-mpesa-idempotency.test.ts`; CI is pending.
+- Source-contract tests were added in `tests/guest-mpesa-idempotency.test.ts`; CI run #3469 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - Authenticated guest replay/claim and M-Pesa same-key conflict tests were not executed against production identities.
 - M-Pesa remains reserved and disabled. Do not enable it without separate Daraja approval, callback verification, reconciliation acceptance and explicit owner authorization.
 - No deployment, merge, cron activation, payment collection, customer messaging or subscription enforcement occurred.
 
-**Result:** Guest booking replay now includes notes, and reserved M-Pesa replay validates phone and amount without activating the payment channel. Remaining function-body audit and authenticated acceptance are still open.
+**Result:** Guest booking replay now includes notes, and reserved M-Pesa replay validates phone and amount without activating the payment channel. CI passed. Remaining function-body audit and authenticated acceptance are still open.

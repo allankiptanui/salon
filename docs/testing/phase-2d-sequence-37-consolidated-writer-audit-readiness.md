@@ -71,7 +71,7 @@ The six findings listed in this historical Sequence 37 snapshot have been addres
 - Sequence 41: public QR check-in replay is serialized by branch/key; balance-payment RPC independently enforces manager/receptionist branch assignment.
 - Sequence 42: guest booking replay now compares notes; the reserved M-Pesa payment RPC compares phone and computed amount on replay.
 
-Sequences 38–41 passed the configured CI checks, including dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Sequence 42 CI is pending. Authenticated concurrency, owner AAL2 and cross-tenant acceptance remain outstanding.
+Sequences 38–41 passed the configured CI checks, including dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Sequence 42 CI run #3469 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated concurrency, owner AAL2 and cross-tenant acceptance remain outstanding.
 
 The targeted body-review inventory has expanded from 60 signatures to 68 signatures across approximately 67 routine names. One additional service-role-only RPC was introduced for notification retry; approximately 23 signatures remain for the broader full-body pass. This is still a targeted review, not complete coverage of every SECURITY DEFINER function.
 
