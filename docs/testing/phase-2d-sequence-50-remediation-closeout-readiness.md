@@ -40,7 +40,7 @@ All relevant forward-only migrations are applied to the existing Lilland Salon S
 
 ## CI evidence
 
-CI passed for Sequences 51–58 and 60, including the Sequence 53 workforce safeguards and Sequence 60 media writer. Sequence 59's private profile-helper ACL CI is pending. Latest completed relevant passes include run #3597 for Sequence 58 and run #3594 for Sequence 60. The configured checks include dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
+CI passed for Sequences 51–58 and 60, including the Sequence 53 workforce safeguards and Sequence 60 media writer. Sequence 59's private profile-helper ACL CI passed in run #3614. Latest completed relevant passes include run #3597 for Sequence 58 and run #3594 for Sequence 60. The configured checks include dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - high-severity dependency audit
 - type check
 - lint
