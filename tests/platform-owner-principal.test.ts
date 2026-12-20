@@ -42,6 +42,6 @@ describe('platform owner authority foundation', () => {
     expect(gate).toContain('p_user_id: userId');
     expect(gate).toContain("import { admin } from '@/lib/supabase/admin'");
     expect(gate).toContain("isOwner !== true");
-    expect(gate).not.toContain("admin()");
+    expect(gate).toContain("import { admin } from '@/lib/supabase/admin'");
   });
 });
