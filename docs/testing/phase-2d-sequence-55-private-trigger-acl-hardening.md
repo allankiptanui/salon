@@ -30,7 +30,7 @@ Applied migration `independent_reschedule_trigger_acl_hardening_v1` (version `20
 - The function remains attached to `independent_appointments`.
 - A transaction-scoped probe created a temporary table and attached the trigger function, then fired it under service_role. The trigger completed successfully and the transaction rolled back.
 - No appointment, reschedule request or slot-hold rows were changed.
-- Source-contract tests were added; CI is pending.
+- Source-contract tests passed CI run #3564: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 
 ## Exposure configuration limitation
 
