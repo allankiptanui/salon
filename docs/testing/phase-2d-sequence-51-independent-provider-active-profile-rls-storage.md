@@ -70,7 +70,7 @@ The security advisor continues to report the previously known categories: RLS-en
 ## Acceptance limits and next work
 
 - No isolated suspended professional/provider-manager identity is available, so authenticated Storage/RLS deny tests remain outstanding.
-- Source-contract tests were added; CI is pending.
+- Source-contract tests passed CI run #3538: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated suspended-actor acceptance remains outstanding.
 - The broader residual SECURITY DEFINER body review and trigger/helper/Storage writer reconciliation is not complete. Sequence 51 closes this specific provider actor gap, not the remaining estimated RPC inventory.
 - No provider, booking, appointment, verification, Storage object, payment, subscription, notification, or M-Pesa records were changed.
 - No external messages, cron jobs, enforcement, deployment, merge or branch creation occurred.
