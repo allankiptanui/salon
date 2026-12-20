@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "63b23b6f4c48542d8d03dfc41e7e0bf11b11dcbc",
+  "source_commit": "b04650deebded6b7a6050b405c6f8f91481d78b0",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -838,6 +838,198 @@
         "REPORT-EXPORT-AUDIT-01"
       ],
       "completeness": "partial; report endpoints and exact read RPC signatures require extraction"
+    },
+    {
+      "feature_key": "independent.marketplace.moderation",
+      "audience": [
+        "independent"
+      ],
+      "classification": "unclassified",
+      "capability": "Review professional applications and access verification evidence.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "independent.marketplace.discovery",
+      "audience": [
+        "independent"
+      ],
+      "classification": "unclassified",
+      "capability": "Public provider discovery, published profile and portfolio media reads, and location lookup.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "independent.provider.onboarding",
+      "audience": [
+        "independent"
+      ],
+      "classification": "unclassified",
+      "capability": "Professional signup, provider account creation and resumable onboarding.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "independent.provider.profile_media",
+      "audience": [
+        "independent"
+      ],
+      "classification": "unclassified",
+      "capability": "Professional profile media upload and replacement.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "salon.customer_profile",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Customer identity profile, family links and personal workspace preferences.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "salon.integrations.calendar",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Google Calendar OAuth connection, disconnection, status and appointment synchronization.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "salon.media.management",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Salon gallery, service and staff media management.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
+    },
+    {
+      "feature_key": "salon.reputation.reviews",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Verified customer review submission and moderation.",
+      "routes": [],
+      "rpc": [],
+      "direct_table_operations": "Route-specific handler mappings are listed in handler_verified_routes.",
+      "trigger_worker_writers": [],
+      "storage_operations": [],
+      "controls": [
+        "Existing authentication, tenant and branch authorization must remain authoritative."
+      ],
+      "future_enforcement_point": [
+        "Only after owner-approved commercial classification and complete writer-boundary coverage."
+      ],
+      "protected_obligations": [
+        "Preserve existing customer/provider rights, compliance evidence and transactional integrity."
+      ],
+      "test_ids": [],
+      "completeness": "New capability key added to avoid assigning an unreviewed route to an unrelated paid feature; route mappings are static-source inspected."
     }
   ],
   "global_exclusions": [
@@ -861,12 +1053,16 @@
   ],
   "validation_result": {
     "json_structure": "valid_by_construction",
-    "record_count": 14,
-    "unique_feature_keys": 14,
+    "record_count": 22,
+    "unique_feature_keys": 22,
     "all_records_unclassified": true,
     "enforcement_disabled": true,
     "gate_ready": false,
-    "limitations": "This is a structured inventory baseline. It is intentionally not represented as a complete generated route/RPC/table/trigger manifest; record-level completeness fields identify the missing extraction work."
+    "route_tree_count": 102,
+    "handler_mapping_count": 102,
+    "unique_handler_paths": 102,
+    "all_api_route_handlers_mapped": true,
+    "limitations": "Route handler coverage is complete at the static source-inspection level. Full RPC body, direct table statement, helper, trigger, worker and Storage-policy cross-reference and authenticated acceptance remain open."
   },
   "handler_verified_routes": [
     {
@@ -1354,6 +1550,2440 @@
       ],
       "feature_key": "salon.notifications.delivery",
       "notes": "Retry path is operational recovery, not an entitlement-controlled feature."
+    },
+    {
+      "path": "app/api/admin/marketplace/applications/[applicationId]/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated actor + active admin profile; request-bound auth then service-role RPC",
+      "rpc": [
+        "review_professional_application"
+      ],
+      "direct_table_operations": [
+        [
+          "profiles",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "independent.marketplace.moderation",
+      "notes": "Application review is a moderation obligation; decision is delegated to actor-checking RPC.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/admin/marketplace/verification/[verificationId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "admin session/profile check then service-role reads and 5-minute signed URL",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "profiles",
+          "SELECT"
+        ],
+        [
+          "professional_verifications",
+          "SELECT"
+        ],
+        [
+          "professional_verification_documents",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "professional-verification",
+          "operation": "SIGNED URL READ"
+        }
+      ],
+      "feature_key": "independent.marketplace.moderation",
+      "notes": "Verification evidence is private compliance data; read access must remain role-scoped.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/marketplace/geocode/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "public external geocoding request; no database client in handler",
+      "rpc": [],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "independent.marketplace.discovery",
+      "notes": "External geocoding only; protect provider keys and apply abuse/rate controls if added.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/marketplace/portfolio/[id]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "public read after profile publication/discoverability checks; service-role signed URL",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "professional_portfolio_items",
+          "SELECT"
+        ],
+        [
+          "professional_profiles",
+          "SELECT"
+        ],
+        [
+          "provider_accounts",
+          "SELECT"
+        ],
+        [
+          "independent_services",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "professional-portfolio",
+          "operation": "SIGNED URL READ"
+        }
+      ],
+      "feature_key": "independent.marketplace.discovery",
+      "notes": "Public visibility checks precede private object signed URL; do not expose unpublished portfolio items.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/marketplace/professionals/[id]/media/[kind]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "public read after published profile/provider/service checks; service-role signed URL",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "professional_profiles",
+          "SELECT"
+        ],
+        [
+          "provider_accounts",
+          "SELECT"
+        ],
+        [
+          "independent_services",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "professional-portfolio",
+          "operation": "SIGNED URL READ"
+        }
+      ],
+      "feature_key": "independent.marketplace.discovery",
+      "notes": "Only approved public media should receive a signed URL.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/age-pricing/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('policy:manage') plus salon/service/branch scope; service-role writes",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_age_categories",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "service_price_variants",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.catalogue.services",
+      "notes": "Age-category and price-variant creation/update; audit rows written separately.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/approvals/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "guard": "guard('approval:manage'); PATCH delegates to RPC",
+      "rpc": [
+        "decide_admin_approval"
+      ],
+      "direct_table_operations": [
+        [
+          "admin_approval_requests",
+          "SELECT"
+        ],
+        [
+          "profiles",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Approval decision must preserve approver authority and approval-state transitions.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/branch-access/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guard('user:manage') plus active branch/member validation; service-role writes",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Branch assignment is tenant- and branch-scoped.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/branch-assignments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "guard('branch:assign') plus manager membership and active branch checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "POST upserts branch assignment; GET is read-only.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/branches/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "guard": "guard('user:manage') plus branch scope; approval request for protected changes",
+      "rpc": [
+        "set_primary_branch_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "admin_approval_requests",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Primary branch mutation uses RPC; branch creation/update and approval evidence use service-role DML.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/broadcast/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('user:manage'); service-role RPC",
+      "rpc": [
+        "broadcast_notification_for_salon"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Broadcast fan-out is delivery work; must not be disabled in a way that strands transactional messages.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/cash-limits/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "guard('policy:manage') plus active salon branch validation",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "cash_expense_limits",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.cash_operations",
+      "notes": "GET reads limits; POST upserts branch-scoped limit and audits.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/commission-rules/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('policy:manage') plus service/branch validation",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "staff_commission_rules",
+          "SELECT + WRITE"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.commissions.payouts",
+      "notes": "Rule creation and staff notifications; earned commissions and existing payout obligations remain protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/customer-feed/route.ts",
+      "methods": [
+        "POST",
+        "PATCH"
+      ],
+      "guard": "guard('policy:manage') plus salon customer scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_feed_items",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_customers",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Creates/activates customer feed entries and sends announcement notifications.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/deposit-waiver-policy/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "guard": "guard('policy:manage')",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_settings",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Policy configuration only; individual approved waiver and refund obligations remain protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/discount-rules/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "guard": "guard('policy:manage') on writes; salon/service scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "discount_rules",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Rule creation and activation/deactivation; applying a discount is a separate booking/payment boundary.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/export/audit/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('audit:view') and salon scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ],
+        [
+          "profiles",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reports.analytics",
+      "notes": "Reads audit records and writes an export audit event.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/export/users/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('user:manage') and salon scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_customers",
+          "SELECT"
+        ],
+        [
+          "profiles",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reports.analytics",
+      "notes": "Exports member/customer data; audit export access and retain privacy scope.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/global-suspension/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guard('user:manage') plus active salon membership check",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Profile suspension affects platform-wide access; do not conflate with subscription entitlement state.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/loyalty-settings/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "guard": "guard('policy:manage')",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_settings",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Updates loyalty policy settings; previously earned points and redemption rights are protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/policies/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('policy:manage'); service-role RPC",
+      "rpc": [
+        "save_salon_policy_for_salon"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Policy writes delegated to salon-scoped RPC.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/receptionists/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('user:manage'); service-role RPC",
+      "rpc": [
+        "provision_receptionist_access"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Creates receptionist access; preserve membership, branch grants and audit trail.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/rewards/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('policy:manage')",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_reward_catalog",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Creates reward catalogue entries; existing customer balances and redemption obligations remain protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/settings/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "guard": "guard('user:manage'); protected setting changes may create approval request; RPC applies approved settings",
+      "rpc": [
+        "save_salon_settings"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_settings",
+          "SELECT"
+        ],
+        [
+          "admin_approval_requests",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Mixed direct approval DML and settings RPC; do not treat all settings as equivalent entitlements.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/admin/users/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guard('user:manage'); membership/customer scope; service-role RPCs",
+      "rpc": [
+        "set_salon_member_role",
+        "set_salon_member_active"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_customers",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Role and active-state changes are identity administration, not subscription controls.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/auth/signup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "public signup with email/IP rate limits; service-role Auth admin creates user and compensates on link failure",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salons",
+          "SELECT"
+        ],
+        [
+          "salon_customers",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Signup and customer linking must remain available independently of paid feature gates.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/integrations/google-calendar/callback/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "signed OAuth state bound to user and salon; service-role encrypted refresh-token upsert",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "google_calendar_connections",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.integrations.calendar",
+      "notes": "Calendar token exchange and persistence; ancillary sync must not roll back accepted bookings.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/integrations/google-calendar/connect/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon session; HMAC state cookie; external Google OAuth redirect",
+      "rpc": [],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.integrations.calendar",
+      "notes": "OAuth initiation only; no database write in handler.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/integrations/google-calendar/disconnect/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated salon session; service-role scoped delete",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "google_calendar_connections",
+          "SELECT + WRITE"
+        ],
+        [
+          "google_calendar_event_links",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.integrations.calendar",
+      "notes": "Disconnect removes connection and event links; appointment records remain authoritative.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/integrations/google-calendar/status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon session; service-role scoped read",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "google_calendar_connections",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.integrations.calendar",
+      "notes": "Read-only connection status.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/integrations/google-calendar/sync/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated salon session; sync helper handles provider call and link persistence",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "google_calendar_connections",
+          "SELECT"
+        ],
+        [
+          "google_calendar_event_links",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.integrations.calendar",
+      "notes": "Calendar sync is ancillary; failed sync must not undo booking/reschedule/reactivation.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/manager-requests/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "guard": "guard('request:submit') / guard('request:manage'); actor and salon passed to RPC",
+      "rpc": [
+        "submit_manager_request_for_salon",
+        "update_manager_request_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "manager_requests",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Manager requests and approvals are workforce governance; preserve existing request lifecycle.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/manager/staff/[id]/suspension/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guard('staff:manage'); manager action scoped to staff member",
+      "rpc": [
+        "set_manager_staff_active"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Staff active-state changes; do not gate attendance evidence or legal payroll records.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/me/family/link/respond/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated customer session; request and guardian/member relationship ownership checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_family_link_requests",
+          "SELECT + WRITE"
+        ],
+        [
+          "customer_family_members",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Guardian consent/link decision; protect family safety and consent records.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/me/family/link/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "authenticated customer session; linked member and target profile checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_family_members",
+          "SELECT + WRITE"
+        ],
+        [
+          "profiles",
+          "SELECT"
+        ],
+        [
+          "salon_customers",
+          "SELECT"
+        ],
+        [
+          "customer_family_link_requests",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Creates link request, updates pending state and sends notification; GET lists requests.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/me/family/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH",
+        "DELETE"
+      ],
+      "guard": "authenticated customer session; guardian ownership and salon scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_family_members",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "CRUD for family member records; DELETE deactivates rather than hard-deletes.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/me/preferences/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "guard": "authenticated user session; user_id bound to actor",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "user_workspace_preferences",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Personal workspace preferences; user-owned data.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/me/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "authenticated user session; profile update constrained to auth actor",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Profile details and audit; must not permit role/entitlement metadata mutation.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/notifications/preferences/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "guard": "authenticated user session; preference row bound to actor",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "notification_channel_preferences",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Notification channel preferences and consent; never force opt-in through subscription policy.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/notifications/read/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated user session; notification rows constrained to actor",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Marks own notifications read; no external send.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/notifications/resend/status/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "Resend/Svix signature verification; service-role idempotent event ledger and delivery status updates",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "independent_notification_delivery_events",
+          "SELECT + WRITE"
+        ],
+        [
+          "independent_notification_delivery_jobs",
+          "SELECT + WRITE"
+        ],
+        [
+          "notification_delivery_jobs",
+          "SELECT + WRITE"
+        ],
+        [
+          "guest_notification_delivery_jobs",
+          "SELECT + WRITE"
+        ],
+        [
+          "independent_notification_preferences",
+          "SELECT"
+        ],
+        [
+          "notification_channel_preferences",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Provider callback replay, complaint/bounce suppression and delivery recovery are protected obligations.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/notifications/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated user session; own salon/user notification scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "notifications",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Read-only notification inbox.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/notifications/twilio/status/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "Twilio signature validation with timing-safe comparison; service-role callback ledger and job updates",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "independent_notification_delivery_jobs",
+          "SELECT + WRITE"
+        ],
+        [
+          "independent_notification_delivery_events",
+          "SELECT + WRITE"
+        ],
+        [
+          "notification_delivery_jobs",
+          "SELECT + WRITE"
+        ],
+        [
+          "guest_notification_delivery_jobs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Provider callbacks must remain available for status, failure and suppression handling.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/professionals/profile-media/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "request-bound authenticated client; confirmed email; provider owner/member authorization",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "provider_account_memberships",
+          "SELECT"
+        ],
+        [
+          "provider_accounts",
+          "SELECT"
+        ],
+        [
+          "professional_profiles",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "professional-portfolio",
+          "operation": "UPLOAD + COMPENSATING DELETE"
+        }
+      ],
+      "feature_key": "independent.provider.profile_media",
+      "notes": "Uploads portfolio media and updates profile path; compensating object deletion on DB failure and previous-object cleanup.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/professionals/setup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "request-bound authenticated client plus service-role follow-up after verified user; owner membership and provider account checks",
+      "rpc": [
+        "create_independent_provider_account",
+        "submit_professional_application"
+      ],
+      "direct_table_operations": [
+        [
+          "provider_account_memberships",
+          "SELECT"
+        ],
+        [
+          "provider_accounts",
+          "SELECT"
+        ],
+        [
+          "professional_profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "professional_applications",
+          "SELECT + WRITE"
+        ],
+        [
+          "professional_booking_policies",
+          "SELECT + WRITE"
+        ],
+        [
+          "professional_payout_readiness",
+          "SELECT + WRITE"
+        ],
+        [
+          "independent_services",
+          "SELECT"
+        ],
+        [
+          "provider_locations",
+          "SELECT"
+        ],
+        [
+          "provider_service_areas",
+          "SELECT"
+        ],
+        [
+          "professional_availability_rules",
+          "SELECT"
+        ],
+        [
+          "professional_verifications",
+          "SELECT"
+        ],
+        [
+          "professional_application_sections",
+          "SELECT + WRITE"
+        ],
+        [
+          "professional_application_events",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "independent.provider.onboarding",
+      "notes": "Creates provider account through actor-bound RPC, then resumable application/profile/settings writes; compliance and onboarding are baseline obligations.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/professionals/signup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "public signup with email/IP rate limits; service-role Auth user creation and compensating delete on failure",
+      "rpc": [
+        "create_professional_application"
+      ],
+      "direct_table_operations": [
+        [
+          "professional_signup_consents",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "independent.provider.onboarding",
+      "notes": "Creates consent evidence and application; do not subscription-gate account signup.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/public/booking-invites/[token]/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "hashed bearer token plus authenticated customer claims; service-role RPC with token hash",
+      "rpc": [
+        "accept_walkin_booking_invite"
+      ],
+      "direct_table_operations": [
+        [
+          "profiles",
+          "SELECT"
+        ],
+        [
+          "walk_in_booking_invites",
+          "SELECT"
+        ],
+        [
+          "walk_in_queue_entries",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Invite acceptance is idempotent and must not strand a valid queue invitation.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/public/check-in/[token]/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "public QR token hash + IP/phone rate limits + access token + request fingerprint; service-role RPC",
+      "rpc": [
+        "create_public_walkin_checkin"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Public check-in writes queue/check-in atomically; preserve anti-replay and idempotency.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/public/queue/[accessToken]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "hashed bearer access token and rate limit; service-role read and expiry RPC",
+      "rpc": [
+        "expire_walkin_appointment_offers"
+      ],
+      "direct_table_operations": [
+        [
+          "walk_in_queue_entries",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Read-only queue status may trigger expired-offer cleanup; token access must remain scoped.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/reports/appointments/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('reports:view') with branch scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reports.analytics",
+      "notes": "Appointment report read and export audit.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/reports/financial/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('reports:view') with branch scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "cash_drawer_entries",
+          "SELECT"
+        ],
+        [
+          "cash_day_reconciliations",
+          "SELECT"
+        ],
+        [
+          "appointment_tips",
+          "SELECT"
+        ],
+        [
+          "staff_commission_ledger",
+          "SELECT"
+        ],
+        [
+          "appointment_discounts",
+          "SELECT"
+        ],
+        [
+          "staff_commission_adjustments",
+          "SELECT"
+        ],
+        [
+          "staff_commission_payouts",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reports.analytics",
+      "notes": "Read-only financial aggregation across payment, cash, tips, commissions and discounts; export audit. Never gate ledger repair or settlement obligations.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/reports/payments/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('reports:view') with branch scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reports.analytics",
+      "notes": "Payment report reads and export audit.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/commission-attributions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "salon session and role/branch checks; rate-limited POST; service-role RPC",
+      "rpc": [
+        "record_appointment_service_attribution_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "appointment_service_attributions",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.commissions.payouts",
+      "notes": "Commission attribution must preserve earned commission and payout accounting.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/deposit-waiver/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('appointment:update_any'); actor/salon/appointment checks inside RPC",
+      "rpc": [
+        "manager_waive_appointment_deposit_for_salon"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.payment.collect",
+      "notes": "Waiver is manager-authorized policy exception; retain audit and financial evidence.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/payments/mpesa/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "authenticated session + rate limit + appointment/customer access; MPESA_ENABLED false guard",
+      "rpc": [
+        "setting_int_for_salon",
+        "expire_unpaid_appointment_holds",
+        "create_mpesa_payment_for_salon",
+        "record_mpesa_stk_request",
+        "fail_mpesa_payment"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "cash_refund_requests",
+          "SELECT"
+        ],
+        [
+          "manager_requests",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.payment.collect",
+      "notes": "M-Pesa initiation is currently disabled/reserved; callback and payment reconciliation must never be gated.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/reactivate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('appointment:update_any'); manager RPC; best-effort calendar sync",
+      "rpc": [
+        "manager_reactivate_appointment_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Reactivation preserves booking state transition; calendar sync failure is non-blocking.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/replacement/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated salon/customer session; rate-limited; RPC actor and state validation",
+      "rpc": [
+        "request_appointment_replacement_for_salon",
+        "propose_appointment_replacement_for_salon",
+        "respond_appointment_replacement_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointment_replacement_requests",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Replacement requests and responses are protected booking lifecycle rights.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/reschedule-slots/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon/customer session; appointment ownership and salon scope",
+      "rpc": [
+        "get_slots_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Read-only availability lookup for an existing appointment.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/reschedule/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guarded authenticated session; appointment actor/salon checks in RPC",
+      "rpc": [
+        "reschedule_appointment_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Atomic reschedule; Google Calendar sync is best-effort and notifications may be emitted.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/branches/[id]/checkin-qr/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "guarded salon/branch admin session; encrypted QR token storage and hash rotation",
+      "rpc": [
+        "rotate_branch_checkin_qr"
+      ],
+      "direct_table_operations": [
+        [
+          "branch_checkin_qr",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "QR token recovery and rotation are security controls for public check-in.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/customer/favorites/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "guard": "authenticated customer session; active stylist and customer actor scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "customer_favorite_stylists",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_profile",
+      "notes": "Customer preference data; POST upserts and DELETE removes own favorite.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/customer/loyalty/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated customer session; actor-scoped records",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_referral_codes",
+          "SELECT + WRITE"
+        ],
+        [
+          "customer_loyalty_accounts",
+          "SELECT"
+        ],
+        [
+          "customer_loyalty_transactions",
+          "SELECT"
+        ],
+        [
+          "customer_referrals",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_rewards",
+      "notes": "GET read may lazily create referral code; earned points and transaction history are protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/customer/referrals/claim/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated customer session; qualifying completed booking and duplicate referral checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_referral_codes",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "customer_referrals",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_settings",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Referral claim inserts referral and notifies referrer; reward issuance remains tied to qualifying paid completion.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/customer/waitlist/[id]/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated customer session; offer expiry and ownership checks; booking RPC",
+      "rpc": [
+        "accept_waitlist_offer_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "customer_waitlist",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Waitlist acceptance must atomically create appointment and transition offer.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/customer/waitlist/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "guard": "authenticated customer session; customer/branch/service scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "customer_waitlist",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Create, read, expire and cancel customer waitlist records; notify branch managers.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/discounts/apply/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authenticated salon/customer session; rate limit; RPC validates eligibility and appointment state",
+      "rpc": [
+        "apply_appointment_discount_for_salon"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.policy_configuration",
+      "notes": "Discount application is atomic and must preserve final payment/ledger totals.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/followups/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guarded role/branch session; checks appointment and assignment relationships",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "appointment_followups",
+          "SELECT + WRITE"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Follow-up state changes and notices; do not block customer resolution or existing appointment support.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/manage/media/[id]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "guard": "guard('media:manage') plus safe object-path validation; service-role Storage removal",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "gallery_images",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_services",
+          "SELECT + WRITE"
+        ],
+        [
+          "staff_profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "salon-media",
+          "operation": "DELETE"
+        }
+      ],
+      "feature_key": "salon.media.management",
+      "notes": "Metadata edit and media deletion; Storage removal is best-effort after row/path validation.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/manage/media/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('media:manage'); service-role upload; MIME/size/path checks and compensating object deletion",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_services",
+          "SELECT + WRITE"
+        ],
+        [
+          "staff_profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "gallery_images",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [
+        {
+          "bucket": "salon-media",
+          "operation": "UPLOAD + COMPENSATING DELETE"
+        }
+      ],
+      "feature_key": "salon.media.management",
+      "notes": "Uploads salon media, links to gallery/service/staff and cleans orphaned/replaced objects.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/manage/staff/[id]/route.ts",
+      "methods": [
+        "PUT",
+        "PATCH"
+      ],
+      "guard": "guard('staff:manage') plus staff branch scope; RPC for service assignments",
+      "rpc": [
+        "manage_staff_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "staff_profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "staff_service_changes",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Staff/service assignment and bio updates; preserve staff records, commission history and attendance evidence.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/pricing/quote/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon session + rate limit; branch/service/age-category scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "salon_age_categories",
+          "SELECT"
+        ],
+        [
+          "service_price_variants",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.catalogue.services",
+      "notes": "Read-only quote calculation; pricing configuration writes are separately guarded.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/queue/offer/reissue/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guarded salon staff session; new random token stored as hash via RPC",
+      "rpc": [
+        "reissue_walkin_booking_invite"
+      ],
+      "direct_table_operations": [
+        [
+          "walk_in_queue_entries",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Invite reissue invalidates/replaces prior token; preserve idempotency and expiry.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/queue/offer/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guarded salon staff session; RPC validates queue/offer; delivery job inserted",
+      "rpc": [
+        "create_walkin_appointment_offer"
+      ],
+      "direct_table_operations": [
+        [
+          "walk_in_queue_entries",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "profiles",
+          "SELECT"
+        ],
+        [
+          "guest_notification_delivery_jobs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Creates time-bound booking invitation and guest delivery job; delivery recovery remains protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/queue/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "guard": "guarded salon staff session; branch scope; state transition RPC",
+      "rpc": [
+        "expire_walkin_appointment_offers",
+        "transition_walkin_queue_entry"
+      ],
+      "direct_table_operations": [
+        [
+          "walk_in_queue_entries",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Queue reads may expire offers; PATCH uses legal transition RPC.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/reception/handovers/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "guard": "guarded receptionist/manager session; branch and closed-drawer validation",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "reception_shift_handovers",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "cash_drawer_sessions",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.cash_operations",
+      "notes": "Handover insert/update triggers audit; preserve reconciliation and accountability evidence.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/replacements/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "authenticated salon session; role/branch check; RPC validates request state",
+      "rpc": [
+        "decide_appointment_replacement_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointment_replacement_requests",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Decision on appointment replacement; booking history remains immutable/audited.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/reviews/route.ts",
+      "methods": [
+        "POST",
+        "PATCH"
+      ],
+      "guard": "customer session for submission; guard('customer:read_all') for moderation; completed appointment ownership check",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "appointment_reviews",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.reputation.reviews",
+      "notes": "Verified review submission and moderation; public reputation visibility follows moderation state.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/rewards/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guarded manager/admin session; service-role RPC validates redemption decision",
+      "rpc": [
+        "review_customer_reward_redemption_for_salon"
+      ],
+      "direct_table_operations": [],
+      "storage_operations": [],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Redemption review; already-earned points and accepted redemption obligations remain protected.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/services/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon/customer session; branch/service visibility checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ],
+        [
+          "appointment_reviews",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.catalogue.services",
+      "notes": "Read-only catalogue discovery with staff availability/review enrichment.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/slots/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guard('appointment:book') plus branch/service validation",
+      "rpc": [
+        "expire_unpaid_appointment_holds",
+        "get_slots_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.create",
+      "notes": "Read-only slot discovery may expire stale holds; preserve booking hold integrity.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/staff-transfers/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "guard": "guard('request:submit') and guard('request:manage'); actor/branch validation in RPC",
+      "rpc": [
+        "request_staff_transfer_for_salon",
+        "review_staff_transfer_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "staff_transfer_requests",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Transfer request and approval; preserve staff membership and branch assignment audit.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/waitlist/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "guarded salon staff session; customer/branch scope; slot RPC for offer",
+      "rpc": [
+        "get_slots_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "customer_waitlist",
+          "SELECT + WRITE"
+        ],
+        [
+          "notifications",
+          "SELECT + WRITE"
+        ],
+        [
+          "audit_logs",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Manager/staff waitlist offer and cancellation; preserve expiry and notification workflow.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/waitlist/[id]/slots/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "guarded salon staff session; waitlist item and branch scope",
+      "rpc": [
+        "get_slots_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "customer_waitlist",
+          "SELECT"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.manage",
+      "notes": "Read-only candidate slot lookup.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/walk-ins/availability/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guard": "authenticated salon session; branch/service/staff eligibility checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "staff_profiles",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "staff_services",
+          "SELECT"
+        ],
+        [
+          "staff_hours",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "staff_time_off_requests",
+          "SELECT"
+        ],
+        [
+          "staff_time_entries",
+          "SELECT"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Availability read; respects staff schedule, time-off, appointments and booking readiness.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/walk-ins/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guarded receptionist/manager session + rate limit; service-role Auth provisioning with compensating deletion; booking RPC",
+      "rpc": [
+        "expire_unpaid_appointment_holds",
+        "book_walk_in_appointment_for_salon_with_age"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "profiles",
+          "SELECT + WRITE"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_customers",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.booking.walkin",
+      "notes": "Creates/links guest customer and books walk-in; never gate recovery or existing appointment fulfilment.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
+    },
+    {
+      "path": "app/api/v1/salon/workforce-schedules/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "guard": "guarded manager/admin session; active branch, membership and branch assignment checks",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "workforce_schedules",
+          "SELECT + WRITE"
+        ]
+      ],
+      "storage_operations": [],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Creates/deletes workforce schedules; preserve payroll/attendance history and scheduled shift transitions.",
+      "source_inspected": true,
+      "verification_level": "static route source inspection; no authenticated runtime test"
     }
   ],
   "sequence_24_validation": {
@@ -1377,5 +4007,21 @@
       "Live privilege query did not establish which worker/trigger caller is responsible for each non-authenticated function; map owner and service_role grants separately before enforcement."
     ],
     "status": "targeted_signature_check_complete_not_full_catalogue_audit"
+  },
+  "sequence_25_30_reconciliation": {
+    "route_tree_count": 102,
+    "previously_mapped_sequence_24": 16,
+    "previously_inspected_but_not_serialized": 85,
+    "newly_serialized_from_source_review": 86,
+    "total_handler_mappings": 102,
+    "unique_handler_paths": 102,
+    "missing_route_paths": [],
+    "source_inspection": "All 102 app/api/**/route.ts handlers were reconciled against the recursive repository tree and represented in handler_verified_routes. The 86 paths absent from the prior 16-entry manifest were added in this update.",
+    "limitations": [
+      "Static route-source mapping does not replace full downstream function-body and overload review.",
+      "Some direct table operation labels intentionally use SELECT + WRITE when a handler performs multiple operations on that table; exact statement-level audit remains a later gate.",
+      "Library helper writers, indirect worker/trigger writers and every Storage object policy still require cross-reference.",
+      "No authenticated owner AAL2, non-owner denial or real customer/provider role acceptance was performed."
+    ]
   }
 }
