@@ -189,3 +189,8 @@ The `professional_qualifications` table has RLS enabled, no anon/authenticated p
 ### Sequence 65 — professional verification document access boundary
 
 The verification-document endpoint requires an active platform-admin profile, restricts retrieval to `submitted`/`under_review` records and returns five-minute signed URLs with `Cache-Control: private, no-store`. The verification bucket is private. The document table has RLS enabled and no authenticated SELECT/UPDATE/DELETE policy; its parent trigger validates the matching bucket/provider/profile/verification path and uploader. No bypass was confirmed and no data changed. AAL2 for admin access to verification documents is a possible separate policy decision; it is not currently enforced. Authenticated fixture acceptance remains outstanding.
+
+
+### Sequence 66 — verification document-existence helper ACL
+
+The `private.professional_verification_has_documents(uuid)` SECURITY DEFINER helper had authenticated EXECUTE even though it was intended only for the verification workflow trigger. Sequence 66 changed `public.guard_professional_verification_workflow()` to SECURITY DEFINER with an empty search path, preserving actor-aware submission and platform-admin review rules, then revoked API-role execution from both the helper and trigger function. Live ACL verification confirms owner-only execution and the trigger remains attached. CI runs #3658/#3659 are in progress. No verification data changed.
