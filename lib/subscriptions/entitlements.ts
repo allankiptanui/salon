@@ -62,9 +62,9 @@ const CURRENT_SUBSCRIPTION_STATUSES = [
 ];
 
 /**
- * Resolves the subscription snapshot for a provider account after validating
- * the signed-in user's active membership. This is an observation layer only:
- * it deliberately never grants or denies application features.
+ * Resolves a provider's subscription snapshot after validating the signed-in
+ * user's active membership. This is an observation layer only: it deliberately
+ * never grants or denies application features.
  *
  * Do not use client-supplied roles, user metadata, or a service-role query
  * before the request-bound membership check has succeeded.
@@ -93,11 +93,9 @@ export async function getProviderEntitlementContext(
       .eq('active', true)
       .limit(1),
     requestDb.from('salon_memberships')
-      .select('id')
-      .eq('salon_id', providerAccountId)
+      .select('salon_id')
       .eq('user_id', user.id)
       .eq('active', true)
-      .limit(1)
   ]);
 
   if (independentError || salonError) {
@@ -105,7 +103,22 @@ export async function getProviderEntitlementContext(
   }
 
   const hasIndependentMembership = (independentMemberships ?? []).length > 0;
-  const hasSalonMembership = (salonMemberships ?? []).length > 0;
+  const salonIds = (salonMemberships ?? []).map(row => row.salon_id);
+  const { data: salonProviderAccount, error: salonAccountError } = salonIds.length
+    ? await requestDb.from('provider_accounts')
+        .select('id')
+        .eq('id', providerAccountId)
+        .in('salon_id', salonIds)
+        .eq('provider_type', 'salon')
+        .limit(1)
+        .maybeSingle()
+    : { data: null, error: null };
+
+  if (salonAccountError) {
+    return { ok: false, reason: 'provider_membership_required' };
+  }
+
+  const hasSalonMembership = Boolean(salonProviderAccount);
   if (!hasIndependentMembership && !hasSalonMembership) {
     return { ok: false, reason: 'provider_membership_required' };
   }
