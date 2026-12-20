@@ -67,3 +67,51 @@ export async function setSubscriptionFeatureClassificationAction(formData: FormD
   if (error) throw new Error(error.message || 'Unable to update feature classification.');
   revalidatePath('/platform-owner');
 }
+
+
+export async function saveSubscriptionRolloutDraftAction(formData: FormData) {
+  await requirePlatformOwner();
+
+  const stage = String(formData.get('proposedStage') ?? '');
+  const pilotRaw = String(formData.get('pilotPercentage') ?? '');
+  const monitoringRaw = String(formData.get('monitoringWindowMinutes') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  const providerAccountIds = formData.getAll('providerAccountIds').map(value => String(value));
+  const allowedStages = ['compatibility', 'pilot', 'monitoring'];
+  const pilotPercentage = Number(pilotRaw);
+  const monitoringWindowMinutes = Number(monitoringRaw);
+
+  if (
+    !allowedStages.includes(stage) ||
+    !Number.isInteger(pilotPercentage) ||
+    !Number.isInteger(monitoringWindowMinutes) ||
+    monitoringWindowMinutes < 60 ||
+    monitoringWindowMinutes > 10080 ||
+    reason.length < 12 ||
+    reason.length > 1000 ||
+    providerAccountIds.length > 100 ||
+    providerAccountIds.some(id => !UUID.test(id)) ||
+    new Set(providerAccountIds).size !== providerAccountIds.length
+  ) {
+    throw new Error('Invalid rollout draft. Check the stage, percentage, monitoring window, provider cohort and rationale.');
+  }
+
+  if (stage === 'compatibility') {
+    if (pilotPercentage !== 0 || providerAccountIds.length !== 0) {
+      throw new Error('Compatibility stage requires a 0% pilot and an empty provider cohort.');
+    }
+  } else if (pilotPercentage < 1 || pilotPercentage > 100 || providerAccountIds.length === 0) {
+    throw new Error('Pilot and monitoring stages require a 1–100% pilot and at least one provider account.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_save_subscription_rollout_draft', {
+    p_proposed_stage: stage,
+    p_pilot_percentage: pilotPercentage,
+    p_monitoring_window_minutes: monitoringWindowMinutes,
+    p_provider_account_ids: providerAccountIds,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to save the rollout draft.');
+  revalidatePath('/platform-owner');
+}
