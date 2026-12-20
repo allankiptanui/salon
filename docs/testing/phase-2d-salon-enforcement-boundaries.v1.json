@@ -4810,7 +4810,7 @@
       "business_rows_changed": 0,
       "acceptance_sql": "passed against live Supabase in a rollback-safe read-only transaction"
     },
-    "ci": "pending; unit tests passed in run 3569, production build and browser acceptance still running",
+    "ci": "run 3582 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_fixture_acceptance": "outstanding; no isolated private-location provider fixture"
   },
   "sequence_57": {
@@ -4827,6 +4827,6 @@
       "anon_authenticated_execute_preserved": true,
       "anon_empty_array_probe": "0 rows; rolled back"
     },
-    "ci": "pending"
+    "ci": "pending; unit tests and production build running"
   }
 }
