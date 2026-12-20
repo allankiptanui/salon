@@ -4,6 +4,7 @@ import { admin } from '@/lib/supabase/admin';
 import { OwnerCatalogControls } from './owner-catalog-controls';
 import { OwnerFeaturePolicyControls } from './owner-feature-policy-controls';
 import { assessSubscriptionEnforcementReadiness } from '@/lib/subscriptions/enforcement-readiness';
+import { OwnerRolloutDraftPanel } from './owner-rollout-draft-panel';
 
 export const metadata: Metadata = { title: 'Platform owner control centre' };
 export const dynamic = 'force-dynamic';
@@ -56,7 +57,8 @@ export default async function PlatformOwnerPage() {
     eventsResult,
     featureDefinitionsResult,
     unclassifiedFeatures,
-    entitlementSnapshots
+    entitlementSnapshots,
+    rolloutDraftResult
   ] = await Promise.all([
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'salon'),
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'independent'),
@@ -85,7 +87,8 @@ export default async function PlatformOwnerPage() {
       .order('feature_name').limit(200),
     db.from('subscription_features').select('id', { count: 'exact', head: true })
       .eq('active', true).eq('commercial_classification', 'unclassified'),
-    db.from('provider_subscription_entitlements').select('id', { count: 'exact', head: true })
+    db.from('provider_subscription_entitlements').select('id', { count: 'exact', head: true }),
+    db.rpc('platform_owner_get_subscription_rollout_draft')
   ]);
 
   const queryErrors = [
@@ -93,7 +96,7 @@ export default async function PlatformOwnerPage() {
     publishedVersions.error, featureCount.error, subscriptions.error, activeSubscriptions.error,
     invoices.error, payments.error, plansResult.error, versionsResult.error,
     eventsResult.error, featureDefinitionsResult.error, unclassifiedFeatures.error,
-    entitlementSnapshots.error
+    entitlementSnapshots.error, rolloutDraftResult.error
   ].filter(Boolean);
 
   const versionsByPlan = new Map<string, typeof versionsResult.data>();
@@ -107,6 +110,13 @@ export default async function PlatformOwnerPage() {
   const versions = versionsResult.data ?? [];
   const events = eventsResult.data ?? [];
   const featureDefinitions = featureDefinitionsResult.data ?? [];
+  const rolloutSnapshot = rolloutDraftResult.data as {
+    draft: { proposed_stage: 'compatibility' | 'pilot' | 'monitoring'; pilot_percentage: number; monitoring_window_minutes: number; updated_at: string; updated_by: string | null; reason: string } | null;
+    cohort_count: number;
+    recent_events: Array<{ event_type: string; created_at: string; reason: string; new_draft: Record<string, unknown> }>;
+    active_enforcement_mode: 'compatibility';
+    activation_available: false;
+  } | null;
   const readiness = assessSubscriptionEnforcementReadiness({
     activeFeatureCount: featureCount.count ?? 0,
     unclassifiedFeatureCount: unclassifiedFeatures.count ?? 0,
@@ -241,6 +251,8 @@ export default async function PlatformOwnerPage() {
           }))}
         />
       </section>
+
+      <OwnerRolloutDraftPanel snapshot={rolloutSnapshot} />
 
       <section className="mt-10" aria-labelledby="readiness-heading">
         <div className="rounded-2xl border border-line bg-surface p-5">
