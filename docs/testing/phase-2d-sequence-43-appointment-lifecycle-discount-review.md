@@ -60,9 +60,9 @@ No additional confirmed authority bypass was found in this targeted sample. The 
 
 ## Acceptance limits
 
-- CI is pending for Sequence 43.
+- CI run #3472 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - Authenticated concurrent same-key discount tests and replacement/waiver role/branch acceptance remain unexecuted because dedicated isolated test identities are unavailable.
 - Broader function-body, trigger, worker, Storage and direct-table writer review remains open.
 - Subscription enforcement remains disabled; all feature classifications remain unclassified and the readiness gate remains blocked.
 
-**Result:** Discount idempotency was hardened; the other targeted lifecycle and replacement writers retain their expected row locks, branch checks, consent checks and transactional audit controls.
+**Result:** Discount idempotency was hardened; the other targeted lifecycle and replacement writers retain their expected row locks, branch checks, consent checks and transactional audit controls. CI passed.

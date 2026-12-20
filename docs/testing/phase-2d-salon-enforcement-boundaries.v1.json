@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "34d741341ce4884fc2515049cf4131a52bd8ad1e",
+  "source_commit": "24eeac3c3b765a428704707e7d85d4bee566d4a5",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4216,6 +4216,66 @@
       "signature": "(p_payment_id uuid,p_reason text)",
       "result": "Reviewed in Sequence 42 — changes only an initiating payment to failed; service-role-only.",
       "follow_up": "M-Pesa remains disabled; no payment was changed."
+    },
+    {
+      "routine": "public.book_appointment_with_policy_consent_for_salon",
+      "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text,p_accepted_policy_ids uuid[],p_marketing_consent boolean,p_marketing_policy_id uuid)",
+      "result": "Reviewed in Sequence 43 — active customer link, currently published booking/cancellation policy IDs, exact required acceptance and optional published marketing consent policy; consent rows are unique per appointment/type and first evidence is preserved.",
+      "follow_up": "Review consent withdrawal and policy supersession semantics separately."
+    },
+    {
+      "routine": "public.apply_appointment_discount_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_rule uuid,p_reason text,p_idempotency_key text)",
+      "result": "Remediated in Sequence 43 — salon/key advisory lock; exact replay compares appointment, rule and trimmed reason; changed payload conflicts; existing unique index, branch checks, payment guard and audit remain.",
+      "follow_up": "Authenticated concurrent discount acceptance remains outstanding."
+    },
+    {
+      "routine": "public.manager_waive_appointment_deposit_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_reason text,p_policy text)",
+      "result": "Reviewed in Sequence 43 — active owner/admin/manager membership, manager branch assignment, appointment row lock, reason and policy checks; waiver changes payment state and writes workflow, notifications and audit transactionally.",
+      "follow_up": "Repeat waiver is blocked by deposit_paid state; preserve waiver audit evidence."
+    },
+    {
+      "routine": "public.manager_reactivate_appointment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_new_start timestamptz,p_reason text)",
+      "result": "Reviewed in Sequence 43 — locks cancelled appointment, validates role/branch/reason/future slot, rechecks stylist activity and overlap, then writes workflow, notification and audit.",
+      "follow_up": "Authenticated role/branch and collision acceptance remains outstanding."
+    },
+    {
+      "routine": "public.request_appointment_replacement_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_reason text)",
+      "result": "Reviewed in Sequence 43 — requires actor to be the assigned active stylist, locks appointment, validates future eligibility and prevents another open replacement request.",
+      "follow_up": "Preserve customer consent and open-request uniqueness."
+    },
+    {
+      "routine": "public.propose_appointment_replacement_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_candidate uuid)",
+      "result": "Reviewed in Sequence 43 — locks request and appointment, validates receptionist/manager branch assignment, candidate qualification and available slot before proposal.",
+      "follow_up": "Final approval rechecks qualification and slot."
+    },
+    {
+      "routine": "public.decide_appointment_replacement_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_approve boolean,p_note text)",
+      "result": "Reviewed in Sequence 43 — manager/admin role and branch check, customer acceptance required, appointment and request locks, candidate qualification and overlap recheck before changing stylist.",
+      "follow_up": "Authenticated role/branch and consent acceptance remains outstanding."
+    },
+    {
+      "routine": "public.respond_appointment_replacement_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_accept boolean)",
+      "result": "Reviewed in Sequence 43 — locks request and appointment and requires the appointment customer to be the actor before recording acceptance/decline and audit/notification.",
+      "follow_up": "Authenticated customer ownership acceptance remains outstanding."
+    },
+    {
+      "routine": "public.accept_walkin_booking_invite",
+      "signature": "(p_actor uuid,p_token_hash text)",
+      "result": "Reviewed in Sequence 43 — locks invite, queue entry and slot hold; validates expiry, active customer profile and staff/customer separation; consumes invite and claims hold transactionally.",
+      "follow_up": "Authenticated invite claim acceptance remains outstanding."
+    },
+    {
+      "routine": "public.book_walkin_appointment_from_queue",
+      "signature": "(p_customer uuid,p_salon uuid,p_queue_entry uuid,p_staff uuid,p_start timestamptz)",
+      "result": "Reviewed in Sequence 43 — locks queue entry and exact active slot hold, verifies offered state, service and slot, uses deterministic queue-entry idempotency key and updates queue/audit transactionally.",
+      "follow_up": "Retain trusted service-role-only caller boundary and add authenticated queue conversion acceptance."
     }
   ],
   "sequence_31": {
@@ -4358,13 +4418,25 @@
     "authenticated_acceptance": "outstanding"
   },
   "post_sequence_37_remediation": {
-    "reviewed_rpc_signatures_targeted": 68,
-    "reviewed_rpc_names_targeted": 67,
-    "open_rpc_signatures_estimate": 23,
+    "reviewed_rpc_signatures_targeted": 78,
+    "reviewed_rpc_names_targeted": 77,
+    "open_rpc_signatures_estimate": 13,
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
     "authenticated_acceptance": "outstanding",
-    "ci_passed_through_sequence": 42,
-    "sequence_42_ci": "passed"
+    "ci_passed_through_sequence": 43,
+    "sequence_42_ci": "passed",
+    "appointment_discount_idempotency": "remediated",
+    "sequence_43_ci": "passed"
+  },
+  "sequence_43": {
+    "status": "complete",
+    "signatures_reviewed": 10,
+    "findings": [
+      "appointment discount idempotency omitted reason and lacked key-level concurrency serialization"
+    ],
+    "remediation": "salon/key advisory lock plus appointment/rule/reason payload equality; existing unique index retained",
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
   }
 }

@@ -76,3 +76,8 @@ Sequences 38–41 passed the configured CI checks, including dependency audit, t
 The targeted body-review inventory has expanded from 60 signatures to 68 signatures across approximately 67 routine names. One additional service-role-only RPC was introduced for notification retry; approximately 23 signatures remain for the broader full-body pass. This is still a targeted review, not complete coverage of every SECURITY DEFINER function.
 
 Subscription enforcement remains disabled, compatibility mode remains active, all feature classifications remain unclassified, and the readiness gate remains blocked. M-Pesa remains disabled (`MPESA_ENABLED = false`). No deployment, merge, production cron activation or external messaging occurred.
+
+
+### Sequence 43 update
+
+Sequence 43 reviewed ten appointment lifecycle, policy consent, discount, waiver, replacement and walk-in invite/conversion routines. It corrected appointment-discount idempotency by serializing salon/key requests and comparing appointment, rule and normalized reason. CI run #3472 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated role/branch and concurrency acceptance remains outstanding.

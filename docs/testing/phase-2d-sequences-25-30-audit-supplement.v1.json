@@ -2,7 +2,7 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "34d741341ce4884fc2515049cf4131a52bd8ad1e",
+  "source_commit": "24eeac3c3b765a428704707e7d85d4bee566d4a5",
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "implementation_and_audit",
   "sequence_status": {
@@ -23,7 +23,8 @@
     "39": "complete — commission adjustment and payout idempotency payload conflicts remediated; CI passed; authenticated concurrency acceptance outstanding",
     "40": "complete — salon customer and walk-in booking idempotency payloads remediated; CI passed; authenticated concurrency acceptance outstanding",
     "41": "complete — public QR check-in concurrency and balance-payment branch authorization remediated; CI passed; authenticated role/branch acceptance outstanding",
-    "42": "complete — guest booking notes and reserved M-Pesa replay payload hardened; M-Pesa remains disabled; CI passed; authenticated guest replay/claim acceptance outstanding"
+    "42": "complete — guest booking notes and reserved M-Pesa replay payload hardened; M-Pesa remains disabled; CI passed; authenticated guest replay/claim acceptance outstanding",
+    "43": "complete — appointment discount idempotency payload and concurrency hardened; lifecycle, replacement and walk-in invite writers reviewed; CI passed; authenticated acceptance outstanding"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -163,12 +164,12 @@
   "sequence_37": {
     "route_handlers": 102,
     "unique_paths": 102,
-    "reviewed_rpc_signatures_targeted": 68,
-    "remaining_rpc_signatures_estimate": 23,
+    "reviewed_rpc_signatures_targeted": 78,
+    "remaining_rpc_signatures_estimate": 13,
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
-    "reviewed_rpc_names_targeted": 67,
-    "open_rpc_signatures_estimate": 23
+    "reviewed_rpc_names_targeted": 77,
+    "open_rpc_signatures_estimate": 13
   },
   "post_sequence_37_remediation": {
     "sequences_completed": [
@@ -176,7 +177,8 @@
       39,
       40,
       41,
-      42
+      42,
+      43
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -186,7 +188,9 @@
     "guest_booking_notes_idempotency": "remediated",
     "mpesa_replay_payload": "hardened_while_disabled",
     "mpesa_enabled": false,
-    "ci_passed_through_sequence": 42,
-    "sequence_42_ci": "passed"
+    "ci_passed_through_sequence": 43,
+    "sequence_42_ci": "passed",
+    "appointment_discount_idempotency": "remediated",
+    "sequence_43_ci": "passed"
   }
 }
