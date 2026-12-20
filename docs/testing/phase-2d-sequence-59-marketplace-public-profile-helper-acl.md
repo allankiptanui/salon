@@ -43,4 +43,4 @@ Applied migration `marketplace_public_profile_private_helper_acl_v1` (version `2
 
 No broad private-schema privilege changes were made because PostgREST exposed-schema configuration is still not verifiable from available project metadata. No provider data, customer data, pricing, subscriptions, notifications, M-Pesa, cron, enforcement, deployment or merge changes occurred.
 
-**Result:** The three remaining public marketplace read functions have been reviewed; the unnecessary direct access to their private profile helper has been removed. Authenticated/public fixture acceptance remains outstanding.
+**Result:** The three remaining public marketplace read functions have been reviewed; the unnecessary direct access to their private profile helper has been removed. CI run #3610 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated/public fixture acceptance remains outstanding.
