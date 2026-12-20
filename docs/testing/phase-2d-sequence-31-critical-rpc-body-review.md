@@ -79,7 +79,7 @@ M-Pesa initiation remains disabled/reserved. Do not gate callback receipt, inbox
 
 ## Sequence 31 outcome
 
-<badge>Audit only — not gate-ready</badge>
+**Status:** Audit only — not gate-ready
 
 **Confirmed issues to remediate before enforcement design relies on these writers:**
 1. Age-aware salon booking replay must compare the complete booking payload.
