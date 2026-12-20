@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
 import { OwnerCatalogControls } from './owner-catalog-controls';
+import { OwnerFeaturePolicyControls } from './owner-feature-policy-controls';
 
 export const metadata: Metadata = { title: 'Platform owner control centre' };
 export const dynamic = 'force-dynamic';
@@ -34,8 +35,8 @@ function Metric({ label, value, detail }: { label: string; value: number; detail
 export default async function PlatformOwnerPage() {
   await requirePlatformOwner();
 
-  // This is an owner-only, read-only overview. Do not add mutations here until
-  // each control has its own audited server action and database authorization.
+  // Owner-only reads are protected by the MFA gate. Mutations live in separately
+  // authorized server actions and database RPCs.
   const db = admin();
   const now = new Date().toISOString();
   const [
@@ -51,7 +52,8 @@ export default async function PlatformOwnerPage() {
     payments,
     plansResult,
     versionsResult,
-    eventsResult
+    eventsResult,
+    featureDefinitionsResult
   ] = await Promise.all([
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'salon'),
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'independent'),
@@ -74,13 +76,17 @@ export default async function PlatformOwnerPage() {
       .order('created_at', { ascending: false }).limit(200),
     db.from('subscription_catalog_events')
       .select('id,entity_type,event_type,created_at')
-      .order('created_at', { ascending: false }).limit(8)
+      .order('created_at', { ascending: false }).limit(8),
+    db.from('subscription_features')
+      .select('id,feature_key,feature_name,commercial_classification,active')
+      .order('feature_name').limit(200)
   ]);
 
   const queryErrors = [
     salons.error, independentProviders.error, activeProviders.error, activePlans.error,
     publishedVersions.error, featureCount.error, subscriptions.error, activeSubscriptions.error,
-    invoices.error, payments.error, plansResult.error, versionsResult.error, eventsResult.error
+    invoices.error, payments.error, plansResult.error, versionsResult.error,
+    eventsResult.error, featureDefinitionsResult.error
   ].filter(Boolean);
 
   const versionsByPlan = new Map<string, typeof versionsResult.data>();
@@ -93,6 +99,7 @@ export default async function PlatformOwnerPage() {
   const plans = plansResult.data ?? [];
   const versions = versionsResult.data ?? [];
   const events = eventsResult.data ?? [];
+  const featureDefinitions = featureDefinitionsResult.data ?? [];
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -193,6 +200,27 @@ export default async function PlatformOwnerPage() {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="mt-10" aria-labelledby="feature-policy-heading">
+        <div className="mb-3">
+          <h2 id="feature-policy-heading" className="text-lg font-semibold">Feature policy classifications</h2>
+          <p className="mt-1 text-sm text-muted">
+            Prepare the commercial classification for each feature. Every change requires an audit reason
+            and an MFA-verified platform-owner session.
+          </p>
+        </div>
+        <OwnerFeaturePolicyControls
+          features={featureDefinitions.map(feature => ({
+            ...feature,
+            commercial_classification:
+              feature.commercial_classification === 'baseline' ||
+              feature.commercial_classification === 'paid' ||
+              feature.commercial_classification === 'metered'
+                ? feature.commercial_classification
+                : 'unclassified'
+          }))}
+        />
       </section>
 
       <section className="mt-10 grid gap-4 lg:grid-cols-2">
