@@ -297,3 +297,37 @@ The `/platform-owner` control centre now includes plan activation/deactivation a
 This sequence does not create plans, set prices, publish a price version, activate a plan, start a provider subscription, charge a customer/provider, enable M-Pesa, or activate enforcement. The owner controls are available for deliberate future use once commercial terms have been approved.
 
 Source-contract tests cover the owner gate, authenticated JWT-preserving client, input validation and owner-page wiring. CI must still pass, and authenticated browser acceptance using the owner's AAL2 session remains outstanding. No deployment or merge was performed.
+
+
+## Sequence 9: inert catalogue draft defaults — implemented directly in live Supabase
+
+### Issue found during owner-control acceptance review
+
+A read-only inspection of the live catalogue schema and creation RPCs found that ordinary-admin plan creation explicitly inserted `active = true`, and the table defaults for both `subscription_plans.active` and `subscription_plan_versions.sales_enabled` were also `true`. The price-version creation RPC explicitly overrode its table default to `false`, but the schema defaults were not safe for other future insert paths.
+
+That behaviour conflicted with the approved commercial-control model: ordinary admins may prepare drafts, while only the platform owner may activate plans and publish prices.
+
+### Live database correction
+
+Applied forward-only migration `platform_owner_catalogue_draft_defaults_v1` directly to the existing Lilland Salon Supabase project:
+
+- Changed `subscription_plans.active` default to `false`.
+- Changed `subscription_plan_versions.sales_enabled` default to `false`.
+- Replaced `admin_create_subscription_plan` so newly created plans are explicitly inserted as inactive drafts and the creation event records `active: false`.
+- Preserved the RPC's existing platform-admin authorization, `SECURITY DEFINER` property and empty search path.
+- Did not alter the owner-only activation/publication RPCs or their MFA/owner checks.
+
+### Verification
+
+Live SQL verification confirmed both column defaults are now `false`, the plan-creation function explicitly inserts `false`, and the plan/version tables still contain zero rows. No existing catalogue, provider, subscription, invoice, payment or entitlement data was changed.
+
+The Supabase security advisor continues to report broader existing findings across the project, including RLS-without-policy informational findings and generic SECURITY DEFINER warnings. The two owner publication RPCs are intentionally callable by authenticated sessions because their function bodies enforce the explicit owner principal and AAL2 checks; the advisor's generic warning is not proof that those checks are bypassed. Unrelated advisor findings were not changed in this sequence.
+
+### CI and remaining acceptance
+
+GitHub Actions CI run #3357 for commit `64b896ec305716c37246d5dd593d14b352586bf3` passed both jobs:
+
+- `verify`: high-severity dependency audit, type check, lint, unit tests and production build.
+- `Browser acceptance (anonymous + mocked lifecycle)`: passed.
+
+This does not prove authenticated owner AAL2 browser acceptance or non-owner direct-RPC denial with separate live identities. Those checks remain blocked on safe dedicated test identities and an authorized preview/test environment. No subscription enforcement, checkout, provider charge, refund, commission policy or M-Pesa flow was activated. No merge or deployment was performed.
