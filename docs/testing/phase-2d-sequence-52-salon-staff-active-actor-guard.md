@@ -27,7 +27,7 @@ Applied migration `salon_staff_management_active_actor_guard_v1` (version `20261
 - Live catalog confirms the exact signature, SECURITY DEFINER, empty search path, anon=false, authenticated=false and service_role=true.
 - A transaction-scoped service-role probe using a nonexistent actor is rejected by the first active-profile check; the transaction is rolled back.
 - No staff profile, service assignment, schedule or audit record was changed by the probe.
-- Source-contract regression tests were added; CI is pending.
+- Source-contract regression tests passed CI run #3539: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated suspended-admin E2E remains unavailable without isolated identities.
 - Authenticated suspended-admin E2E remains unavailable without an isolated identity.
 
 ## Boundaries
