@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "24eeac3c3b765a428704707e7d85d4bee566d4a5",
+  "source_commit": "7992d10c7539f73b221c030a7f93411426dbbf3e",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4276,6 +4276,72 @@
       "signature": "(p_customer uuid,p_salon uuid,p_queue_entry uuid,p_staff uuid,p_start timestamptz)",
       "result": "Reviewed in Sequence 43 — locks queue entry and exact active slot hold, verifies offered state, service and slot, uses deterministic queue-entry idempotency key and updates queue/audit transactionally.",
       "follow_up": "Retain trusted service-role-only caller boundary and add authenticated queue conversion acceptance."
+    },
+    {
+      "routine": "public.set_salon_member_active",
+      "signature": "(p_actor uuid,p_salon uuid,p_user uuid,p_active boolean)",
+      "result": "Reviewed in Sequence 44 — owner/admin authority, self-change denial, row lock, last active owner/admin protection, and future staff appointment guard before deactivation.",
+      "follow_up": "Authenticated membership-role and deactivation acceptance remains outstanding."
+    },
+    {
+      "routine": "public.set_salon_member_role",
+      "signature": "(p_actor uuid,p_salon uuid,p_user uuid,p_role text)",
+      "result": "Reviewed in Sequence 44 — owner/admin hierarchy, self-change denial, valid role allowlist, target profile check, membership row lock, last-admin protection and profile role synchronization.",
+      "follow_up": "Authenticated role-change acceptance remains outstanding."
+    },
+    {
+      "routine": "public.provision_receptionist_access",
+      "signature": "(p_actor uuid,p_salon uuid,p_user uuid,p_branch_ids uuid[],p_active boolean)",
+      "result": "Reviewed in Sequence 44 — owner/admin only, no self-change, target profile and protected-role checks, branch ID validation, membership/profile/assignment changes and audit in one transaction.",
+      "follow_up": "Authenticated multi-branch provisioning acceptance remains outstanding."
+    },
+    {
+      "routine": "public.set_primary_branch_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid)",
+      "result": "Reviewed in Sequence 44 — owner/admin authority, active branch row lock, primary-flag changes and audit transactionally.",
+      "follow_up": "Concurrent primary-branch change acceptance remains outstanding."
+    },
+    {
+      "routine": "public.rotate_branch_checkin_qr",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_token_hash text,p_token_ciphertext text,p_token_iv text,p_token_tag text)",
+      "result": "Reviewed in Sequence 44 — role/branch assignment check, branch row lock, credential rotation and audit; route encrypts credential and only returns it to authorized operator.",
+      "follow_up": "Authenticated branch-scope and credential-rotation acceptance remains outstanding."
+    },
+    {
+      "routine": "public.record_salon_payment_refund",
+      "signature": "(p_actor uuid,p_salon uuid,p_payment_id uuid,p_reason text,p_refund_reference text)",
+      "result": "Reviewed in Sequence 44 — locks payment, validates successful non-cash payment, manager branch/refund limit, returns safely for already-refunded payments and recalculates appointment payment state with audit.",
+      "follow_up": "Authenticated refund and reconciliation acceptance remains outstanding."
+    },
+    {
+      "routine": "public.replay_pending_mpesa_callback",
+      "signature": "(p_checkout_request_id text,p_merchant_request_id text)",
+      "result": "Reviewed in Sequence 44 — locks inbox row, returns for processed callbacks, parses and replays pending payload through the canonical callback processor; service-role-only.",
+      "follow_up": "M-Pesa remains disabled; no callback replay was performed."
+    },
+    {
+      "routine": "public.broadcast_notification_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_audience text,p_title text,p_body text)",
+      "result": "Reviewed in Sequence 44 — owner/admin authority, audience/message validation, writes marketing-class notifications and audit; downstream delivery claims enforce channel consent/opt-out.",
+      "follow_up": "No broadcast was sent; preserve consent-aware worker delivery."
+    },
+    {
+      "routine": "public.submit_manager_request_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_request_type text,p_priority text,p_title text,p_description text,p_incident_category text,p_incident_occurred_at timestamptz)",
+      "result": "Reviewed in Sequence 44 — legacy overload validates manager role/branch/request shape and writes request/audit/notifications; current API uses the idempotent overload.",
+      "follow_up": "Keep legacy overload service-role-only and unused by public route."
+    },
+    {
+      "routine": "public.submit_manager_request_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_request_type text,p_priority text,p_title text,p_description text,p_incident_category text,p_incident_occurred_at timestamptz,p_idempotency_key uuid)",
+      "result": "Reviewed in Sequence 44 — locks idempotency record, compares full request payload, returns exact replay and rejects changed payload; writes request, audit and admin notifications transactionally.",
+      "follow_up": "Authenticated manager/admin workflow acceptance remains outstanding."
+    },
+    {
+      "routine": "public.set_salon_branch_assignment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_user uuid,p_branch uuid,p_active boolean)",
+      "result": "Added/remediated in Sequence 44 — locks target membership and active assignment rows, serializes last-branch count/update, validates branch and role, writes assignment plus audit atomically; service-role-only.",
+      "follow_up": "Authenticated concurrent last-branch rejection acceptance remains outstanding."
     }
   ],
   "sequence_31": {
@@ -4424,10 +4490,12 @@
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
     "authenticated_acceptance": "outstanding",
-    "ci_passed_through_sequence": 43,
+    "ci_passed_through_sequence": 44,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
-    "sequence_43_ci": "passed"
+    "sequence_43_ci": "passed",
+    "branch_assignment_concurrency": "remediated",
+    "sequence_44_ci": "passed"
   },
   "sequence_43": {
     "status": "complete",
@@ -4436,6 +4504,16 @@
       "appointment discount idempotency omitted reason and lacked key-level concurrency serialization"
     ],
     "remediation": "salon/key advisory lock plus appointment/rule/reason payload equality; existing unique index retained",
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
+  },
+  "sequence_44": {
+    "status": "complete",
+    "signatures_reviewed": 11,
+    "findings": [
+      "route-level last-active-branch check was not atomic across concurrent requests"
+    ],
+    "remediation": "new service-role-only atomic RPC locks target membership and assignment rows; both admin endpoints use it",
     "ci": "passed",
     "authenticated_acceptance": "outstanding"
   }

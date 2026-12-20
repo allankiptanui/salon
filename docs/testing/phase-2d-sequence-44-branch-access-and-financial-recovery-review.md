@@ -61,9 +61,9 @@ Added `tests/atomic-branch-assignment.test.ts` for row-lock ordering, final-assi
 
 ## Acceptance limits
 
-- CI is pending for Sequence 44.
+- CI run #3479 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - Authenticated concurrent branch deactivation and last-assignment rejection tests remain outstanding because isolated test identities are unavailable.
 - No external message, M-Pesa payment, refund, deployment, merge or cron activation occurred.
 - Subscription enforcement remains disabled and the overall readiness gate remains blocked.
 
-**Result:** The last-active-branch check is now atomic across both admin branch-assignment interfaces. Other reviewed membership, refund, QR and callback writers retained their existing role/scope and transaction controls.
+**Result:** The last-active-branch check is now atomic across both admin branch-assignment interfaces. Other reviewed membership, refund, QR and callback writers retained their existing role/scope and transaction controls. CI passed.

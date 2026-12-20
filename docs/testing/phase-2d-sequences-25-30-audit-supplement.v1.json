@@ -2,7 +2,7 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "24eeac3c3b765a428704707e7d85d4bee566d4a5",
+  "source_commit": "7992d10c7539f73b221c030a7f93411426dbbf3e",
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "implementation_and_audit",
   "sequence_status": {
@@ -24,7 +24,8 @@
     "40": "complete — salon customer and walk-in booking idempotency payloads remediated; CI passed; authenticated concurrency acceptance outstanding",
     "41": "complete — public QR check-in concurrency and balance-payment branch authorization remediated; CI passed; authenticated role/branch acceptance outstanding",
     "42": "complete — guest booking notes and reserved M-Pesa replay payload hardened; M-Pesa remains disabled; CI passed; authenticated guest replay/claim acceptance outstanding",
-    "43": "complete — appointment discount idempotency payload and concurrency hardened; lifecycle, replacement and walk-in invite writers reviewed; CI passed; authenticated acceptance outstanding"
+    "43": "complete — appointment discount idempotency payload and concurrency hardened; lifecycle, replacement and walk-in invite writers reviewed; CI passed; authenticated acceptance outstanding",
+    "44": "complete — last-active-branch assignment race remediated through atomic RPC; membership, QR, refund, callback and manager-request writers reviewed; CI passed; authenticated concurrency acceptance outstanding"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -178,7 +179,8 @@
       40,
       41,
       42,
-      43
+      43,
+      44
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -188,9 +190,11 @@
     "guest_booking_notes_idempotency": "remediated",
     "mpesa_replay_payload": "hardened_while_disabled",
     "mpesa_enabled": false,
-    "ci_passed_through_sequence": 43,
+    "ci_passed_through_sequence": 44,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
-    "sequence_43_ci": "passed"
+    "sequence_43_ci": "passed",
+    "branch_assignment_concurrency": "remediated",
+    "sequence_44_ci": "passed"
   }
 }

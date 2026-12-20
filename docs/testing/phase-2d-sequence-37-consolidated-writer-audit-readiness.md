@@ -81,3 +81,8 @@ Subscription enforcement remains disabled, compatibility mode remains active, al
 ### Sequence 43 update
 
 Sequence 43 reviewed ten appointment lifecycle, policy consent, discount, waiver, replacement and walk-in invite/conversion routines. It corrected appointment-discount idempotency by serializing salon/key requests and comparing appointment, rule and normalized reason. CI run #3472 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated role/branch and concurrency acceptance remains outstanding.
+
+
+### Sequence 44 update
+
+Sequence 44 reviewed salon member activation/role changes, receptionist provisioning, primary-branch changes, QR rotation, non-cash refunds, pending M-Pesa callback replay, salon broadcasts and both manager-request overloads. It fixed a last-active-branch race by routing both admin branch-assignment interfaces through a single database RPC that locks the target membership and assignment rows before counting and updating. CI run #3479 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated concurrent branch-deactivation acceptance remains outstanding.
