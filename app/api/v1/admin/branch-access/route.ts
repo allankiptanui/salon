@@ -16,21 +16,17 @@ export async function PATCH(req:Request) {
  if(branchError||memberError)return dbFail(branchError??memberError);
  if(!branch||!member||!member.active||!['manager','receptionist'].includes(member.role))return fail(404,'not_found','An active manager or receptionist and branch are required.');
  if(member.role==='admin'||member.role==='owner')return fail(403,'protected_role','Admin and owner access is not managed through branch assignments.');
- const {data:existing,error:existingError}=await db.from('salon_branch_assignments')
-  .select('id,active').eq('salon_id',g.s.salonId).eq('user_id',body.data.userId).eq('branch_id',body.data.branchId).maybeSingle();
- if(existingError)return dbFail(existingError);
- if(!body.data.active) {
-  const {count,error}=await db.from('salon_branch_assignments').select('id',{count:'exact',head:true})
-   .eq('salon_id',g.s.salonId).eq('user_id',body.data.userId).eq('active',true);
-  if(error)return dbFail(error);
-  if((count??0)<=1)return fail(409,'last_branch_access','At least one active branch assignment must remain.');
+ const {data:assignmentId,error:writeError}=await db.rpc('set_salon_branch_assignment_for_salon',{
+  p_actor:g.s.userId,p_salon:g.s.salonId,p_user:body.data.userId,p_branch:body.data.branchId,p_active:body.data.active
+ });
+ if(writeError){
+  const message=String(writeError.message??'');
+  if(message.includes('last_branch_access'))return fail(409,'last_branch_access','At least one active branch assignment must remain.');
+  if(message.includes('cannot_change_self'))return fail(409,'cannot_change_self','You cannot change your own branch access.');
+  if(message.includes('branch_not_found'))return fail(404,'branch_not_found','Branch not found.');
+  if(message.includes('not_found'))return fail(404,'not_found','An active manager or receptionist assignment was not found.');
+  if(message.includes('forbidden'))return fail(403,'forbidden','Only an authorised salon owner or admin can manage branch access.');
+  return dbFail(writeError);
  }
- const write=existing
-  ? await db.from('salon_branch_assignments').update({active:body.data.active,assigned_by:g.s.userId}).eq('id',existing.id).select('id').single()
-  : await db.from('salon_branch_assignments').insert({salon_id:g.s.salonId,user_id:body.data.userId,branch_id:body.data.branchId,assigned_by:g.s.userId,active:body.data.active}).select('id').single();
- if(write.error)return dbFail(write.error);
- await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,
-  action:body.data.active?'access.branch_restored':'access.branch_deactivated',entity:'salon_branch_assignment',entity_id:write.data.id,
-  meta:{user_id:body.data.userId,branch_id:body.data.branchId,role:member.role}});
  return ok({userId:body.data.userId,branchId:body.data.branchId,active:body.data.active});
 }
