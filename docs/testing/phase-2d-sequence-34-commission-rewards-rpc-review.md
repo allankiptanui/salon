@@ -11,10 +11,18 @@
 - Payout replay compares target ledger/adjustment IDs, but does not compare payout method or reference. A repeated key with the same target but changed method/reference returns the original payout. The separate unique-target lookup also returns an existing payout without verifying all request fields; this prevents a second payout but should return a documented already-paid result rather than imply the new payload was accepted.
 - Commission payouts and recoveries are financial obligations, not feature entitlements. The workforce route includes commission/tip actions; these must remain accessible to resolve earned compensation.
 
-## Required remediation before relying on idempotency
+## Remediation — Phase 2D Sequence 39
 
-1. On adjustment replay, compare `commission_ledger_id`, `adjustment_amount`, `adjustment_type` and normalized reason; raise a stable `idempotency_key_conflict` when any differ.
-2. On payout replay, compare target, method and normalized reference (and any other caller-controlled material field). For an already-paid target under a different key, return an explicit already-paid conflict/result.
-3. Add tests for same-key same-payload replay, same-key changed-payload conflict, and concurrent duplicate payout. Do not remove existing unique indexes.
+The adjustment and payout idempotency findings were remediated in Sequence 39:
 
-**Outcome:** Idempotency semantics need hardening before commission operations are used as a model for other financial writers. Audit only; no SQL/code/data changes.
+- Adjustment retries now compare ledger ID, amount, adjustment type and trimmed reason before returning an existing row. Reuse of a key with changed payload raises `idempotency_key_conflict`.
+- Payout retries now compare ledger/adjustment target, method and trimmed reference. A changed payload raises `payout_idempotency_conflict`.
+- Existing payout-target lookup is constrained to the salon. A target already paid under another key raises `payout_already_recorded` rather than returning an unrelated/ambiguous payout ID.
+- Advisory transaction locks serialize same-salon idempotency keys; source rows are locked before checking payout state.
+- Existing unique indexes remain intact. Cash drawer, audit and notification writes remain in the same database transaction as payout state changes.
+- Both RPCs retain `SECURITY DEFINER`, use an empty search path, and grant execution only to `service_role`.
+- Route handlers map the new conflict states to HTTP 409; source-contract regression tests cover replay equality, changed payload conflicts, target scoping, row locks and side-effect preservation.
+
+No commission rows, payouts, drawer entries or notifications were created or changed during remediation. Authenticated live concurrency tests were not run because isolated test identities are unavailable.
+
+**Outcome:** The previously identified commission adjustment and payout idempotency defects are addressed in the database writer and route error contract; CI verification is pending.
