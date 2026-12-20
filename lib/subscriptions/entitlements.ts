@@ -148,7 +148,7 @@ export async function getProviderEntitlementContext(
   if (
     (account.provider_type === 'independent' && !hasIndependentMembership) ||
     (account.provider_type === 'salon' && !hasSalonMembership) ||
-    !['salon', 'independent'].includes(account.provider_type)
+    (account.provider_type !== 'salon' && account.provider_type !== 'independent')
   ) {
     return { ok: false, reason: 'provider_membership_required' };
   }
