@@ -504,3 +504,31 @@ Added `public.platform_owner_set_subscription_feature_classification(...)`. The 
 CI for the Sequence 13 baseline (run #3371) passed dependency audit, type-check, lint, unit tests, production build and anonymous/mock browser acceptance. Sequence 14 code changes still require a fresh CI run. Authenticated owner AAL2 acceptance and real non-owner denial using dedicated test identities remain outstanding.
 
 No feature classification, price, quota, plan, subscription, entitlement snapshot, provider access, charge, refund or payment was changed. No enforcement switch was added or enabled. M-Pesa remains reserved and inactive. No merge or deployment was performed.
+
+## Sequence 15: non-authorizing enforcement-readiness gate — implemented
+
+### Application changes
+
+Added `lib/subscriptions/enforcement-readiness.ts`, a pure assessment function that checks for:
+
+- active feature definitions and zero unclassified active features;
+- active subscription plans and published price versions;
+- provider subscription lifecycle records and entitlement snapshots;
+- authenticated owner MFA acceptance;
+- non-owner direct-RPC denial acceptance;
+- complete server/database business-write boundary coverage;
+- booking, workforce, finance, notifications and marketplace regression acceptance.
+
+The function is deliberately non-authorizing: its return type is permanently `ready: false` / `status: 'blocked'`, even if all supplied prerequisites are true. It always retains a separate rollout/rollback design blocker. It has no database mutation or enforcement activation path.
+
+The platform-owner control centre now displays the live catalogue/lifecycle counts and outstanding acceptance blockers. Authentication, boundary coverage and regression acceptance remain explicitly false until their evidence is actually produced. The panel does not imply that a green checklist could activate enforcement.
+
+Added unit tests for missing prerequisites, the permanent blocked result, and absence of an activation result.
+
+### Verification and safety
+
+Sequence 14 CI run #3379 passed all configured jobs, including dependency audit, type-check, lint, unit tests, production build and anonymous/mock browser acceptance.
+
+Sequence 15 changes are committed on the existing `feature/independent-marketplace-booking` branch and require a fresh CI run. No new branch was created. No database schema/data changes were needed for this sequence.
+
+No feature was classified, no plan/price/subscription was created or published, no provider workflow was gated, and no enforcement/rollout switch was added. M-Pesa remains reserved and inactive. No merge or deployment was performed.
