@@ -40,7 +40,7 @@ describe('salon media branch authorization', () => {
     expect(writer).toContain("revoke all on function public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text) from public,anon,authenticated");
     expect(writer).toContain('to service_role');
     expect(writerGuard).toContain('p_target is null or p_target not in');
-    expect(writerGuard).toContain('set search_path to');
+    expect(writerGuard).toContain("SET search_path TO ''");
     expect(upload).toContain(".eq('salon_id', g.s.salonId)");
     expect(mutate).toContain(".eq('salon_id', g.s.salonId)");
   });
