@@ -7,7 +7,7 @@ const dispatch = readFileSync('app/api/v1/notifications/dispatch/route.ts', 'utf
 const outbox = readFileSync('supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql', 'utf8');
 const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
 const reliability = readFileSync('supabase/migrations/20261219210907_independent_notification_worker_reliability_v1.sql', 'utf8');
-const retryAuthorization = readFileSync('supabase/migrations/20261220114000_independent_notification_retry_authorization_v1.sql', 'utf8');
+const retryAuthorization = readFileSync('supabase/migrations/20261220112614_independent_notification_retry_authorization_v1.sql', 'utf8');
 const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', 'utf8');
 const operationsPage = readFileSync('app/app/admin/marketplace-notifications/page.tsx', 'utf8');
 
