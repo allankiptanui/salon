@@ -28,5 +28,5 @@ export async function PATCH(req:Request) {
   if(message.includes('forbidden'))return fail(403,'forbidden','Only an authorised salon owner or admin can manage branch access.');
   return dbFail(writeError);
  }
- return ok({userId:body.data.userId,branchId:body.data.branchId,active:body.data.active});
+ return ok({assignmentId,userId:body.data.userId,branchId:body.data.branchId,active:body.data.active});
 }
