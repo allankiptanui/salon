@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequences 51-53 passed CI. Sequence 54 approved portfolio moderation integrity is applied with CI pending. Broader trigger/helper/Storage linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API route handlers mapped. Original targeted 91-signature body inventory reviewed; three public marketplace read functions separately reviewed. Sequences 51-54 are CI-passed; Sequence 55 private trigger ACL hardening is applied with CI pending. Broader trigger/helper/Storage linkage, PostgREST exposed-schema configuration and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1070,7 +1070,9 @@
     "independent_provider_storage_write_policies_hardened": "4/4",
     "public_marketplace_read_functions_reviewed": 3,
     "public_marketplace_availability_filter_discoverability_guard": true,
-    "approved_portfolio_content_immutable": true
+    "approved_portfolio_content_immutable": true,
+    "private_security_definer_functions_with_default_public_execute": 0,
+    "private_schema_exposure_status": "not verifiable from available SQL/project metadata; do not assume private is or is not exposed"
   },
   "handler_verified_routes": [
     {
@@ -4765,5 +4767,23 @@
     },
     "ci": "run 3549 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance",
     "authenticated_moderation_acceptance": "outstanding; no isolated provider/admin identities"
+  },
+  "sequence_55": {
+    "status": "complete — private trigger ACL hardening",
+    "migration": "20261220123144_independent_reschedule_trigger_acl_hardening_v1",
+    "function": "private.release_pending_independent_reschedules()",
+    "finding": "The only private SECURITY DEFINER function with null proacl inherited PUBLIC EXECUTE. It is a trigger-returning function attached only to independent_appointments; not directly callable as an ordinary RPC.",
+    "remediation": "Retained cleanup behavior, set empty search_path, revoked PUBLIC/anon/authenticated EXECUTE and granted service_role only.",
+    "verification": {
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_role_execute": true,
+      "attached_trigger": true,
+      "service_role_temp_trigger_probe": "passed in rolled-back transaction",
+      "business_rows_changed": 0,
+      "cron_or_function_callers": 0
+    },
+    "ci": "pending",
+    "limitation": "PostgREST exposed-schema configuration could not be read through the available SQL/project metadata; no broad private-schema grant changes were made."
   }
 }
