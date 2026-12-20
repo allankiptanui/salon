@@ -160,8 +160,8 @@ The architecture and authorization boundary are now specified. No owner identity
 
 Two forward-only migrations were applied to the existing Lilland Salon Supabase project:
 
-- `20261220102200_platform_owner_principal_foundation_v1`
-- `20261220103000_platform_owner_rpc_privilege_hardening_v1`
+- `20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql`
+- `20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql`
 
 They add a singleton `private.platform_owner_principal` record referencing `auth.users(id)`. The table has RLS enabled and no table privileges for `public`, `anon`, `authenticated` or `service_role`. There is no application-facing insert, update, delete or bootstrap RPC.
 
