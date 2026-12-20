@@ -30,7 +30,7 @@ Applied migration `professional_verification_document_probe_trigger_acl_v1` (ver
 
 ## Acceptance limits
 
-- Source-contract regression tests were added; CI is pending.
+- Source-contract regression tests were added; CI runs #3658 and #3659 are in progress.
 - Authenticated owner submit/resubmit and platform-admin review transitions require isolated provider/admin identities and a verification document fixture.
 - The live project has no verification documents, so no workflow transition was exercised.
 
