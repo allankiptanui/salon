@@ -29,4 +29,4 @@ Updated `tests/independent-notification-delivery-operations.test.ts` to assert v
 - CI is running for the final commit; sequence completion remains conditional on the result.
 - No branch creation, merge, deployment, cron activation or provider activation occurred.
 
-**Result:** P1 authorization gap addressed in application code; pending CI and authenticated acceptance evidence.
+**Result:** P1 authorization gap addressed in the route and atomic database writer. CI run #3438 passed its configured checks, including unit tests, production build and anonymous/mock browser acceptance. Authenticated provider-owner / cross-provider E2E acceptance remains outstanding.
