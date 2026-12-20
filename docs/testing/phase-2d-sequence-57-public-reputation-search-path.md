@@ -24,7 +24,7 @@ Both now use an empty search path. Function bodies, signatures, SECURITY DEFINER
 - All application tables and nested function references remain schema-qualified.
 - A transaction-scoped probe under the anon database role called the batch reputation function with an empty UUID array and returned zero rows; transaction rolled back.
 - No review, customer, provider or booking data was changed.
-- Source-contract tests were added; CI is pending.
+- Source-contract tests passed CI run #3594: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 
 ## Boundaries
 
