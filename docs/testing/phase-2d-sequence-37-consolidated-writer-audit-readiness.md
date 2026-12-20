@@ -184,3 +184,8 @@ The profile-media upload endpoint previously updated avatar/cover paths without 
 ### Sequence 64 — public professional qualification privacy boundary
 
 The `professional_qualifications` table has RLS enabled, no anon/authenticated policies and no anon/authenticated table grants; only `service_role` has table privileges. The public profile wrapper returns a curated qualification projection only for rows explicitly marked `is_public=true`. The live table has zero rows. No change was needed; provider/public fixture acceptance remains outstanding. CI run #3630 passed for Sequence 62; Sequence 63's initial CI runs exposed test mock/fixture typing issues and the corrected rerun #3649 is queued. Sequence 64 CI run #3648 is in progress.
+
+
+### Sequence 65 — professional verification document access boundary
+
+The verification-document endpoint requires an active platform-admin profile, restricts retrieval to `submitted`/`under_review` records and returns five-minute signed URLs with `Cache-Control: private, no-store`. The verification bucket is private. The document table has RLS enabled and no authenticated SELECT/UPDATE/DELETE policy; its parent trigger validates the matching bucket/provider/profile/verification path and uploader. No bypass was confirmed and no data changed. AAL2 for admin access to verification documents is a possible separate policy decision; it is not currently enforced. Authenticated fixture acceptance remains outstanding.
