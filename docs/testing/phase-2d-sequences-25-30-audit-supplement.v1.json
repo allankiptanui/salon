@@ -6,19 +6,23 @@
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "read_only",
   "sequence_status": {
-    "25": "partial — 85 additional route files source-inspected; one route discrepancy remains",
-    "26": "metadata cross-check completed for queried route RPC set; full function-body mapping remains open",
-    "27": "sampled route-touched tables cross-checked; full handler-to-table coverage remains open",
-    "28": "live trigger and cron metadata cross-check completed for sampled route writers",
-    "29": "Storage bucket and object-policy metadata cross-check completed",
-    "30": "consolidated audit report completed; canonical 102-handler manifest is not yet complete"
+    "25": "complete at static route-source mapping level — 102/102 handlers represented",
+    "26": "partial — metadata cross-check for queried RPCs; full function-body and overload review remains",
+    "27": "partial — sampled table/RLS cross-check; full statement-level handler mapping remains",
+    "28": "partial — live trigger and cron metadata sampled; complete writer linkage remains",
+    "29": "partial — bucket metadata and selected object policies reviewed; exhaustive per-route Storage cross-reference remains",
+    "30": "route-level canonical manifest consolidated and validated; database-writer coverage and authenticated acceptance remain open"
   },
   "route_coverage": {
     "tree_route_count": 102,
-    "sequence_24_mapped": 16,
-    "additional_source_inspected": 85,
-    "reconciled_total": 101,
-    "unreconciled_routes": 1
+    "sequence_24_previously_mapped": 16,
+    "additional_routes_added_to_manifest": 86,
+    "final_manifest_handler_count": 102,
+    "final_unique_handler_paths": 102,
+    "missing_paths": 0,
+    "extra_paths": 0,
+    "duplicate_paths": 0,
+    "reconciliation": "All 102 route.ts paths from the recursive GitHub tree exactly match the 102 unique handler_verified_routes entries. The previous 85-source-inspected note was not reflected in the manifest; 86 entries were absent and have now been added."
   },
   "live_database_findings": {
     "queried_routine_rows": 37,
@@ -82,5 +86,21 @@
     "deployment": false,
     "merge": false,
     "new_branch": false
-  }
+  },
+  "manifest_commit": "5c4f7b93842cf90f82a8ded48559d4e00d0f7be7",
+  "manifest_validation": {
+    "feature_records": 22,
+    "unique_feature_keys": 22,
+    "all_classifications": "unclassified",
+    "all_route_handlers_mapped": true,
+    "enforcement_enabled": false,
+    "gate_ready": false
+  },
+  "remaining_limitations": [
+    "Full SECURITY DEFINER body and overload/caller authorization mapping remains incomplete beyond the targeted routine sample.",
+    "Direct table statement operations and all RLS policy predicates need exhaustive route-to-table cross-reference; current route table lists are static source references and operation flags.",
+    "Library/helper writes and indirect triggers/workers need full mapping to stable feature keys.",
+    "Storage object ownership, signed URL, upload, replacement and deletion policies need exhaustive route-level verification.",
+    "Authenticated owner AAL2, non-owner denial and real role-based acceptance remain untested."
+  ]
 }
