@@ -3,6 +3,7 @@ import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
 import { OwnerCatalogControls } from './owner-catalog-controls';
 import { OwnerFeaturePolicyControls } from './owner-feature-policy-controls';
+import { assessSubscriptionEnforcementReadiness } from '@/lib/subscriptions/enforcement-readiness';
 
 export const metadata: Metadata = { title: 'Platform owner control centre' };
 export const dynamic = 'force-dynamic';
@@ -53,7 +54,9 @@ export default async function PlatformOwnerPage() {
     plansResult,
     versionsResult,
     eventsResult,
-    featureDefinitionsResult
+    featureDefinitionsResult,
+    unclassifiedFeatures,
+    entitlementSnapshots
   ] = await Promise.all([
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'salon'),
     db.from('provider_accounts').select('id', { count: 'exact', head: true }).eq('provider_type', 'independent'),
@@ -79,14 +82,18 @@ export default async function PlatformOwnerPage() {
       .order('created_at', { ascending: false }).limit(8),
     db.from('subscription_features')
       .select('id,feature_key,feature_name,commercial_classification,active')
-      .order('feature_name').limit(200)
+      .order('feature_name').limit(200),
+    db.from('subscription_features').select('id', { count: 'exact', head: true })
+      .eq('active', true).eq('commercial_classification', 'unclassified'),
+    db.from('provider_subscription_entitlements').select('id', { count: 'exact', head: true })
   ]);
 
   const queryErrors = [
     salons.error, independentProviders.error, activeProviders.error, activePlans.error,
     publishedVersions.error, featureCount.error, subscriptions.error, activeSubscriptions.error,
     invoices.error, payments.error, plansResult.error, versionsResult.error,
-    eventsResult.error, featureDefinitionsResult.error
+    eventsResult.error, featureDefinitionsResult.error, unclassifiedFeatures.error,
+    entitlementSnapshots.error
   ].filter(Boolean);
 
   const versionsByPlan = new Map<string, typeof versionsResult.data>();
@@ -100,6 +107,18 @@ export default async function PlatformOwnerPage() {
   const versions = versionsResult.data ?? [];
   const events = eventsResult.data ?? [];
   const featureDefinitions = featureDefinitionsResult.data ?? [];
+  const readiness = assessSubscriptionEnforcementReadiness({
+    activeFeatureCount: featureCount.count ?? 0,
+    unclassifiedFeatureCount: unclassifiedFeatures.count ?? 0,
+    activePlanCount: activePlans.count ?? 0,
+    publishedPriceVersionCount: publishedVersions.count ?? 0,
+    providerSubscriptionCount: subscriptions.count ?? 0,
+    entitlementSnapshotCount: entitlementSnapshots.count ?? 0,
+    authenticatedOwnerAcceptance: false,
+    nonOwnerDenialAcceptance: false,
+    businessBoundaryCoverage: false,
+    regressionAcceptance: false
+  });
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -221,6 +240,32 @@ export default async function PlatformOwnerPage() {
                 : 'unclassified'
           }))}
         />
+      </section>
+
+      <section className="mt-10" aria-labelledby="readiness-heading">
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="readiness-heading" className="text-lg font-semibold">Enforcement readiness</h2>
+              <p className="mt-1 text-sm text-muted">Assessment only — this panel cannot enable enforcement.</p>
+            </div>
+            <span className="rounded-full border border-danger/30 bg-danger/5 px-3 py-1.5 text-xs font-semibold text-danger">
+              BLOCKED · {readiness.blockers.length} prerequisites
+            </span>
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {readiness.blockers.map(blocker => (
+              <li key={blocker} className="flex gap-2 text-sm text-muted">
+                <span aria-hidden="true">•</span>
+                <span>{blocker}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
+            Passing these checks in future will not activate restrictions. A separate owner-approved rollout,
+            staged cohort plan, monitoring period and rollback procedure must be implemented and accepted.
+          </p>
+        </div>
       </section>
 
       <section className="mt-10 grid gap-4 lg:grid-cols-2">
