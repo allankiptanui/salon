@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API routes mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-66 CI-passed. Sequence 67 provider-wide settings role boundary is implemented and live-verified; CI runs 3665-3669 are in progress. Authenticated assistant denial and personal availability acceptance, verification workflow acceptance, concurrent refund/upload fixtures, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
+    "limitations": "102/102 API routes mapped. Sequences 59-67 are CI-passed. Sequence 68 catalogued 56 private SECURITY DEFINER functions; five anonymous functions are intentional public projections, 37 are authenticated, and 11 have non-empty configured search paths needing line-by-line review. Assistant read-only access to account-wide booking details/private destinations requires owner policy confirmation. PostgREST exposed-schema and authenticated role acceptance remain open.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1092,7 +1092,14 @@
     "qualification_privacy_boundary_reviewed": true,
     "verification_document_access_reviewed": true,
     "verification_document_probe_acl_hardened": true,
-    "provider_wide_settings_owner_admin_manager_only": true
+    "provider_wide_settings_owner_admin_manager_only": true,
+    "private_security_definer_catalog": {
+      "total": 56,
+      "empty_search_path": 45,
+      "non_empty_configured_path": 11,
+      "anon_executable": 5,
+      "authenticated_executable": 37
+    }
   },
   "handler_verified_routes": [
     {
@@ -5129,8 +5136,41 @@
       "anon_execute": false,
       "service_role_execute": false
     },
-    "ci": "runs 3665-3669 in progress",
+    "ci": "runs 3666-3670 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance; initial run 3665 failed before component prop update and was superseded by passing runs",
     "authenticated_role_acceptance": "outstanding; no assistant/provider fixture",
     "enforcement_enabled": false
+  },
+  "sequence_68": {
+    "status": "complete — private SECURITY DEFINER API-role and booking-read scope audit",
+    "catalog": {
+      "private_security_definer_functions": 56,
+      "empty_search_path": 45,
+      "non_empty_configured_search_path": 11,
+      "anon_executable": 5,
+      "authenticated_executable": 37
+    },
+    "anon_functions": [
+      "private.search_independent_marketplace",
+      "private.search_independent_marketplace_nearby",
+      "private.get_independent_professional_booking_options",
+      "private.get_independent_professional_reputation",
+      "private.get_independent_professional_reputations"
+    ],
+    "anon_function_disposition": "intentional public read projections; empty search_path; active/published/discoverable filters and public location projection",
+    "provider_membership_access": "requires active membership and active non-suspended/non-deleted profile",
+    "assistant_read_scope": "assistants are read-only in UI but can read account-wide booking list and accepted/in-service booking details including customer contact and private mobile destination",
+    "policy_status": "requires owner confirmation; no confirmed defect and no access changes made",
+    "live_independent_state": {
+      "active_accounts": 4,
+      "active_owner_memberships": 4,
+      "professional_profiles": 0,
+      "assistant_memberships": 0
+    },
+    "outstanding": [
+      "review 11 non-empty-search-path private SECURITY DEFINER functions line by line",
+      "confirm PostgREST exposed schemas",
+      "authenticated assistant vs assigned-professional booking detail/destination acceptance"
+    ],
+    "ci": "documentation-only; pending"
   }
 }
