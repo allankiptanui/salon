@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const actions = readFileSync('app/platform-owner/actions.ts', 'utf8');
+const controls = readFileSync('app/platform-owner/owner-catalog-controls.tsx', 'utf8');
+const page = readFileSync('app/platform-owner/page.tsx', 'utf8');
+
+describe('platform owner catalogue publication controls', () => {
+  it('requires the platform-owner MFA gate before each privileged operation', () => {
+    expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(2);
+    expect(actions).toContain("import { createClient } from '@/lib/supabase/server'");
+    expect(actions).not.toContain("from '@/lib/supabase/admin'");
+    expect(actions).toContain("db.rpc('admin_set_subscription_plan_active'");
+    expect(actions).toContain("db.rpc('admin_set_subscription_plan_version_sales'");
+  });
+
+  it('validates identifiers and boolean inputs at the server boundary', () => {
+    expect(actions).toContain('UUID.test(planId)');
+    expect(actions).toContain('UUID.test(versionId)');
+    expect(actions).toContain("['true', 'false'].includes(activeValue)");
+    expect(actions).toContain("['true', 'false'].includes(enabledValue)");
+    expect(actions).toContain("revalidatePath('/platform-owner')");
+  });
+
+  it('renders publication actions only inside the owner control centre', () => {
+    expect(page).toContain('<OwnerCatalogControls');
+    expect(controls).toContain('setSubscriptionPlanActiveAction');
+    expect(controls).toContain('setSubscriptionPlanVersionSalesAction');
+    expect(controls).toContain('window.confirm');
+  });
+});
