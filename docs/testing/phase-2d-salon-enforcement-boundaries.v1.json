@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped; original targeted 91-signature RPC body inventory reviewed. Sequence 59 public helper ACL and Sequence 60 salon media branch authorization are CI-passed. Sequence 61 trigger inventory/refund parent-row serialization is CI-passed. Sequence 62 Storage policy review is documentation-only with CI pending. Authenticated and concurrent acceptance, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open. Subscription enforcement remains disabled.",
+    "limitations": "102/102 API routes mapped; original targeted 91-signature RPC body inventory reviewed. Sequence 61 trigger inventory/refund parent lock is CI-passed; Sequence 62 Storage policies mapped with documentation CI pending; Sequence 63 profile-media compare-and-swap and cleanup source tests are pending CI. Authenticated cross-provider/branch, concurrent refund/upload, indirect worker/helper linkage and PostgREST exposed-schema acceptance remain open. Subscription enforcement remains disabled.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1087,7 +1087,8 @@
     },
     "storage_bucket_policy_reviewed": true,
     "storage_buckets": 3,
-    "storage_object_policies": 5
+    "storage_object_policies": 5,
+    "profile_media_compare_and_swap": true
   },
   "handler_verified_routes": [
     {
@@ -5029,7 +5030,22 @@
       "professional-verification is private and has upload-only authenticated policy bound to the active user's verification row; admin reads use short-lived signed URLs",
       "no cross-bucket or cross-provider path bypass confirmed after sequences 51,54 and 60"
     ],
-    "ci": "documentation-only CI run 3630 in progress",
+    "ci": "documentation-only CI run 3630 pending at last check",
     "authenticated_storage_acceptance": "outstanding"
+  },
+  "sequence_63": {
+    "status": "complete — professional profile-media replacement concurrency",
+    "route": "POST /api/v1/professionals/profile-media",
+    "finding": "Concurrent avatar/cover uploads could both update from the same previous path; last-write-wins could orphan the losing uploaded object.",
+    "remediation": "Compare-and-swap the previous avatar_path/cover_path; select updated row to detect zero-row conflict; clean up the newly uploaded object and return 409 when another request wins; delete previous object only after successful update.",
+    "tests": [
+      "conditional null-path update",
+      "existing-path compare-and-swap",
+      "losing upload cleanup on concurrent conflict"
+    ],
+    "authorization_unchanged": true,
+    "ci": "pending",
+    "live_storage_objects_changed": 0,
+    "authenticated_concurrency_acceptance": "outstanding; isolated profile/Storage fixture unavailable"
   }
 }
