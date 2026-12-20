@@ -39,4 +39,4 @@ Two trigger functions have service_role EXECUTE grants, but their return type is
 - PostgREST exposed-schema configuration still needs confirmation.
 - Authenticated role and concurrent payment/refund acceptance remain outstanding.
 
-**Result:** The remaining non-empty-search-path private SECURITY DEFINER routines are controlled trigger functions with no dynamic SQL and no anon/authenticated direct execution. No remediation was required.
+**Result:** The remaining non-empty-search-path private SECURITY DEFINER routines are controlled trigger functions with no dynamic SQL and no anon/authenticated direct execution. No remediation was required. CI runs #3679 and #3680 are in progress.
