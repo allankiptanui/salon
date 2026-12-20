@@ -1,0 +1,871 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "manifest_version": "1.0.0",
+  "project": "Lilland Salon",
+  "repository": "allankiptanui/salon",
+  "branch": "feature/independent-marketplace-booking",
+  "source_commit": "63b23b6f4c48542d8d03dfc41e7e0bf11b11dcbc",
+  "status": "inventory_only_not_gate_ready",
+  "provider_audience": [
+    "salon"
+  ],
+  "commercial_classification": "unclassified",
+  "enforcement_mode": "compatibility",
+  "enforcement_enabled": false,
+  "records": [
+    {
+      "feature_key": "salon.booking.create",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Create customer appointment",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/appointments"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "book_appointment_for_salon_with_age",
+          "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)"
+        }
+      ],
+      "direct_table_operations": "No direct appointment insert identified in route; appointment and related rows written by RPC.",
+      "trigger_worker_writers": [
+        "appointment context/payment-hold/readiness triggers",
+        "booking notification outbox"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "guard('appointment:book')",
+        "active salon and branch scope",
+        "service/staff validation",
+        "idempotency",
+        "database availability/row-lock invariants"
+      ],
+      "future_enforcement_point": [
+        "server admission before new booking",
+        "atomic booking RPC for concurrent quota reservation"
+      ],
+      "protected_obligations": [
+        "existing booking fulfilment",
+        "customer cancellation/reschedule rights",
+        "booking state transitions"
+      ],
+      "test_ids": [
+        "BOOK-SALON-01",
+        "BOOK-IDEMPOTENCY-01",
+        "BOOK-BRANCH-01",
+        "BOOK-CONCURRENCY-01"
+      ],
+      "completeness": "grouped route-to-writer mapping; route body and every downstream table require generated cross-reference"
+    },
+    {
+      "feature_key": "salon.booking.walkin",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Walk-in booking and queue conversion",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/walk-ins"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/queue/**"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "book_walk_in_appointment_for_salon_with_age",
+          "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)"
+        },
+        {
+          "name": "transition_walkin_queue_entry",
+          "signature": "(p_actor uuid,p_salon uuid,p_queue_entry uuid,p_action text)"
+        }
+      ],
+      "direct_table_operations": "Walk-in route upserts customer profile and salon-customer link; exact tables and column sets need handler-level extraction.",
+      "trigger_worker_writers": [
+        "queue-to-appointment status sync",
+        "offer expiry and booking triggers"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "guard and branch membership checks",
+        "idempotency key",
+        "RPC state validation"
+      ],
+      "future_enforcement_point": [
+        "new walk-in/offer admission only",
+        "atomic writer if quota is concurrent"
+      ],
+      "protected_obligations": [
+        "public check-in",
+        "active invites",
+        "accepted walk-in bookings",
+        "queue fairness"
+      ],
+      "test_ids": [
+        "WALKIN-01",
+        "QUEUE-STATE-01",
+        "WALKIN-IDEMPOTENCY-01"
+      ],
+      "completeness": "partial; all queue route methods and direct upsert targets not enumerated"
+    },
+    {
+      "feature_key": "salon.booking.manage",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Manage existing appointments and waitlist",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/salon/appointments/[id]"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/appointments/**"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/waitlist/**"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "set_appointment_status_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_id uuid,p_status text)"
+        },
+        {
+          "name": "set_appointment_status_with_reason_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_id uuid,p_status text,p_reason text)"
+        },
+        {
+          "name": "reschedule_appointment_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_new_start timestamptz,p_reason text)"
+        },
+        {
+          "name": "accept_waitlist_offer_for_salon",
+          "signature": "(p_customer uuid,p_salon uuid,p_waitlist uuid)"
+        }
+      ],
+      "direct_table_operations": "Appointment and waitlist reads; mutations primarily through RPCs.",
+      "trigger_worker_writers": [
+        "busy-window and reschedule-hold triggers",
+        "immutable appointment workflow events",
+        "queue sync"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "role and branch guard",
+        "tenant and record scoping",
+        "legal state transitions",
+        "row locks",
+        "event append"
+      ],
+      "future_enforcement_point": [
+        "no subscription gate on existing-booking lifecycle"
+      ],
+      "protected_obligations": [
+        "fulfilment",
+        "cancellation",
+        "reschedule",
+        "provider response",
+        "refund and notification duties"
+      ],
+      "test_ids": [
+        "APPT-STATE-01",
+        "APPT-BRANCH-01",
+        "APPT-LOCK-01",
+        "APPT-EVENT-IMMUTABLE-01"
+      ],
+      "completeness": "partial; route patterns grouped; replacement/reactivation signatures require per-route mapping"
+    },
+    {
+      "feature_key": "salon.payment.collect",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Collect cash, balance and deposit payments",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/appointments/[id]/payments/cash"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/appointments/[id]/payments/balance"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/appointments/[id]/payments/mpesa"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "record_cash_payment_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_session uuid,p_amount_received integer,p_idempotency_key text,p_confirmed boolean)"
+        },
+        {
+          "name": "record_salon_balance_payment",
+          "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_method text,p_reference text,p_idempotency_key text)"
+        },
+        {
+          "name": "create_mpesa_payment_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_phone text,p_deposit_percent integer,p_idempotency_key text)"
+        }
+      ],
+      "direct_table_operations": "Payment intents/requests and payment status primarily through RPCs; exact route-specific ancillary writes need extraction.",
+      "trigger_worker_writers": [
+        "payment guard and ledger/audit triggers",
+        "appointment payment status sync"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "cash:collect permission",
+        "tenant/branch scope",
+        "payment-state validation",
+        "row locks",
+        "idempotency"
+      ],
+      "future_enforcement_point": [
+        "only new sale/admission where explicitly approved; never block completion for existing appointment"
+      ],
+      "protected_obligations": [
+        "customer payment completion",
+        "receipt/change",
+        "duplicate callback handling",
+        "existing accepted service"
+      ],
+      "test_ids": [
+        "PAY-CASH-01",
+        "PAY-BALANCE-01",
+        "PAY-MPESA-IDEMPOTENCY-01",
+        "PAY-ROW-LOCK-01"
+      ],
+      "completeness": "partial; M-Pesa integration reserved and inactive"
+    },
+    {
+      "feature_key": "salon.payment.refund_reconcile",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Refund, reversal and payment reconciliation",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/payments/[id]/refund"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/payments/[id]/reconcile"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "record_salon_payment_refund",
+          "signature": "(p_actor uuid,p_salon uuid,p_payment_id uuid,p_reason text,p_refund_reference text)"
+        },
+        {
+          "name": "request_cash_refund_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_payment uuid,p_reason text)"
+        }
+      ],
+      "direct_table_operations": "Refund request and audit rows; authoritative ledger changes through RPC.",
+      "trigger_worker_writers": [
+        "payment/refund ledger guards",
+        "immutable financial event triggers"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "owner/admin/manager authority",
+        "branch scope",
+        "refund cap",
+        "payment row lock",
+        "refund state/reference validation"
+      ],
+      "future_enforcement_point": [
+        "never subscription-gate refund, reversal, reconciliation or ledger repair"
+      ],
+      "protected_obligations": [
+        "financial correctness",
+        "customer/statutory refund obligations",
+        "ledger evidence"
+      ],
+      "test_ids": [
+        "REFUND-APPROVAL-01",
+        "REFUND-ONCE-01",
+        "RECONCILE-01",
+        "LEDGER-IMMUTABLE-01"
+      ],
+      "completeness": "partial; cash refund approval/completion overloads need exact signature inventory"
+    },
+    {
+      "feature_key": "salon.cash_operations",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Cash drawer, expense and branch reconciliation",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/cash"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "open_cash_drawer_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_opening_float integer)"
+        },
+        {
+          "name": "add_cash_expense_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_session uuid,p_amount integer,p_category text,p_note text,p_idempotency_key text)"
+        },
+        {
+          "name": "close_cash_drawer_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_session uuid,p_counted integer,p_note text)"
+        },
+        {
+          "name": "reconcile_branch_cash_day_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_date date,p_counted integer,p_note text)"
+        }
+      ],
+      "direct_table_operations": "Cash drawer requests, expense approvals and audit/notification records; exact DML inventory incomplete.",
+      "trigger_worker_writers": [
+        "cash ledger consistency and audit triggers"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "role/branch guard",
+        "drawer row lock",
+        "idempotency",
+        "manager expense approval"
+      ],
+      "future_enforcement_point": [
+        "optional advanced reporting only; not cash posting, closing or reconciliation"
+      ],
+      "protected_obligations": [
+        "cash custody",
+        "branch close",
+        "expense approval",
+        "financial audit trail"
+      ],
+      "test_ids": [
+        "CASH-DRAWER-01",
+        "CASH-EXPENSE-IDEMPOTENCY-01",
+        "CASH-RECONCILE-01"
+      ],
+      "completeness": "partial; all route branches and table DML targets require extraction"
+    },
+    {
+      "feature_key": "salon.catalogue.services",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Create and manage service catalogue and staff service assignment",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/manage/services"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/manage/staff/**"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "manage_staff_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_staff uuid,p_active boolean,p_services uuid[],p_hours jsonb)"
+        }
+      ],
+      "direct_table_operations": "INSERT into salon_services via service-role client; staff/service assignment through RPC.",
+      "trigger_worker_writers": [
+        "salon context defaults",
+        "service/branch consistency constraints"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "guard('service:manage')",
+        "active branch validation",
+        "salon scope",
+        "staff row lock",
+        "service compatibility"
+      ],
+      "future_enforcement_point": [
+        "atomic service insert/update and every alternate writer if service-count cap approved"
+      ],
+      "protected_obligations": [
+        "existing booked services",
+        "historical appointment pricing"
+      ],
+      "test_ids": [
+        "SERVICE-CREATE-01",
+        "SERVICE-CAP-CONCURRENCY-01",
+        "STAFF-SERVICE-SCOPE-01"
+      ],
+      "completeness": "partial; service update and all alternate writers need mapping"
+    },
+    {
+      "feature_key": "salon.workforce.operations",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Attendance, breaks, readiness, overtime, time off and transfers",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/workforce"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/workforce-schedules"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/staff-transfers"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/salon/manage/staff/**"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "record_workforce_time_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_staff uuid,p_branch uuid,p_action text,p_reason text,p_break_minutes integer)"
+        },
+        {
+          "name": "record_workforce_time_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_staff uuid,p_branch uuid,p_action text,p_reason text)"
+        },
+        {
+          "name": "request_staff_break_extension_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_break uuid,p_minutes integer,p_reason text,p_emergency_impossibility_reason text)"
+        },
+        {
+          "name": "review_staff_break_extension_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_decision text,p_note text)"
+        },
+        {
+          "name": "request_staff_time_off_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_start_date date,p_end_date date,p_reason text)"
+        },
+        {
+          "name": "review_staff_time_off_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_request uuid,p_decision text,p_note text)"
+        },
+        {
+          "name": "request_staff_transfer_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_staff uuid,p_source_branch uuid,p_target_branch uuid,p_effective_date date,p_reason text)"
+        }
+      ],
+      "direct_table_operations": "Selected request/status updates by routes; authoritative time entries/breaks/overtime through RPCs.",
+      "trigger_worker_writers": [
+        "scheduled shift auto-clockout",
+        "approved early-start transition",
+        "break readiness and overlap guards",
+        "overtime reconciliation"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "role/branch session scope",
+        "RPC membership/staff-branch checks",
+        "row locks",
+        "overlap/readiness triggers",
+        "correction audit"
+      ],
+      "future_enforcement_point": [
+        "never gate clocking, breaks, attendance corrections, readiness, time off, overtime or payroll evidence"
+      ],
+      "protected_obligations": [
+        "working-time records",
+        "payroll evidence",
+        "staff safety and readiness"
+      ],
+      "test_ids": [
+        "WORKFORCE-CLOCK-01",
+        "WORKFORCE-BREAK-01",
+        "WORKFORCE-OVERLAP-01",
+        "WORKFORCE-READY-01",
+        "WORKFORCE-CORRECTION-AUDIT-01"
+      ],
+      "completeness": "partial; all RPC overloads and request/review variants not enumerated"
+    },
+    {
+      "feature_key": "salon.commissions.payouts",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Commission accrual, adjustment and payout",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/commissions/adjustments"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "record_staff_commission_adjustment_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_amount integer,p_type text,p_reason text,p_idempotency_key text)"
+        },
+        {
+          "name": "record_staff_commission_payout_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_adjustment uuid,p_method text,p_reference text,p_idempotency_key text)"
+        }
+      ],
+      "direct_table_operations": "Commission ledger/adjustment/payout state through RPC; exact route and workforce callers need mapping.",
+      "trigger_worker_writers": [
+        "appointment-completion commission accrual trigger",
+        "commission ledger constraints"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "owner/admin payout authority",
+        "manager branch scope",
+        "idempotency",
+        "ledger and adjustment validation"
+      ],
+      "future_enforcement_point": [
+        "never gate earned commission accrual, correction, payout or audit"
+      ],
+      "protected_obligations": [
+        "earned commission/wages",
+        "financial ledger integrity"
+      ],
+      "test_ids": [
+        "COMMISSION-ACCRUAL-01",
+        "COMMISSION-PAYOUT-IDEMPOTENCY-01",
+        "COMMISSION-ADJUSTMENT-01"
+      ],
+      "completeness": "partial; accrual trigger and every payout caller require mapping"
+    },
+    {
+      "feature_key": "salon.customer_rewards",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Loyalty, referral, reward redemption and tips",
+      "routes": [
+        {
+          "method": "GET/POST",
+          "path": "/api/v1/salon/customer/rewards"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/salon/customer/tips"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "redeem_customer_reward_for_salon",
+          "signature": "(p_customer uuid,p_salon uuid,p_reward uuid)"
+        },
+        {
+          "name": "review_customer_reward_redemption_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_redemption uuid,p_action text,p_reason text)"
+        }
+      ],
+      "direct_table_operations": "Tip insert/update and redemption branch metadata; exact tables and policies need route-level extraction.",
+      "trigger_worker_writers": [
+        "appointment completion loyalty/referral award trigger"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "customer ownership",
+        "appointment/customer match",
+        "branch scope",
+        "atomic redemption ledger"
+      ],
+      "future_enforcement_point": [
+        "never gate redemption of earned rewards or tips already given"
+      ],
+      "protected_obligations": [
+        "earned points",
+        "customer tips",
+        "historical balances"
+      ],
+      "test_ids": [
+        "REWARD-ONCE-01",
+        "REWARD-BALANCE-01",
+        "TIP-OWNERSHIP-01"
+      ],
+      "completeness": "partial; reward review variants and exact direct DML incomplete"
+    },
+    {
+      "feature_key": "salon.policy_configuration",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Salon settings, branch and policy configuration, discount rules",
+      "routes": [
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/admin/settings"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/admin/branches"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/admin/commission-rules"
+        },
+        {
+          "method": "POST/PATCH",
+          "path": "/api/v1/admin/discount-rules"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "save_salon_settings",
+          "signature": "(p_actor uuid,p_salon uuid,p_values jsonb)"
+        },
+        {
+          "name": "set_primary_branch_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_branch uuid)"
+        },
+        {
+          "name": "apply_appointment_discount_for_salon",
+          "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_rule uuid,p_reason text,p_idempotency_key text)"
+        }
+      ],
+      "direct_table_operations": "Direct inserts/updates to rule, branch, approval request and audit rows; exact table/operation pairs not fully extracted.",
+      "trigger_worker_writers": [
+        "salon context defaults",
+        "booking pricing/discount/commission invariants"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "policy:manage/user:manage",
+        "tenant and branch scope",
+        "approval workflow",
+        "appointment row lock/idempotency"
+      ],
+      "future_enforcement_point": [
+        "only optional advanced policy/rule capacity after approval; protect core settings/branch and price integrity"
+      ],
+      "protected_obligations": [
+        "booking price integrity",
+        "active branch context",
+        "historical quote integrity"
+      ],
+      "test_ids": [
+        "POLICY-TENANT-01",
+        "POLICY-APPROVAL-01",
+        "DISCOUNT-IDEMPOTENCY-01"
+      ],
+      "completeness": "partial; direct DML targets and all admin routes require extraction"
+    },
+    {
+      "feature_key": "salon.notifications.delivery",
+      "audience": [
+        "salon",
+        "marketplace"
+      ],
+      "classification": "unclassified",
+      "capability": "Transactional notification enqueue, dispatch, retries and callback replay",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/dispatch"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/**/retry"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/**/webhook"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "claim_notification_delivery_jobs",
+          "signature": "(p_limit integer)"
+        }
+      ],
+      "direct_table_operations": "Workers update delivery job/event state, provider references, suppression/preferences and callback ledger.",
+      "trigger_worker_writers": [
+        "booking outbox enqueue",
+        "delivery workers",
+        "provider callbacks",
+        "callback event ledger"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "service-role worker",
+        "atomic job claim/lock",
+        "retry thresholds",
+        "callback idempotency",
+        "suppression/consent"
+      ],
+      "future_enforcement_point": [
+        "never gate mandatory transactional notices, retries, opt-out, callback reconciliation or audit"
+      ],
+      "protected_obligations": [
+        "customer/provider notices",
+        "consent",
+        "delivery evidence",
+        "retry recovery"
+      ],
+      "test_ids": [
+        "NOTIFY-CLAIM-01",
+        "NOTIFY-CALLBACK-IDEMPOTENCY-01",
+        "NOTIFY-SUPPRESSION-01",
+        "NOTIFY-RETRY-01"
+      ],
+      "completeness": "partial; exact worker writers and webhook route names require generated inventory"
+    },
+    {
+      "feature_key": "salon.mpesa.callback_integrity",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "M-Pesa callback, inbox and deferred replay integrity",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/payments/mpesa/callback"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "process_mpesa_callback",
+          "signature": "not captured in source inventory"
+        },
+        {
+          "name": "store_mpesa_callback_for_later",
+          "signature": "not captured in source inventory"
+        },
+        {
+          "name": "replay_pending_mpesa_callback",
+          "signature": "not captured in source inventory"
+        }
+      ],
+      "direct_table_operations": "Payment and callback inbox mutations through database RPCs.",
+      "trigger_worker_writers": [
+        "payment status and ledger triggers",
+        "provider callback"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "callback validation",
+        "payment reference matching",
+        "idempotent inbox/replay",
+        "ledger audit"
+      ],
+      "future_enforcement_point": [
+        "never subscription-gate callback receipt, mismatch handling, replay, reconciliation or reversal"
+      ],
+      "protected_obligations": [
+        "financial correctness",
+        "callback evidence and reconciliation"
+      ],
+      "test_ids": [
+        "MPESA-CALLBACK-01",
+        "MPESA-REPLAY-01",
+        "MPESA-MISMATCH-01"
+      ],
+      "completeness": "partial; integration remains reserved and inactive; exact signatures need function-body inspection"
+    },
+    {
+      "feature_key": "salon.reports.analytics",
+      "audience": [
+        "salon"
+      ],
+      "classification": "unclassified",
+      "capability": "Operational and financial reporting/export",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/api/v1/reports/financial"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/reports/**"
+        }
+      ],
+      "rpc": [
+        {
+          "name": "dashboard_metrics_for_salon",
+          "signature": "not captured in source inventory"
+        },
+        {
+          "name": "dashboard_metrics_for_branch",
+          "signature": "not captured in source inventory"
+        }
+      ],
+      "direct_table_operations": "Read-only queries across appointment/payment/cash/tip/commission/discount records; export audit row.",
+      "trigger_worker_writers": [
+        "scheduled aggregate writers where applicable",
+        "export audit"
+      ],
+      "storage_operations": [],
+      "controls": [
+        "guard('reports:view')",
+        "branch filtering",
+        "financial export audit"
+      ],
+      "future_enforcement_point": [
+        "candidate paid/metered advanced analytics, retention or export volume only after owner decision"
+      ],
+      "protected_obligations": [
+        "transaction evidence",
+        "receipts",
+        "reconciliation",
+        "audit access"
+      ],
+      "test_ids": [
+        "REPORT-BRANCH-SCOPE-01",
+        "REPORT-FINANCE-RECONCILE-01",
+        "REPORT-EXPORT-AUDIT-01"
+      ],
+      "completeness": "partial; report endpoints and exact read RPC signatures require extraction"
+    }
+  ],
+  "global_exclusions": [
+    "Existing appointment fulfilment, cancellation, rescheduling and customer rights",
+    "Payment callbacks, payment completion for existing bookings, refunds, reversals, reconciliation and ledger repair",
+    "Earned commission and reward balances, tips and financial evidence",
+    "Workforce clocking, breaks, readiness, attendance corrections, time off, overtime and payroll evidence",
+    "Transactional notification consent, suppression, mandatory delivery, retries and callback reconciliation",
+    "M-Pesa callback integrity; M-Pesa remains inactive"
+  ],
+  "validation_gates": [
+    "Generate exact route-to-RPC/direct-DML mapping for every route handler",
+    "Inventory every SECURITY DEFINER overload and exact EXECUTE grants",
+    "Inspect all function bodies and caller authorization for remaining salon RPCs",
+    "Map every trigger, scheduled worker and webhook writer to the same feature_key",
+    "Verify direct service-role table writes and tenant/branch scope",
+    "Complete storage writer mapping",
+    "Add actor/tenant/branch isolation, concurrency, idempotency, ledger and callback replay tests",
+    "Obtain explicit platform-owner baseline/paid/metered decisions",
+    "Keep enforcement disabled until authenticated AAL2 and non-owner denial acceptance plus approved rollout/rollback"
+  ],
+  "validation_result": {
+    "json_structure": "valid_by_construction",
+    "record_count": 13,
+    "unique_feature_keys": 13,
+    "all_records_unclassified": true,
+    "enforcement_disabled": true,
+    "gate_ready": false,
+    "limitations": "This is a structured inventory baseline. It is intentionally not represented as a complete generated route/RPC/table/trigger manifest; record-level completeness fields identify the missing extraction work."
+  }
+}
