@@ -11,7 +11,8 @@
     "27": "partial — sampled table/RLS cross-check; full statement-level handler mapping remains",
     "28": "partial — live trigger and cron metadata sampled; complete writer linkage remains",
     "29": "partial — bucket metadata and selected object policies reviewed; exhaustive per-route Storage cross-reference remains",
-    "30": "route-level canonical manifest consolidated and validated; database-writer coverage and authenticated acceptance remain open"
+    "30": "route-level canonical manifest consolidated and validated; database-writer coverage and authenticated acceptance remain open",
+    "31": "complete — targeted critical workflow RPC bodies reviewed; 13 routines documented; full 90-signature body review remains open"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -102,5 +103,25 @@
     "Library/helper writes and indirect triggers/workers need full mapping to stable feature keys.",
     "Storage object ownership, signed URL, upload, replacement and deletion policies need exhaustive route-level verification.",
     "Authenticated owner AAL2, non-owner denial and real role-based acceptance remain untested."
-  ]
+  ],
+  "sequence_31": {
+    "manifest_commit": "309f2825a51ef0ab5e85311c5caf358cd8746099",
+    "reviewed_body_routines": 13,
+    "metadata": {
+      "distinct_names": 87,
+      "exact_signatures": 90,
+      "security_definer": 90,
+      "anon_execute": 0,
+      "authenticated_execute": 3,
+      "service_role_execute": 90
+    },
+    "findings": [
+      "age-aware salon booking replay compares only recipient age",
+      "walk-in booking replay omits branch_id",
+      "public QR check-in concurrent idempotency can return unique violation",
+      "balance-payment branch check currently resides in sole route caller"
+    ],
+    "next_sequence": 32,
+    "remaining": "Full function body review for workforce, cash management, admin configuration, commission, notifications and queue workflows; no runtime identity acceptance."
+  }
 }
