@@ -13,21 +13,20 @@ Updated `app/api/v1/notifications/retry/route.ts`:
 
 - Independent retries use a request-bound Supabase server client and verified `auth.getClaims()` identity; provider-only users no longer depend on the salon `getSession()` context.
 - The actor's profile must exist and must not be suspended or deleted.
-- The actor must hold an active `owner` or `admin` row in `provider_account_memberships` for the exact `provider_account_id` on the job.
-- The status update is constrained by job ID, provider account ID and eligible terminal states (`failed`, `suppressed`), with concurrent-update detection.
-- Audit is written to `provider_account_events` against the verified provider account, not the caller's salon.
+- The route calls the new `public.retry_independent_notification_delivery_job(uuid,uuid)` RPC with the verified actor ID. The RPC is the atomic authorization/write boundary: it locks the job, verifies an active non-suspended profile, locks and checks an active `owner` or `admin` membership on the exact job `provider_account_id`, validates `failed`/`suppressed` state, requeues, and writes `provider_account_events` in one transaction.
+- The RPC has an empty search path, is `SECURITY DEFINER`, revokes execution from `PUBLIC`, `anon` and `authenticated`, and grants execution only to `service_role`. The server route invokes it only after verified claims; the service-role credential remains server-only.
+- Salon and guest retry paths remain on the existing salon session/role checks and salon-scoped row filters.
 - Existing salon and guest retry paths remain behind the existing salon administrator session and salon-scoped row filters.
 
 Updated `tests/independent-notification-delivery-operations.test.ts` to assert verified claims, active profile checks, exact provider membership scope, provider-scoped update/audit, and continued salon/guest scoping.
 
 ## Verification and limits
 
-- Live Supabase schema was inspected read-only: `provider_account_memberships` includes `provider_account_id`, `user_id`, `role`, and `active`; `provider_account_events` supports actor, provider scope, event type and JSON event data.
-- Existing live membership rows use the `owner` role; the authorization permits `owner` and `admin` to support delegated provider administrators.
-- No database migration or data change was required.
+- Applied live migration `independent_notification_retry_authorization_v1` and committed the matching migration file `20261220114000_independent_notification_retry_authorization_v1.sql`.
+- Live DB verification confirms the RPC is `SECURITY DEFINER`, has `search_path=''`, denies `anon` and `authenticated` EXECUTE, and grants EXECUTE to `service_role` only.
 - No real job was requeued and no SMS, email or WhatsApp message was sent.
-- Source-contract regression tests were added. Authenticated provider-owner / cross-provider denial E2E tests remain unexecuted because dedicated isolated identities are unavailable.
-- CI status must be checked for the final commit before claiming the sequence passed.
+- Source-contract regression tests were added for verified claims, the atomic RPC call, database membership predicates, service-role-only execution, and unchanged salon/guest scoping. Authenticated provider-owner / cross-provider denial E2E tests remain unexecuted because dedicated isolated identities are unavailable.
+- CI is running for the final commit; sequence completion remains conditional on the result.
 - No branch creation, merge, deployment, cron activation or provider activation occurred.
 
 **Result:** P1 authorization gap addressed in application code; pending CI and authenticated acceptance evidence.
