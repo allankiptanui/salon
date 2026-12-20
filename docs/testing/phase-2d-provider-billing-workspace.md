@@ -90,3 +90,65 @@ This is an audit-and-safety decision, not a claim that paid-feature enforcement 
 ### CI verification for Sequence 1
 
 GitHub Actions CI run #3320 for commit `f15bf4d1500598cbfd821ad2fa6bbaacb8d575ee` completed successfully. Both the `verify` job (dependency high-severity gate, type check, lint, unit tests and production build) and the `Browser acceptance (anonymous + mocked lifecycle)` job passed. This is not authenticated live-provider E2E acceptance.
+
+
+## Sequence 3: platform-owner control centre and lifecycle readiness — audit/design
+
+### Owner authority finding
+
+The current platform authorization helper, `private.is_platform_admin()`, returns true for any authenticated profile whose global `profiles.role='admin'` and whose account is not suspended or deleted. It does not identify one singular platform owner. The existing `/app/admin/subscriptions` page is guarded by `requireRole(['admin'])`, and its catalogue RPCs use the same platform-admin check.
+
+This is adequate for the current admin catalogue foundation, but it is **not sufficient to represent the user's requested exclusive platform-owner authority**. We must not silently equate every platform administrator with the system owner or grant every admin the future authority to change platform-wide enforcement.
+
+No existing `platform_owner` table, owner principal column or platform-owner assignment was found in the live schema. The existing salon/provider `owner` roles are tenant-level roles and must remain separate from Lilland platform ownership.
+
+### Target control-plane architecture
+
+The platform-owner control centre should be a separate, protected control plane, with these layers:
+
+1. **Platform owner principal** — one explicitly assigned owner identity, independent of salon/provider memberships and ordinary platform-admin role.
+2. **Platform administrators** — operational administrators with explicitly scoped catalogue and support permissions; no implicit authority to override global enforcement.
+3. **Commercial policy catalogue** — plan versions, feature definitions, audience, pricing, billing interval and publication windows. Draft configuration remains inert until explicitly published.
+4. **Enforcement policy** — global enforcement mode plus per-feature rollout state, with a safe compatibility mode until the owner activates enforcement.
+5. **Provider entitlement resolver** — derives effective entitlements from server-verified subscription state and immutable/persisted plan-version snapshots. Never trusts client-provided entitlement flags.
+6. **Audited override service** — owner-only, reason-required, time-bounded provider exemptions and emergency access restoration; every change records actor, previous/new values, reason, timestamp and correlation ID.
+7. **Lifecycle/payment service** — handles subscription activation, renewal, grace, cancellation, expiry, refunds and reconciliation through idempotent transitions. Provider-facing billing remains read-only until a payment method and commercial policy are approved.
+
+### Authority and safety rules
+
+- The platform owner may later define which capabilities are baseline, paid, metered or unavailable by plan.
+- The owner can enable enforcement globally or roll it out by feature/provider cohort, with a reversible compatibility switch.
+- Ordinary platform admins cannot change owner identity, global enforcement mode, price publication, provider overrides or commission policy unless separately and explicitly delegated.
+- Salon owners and independent-provider owners can manage only their own provider account billing and cannot change platform-wide plan definitions or entitlements.
+- The owner account must use strong authentication and recovery controls. Owner assignment/replacement must not be self-service through ordinary profile metadata or a client-side role field.
+- All privileged RPCs must verify authority server-side; hiding UI controls is not authorization.
+- Emergency overrides must be narrow, expiring, auditable and unable to modify historical invoices or payment evidence.
+
+### Lifecycle audit findings
+
+- The current database has the subscription, entitlement, invoice, payment, usage and append-only event structures.
+- Existing catalogue RPCs create plans/features/price versions, attach typed features and enable/disable sales; these are catalogue operations, not a complete provider subscription lifecycle.
+- Provider subscription creation has plan/provider/audience/sales-window validation and a one-current-subscription-per-account index.
+- Invoice/payment guards validate subscription/provider and invoice/provider relationships and require an open invoice for payment creation.
+- There is no existing app API route under `app/api` for subscription lifecycle management, and no existing provider self-service action to start, change, cancel or pay for a subscription.
+- No subscription lifecycle RPCs were found for atomic activation, renewal, grace transitions, cancellation, refund/reversal or provider entitlement snapshot refresh.
+- No active provider subscription or payment rows exist in the live database.
+
+### Sequence 3 implementation boundary
+
+Do not wire lifecycle buttons to direct table writes or create provider checkout before the owner principal and commercial policy are defined. The current admin catalogue UI remains a draft catalogue tool; it must not be treated as the future exclusive owner control centre.
+
+A secure owner control centre can be implemented in the existing admin portal after a single owner identity is explicitly bound to a database-side authority record. That identity is not currently represented in the live schema, so no identity assignment or privilege broadening was attempted in this sequence.
+
+### Required follow-on implementation
+
+1. Establish the platform-owner principal and bootstrap/recovery procedure, without relying on editable profile metadata.
+2. Split platform-owner-only capabilities from ordinary platform-admin catalogue permissions.
+3. Add an owner-only control-centre surface for policy configuration and enforcement mode, initially defaulting to compatibility/no enforcement.
+4. Add central entitlement resolution and an auditable feature-policy registry; preserve current provider operations while enforcement is off.
+5. Implement atomic subscription lifecycle RPCs and payment reconciliation only after the provider and payment policies are approved.
+6. Add tests for owner/admin/provider-owner separation, forged client claims, revoked/suspended owner sessions, audit completeness, rollback and enforcement-off compatibility.
+
+### Sequence 3 outcome
+
+The architecture and authorization boundary are now specified. No owner identity was assigned, no privileges were broadened, no billing lifecycle was activated, and no live schema or subscription records were changed. The owner control centre is a planned implementation target, not yet delivered.
