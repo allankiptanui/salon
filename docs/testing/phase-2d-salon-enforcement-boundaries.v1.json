@@ -867,5 +867,501 @@
     "enforcement_disabled": true,
     "gate_ready": false,
     "limitations": "This is a structured inventory baseline. It is intentionally not represented as a complete generated route/RPC/table/trigger manifest; record-level completeness fields identify the missing extraction work."
+  },
+  "handler_verified_routes": [
+    {
+      "path": "app/api/v1/salon/appointments/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "guard": "guard('appointment:book') on POST; branch-scoped read via appointmentReadBranchScope on GET",
+      "rpc": [
+        "expire_unpaid_appointment_holds",
+        "book_appointment_for_salon_with_age"
+      ],
+      "direct_table_operations": [
+        [
+          "customer_family_members",
+          "SELECT"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "SELECT"
+        ],
+        [
+          "appointments",
+          "SELECT"
+        ]
+      ],
+      "feature_key": "salon.booking.create",
+      "notes": "POST performs customer/family/service/branch validation then delegates atomic booking to RPC; GET is read path."
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guard": "getSession + rateLimit; DB RPC derives actor and validates salon/appointment authority",
+      "rpc": [
+        "set_appointment_status_with_reason_for_salon",
+        "set_appointment_status_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "INSERT/SELECT"
+        ]
+      ],
+      "feature_key": "salon.booking.manage",
+      "notes": "No generic guard() call; database function is authoritative for actor and legal state transitions."
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/payments/cash/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession role receptionist/manager + rateLimit + appointment salon/branch scope",
+      "rpc": [
+        "expire_unpaid_appointment_holds",
+        "record_cash_payment_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "cash_drawer_sessions",
+          "SELECT"
+        ]
+      ],
+      "feature_key": "salon.payment.collect",
+      "notes": "Requires idempotency key and confirmed cash receipt."
+    },
+    {
+      "path": "app/api/v1/salon/appointments/[id]/payments/balance/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession role receptionist/admin/manager + rateLimit + appointment scope",
+      "rpc": [
+        "record_salon_balance_payment"
+      ],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ]
+      ],
+      "feature_key": "salon.payment.collect",
+      "notes": "Balance collection only; idempotency key required."
+    },
+    {
+      "path": "app/api/v1/salon/payments/[id]/refund/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession role receptionist/admin/manager + rateLimit + payment/salon scope",
+      "rpc": [
+        "record_salon_payment_refund"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "manager_requests",
+          "INSERT/SELECT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.payment.refund_reconcile",
+      "notes": "Creates refund request path; do not subscription-gate refund obligation."
+    },
+    {
+      "path": "app/api/v1/salon/payments/[id]/reconcile/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession role admin/manager + rateLimit + salon/branch payment scope",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.payment.refund_reconcile",
+      "notes": "Calls external M-Pesa status query; no direct state transition RPC in this handler."
+    },
+    {
+      "path": "app/api/v1/salon/cash/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession + action-specific role/branch checks + rateLimit",
+      "rpc": [
+        "open_cash_drawer_for_salon",
+        "add_cash_expense_for_salon",
+        "close_cash_drawer_for_salon",
+        "reconcile_branch_cash_day_for_salon",
+        "request_cash_refund_for_salon",
+        "complete_cash_refund_for_salon",
+        "decide_cash_drawer_open_request_for_salon",
+        "decide_cash_expense_request_for_salon",
+        "approve_cash_refund_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "cash_drawer_sessions",
+          "SELECT"
+        ],
+        [
+          "cash_drawer_open_requests",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "INSERT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ],
+        [
+          "cash_expense_limits",
+          "SELECT"
+        ],
+        [
+          "cash_expense_approval_requests",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "salon_payments",
+          "SELECT"
+        ],
+        [
+          "cash_refund_requests",
+          "SELECT/INSERT/UPDATE"
+        ]
+      ],
+      "feature_key": "salon.cash_operations",
+      "notes": "Discriminated action union routes multiple cash workflows through one handler."
+    },
+    {
+      "path": "app/api/v1/salon/workforce/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authed() plus action-specific role/branch and target-staff validation",
+      "rpc": [
+        "record_workforce_time_for_salon (two overloads)",
+        "request_staff_break_extension_for_salon",
+        "review_staff_break_extension_for_salon",
+        "request_staff_break_return_choice_for_salon",
+        "respond_staff_break_return_for_salon",
+        "confirm_staff_ready_for_bookings_for_salon",
+        "submit_staff_break_correction_for_salon",
+        "escalate_staff_break_correction_for_salon",
+        "review_staff_break_correction_for_salon",
+        "submit_staff_early_start_for_salon",
+        "review_staff_early_start_for_salon",
+        "submit_staff_overtime_for_salon",
+        "finish_staff_overtime_for_salon",
+        "record_staff_commission_payout_for_salon",
+        "request_staff_time_off_for_salon",
+        "review_staff_time_off_for_salon",
+        "submit_staff_missed_clock_in_for_salon",
+        "review_staff_missed_clock_in_for_salon",
+        "submit_staff_attendance_correction_for_salon",
+        "review_staff_attendance_correction_for_salon",
+        "correct_staff_time_entry_for_salon",
+        "review_staff_overtime_with_status_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "workforce_schedules",
+          "SELECT"
+        ],
+        [
+          "staff_time_entries",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "staff_overtime_requests",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "appointment_tips",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "INSERT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ],
+        [
+          "staff_commission_ledger",
+          "SELECT"
+        ]
+      ],
+      "feature_key": "salon.workforce.operations",
+      "notes": "Action-dispatch route. Do not gate safety/payroll evidence operations."
+    },
+    {
+      "path": "app/api/v1/salon/manage/services/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "guard('service:manage') + manager branch assignment + active branch check",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "salon_services",
+          "INSERT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.catalogue.services",
+      "notes": "Direct service-role INSERT bypasses RLS; future service-count limit must be atomic across all writers."
+    },
+    {
+      "path": "app/api/v1/salon/manage/services/[id]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "guard": "guard('service:manage') + salon scope + manager branch assignment",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "salon_services",
+          "SELECT/UPDATE/DELETE"
+        ],
+        [
+          "salon_branches",
+          "SELECT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.catalogue.services",
+      "notes": "Updates/deletes existing catalogue; preserve historical appointment price snapshots."
+    },
+    {
+      "path": "app/api/v1/salon/commissions/adjustments/route.ts",
+      "methods": [
+        "POST",
+        "PATCH"
+      ],
+      "guard": "getSession role manager/admin + rateLimit + ledger/adjustment salon scope",
+      "rpc": [
+        "record_staff_commission_adjustment_for_salon",
+        "record_staff_commission_payout_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "staff_commission_adjustments",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "notifications",
+          "INSERT"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.commissions.payouts",
+      "notes": "Earned commission accrual/payout remains protected."
+    },
+    {
+      "path": "app/api/v1/salon/customer/rewards/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guard": "authed() + customer role + customer/salon/branch scope",
+      "rpc": [
+        "redeem_customer_reward_for_salon"
+      ],
+      "direct_table_operations": [
+        [
+          "salon_reward_catalog",
+          "SELECT"
+        ],
+        [
+          "customer_loyalty_accounts",
+          "SELECT"
+        ],
+        [
+          "customer_reward_redemptions",
+          "SELECT/INSERT/UPDATE"
+        ],
+        [
+          "salon_branch_assignments",
+          "SELECT"
+        ],
+        [
+          "salon_memberships",
+          "SELECT"
+        ],
+        [
+          "notifications",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Reward balance debit must remain atomic; earned reward redemption protected."
+    },
+    {
+      "path": "app/api/v1/salon/customer/tips/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "authed() + customer role + own completed appointment validation",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "appointments",
+          "SELECT"
+        ],
+        [
+          "appointment_tips",
+          "INSERT"
+        ],
+        [
+          "notifications",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.customer_rewards",
+      "notes": "Direct insert of customer tip; tip ownership and completed appointment checked."
+    },
+    {
+      "path": "app/api/v1/payments/mpesa/callback/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "constant-time callback token check + payload size/shape validation",
+      "rpc": [
+        "process_mpesa_callback",
+        "store_mpesa_callback_for_later",
+        "replay_pending_mpesa_callback"
+      ],
+      "direct_table_operations": [],
+      "feature_key": "salon.mpesa.callback_integrity",
+      "notes": "Webhook is non-user actor path; never subscription-gate callback or replay."
+    },
+    {
+      "path": "app/api/v1/notifications/dispatch/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "worker/dispatch secret and job-claim flow; service-role worker",
+      "rpc": [
+        "claim_notification_delivery_jobs",
+        "claim_independent_notification_delivery_jobs",
+        "claim_guest_notification_jobs"
+      ],
+      "direct_table_operations": [
+        [
+          "notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "guest_notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "independent_notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "independent_notification_delivery_events",
+          "INSERT"
+        ],
+        [
+          "independent_notification_preferences",
+          "SELECT"
+        ]
+      ],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Worker persistence and callback handling are protected obligations."
+    },
+    {
+      "path": "app/api/v1/notifications/retry/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guard": "getSession role admin + salon/job-type scoping",
+      "rpc": [],
+      "direct_table_operations": [
+        [
+          "notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "guest_notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "independent_notification_delivery_jobs",
+          "SELECT/UPDATE"
+        ],
+        [
+          "audit_logs",
+          "INSERT"
+        ]
+      ],
+      "feature_key": "salon.notifications.delivery",
+      "notes": "Retry path is operational recovery, not an entitlement-controlled feature."
+    }
+  ],
+  "sequence_24_validation": {
+    "source_commit": "a486aedb020eb1c9a5c30f650a52cc1365f3f4ca",
+    "inspected_handler_count": 16,
+    "methods": "HTTP methods extracted from route exports",
+    "direct_writes": "Supabase client table targets and operations extracted from handler source; ancillary operations may be dynamic",
+    "status": "verified_subset_not_exhaustive",
+    "remaining": "Inspect all 97 route.ts handlers, resolve exact RPC argument signatures against live pg_proc, and enumerate every dynamic table/worker/trigger/storage writer. Do not treat uninspected routes as covered."
   }
 }
