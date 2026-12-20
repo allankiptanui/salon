@@ -59,6 +59,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (message.includes('deposit_required')) return fail(409, 'deposit_required', 'The required deposit must be received before the balance can be settled.');
     if (message.includes('already_paid')) return fail(409, 'already_paid', 'This appointment is already fully paid.');
     if (message.includes('not_found')) return fail(404, 'not_found', 'Appointment not found.');
+    if (message.includes('branch_forbidden')) return fail(403, 'branch_forbidden', 'You cannot record balance payments outside your assigned branches.');
     if (message.includes('forbidden')) return fail(403, 'forbidden', 'You cannot record payments for this salon.');
     if (message.includes('invalid_payment_method') || message.includes('mpesa_receipt_required')) return fail(400, 'invalid', 'Check the payment method and reference.');
     console.error('balance_payment_record_failed', message);
