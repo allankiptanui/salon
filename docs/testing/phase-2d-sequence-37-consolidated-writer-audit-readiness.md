@@ -174,3 +174,8 @@ Catalog inventory found 91 non-internal public triggers and 11 Storage triggers;
 ### Sequence 62 — Storage policy and object-write boundary review
 
 Sequence 62 mapped all three Storage buckets and five `storage.objects` policies. Both `storage.objects` and `storage.buckets` have RLS enabled. Portfolio object policies are provider/profile path-scoped; verification uploads require the actor's active profile, matching verification record and eligible verification state, with no client SELECT policy. The public `salon-media` bucket has no anon/authenticated Storage write policy; its mutations remain behind the Sequence 60 branch-authorized API writer. Two existing salon-media objects were left untouched. No policy/grant changes were made. Authenticated cross-provider, branch and private verification acceptance remains outstanding. Documentation CI run #3630 is in progress.
+
+
+### Sequence 63 — professional profile-media replacement concurrency
+
+The profile-media upload endpoint previously updated avatar/cover paths without checking that the old path was still current. Concurrent uploads could both succeed and leave a losing uploaded object orphaned. The route now uses compare-and-swap on the previous path, checks that an updated row was returned, cleans up a losing upload and only removes the prior object after a successful replacement. Tests cover null-path updates, existing-path comparison and losing-upload cleanup. CI run #3641 is in progress. No live profile or Storage object was changed.
