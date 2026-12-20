@@ -21,13 +21,13 @@
 
 The delegated `book_appointment_for_salon` also returns an existing appointment for the same customer/key without payload comparison. The unique `appointments_idem` index prevents duplicate appointment rows, but it does not guarantee that a reused key represents the same request.
 
-**Required correction:** compare all material request fields—branch, service, stylist, start time, recipient age and recipient name—before treating a request as an idempotent replay. Preserve the existing unique index.
+**Remediated in Sequence 40:** both the age-aware wrapper and its base booking writer now serialize same-customer/key requests and compare salon, branch, service, stylist, start time and notes; the age-aware wrapper additionally compares recipient age and name. Cross-path reuse (age-aware versus non-age-aware) conflicts instead of returning or mutating the existing appointment. The existing unique index is preserved.
 
 ### 2. Salon walk-in booking — medium severity idempotency mismatch
 
 `book_walk_in_appointment_for_salon_with_age` compares age, recipient name, service, stylist and start time on replay, but omits `branch_id`. A repeated key with the same compared values but a different branch can return the earlier booking.
 
-**Required correction:** include branch identity in the payload-equivalence check.
+**Remediated in Sequence 40:** both walk-in writers now serialize same-customer/key requests and compare salon, branch, service, stylist, start time and normalized walk-in notes; the age-aware wrapper additionally compares recipient age and name. The existing unique index is preserved.
 
 ### 3. Public QR check-in — low severity concurrent replay behavior
 
@@ -79,17 +79,15 @@ M-Pesa initiation remains disabled/reserved. Do not gate callback receipt, inbox
 
 ## Sequence 31 outcome
 
-**Status:** Audit only — not gate-ready
+**Status:** Critical booking idempotency findings 1 and 2 remediated in Sequence 40; remaining Sequence 31 findings and acceptance gaps keep the overall gate not ready.
 
 **Confirmed issues to remediate before enforcement design relies on these writers:**
-1. Age-aware salon booking replay must compare the complete booking payload.
-2. Age-aware walk-in replay must compare branch identity.
-3. Public QR check-in should return a deterministic replay result for concurrent identical requests.
-4. Balance-payment branch authorization currently depends on the API caller and should be strengthened before adding any additional RPC caller.
+1. Public QR check-in should return a deterministic replay result for concurrent identical requests.
+2. Balance-payment branch authorization currently depends on the API caller and should be strengthened before adding any additional RPC caller.
 
 **Still outstanding:** full function-body review for the remaining admin configuration, workforce attendance/break/overtime, cash drawer/reconciliation, refunds, commissions/payouts, notification claim/dispatch, queue offer lifecycle, appointment status/replacement and M-Pesa initiation/recovery functions; complete helper/trigger/worker caller linkage; authenticated owner AAL2 and non-owner acceptance.
 
-No SQL, DDL, DML, grants, RLS policies, functions, triggers, Storage, cron, provider records, subscriptions, payments, feature classifications or enforcement settings were changed. No CI, merge, branch creation or deployment was performed.
+Sequence 40 changed four booking function definitions only; no tables, rows, unique indexes, grants, RLS policies, triggers, Storage, cron, provider records, subscriptions, payments, feature classifications or enforcement settings were changed. CI for Sequence 40 is pending. No merge, branch creation or deployment was performed.
 
 ## Next sequence
 
