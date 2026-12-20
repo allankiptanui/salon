@@ -55,11 +55,13 @@ Applied migration `appointments_read_rls_active_profile_guard_v1` (version `2026
 
 - Migration recorded in the live Supabase migration history at version `20261220120618`.
 - Added `tests/appointments-read-rls-active-profile.test.ts` to assert the top-level profile guard, branch-helper profile guard, role branches, empty search path and grants.
-- A post-migration catalog/policy verification is required before declaring the sequence accepted.
+- Post-migration catalog verification confirms the helper is SECURITY DEFINER with an empty search path, anon EXECUTE is false, and authenticated/service_role EXECUTE are true.
+- The live appointments policy is still SELECT TO authenticated, includes the active-profile predicate outside the complete role/ownership OR expression, and preserves all four existing access paths.
+- The appointments table still has RLS enabled.
 - No live customer/admin identities were used to test suspended-session reads. Authenticated RLS acceptance with a dedicated suspended test identity remains outstanding.
 
 ## Boundaries retained
 
 No platform-owner identity, catalogue, plan, price, subscription, invoice, payment, provider membership, appointment, workforce or customer records were modified. No external notification, M-Pesa operation, cron activation, deployment, merge or branch creation occurred. Subscription enforcement remains disabled and M-Pesa remains reserved/inactive.
 
-**Result:** The appointment-read RLS gap is remediated in the live policy and helper. CI and post-migration privilege/policy verification are pending.
+**Result:** The appointment-read RLS gap is remediated in the live policy and helper. Post-migration privilege/policy verification is complete. CI is running; authenticated suspended-session RLS acceptance remains outstanding.
