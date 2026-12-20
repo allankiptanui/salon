@@ -12,12 +12,13 @@ describe('platform-owner staged rollout draft', () => {
     expect(page).toContain('OwnerRolloutDraftPanel');
   });
 
-  it('presents a draft proposal without exposing an activation control', () => {
+  it('presents a draft proposal with a save action but no activation control', () => {
     expect(panel).toContain('ENFORCEMENT OFF');
     expect(panel).toContain('Effective mode: compatibility');
     expect(panel).toContain('does not change provider access');
     expect(panel).toContain('There is no activation');
-    expect(panel).not.toContain('form action=');
+    expect(panel).toContain('action={saveSubscriptionRolloutDraftAction}');
+    expect(panel).not.toContain('platform_owner_activate_subscription_rollout');
     expect(panel).not.toContain('onClick=');
   });
 
