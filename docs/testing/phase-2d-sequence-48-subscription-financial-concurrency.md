@@ -42,7 +42,7 @@ No subscription billing, invoice, enforcement, rollout sampling, booking reminde
 - Migration history confirms version `20261220121116`.
 - Catalog verification confirms the invoice guards contain `FOR UPDATE`, subscription creation contains `FOR SHARE OF pa, pv, sp`, and draft feature assignment locks its plan-version row. Existing function grants and security-definer settings are preserved.
 - The project currently has zero subscription plans, plan versions, provider subscriptions, invoices and subscription payments.
-- Source-contract regression tests were added. CI run #3501 is in progress.
+- Source-contract regression tests were added. CI run #3501 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - Concurrent invoice/payment/publication race tests were not run against live data because the project has no isolated test database or disposable commercial test identities.
 
 ## Boundaries retained
