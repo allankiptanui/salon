@@ -216,3 +216,43 @@ The first release provides read-only visibility into:
 Added `tests/platform-owner-control-centre.test.ts` to assert that the owner guard executes before service-role reads, the required platform datasets are visible, no mutation methods are exposed and compatibility mode remains explicit.
 
 The page is a read-only control-plane shell, not completion of owner operations. Authenticated browser acceptance using the owner's actual AAL2 session is still outstanding; CI source-contract and mocked browser tests do not prove that live MFA login or real browser access works. MFA enrollment and recovery, owner/admin permission separation for catalogue changes, central entitlement resolution, audited overrides and atomic billing lifecycle operations remain subsequent sequences.
+
+
+
+## Sequence 6: catalogue authority separation — audit complete, remediation required
+
+### Live authorization result
+
+A fresh read-only inspection of the existing Lilland Salon database and current branch found that the platform-owner principal is assigned and active, but the six subscription-catalogue RPCs still authorize through `private.is_platform_admin()`:
+
+- `admin_create_subscription_plan`
+- `admin_create_subscription_plan_version`
+- `admin_set_subscription_plan_active`
+- `admin_set_subscription_plan_version_sales`
+- `admin_create_subscription_feature`
+- `admin_set_subscription_plan_version_feature`
+
+The live function definitions are all `SECURITY DEFINER` with an empty search path. Anonymous execution is revoked and authenticated execution is granted. Each function checks `private.is_platform_admin()`, which returns true for any active, unsuspended, undeleted profile with `profiles.role='admin'`.
+
+The assigned platform-owner profile currently also has the ordinary `admin` role. Therefore, the owner can pass this predicate, but so can every other active platform admin. In particular, ordinary admins can currently activate/deactivate plans and publish/withdraw price versions. This is a real database authorization gap relative to the approved owner-authority design; hiding those controls in the browser would not fix it.
+
+The existing admin catalogue page reads using the service-role client after its admin route guard, while the client component invokes the six authenticated RPCs directly. The current owner dashboard remains read-only and does not expose those mutation functions.
+
+### Required authority split
+
+The intended split for the remediation is:
+
+1. Ordinary platform admins may prepare draft catalogue entries and typed feature assignments within the existing admin scope.
+2. Only the explicit platform-owner principal may activate/deactivate plans and publish/withdraw price versions.
+3. Any future global enforcement mode, provider override, commission policy or owner-principal change remains owner-only and must use separate audited server-side operations.
+4. The database function must independently enforce the authority boundary using the singleton owner record and `auth.uid()`; client flags and UI visibility are not authorization.
+5. The owner portal must eventually expose owner-only publication controls, while ordinary admin screens clearly distinguish draft preparation from owner publication.
+6. Tests must prove that a non-owner admin cannot publish or activate even when directly invoking the RPC, that the assigned owner can, and that unauthenticated/provider-owner/suspended/deleted identities fail closed.
+
+### Sequence 6 outcome and implementation gate
+
+This sequence is an audit only. No SQL, migration, application code, catalogue data, role assignment, price, provider subscription or permission was changed. The live database remains in its prior state, including the identified authorization gap.
+
+The next implementation must be a forward-only migration that introduces a narrowly scoped database-side owner predicate and replaces the activation/publication RPC authorization checks. The migration must preserve draft preparation for ordinary admins, keep existing plan/version records intact, retain append-only audit events, and add regression tests before the owner UI is enabled. Do not activate subscription enforcement or payment lifecycle features as part of this remediation.
+
+The branch's latest verified CI run for the preceding Sequence 5 work is GitHub Actions run #3345: dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance all passed. This does not constitute authenticated owner AAL2 browser acceptance.
