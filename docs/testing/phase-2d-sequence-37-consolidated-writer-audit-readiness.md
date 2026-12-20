@@ -169,3 +169,8 @@ Sequence 59 reviewed the three public marketplace profile/availability wrappers 
 ### Sequence 61 — trigger and financial writer integrity
 
 Catalog inventory found 91 non-internal public triggers and 11 Storage triggers; all SECURITY DEFINER trigger attachments had explicit search paths and none was directly executable by anon/authenticated. The review found a refund reservation race: `private.guard_independent_payment_refund()` summed reserved refunds without locking the parent payment. Migration `20261220124448_independent_refund_parent_payment_serialization_v1` now locks the payment row `FOR UPDATE` on both refund insert and status update. Live catalog verification confirms the trigger function security context and owner-only ACL are preserved. CI is pending; concurrent refund acceptance needs an isolated payment fixture. Existing cron jobs remain only the two workforce jobs.
+
+
+### Sequence 62 — Storage policy and object-write boundary review
+
+Sequence 62 mapped all three Storage buckets and five `storage.objects` policies. Both `storage.objects` and `storage.buckets` have RLS enabled. Portfolio object policies are provider/profile path-scoped; verification uploads require the actor's active profile, matching verification record and eligible verification state, with no client SELECT policy. The public `salon-media` bucket has no anon/authenticated Storage write policy; its mutations remain behind the Sequence 60 branch-authorized API writer. Two existing salon-media objects were left untouched. No policy/grant changes were made. Authenticated cross-provider, branch and private verification acceptance remains outstanding. Documentation CI run #3630 is in progress.
