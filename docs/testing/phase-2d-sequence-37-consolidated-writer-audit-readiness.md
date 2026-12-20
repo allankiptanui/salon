@@ -59,3 +59,20 @@ No SQL, DDL, DML, grants, RLS policies, functions, triggers, Storage policies, c
 ## Next work
 
 The next implementation sequence should first remediate the P1 independent notification retry authorization gap and the idempotency defects, one bounded change at a time, with dedicated test identities before any production behavior is changed.
+
+
+## Post-Sequence 37 remediation update — Sequences 38–42
+
+The six findings listed in this historical Sequence 37 snapshot have been addressed:
+
+- Sequence 38: independent notification retry now requires verified active owner/admin membership on the job's provider account; the database requeue and audit are atomic.
+- Sequence 39: commission adjustment and payout replay compare the full material payload, with salon-scoped target checks and explicit already-paid conflicts.
+- Sequence 40: standard, age-aware and walk-in booking writers serialize same-customer/key requests and compare branch, service, stylist, time, notes and recipient details.
+- Sequence 41: public QR check-in replay is serialized by branch/key; balance-payment RPC independently enforces manager/receptionist branch assignment.
+- Sequence 42: guest booking replay now compares notes; the reserved M-Pesa payment RPC compares phone and computed amount on replay.
+
+Sequences 38–41 passed the configured CI checks, including dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance. Sequence 42 CI is pending. Authenticated concurrency, owner AAL2 and cross-tenant acceptance remain outstanding.
+
+The targeted body-review inventory has expanded from 60 signatures to 68 signatures across approximately 67 routine names. One additional service-role-only RPC was introduced for notification retry; approximately 23 signatures remain for the broader full-body pass. This is still a targeted review, not complete coverage of every SECURITY DEFINER function.
+
+Subscription enforcement remains disabled, compatibility mode remains active, all feature classifications remain unclassified, and the readiness gate remains blocked. M-Pesa remains disabled (`MPESA_ENABLED = false`). No deployment, merge, production cron activation or external messaging occurred.

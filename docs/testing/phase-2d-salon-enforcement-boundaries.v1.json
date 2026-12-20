@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "7f617996e7bd3d380c0f7d36684fa6d8fa32560e",
+  "source_commit": "9fdd7cf360da5ce15669dd217b48b96d0aa65ed9",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4031,25 +4031,25 @@
     {
       "routine": "public.book_appointment_for_salon_with_age",
       "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)",
-      "result": "medium — idempotency replay compares only recipient_age; omits recipient_name, service_id, staff_id, starts_at and branch_id.",
+      "result": "Remediated in Sequence 40 — full salon/branch/service/stylist/start/notes/recipient age/name payload equivalence under a customer/key advisory lock.",
       "required": "Compare every material request field before returning an existing appointment; retain unique index."
     },
     {
       "routine": "public.book_appointment_for_salon",
       "signature": "(p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text)",
-      "result": "medium — delegated replay returns existing appointment by customer/key without payload equivalence.",
+      "result": "Remediated in Sequence 40 — full core payload comparison and customer/key advisory lock; cross-path age-aware bookings conflict.",
       "required": "Ensure caller validates full payload before replay or make the writer itself payload-aware."
     },
     {
       "routine": "public.book_walk_in_appointment_for_salon_with_age",
       "signature": "(p_actor uuid,p_salon uuid,p_branch uuid,p_customer uuid,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text)",
-      "result": "medium — replay compares age/name/service/staff/start but omits branch_id.",
+      "result": "Remediated in Sequence 40 — branch and full walk-in payload comparison under customer/key advisory lock.",
       "required": "Add branch_id to payload-equivalence comparison."
     },
     {
       "routine": "public.create_public_walkin_checkin",
       "signature": "(p_qr_token_hash text,...)",
-      "result": "low — concurrent identical requests can race past pre-read and one receives unique violation; uniqueness and transaction rollback prevent duplicate queue rows/counter leakage.",
+      "result": "Remediated in Sequence 41 — branch/idempotency advisory lock before fingerprint lookup; unique constraints and atomic counter retained.",
       "required": "Use advisory key lock or conflict recovery that re-reads and compares request_fingerprint."
     },
     {
@@ -4097,7 +4097,7 @@
     {
       "routine": "public.record_salon_balance_payment",
       "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_method text,p_reference text,p_idempotency_key text)",
-      "result": "low — RPC checks active membership but not manager branch assignment; sole current route checks assigned branch before service-role call.",
+      "result": "Remediated in Sequence 41 — manager/receptionist branch assignment enforced and row-locked in RPC; route check retained.",
       "required": "Add internal branch validation before adding additional callers."
     },
     {
@@ -4133,14 +4133,14 @@
     {
       "routine": "public.record_staff_commission_adjustment_for_salon",
       "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_amount integer,p_type text,p_reason text,p_idempotency_key text)",
-      "result": "Confirmed idempotency replay returns existing adjustment by salon/key without comparing ledger, amount, type or reason.",
+      "result": "Remediated in Sequence 39 — same-key replay compares ledger, amount, type and normalized reason.",
       "severity": "medium",
       "follow_up": "Compare all material payload fields and raise idempotency_key_conflict on mismatch."
     },
     {
       "routine": "public.record_staff_commission_payout_for_salon",
       "signature": "(p_actor uuid,p_salon uuid,p_ledger uuid,p_adjustment uuid,p_method text,p_reference text,p_idempotency_key text)",
-      "result": "Locks approved target, unique payout per ledger/adjustment and unique salon/key. Same-key replay compares target only; method/reference mismatch is not rejected. Existing target payout lookup also lacks salon filter and returns existing payout ID before validating caller payload.",
+      "result": "Remediated in Sequence 39 — replay compares target/method/reference; target lookup is salon-scoped and alternate-key duplicate target conflicts.",
       "severity": "low",
       "follow_up": "Compare method/reference on replay and scope target lookup to salon; return explicit already-paid conflict for alternate key."
     },
@@ -4168,6 +4168,54 @@
       "result": "Service-role-only SECURITY DEFINER, FOR UPDATE SKIP LOCKED worker claim, but retains deprecated auth.role() role check.",
       "severity": "low",
       "follow_up": "Replace deprecated role check in separately tested hardening change; preserve service-role-only grant."
+    },
+    {
+      "routine": "public.retry_independent_notification_delivery_job",
+      "signature": "(p_actor uuid,p_job_id uuid)",
+      "result": "Added in Sequence 38 — locks job, validates active profile and active owner/admin membership on exact provider account, requeues and appends provider event atomically; service-role-only.",
+      "follow_up": "Authenticated provider-owner and cross-provider denial acceptance remains outstanding."
+    },
+    {
+      "routine": "public.book_guest_appointment_for_salon_with_age",
+      "signature": "(p_salon uuid,p_branch uuid,p_guest_name text,p_guest_email text,p_guest_phone text,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text,p_token_hash text)",
+      "result": "Reviewed in Sequence 42 — advisory lock and existing row lock; compares guest identity, branch/service/stylist/start/notes/recipient details; notes omission fixed.",
+      "follow_up": "Authenticated guest replay and claim tests remain outstanding."
+    },
+    {
+      "routine": "public.book_guest_appointment_with_policy_consent_for_salon",
+      "signature": "(p_salon uuid,p_branch uuid,p_guest_name text,p_guest_email text,p_guest_phone text,p_service uuid,p_staff uuid,p_start timestamptz,p_notes text,p_key text,p_recipient_age integer,p_recipient_name text,p_token_hash text,p_accepted_policy_ids uuid[],p_marketing_consent boolean,p_marketing_policy_id uuid)",
+      "result": "Reviewed in Sequence 42 — requires currently published booking/cancellation policies, validates optional marketing policy and records consent per appointment/type; conflict preserves first consent evidence.",
+      "follow_up": "Confirm consent withdrawal/update semantics in a dedicated privacy review."
+    },
+    {
+      "routine": "public.claim_guest_booking_for_customer",
+      "signature": "(p_token_hash text,p_customer uuid)",
+      "result": "Reviewed in Sequence 42 — locks claim and appointment, requires active customer profile and confirmed matching email, enforces expiry/one-time claim, and transactionally links appointment to customer.",
+      "follow_up": "Authenticated claim acceptance remains outstanding."
+    },
+    {
+      "routine": "public.expire_guest_booking_holds",
+      "signature": "(p_salon uuid,p_branch uuid DEFAULT NULL)",
+      "result": "Reviewed in Sequence 42 — expires only pending unpaid guest appointments whose hold elapsed and which have no initiating/pending payment.",
+      "follow_up": "Preserve pending payment recovery and cleanup obligations."
+    },
+    {
+      "routine": "public.create_mpesa_payment_for_salon",
+      "signature": "(p_actor uuid,p_salon uuid,p_appointment uuid,p_phone text,p_deposit_percent integer,p_idempotency_key text)",
+      "result": "Reviewed/hardened in Sequence 42 — same-key replay now compares phone and computed amount; empty search_path; service-role-only. Customer route remains guarded by MPESA_ENABLED=false.",
+      "follow_up": "M-Pesa activation remains separately gated by Daraja approval, callback/reconciliation acceptance and explicit owner authorization."
+    },
+    {
+      "routine": "public.record_mpesa_stk_request",
+      "signature": "(p_payment_id uuid,p_merchant_request_id text,p_checkout_request_id text)",
+      "result": "Reviewed in Sequence 42 — transitions only initiating payment to pending and invokes pending callback replay after identifiers are saved; service-role-only.",
+      "follow_up": "No STK request was sent; retain callback-before-response recovery."
+    },
+    {
+      "routine": "public.fail_mpesa_payment",
+      "signature": "(p_payment_id uuid,p_reason text)",
+      "result": "Reviewed in Sequence 42 — changes only an initiating payment to failed; service-role-only.",
+      "follow_up": "M-Pesa remains disabled; no payment was changed."
     }
   ],
   "sequence_31": {
@@ -4256,5 +4304,64 @@
     "readiness_gate_ready": false,
     "authenticated_acceptance": "not completed; no isolated test identities",
     "deploy_authorized": false
+  },
+  "sequence_38": {
+    "status": "complete",
+    "new_rpc_signatures": 1,
+    "authorization": "provider-account owner/admin verified; atomic requeue and audit",
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
+  },
+  "sequence_39": {
+    "status": "complete",
+    "signatures_hardened": 2,
+    "changes": [
+      "adjustment replay payload equality",
+      "payout replay payload equality",
+      "salon-scoped target lookup",
+      "explicit already-paid conflict"
+    ],
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
+  },
+  "sequence_40": {
+    "status": "complete",
+    "signatures_hardened": 4,
+    "changes": [
+      "customer booking payload equality",
+      "age-aware recipient payload equality",
+      "walk-in branch and notes equality",
+      "customer/key advisory locking"
+    ],
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
+  },
+  "sequence_41": {
+    "status": "complete",
+    "signatures_hardened": 2,
+    "changes": [
+      "QR check-in branch/key advisory locking",
+      "balance payment branch assignment in RPC"
+    ],
+    "ci": "passed",
+    "authenticated_acceptance": "outstanding"
+  },
+  "sequence_42": {
+    "status": "implementation complete",
+    "signatures_reviewed": 7,
+    "changes": [
+      "guest booking notes payload equality",
+      "M-Pesa phone and amount replay equality"
+    ],
+    "mpesa_enabled": false,
+    "ci": "pending"
+  },
+  "post_sequence_37_remediation": {
+    "reviewed_rpc_signatures_targeted": 68,
+    "reviewed_rpc_names_targeted": 67,
+    "open_rpc_signatures_estimate": 23,
+    "readiness_gate_ready": false,
+    "enforcement_enabled": false,
+    "authenticated_acceptance": "outstanding"
   }
 }

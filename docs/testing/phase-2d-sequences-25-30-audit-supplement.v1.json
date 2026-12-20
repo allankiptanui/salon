@@ -2,9 +2,9 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "d80311d4ed00b39df5c2cca7b500707709bad09d",
+  "source_commit": "9fdd7cf360da5ce15669dd217b48b96d0aa65ed9",
   "supabase_project": "tqcrorcnawcdlvscztfr",
-  "mode": "read_only",
+  "mode": "implementation_and_audit",
   "sequence_status": {
     "25": "complete at static route-source mapping level — 102/102 handlers represented",
     "26": "partial — metadata cross-check for queried RPCs; full function-body and overload review remains",
@@ -18,7 +18,12 @@
     "34": "reviewed — commission attribution, adjustment and payout; idempotency defects recorded",
     "35": "reviewed — admin approvals, salon policy publication and settings authorization",
     "36": "reviewed — notification workers and queue lifecycle; cross-provider retry authorization gap found",
-    "37": "complete — canonical manifest updated; readiness remains blocked by identified writer defects and missing authenticated acceptance"
+    "37": "complete — canonical manifest updated; readiness remains blocked by identified writer defects and missing authenticated acceptance",
+    "38": "complete — independent notification retry authorization remediated with atomic provider-scoped service-role RPC; CI passed; authenticated cross-provider acceptance outstanding",
+    "39": "complete — commission adjustment and payout idempotency payload conflicts remediated; CI passed; authenticated concurrency acceptance outstanding",
+    "40": "complete — salon customer and walk-in booking idempotency payloads remediated; CI passed; authenticated concurrency acceptance outstanding",
+    "41": "complete — public QR check-in concurrency and balance-payment branch authorization remediated; CI passed; authenticated role/branch acceptance outstanding",
+    "42": "implementation complete — guest booking notes and reserved M-Pesa replay payload checks remediated; M-Pesa remains disabled; CI pending"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -81,15 +86,15 @@
     "mpesa": "reserved_inactive"
   },
   "changes": {
-    "database": false,
-    "rls": false,
-    "grants": false,
-    "functions": false,
-    "triggers": false,
-    "storage": false,
-    "cron": false,
+    "database": true,
+    "functions": true,
+    "route_code": true,
+    "tests": true,
     "provider_data": false,
     "subscription_data": false,
+    "external_messages": false,
+    "mpesa_activation": false,
+    "enforcement": false,
     "deployment": false,
     "merge": false,
     "new_branch": false
@@ -104,11 +109,11 @@
     "gate_ready": false
   },
   "remaining_limitations": [
-    "Full SECURITY DEFINER body and overload/caller authorization mapping remains incomplete beyond the targeted routine sample.",
-    "Direct table statement operations and all RLS policy predicates need exhaustive route-to-table cross-reference; current route table lists are static source references and operation flags.",
-    "Library/helper writes and indirect triggers/workers need full mapping to stable feature keys.",
-    "Storage object ownership, signed URL, upload, replacement and deletion policies need exhaustive route-level verification.",
-    "Authenticated owner AAL2, non-owner denial and real role-based acceptance remain untested."
+    "Full SECURITY DEFINER body, overload and caller authorization mapping remains incomplete beyond the targeted 68-signature review.",
+    "Authenticated owner AAL2, non-owner direct-RPC denial and cross-provider role acceptance remain untested because isolated identities are unavailable.",
+    "Authenticated booking/QR concurrency, guest claim, payment branch and financial idempotency acceptance remains outstanding.",
+    "Direct table statement operations, all RLS predicates, helper writes, triggers, workers and Storage object ownership require further exhaustive mapping.",
+    "Subscription enforcement remains disabled and the readiness gate remains blocked pending owner-approved feature policy, monitoring and rollback design."
   ],
   "sequence_31": {
     "manifest_commit": "309f2825a51ef0ab5e85311c5caf358cd8746099",
@@ -158,9 +163,30 @@
   "sequence_37": {
     "route_handlers": 102,
     "unique_paths": 102,
-    "reviewed_rpc_signatures_targeted": 60,
-    "remaining_rpc_signatures_estimate": 30,
+    "reviewed_rpc_signatures_targeted": 68,
+    "remaining_rpc_signatures_estimate": 23,
     "readiness_gate_ready": false,
-    "enforcement_enabled": false
+    "enforcement_enabled": false,
+    "reviewed_rpc_names_targeted": 67,
+    "open_rpc_signatures_estimate": 23
+  },
+  "post_sequence_37_remediation": {
+    "sequences_completed": [
+      38,
+      39,
+      40,
+      41,
+      42
+    ],
+    "notification_retry_authorization": "remediated",
+    "commission_idempotency": "remediated",
+    "salon_booking_idempotency": "remediated",
+    "qr_checkin_concurrency": "remediated",
+    "balance_payment_branch_boundary": "remediated",
+    "guest_booking_notes_idempotency": "remediated",
+    "mpesa_replay_payload": "hardened_while_disabled",
+    "mpesa_enabled": false,
+    "ci_passed_through_sequence": 41,
+    "sequence_42_ci": "pending"
   }
 }
