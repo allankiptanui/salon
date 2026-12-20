@@ -4457,6 +4457,12 @@
       "signature": "(p_actor uuid,p_salon_id uuid,p_target text,p_entity_id uuid,p_path text)",
       "result": "Reviewed/implemented in Sequence 60 — SECURITY DEFINER empty-search-path service-role-only writer; locks active profile, salon membership, target service/staff row and manager branch/assignment; validates salon-scoped object path; updates target media path and writes audit atomically.",
       "follow_up": "Authenticated owner/admin success, assigned-manager success, cross-branch manager denial and inactive-actor denial E2E acceptance remain outstanding."
+    },
+    {
+      "routine": "private.get_independent_professional_public_profile",
+      "signature": "(p_professional_profile_id uuid)",
+      "result": "Reviewed in Sequence 59 — private SECURITY DEFINER profile helper is only called by the public profile wrapper; direct anon/authenticated/service_role EXECUTE was revoked, while the wrapper retains its public grants and invokes the helper under owner context.",
+      "follow_up": "Authenticated/public fixture acceptance and PostgREST exposed-schema verification remain outstanding."
     }
   ],
   "sequence_31": {
@@ -4625,6 +4631,8 @@
       57,
       58,
       59,
+      60,
+      59,
       60
     ],
     "workforce_cron_integrity": "remediated",
@@ -4634,7 +4642,8 @@
     "sequence_59_ci": "pending",
     "sequence_60_ci": "passed",
     "targeted_rpc_signatures_reviewed": "91/91",
-    "estimated_unreviewed_signatures": 0
+    "estimated_unreviewed_signatures": 0,
+    "private_marketplace_profile_helper_acl": "remediated"
   },
   "sequence_43": {
     "status": "complete",
@@ -4781,10 +4790,11 @@
   "validation": {
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
-    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Current route tree remains 102/102 mapped; the additional salon media writer RPC is reviewed. Broader trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
+    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Current route tree remains 102/102 mapped with 91 distinct route RPC names and 92 exact signatures. Three public marketplace read functions and their private helper ACL have separate privacy review. Broader trigger/helper/Storage writer linkage and authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled.",
     "additional_route_writer_signatures_reviewed": 1,
     "route_rpc_names_current": 91,
-    "route_rpc_signatures_current": 92
+    "route_rpc_signatures_current": 92,
+    "additional_private_helper_acl_reviews": 1
   },
   "sequence_54": {
     "status": "complete — approved portfolio content moderation integrity",
@@ -4886,31 +4896,20 @@
     "ci": "run 3597 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance"
   },
   "sequence_59": {
-    "status": "complete — public marketplace profile helper ACL boundary",
-    "functions_reviewed": [
-      "public.get_independent_professional_public_profile(uuid)",
-      "public.filter_independent_marketplace_available_services(date,uuid[])",
-      "public.preview_independent_marketplace_service_slots(date,uuid[])",
-      "private.get_independent_professional_public_profile(uuid)"
-    ],
-    "findings": [
-      "Three public wrappers intentionally retain anon/authenticated EXECUTE and use empty search_path.",
-      "Public profile projection filters to published/discoverable active independent providers, public qualifications, approved/consented portfolio, public studio/meeting-point locations and active mobile service areas.",
-      "Private profile helper unexpectedly had explicit anon/authenticated EXECUTE although only the public wrapper needs it."
-    ],
+    "status": "complete — marketplace public-profile private-helper ACL boundary",
     "migration": "20261220124244_marketplace_public_profile_private_helper_acl_v1",
-    "remediation": "Revoked PUBLIC, anon, authenticated and service_role EXECUTE from the private helper; retained postgres owner execution. Public wrapper and availability grants/bodies unchanged.",
+    "function": "private.get_independent_professional_public_profile(uuid)",
+    "finding": "Private SECURITY DEFINER profile helper had explicit anon/authenticated EXECUTE, bypassing the intended public wrapper boundary.",
+    "remediation": "Revoke all from PUBLIC, anon, authenticated and service_role; preserve postgres owner execution; public wrapper unchanged.",
     "verification": {
       "private_helper_anon_execute": false,
       "private_helper_authenticated_execute": false,
       "private_helper_service_role_execute": false,
-      "public_wrappers_anon_authenticated_execute_preserved": true,
-      "all_three_public_wrappers_empty_search_path": true,
-      "anon_role_probe": "private helper denied; public wrapper completed for unknown UUID"
+      "public_wrapper_anon_authenticated_execute_preserved": true,
+      "rollback_safe_anon_probe": "denied"
     },
     "ci": "pending",
-    "authenticated_fixture_acceptance": "outstanding; no isolated public profile fixture",
-    "enforcement_enabled": false
+    "authenticated_acceptance": "outstanding"
   },
   "sequence_60": {
     "status": "complete — salon media branch authorization",
