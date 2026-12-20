@@ -36,7 +36,7 @@ Added `tests/cash-reward-active-actor.test.ts` for active-profile predicates, ro
 
 - Migration history records version `20261220120905`.
 - Catalog verification confirms all three functions remain SECURITY DEFINER, have an empty search path, deny anon/authenticated EXECUTE and grant service_role EXECUTE only.
-- CI run #3496 has passed dependency audit, type check, lint, unit tests and anonymous/mock browser acceptance; production build is still running.
+- CI run #3496 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - No cash drawer, cash expense, reward redemption, loyalty, notification or audit rows were created or changed by verification.
 - Dedicated suspended-admin/manager identities are unavailable, so authenticated denial tests were not run against live data. Source-contract regression tests and CI are the available acceptance evidence.
 - No real cash action, reward action or customer message was triggered.
