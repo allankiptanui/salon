@@ -37,8 +37,8 @@ function formatInTimeZone(value:string,timeZone:string):string {
 }
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
-export function IndependentProviderSettings({ accountId, profileId, timezone, regions, initialSettings, initialRules, initialExceptions, initialTimeOff }: {
-  accountId:string; profileId:string; timezone:string; regions:{id:string;name:string;region_type:string}[];
+export function IndependentProviderSettings({ accountId, profileId, timezone, regions, initialSettings, initialRules, initialExceptions, initialTimeOff, canManageProviderSettings }: {
+  accountId:string; profileId:string; timezone:string; regions:{id:string;name:string;region_type:string}[]; canManageProviderSettings:boolean;
   initialSettings:{locations:Location[];service_areas:Area[];services:Service[]};
   initialRules:Rule[]; initialExceptions:Exception[]; initialTimeOff:TimeOff[];
 }) {
@@ -154,6 +154,8 @@ export function IndependentProviderSettings({ accountId, profileId, timezone, re
   return <div className="space-y-6">
     {error&&<p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-champagne/40 p-3 text-sm">{notice}</p>}
+    {canManageProviderSettings ? (
+      <>
     <section className="card space-y-4">
       <div><p className="eyebrow">Step 3 · Locations</p><h2 className="text-xl font-semibold">Where customers can meet you</h2><p className="text-sm text-muted">Studio and meeting-point summaries can be public. Mobile base addresses are private and never shown in marketplace results.</p></div>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveLocation}>
@@ -185,6 +187,10 @@ export function IndependentProviderSettings({ accountId, profileId, timezone, re
       <div><p className="eyebrow">Service delivery options</p><h2 className="text-xl font-semibold">Choose how each service is delivered</h2><p className="text-sm text-muted">Studio booking requires an active studio or meeting point. Mobile booking requires an active mobile service area. The database validates compatibility before publication.</p></div>
       {!services.length?<p className="text-sm text-muted">Add services in the professional setup page first.</p>:services.map(service=><div key={service.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"><div><p className="font-medium">{service.name}</p><p className="text-xs text-muted capitalize">{service.publication_status.replace('_',' ')}</p></div><div className="flex gap-4 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={service.delivery_modes.includes('studio')} disabled={busy} onChange={()=>toggleDelivery(service,'studio')}/> Studio</label><label className="flex items-center gap-2"><input type="checkbox" checked={service.delivery_modes.includes('mobile')} disabled={busy} onChange={()=>toggleDelivery(service,'mobile')}/> Mobile</label></div></div>)}
     </section>
+      </>
+    ) : (
+      <section className="card"><h2 className="text-lg font-semibold">Provider-wide settings</h2><p className="mt-2 text-sm text-muted">Only the provider owner, administrator or manager can manage shared locations, mobile service areas and service delivery settings. Your personal availability and time-off controls remain available below.</p></section>
+    )}
     <section className="card space-y-4">
       <div><p className="eyebrow">Time off</p><h2 className="text-xl font-semibold">Request time away</h2><p className="text-sm text-muted">Requests are submitted as pending and follow the existing provider approval rules.</p></div>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={addTimeOff}>
