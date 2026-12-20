@@ -41,3 +41,29 @@ export async function setSubscriptionPlanVersionSalesAction(formData: FormData) 
   if (error) throw new Error(error.message || 'Unable to update price publication.');
   revalidatePath('/platform-owner');
 }
+
+export async function setSubscriptionFeatureClassificationAction(formData: FormData) {
+  await requirePlatformOwner();
+  const featureId = String(formData.get('featureId') ?? '');
+  const classification = String(formData.get('classification') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  const allowedClassifications = ['baseline', 'paid', 'metered', 'unclassified'];
+
+  if (
+    !UUID.test(featureId) ||
+    !allowedClassifications.includes(classification) ||
+    reason.length < 12 ||
+    reason.length > 1000
+  ) {
+    throw new Error('Invalid feature classification request.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_set_subscription_feature_classification', {
+    p_feature_id: featureId,
+    p_classification: classification,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to update feature classification.');
+  revalidatePath('/platform-owner');
+}
