@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const migration = readFileSync(
-  'supabase/migrations/20261220114230_qr_checkin_and_balance_payment_boundary_v1.sql',
+  'supabase/migrations/20261220114138_qr_checkin_and_balance_payment_boundary_v1.sql',
   'utf8'
 );
 const balanceRoute = readFileSync(
