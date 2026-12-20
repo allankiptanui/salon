@@ -12,7 +12,13 @@
     "28": "partial — live trigger and cron metadata sampled; complete writer linkage remains",
     "29": "partial — bucket metadata and selected object policies reviewed; exhaustive per-route Storage cross-reference remains",
     "30": "route-level canonical manifest consolidated and validated; database-writer coverage and authenticated acceptance remain open",
-    "31": "complete — targeted critical workflow RPC bodies reviewed; 13 routines documented; full 90-signature body review remains open"
+    "31": "complete — targeted critical workflow RPC bodies reviewed; 13 routines documented; full 90-signature body review remains open",
+    "32": "reviewed — workforce and attendance RPC bodies, callers, locks and uniqueness constraints",
+    "33": "reviewed — cash drawer, refund and reconciliation RPCs, branch helper and uniqueness constraints",
+    "34": "reviewed — commission attribution, adjustment and payout; idempotency defects recorded",
+    "35": "reviewed — admin approvals, salon policy publication and settings authorization",
+    "36": "reviewed — notification workers and queue lifecycle; cross-provider retry authorization gap found",
+    "37": "complete — canonical manifest updated; readiness remains blocked by identified writer defects and missing authenticated acceptance"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -88,7 +94,7 @@
     "merge": false,
     "new_branch": false
   },
-  "manifest_commit": "5c4f7b93842cf90f82a8ded48559d4e00d0f7be7",
+  "manifest_commit": "57d693b8c59978291c044bd68dd9f6cbe801b196",
   "manifest_validation": {
     "feature_records": 22,
     "unique_feature_keys": 22,
@@ -123,5 +129,38 @@
     ],
     "next_sequence": 32,
     "remaining": "Full function body review for workforce, cash management, admin configuration, commission, notifications and queue workflows; no runtime identity acceptance."
+  },
+  "sequence_32": {
+    "routines": 23,
+    "signatures": 24,
+    "workforce_obligations_protected": true
+  },
+  "sequence_33": {
+    "routines": 9,
+    "signatures": 9,
+    "cash_ledger_obligations_protected": true
+  },
+  "sequence_34": {
+    "routines": 3,
+    "signatures": 3,
+    "commission_idempotency_findings": 2
+  },
+  "sequence_35": {
+    "routines": 4,
+    "signatures": 4,
+    "policy_authority_separation": true
+  },
+  "sequence_36": {
+    "routines": 7,
+    "signatures": 7,
+    "cross_provider_retry_finding": "P1"
+  },
+  "sequence_37": {
+    "route_handlers": 102,
+    "unique_paths": 102,
+    "reviewed_rpc_signatures_targeted": 60,
+    "remaining_rpc_signatures_estimate": 30,
+    "readiness_gate_ready": false,
+    "enforcement_enabled": false
   }
 }
