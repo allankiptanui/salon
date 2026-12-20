@@ -2,7 +2,7 @@
   "audit_version": "phase-2d-sequences-25-30-v1",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "3c56bc8519e1c8b78728754f2f09eab31cbec18c",
+  "source_commit": "f34fb538e29058253fcb52d8ff710f8f78983c38",
   "supabase_project": "tqcrorcnawcdlvscztfr",
   "mode": "implementation_and_audit",
   "sequence_status": {
@@ -27,7 +27,10 @@
     "43": "complete — appointment discount idempotency payload and concurrency hardened; lifecycle, replacement and walk-in invite writers reviewed; CI passed; authenticated acceptance outstanding",
     "44": "complete — last-active-branch assignment race remediated through atomic RPC; membership, QR, refund, callback and manager-request writers reviewed; CI passed; authenticated concurrency acceptance outstanding",
     "45": "complete — appointment status, reschedule, hold expiry and slot lookup reviewed; no new defect; read-only audit",
-    "46": "complete — residual onboarding/manager-request/callback routines reviewed; M-Pesa callback inbox changed to first-payload-wins with mismatch quarantine; CI passed; M-Pesa initiation remains disabled"
+    "46": "complete — residual onboarding/manager-request/callback routines reviewed; M-Pesa callback inbox changed to first-payload-wins with mismatch quarantine; CI passed; M-Pesa initiation remains disabled",
+    "51": "complete — independent-provider metadata and Storage active-profile guards applied (20 metadata policies, 4 Storage write policies); CI passed; authenticated suspended-actor acceptance outstanding",
+    "52": "complete — 13 residual helper/RPC signatures reviewed; salon staff management now independently rejects suspended/deleted actors; CI passed; authenticated suspended-actor acceptance outstanding",
+    "53": "complete — scheduled shift auto-clockout protects active appointments and uses actual service end; early-start transition revalidates active staff/profile/branch; CI passed; authenticated cron acceptance outstanding"
   },
   "route_coverage": {
     "tree_route_count": 102,
@@ -184,7 +187,8 @@
       43,
       44,
       45,
-      46
+      46,
+      53
     ],
     "notification_retry_authorization": "remediated",
     "commission_idempotency": "remediated",
@@ -194,7 +198,7 @@
     "guest_booking_notes_idempotency": "remediated",
     "mpesa_replay_payload": "hardened_while_disabled",
     "mpesa_enabled": false,
-    "ci_passed_through_sequence": 46,
+    "ci_passed_through_sequence": 53,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
     "sequence_43_ci": "passed",
@@ -202,6 +206,10 @@
     "sequence_44_ci": "passed",
     "sequence_45": "read-only review complete; no defect",
     "mpesa_callback_inbox_integrity": "remediated",
-    "sequence_46_ci": "passed"
+    "sequence_46_ci": "passed",
+    "targeted_rpc_signatures_reviewed": "91/91",
+    "estimated_unreviewed_signatures": 0,
+    "workforce_cron_integrity": "remediated",
+    "sequence_53_ci": "passed"
   }
 }

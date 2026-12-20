@@ -4,7 +4,7 @@
   "project": "Lilland Salon",
   "repository": "allankiptanui/salon",
   "branch": "feature/independent-marketplace-booking",
-  "source_commit": "3c56bc8519e1c8b78728754f2f09eab31cbec18c",
+  "source_commit": "f34fb538e29058253fcb52d8ff710f8f78983c38",
   "status": "inventory_only_not_gate_ready",
   "provider_audience": [
     "salon"
@@ -4420,6 +4420,18 @@
       "signature": "(p_salon_id uuid,p_branch_id uuid)",
       "result": "Reviewed in Sequence 46 — separate applied appointments RLS migration; SECURITY DEFINER, empty search_path, authenticated/service_role execute only; requires active profile, active manager/receptionist membership and active branch assignment.",
       "follow_up": "Retain profile-active and branch-scope predicates in appointments SELECT policy."
+    },
+    {
+      "routine": "public.auto_clock_out_scheduled_staff_shifts",
+      "signature": "()",
+      "result": "Reviewed/remediated in Sequence 53 — preserves open shift while service is active; uses actual service_ended_at/appointment end when later than scheduled shift end; break accounting and audit use actual clock-out; service-role cron worker, empty search_path.",
+      "follow_up": "Authenticated/cron E2E with an active appointment extending beyond shift end remains outstanding."
+    },
+    {
+      "routine": "public.transition_approved_staff_early_starts",
+      "signature": "()",
+      "result": "Reviewed/remediated in Sequence 53 — before creating a time entry, locks and revalidates active profile, active staff salon membership, active staff profile on request branch and active branch; inactive targets move to needs_review with audit; service-role cron worker, empty search_path.",
+      "follow_up": "Authenticated/cron E2E for deactivated staff/branch and concurrent deactivation remains outstanding."
     }
   ],
   "sequence_31": {
@@ -4568,7 +4580,7 @@
     "readiness_gate_ready": false,
     "enforcement_enabled": false,
     "authenticated_acceptance": "outstanding",
-    "ci_passed_through_sequence": 49,
+    "ci_passed_through_sequence": 53,
     "sequence_42_ci": "passed",
     "appointment_discount_idempotency": "remediated",
     "sequence_43_ci": "passed",
@@ -4579,7 +4591,12 @@
     "sequence_46_ci": "passed",
     "sequence_47": "appointment read RLS active-profile guard; CI passed",
     "sequence_48": "cash/reward administrative active-actor guards; CI passed",
-    "sequence_49": "subscription financial parent-row concurrency locks; CI passed"
+    "sequence_49": "subscription financial parent-row concurrency locks; CI passed",
+    "sequences_completed": [
+      53
+    ],
+    "workforce_cron_integrity": "remediated",
+    "sequence_53_ci": "passed"
   },
   "sequence_43": {
     "status": "complete",
@@ -4694,7 +4711,7 @@
       "buckets_remain_private": true,
       "storage_objects_changed": 0
     },
-    "ci": "pending",
+    "ci": "passed run #3539",
     "authenticated_suspended_actor_acceptance": "outstanding; isolated identity unavailable",
     "enforcement_enabled": false
   },
@@ -4707,34 +4724,25 @@
     "other_reviewed_helpers": "12 remaining admin/settings/membership/cash/provider-account helpers were classified by body and EXECUTE grants; no other callable authorization defect confirmed in this set.",
     "grants": "manage_staff_for_salon remains service-role-only; anon/authenticated EXECUTE false",
     "probe": "nonexistent actor rejected by active-profile check in a rolled-back service-role transaction",
-    "ci": "pending",
+    "ci": "passed run #3539",
     "authenticated_acceptance": "outstanding; no isolated suspended actor identity",
     "global_scope_limit": "Three public marketplace read SECURITY DEFINER functions and broader trigger/helper linkage remain for separate review."
   },
   "sequence_53": {
-    "status": "complete — public marketplace SECURITY DEFINER read-surface review",
-    "reviewed_functions": [
-      "public.get_independent_professional_public_profile(uuid)",
-      "public.preview_independent_marketplace_service_slots(date,uuid[])",
-      "public.filter_independent_marketplace_available_services(date,uuid[])"
-    ],
+    "status": "complete",
+    "signatures_reviewed": 2,
     "findings": [
-      "Public profile selector limits output to discoverable/published profiles, active independent providers and explicit public fields; qualifications require is_public; portfolio requires public visibility, approval and consent; exact addresses obey visibility settings.",
-      "Public slot preview requires discoverable/published profile, active provider/service, caps service IDs at 30 and returns at most three slot timestamps.",
-      "Public availability filter omitted professional_profiles.discoverable=true, unlike the other public surfaces."
+      "scheduled auto-clockout did not protect active appointments or record later service end",
+      "approved early-start transition did not revalidate current staff/profile/branch state"
     ],
-    "remediation": {
-      "migration": "20261220122519_marketplace_availability_filter_discoverability_guard_v1",
-      "change": "Added p.discoverable = true to the public availability filter profile join.",
-      "grants": "Preserved anon/authenticated public-read EXECUTE and SECURITY DEFINER with empty search_path",
-      "bounded_inputs": "50 service IDs and date no more than 366 days ahead retained"
-    },
-    "verification": {
-      "function_catalog": "SECURITY DEFINER, empty search_path, anon/authenticated EXECUTE retained",
-      "discoverability_predicate": true,
-      "empty_service_list_probe": "0 rows"
-    },
-    "ci": "pending",
-    "authenticated_end_to_end": "outstanding; no isolated undiscoverable provider fixture"
+    "remediation": "active appointment deferral and actual-end clockout; lock/revalidate active profile, staff membership, staff profile branch and branch before transition",
+    "ci": "passed run #3539",
+    "authenticated_acceptance": "outstanding",
+    "cron_schedules_changed": false
+  },
+  "validation": {
+    "targeted_function_body_signatures_reviewed": 91,
+    "estimated_unreviewed_function_signatures": 0,
+    "limitations": "Original targeted 91-signature RPC body inventory is reviewed. Three public marketplace read SECURITY DEFINER functions have separate privacy/discoverability review. Broader trigger/helper/Storage writer linkage, authenticated/concurrency acceptance remain open. Subscription enforcement remains disabled."
   }
 }

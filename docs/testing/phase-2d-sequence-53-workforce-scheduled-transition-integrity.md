@@ -46,7 +46,7 @@ Both functions remain SECURITY DEFINER with an empty search path. Existing cron 
 
 ## Acceptance limits
 
-- Source-contract tests were added; CI is pending.
+- Source-contract tests were added; CI run #3539 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance.
 - No isolated staff identity with a live appointment, inactive membership or deactivated branch was available for authenticated/cron E2E acceptance.
 - The active cron jobs remain enabled; no external messages were sent by the rollback-only probe.
 - No deployment, merge, M-Pesa activation or subscription enforcement occurred.
