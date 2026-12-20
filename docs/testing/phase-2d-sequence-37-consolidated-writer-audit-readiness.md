@@ -91,3 +91,14 @@ Sequence 44 reviewed salon member activation/role changes, receptionist provisio
 ### Sequence 45 update
 
 Sequence 45 reviewed appointment status transitions, reason-aware cancellation, rescheduling, unpaid hold expiry and slot availability. No additional defect was confirmed. The database writers retain appointment row locks, actor/customer/branch authorization, payment guards, legal state transitions, hold-expiry protection for pending payment attempts and final slot revalidation. This was a read-only audit; no CI run or database change was required.
+
+
+### Sequence 45 update
+
+Sequence 45 reviewed salon appointment status transitions, reason-aware cancellation, rescheduling, both unpaid-hold-expiry overloads and slot lookup. No new defect was confirmed. This was a read-only review; authenticated cancellation-cutoff, concurrent reschedule and payment-hold recovery acceptance remains outstanding.
+
+### Sequence 46 update
+
+Sequence 46 reviewed platform-admin/platform-owner catalogue authority, provider membership helpers, independent-provider bootstrap, public marketplace read surfaces and notification preferences. It found that the appointments SELECT RLS policy did not globally reject suspended/deleted profiles, and its manager/receptionist branch helper omitted the same active-profile check. Migration `20261220120618_appointments_read_rls_active_profile_guard_v1` now requires a non-suspended, non-deleted actor for every appointment SELECT path and adds the check inside the branch helper. Live catalog/policy verification passed; source-contract tests were added. CI run #3484 is in progress. Authenticated suspended-session RLS testing remains open because no isolated identity is available.
+
+Subscription enforcement remains disabled, the owner rollout draft remains non-authorizing, all feature classifications remain unclassified, and M-Pesa remains reserved/inactive. No production deployment, merge, external messaging or cron activation occurred.
