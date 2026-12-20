@@ -6,7 +6,7 @@
 
 ## Completed remediation sequence
 
-The following work is now represented in the canonical manifest and individual reports:
+The following work is now represented in the canonical manifest and individual reports. Sequence 45 was a read-only review; the final code/test revision through Sequence 49 passed CI run #3501:
 
 - Sequence 38 — independent notification retry authorization: exact provider-account owner/admin authorization and atomic requeue/audit.
 - Sequence 39 — commission adjustment/payout idempotency: changed replay payloads now conflict; payout target scope is checked.
