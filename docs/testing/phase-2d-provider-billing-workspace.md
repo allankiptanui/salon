@@ -370,3 +370,36 @@ The next implementation must establish a typed feature-policy registry and a cen
 ### Sequence 10 outcome
 
 Audit only. No application code, SQL, schema, policies, subscription data, feature definitions, provider access, payment configuration or enforcement state was changed. This sequence does not claim that paid-feature enforcement is implemented. M-Pesa remains reserved and inactive; no merge or deployment was performed.
+
+
+## Sequence 11: central provider entitlement context — implemented, compatibility-only
+
+### Application foundation
+
+Added `lib/subscriptions/feature-policy.ts`:
+
+- Defines typed classifications: `baseline`, `paid`, `metered`, and `unclassified`.
+- Keeps the registry empty until the platform owner approves the commercial feature matrix.
+- Classifies unknown feature keys as `unclassified`.
+- Exposes a hard-coded false enforcement state; no owner or provider can enable enforcement through this module.
+
+Added `lib/subscriptions/entitlements.ts`:
+
+- Exposes `getProviderEntitlementContext(providerAccountId)` as a server-only resolver.
+- Validates UUID input and obtains the signed-in user from request-bound Supabase Auth.
+- Verifies an active independent-provider membership or an active salon membership linked to the requested provider account before constructing the service-role client.
+- Checks that the user profile is not suspended or deleted and that the provider account is active and matches the membership type.
+- Reads the current subscription context, effective entitlement snapshots and current-period usage from the existing subscription tables.
+- Returns feature classifications and usage as informational context only. Every returned feature has `enforced: false`; the result is explicitly `enforcementMode: 'compatibility'` and `enforcementEnabled: false`.
+- Fails closed when identity, membership, profile, provider account or data reads cannot be verified.
+- Does not use browser-supplied role values, user metadata or client-side feature flags.
+
+Added `tests/subscription-entitlement-foundation.test.ts` for the empty/unclassified registry, membership-before-service-role ordering, suspension/deletion checks and compatibility-only return contract.
+
+### Explicit non-goals
+
+This sequence does not decide which features are baseline, paid or metered. It does not implement access denial, usage reservation/increment, global enforcement settings, owner overrides, lifecycle transitions, checkout, payments or billing automation. It is not yet wired into existing booking, workforce, reporting or payment routes. The resolver is a common, server-only read foundation; future enforcement must be separately approved, mapped to all relevant write boundaries and verified with authenticated tenant tests.
+
+### Verification status
+
+Source-level tests were added. CI is required before this sequence is accepted. No live database schema, policies, data, subscriptions, entitlement snapshots, usage records, provider access or payment settings were changed. Compatibility remains the only enforcement mode. No merge or deployment.
