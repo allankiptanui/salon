@@ -1062,7 +1062,7 @@
     "handler_mapping_count": 102,
     "unique_handler_paths": 102,
     "all_api_route_handlers_mapped": true,
-    "limitations": "102/102 API route handlers mapped; original 91-signature RPC body inventory reviewed. Sequences 59-62 CI-passed; Sequence 63 profile-media compare-and-swap rerun is queued after initial test mock/typing failures. Sequence 64 qualification privacy and Sequence 65 verification document access are catalog/source reviews with CI pending. Authenticated and concurrent acceptance, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
+    "limitations": "102/102 API route handlers mapped; original targeted 91-signature RPC body inventory reviewed. Sequences 59-64 CI-passed, including profile-media compare-and-swap. Sequence 65 verification document route review CI is running. Sequence 66 verification document-existence helper ACL hardening is implemented and live-verified; CI is running. Authenticated verification submission/review, provider/branch isolation, concurrent refund/upload acceptance, indirect worker/helper linkage and PostgREST exposed-schema configuration remain open.",
     "targeted_function_body_signatures_reviewed": 91,
     "estimated_unreviewed_function_signatures": 0,
     "confirmed_p1_writer_authorization_finding": "Independent notification retry authorization gap remediated in Sequence 38",
@@ -1090,7 +1090,8 @@
     "storage_object_policies": 5,
     "profile_media_compare_and_swap": true,
     "qualification_privacy_boundary_reviewed": true,
-    "verification_document_access_reviewed": true
+    "verification_document_access_reviewed": true,
+    "verification_document_probe_acl_hardened": true
   },
   "handler_verified_routes": [
     {
@@ -5046,7 +5047,7 @@
       "losing upload cleanup on concurrent conflict"
     ],
     "authorization_unchanged": true,
-    "ci": "initial CI runs 3640-3643 exposed unit-test mock and fixture typing issues; updated mock/type fixture committed, rerun #3649 queued",
+    "ci": "run 3649 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance after test fixture typing correction",
     "live_storage_objects_changed": 0,
     "authenticated_concurrency_acceptance": "outstanding; isolated profile/Storage fixture unavailable"
   },
@@ -5072,7 +5073,7 @@
     "finding": "No direct anon/authenticated table access; qualification metadata is disclosed only through the public profile wrapper when explicitly marked public.",
     "remediation": "No change; existing RLS/grants and public projection are appropriately bounded.",
     "fixture_acceptance": "outstanding; no qualification rows or isolated provider fixtures",
-    "ci": "run 3648 in progress"
+    "ci": "run 3653 passed dependency audit, type check, lint, unit tests, production build and anonymous/mock browser acceptance"
   },
   "sequence_65": {
     "status": "complete — professional verification document access boundary",
@@ -5090,6 +5091,23 @@
     "remediation": "No change; existing access controls are appropriately scoped.",
     "security_policy_note": "AAL2 for platform-admin access to verification documents may be considered separately; current route does not enforce AAL2.",
     "authenticated_acceptance": "outstanding; no isolated admin/provider identities or verification document fixture",
-    "ci": "documentation-only; pending"
+    "ci": "run 3654 in progress"
+  },
+  "sequence_66": {
+    "status": "complete — verification document-existence helper ACL hardening",
+    "migration": "20261220125357_professional_verification_document_probe_trigger_acl_v1",
+    "finding": "private.professional_verification_has_documents(uuid) was SECURITY DEFINER with authenticated EXECUTE despite being intended only for the verification workflow trigger.",
+    "remediation": "Converted public.guard_professional_verification_workflow() to SECURITY DEFINER with empty search_path so it can call the helper as owner while retaining auth.uid()/platform-admin checks and all submission/review transition rules. Revoked PUBLIC/anon/authenticated/service_role EXECUTE from both the helper and trigger function.",
+    "verification": {
+      "helper_owner_only_acl": true,
+      "trigger_owner_only_acl": true,
+      "both_security_definer": true,
+      "both_empty_search_path": true,
+      "trigger_attachment_preserved": true,
+      "anon_authenticated_service_role_execute": false
+    },
+    "ci": "runs 3658 and 3659 in progress",
+    "authenticated_submit_review_acceptance": "outstanding; no isolated provider/admin identities or verification documents",
+    "enforcement_enabled": false
   }
 }
