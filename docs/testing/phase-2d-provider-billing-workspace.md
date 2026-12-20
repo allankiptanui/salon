@@ -416,3 +416,48 @@ Potential metering dimensions (staff seats, branches, booking volume, advanced r
 The map also records current gaps: the resolver is not wired into routes; the feature registry is empty; no central enforcement switch or atomic usage reservation RPC exists; and inventory routes are not present in this branch's current API inventory and will need a separate mapping when integrated.
 
 No application routes, database objects, RLS policies, provider access or subscription/payment data changed. Enforcement remains disabled. No merge or deployment.
+
+
+## Sequence 13: atomic subscription usage metering — implemented, not enforced
+
+### Live Supabase change
+
+Applied migration `atomic_subscription_usage_metering_v1` directly to the existing Lilland Salon Supabase project. No local migration file or local database was required.
+
+The migration adds one private ledger table, `private.subscription_usage_events`, because the existing `public.subscription_usage` table already has a unique key for one aggregate row per subscription, feature and period but no per-event idempotency key.
+
+The private event ledger records provider, subscription, usage row, feature, period, idempotency key, positive delta, optional limit snapshot, actor and timestamp. It has a unique constraint on `(provider_account_id, idempotency_key)`, foreign keys back to the existing provider/subscription/usage records, RLS enabled, and no grants to API roles or service_role.
+
+Added `public.record_provider_subscription_usage_event(...)` as a SECURITY DEFINER function with an empty search path and fully qualified references. EXECUTE is revoked from public, anon and authenticated, and granted only to service_role. The function independently validates:
+
+- active, non-suspended and non-deleted actor profile;
+- active provider account and matching provider type;
+- active membership in the requested independent provider or salon;
+- subscription ownership, eligible subscription status and exact current billing-period boundaries;
+- bounded feature/idempotency key lengths, positive finite delta, valid period and non-negative finite optional limit snapshot.
+
+The function first claims the idempotency key. A retry with identical payload returns the existing usage row without incrementing it again; reuse of the same key with a different payload raises an idempotency conflict. New events atomically upsert the existing `public.subscription_usage` aggregate and increment `used_value` in the database transaction. The limit snapshot is recorded but never enforced.
+
+### Server-side application wrapper
+
+Added `lib/subscriptions/usage-metering.ts`. It obtains the actor from request-bound Supabase Auth, resolves active provider membership using the shared entitlement resolver, validates the subscription and billing period, then invokes the service-role-only RPC. The database repeats actor, membership, provider and subscription checks. The wrapper is server-only and does not accept an actor ID from the caller.
+
+Added `tests/subscription-usage-metering.test.ts` for request identity and membership-before-service-role ordering, period/input validation, idempotency-result handling and the absence of client-side limit enforcement.
+
+### Live verification
+
+Post-migration checks confirmed:
+
+- The private ledger exists and RLS is enabled.
+- No grants exist for public, anon, authenticated or service_role on the ledger.
+- The RPC is SECURITY DEFINER with `search_path=''`.
+- anon EXECUTE: false; authenticated EXECUTE: false; service_role EXECUTE: true.
+- The private ledger contains 0 rows; no existing usage aggregates were modified.
+
+There are currently no provider subscriptions in the live project, so a successful authenticated usage event and concurrent/replay test cannot be run without manufacturing subscription test data. No synthetic provider, subscription, or usage data was inserted. CI and authenticated integration acceptance remain required.
+
+### Enforcement boundary
+
+This is atomic usage accounting only. It does not compare usage against a limit, deny an operation, set a plan quota, classify a feature, reserve usage before a business write, or connect metering to booking/staff/branch/reporting operations. The feature registry remains empty and enforcement remains disabled. Future metered business writes must call the usage operation in the same database transaction as the protected write (or use an equivalent transactional trigger/RPC); calling it afterward would not provide atomic business-operation enforcement.
+
+No existing provider access, booking, workforce, payment, cash, inventory, notification or marketplace workflow changed. No plan or subscription was created, no payment was made, M-Pesa remains inactive, and no merge or deployment was performed.
