@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
+import { OwnerCatalogControls } from './owner-catalog-controls';
 
 export const metadata: Metadata = { title: 'Platform owner control centre' };
 export const dynamic = 'force-dynamic';
@@ -100,8 +101,8 @@ export default async function PlatformOwnerPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Lilland · Restricted control plane</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Platform owner control centre</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted">
-            System-wide visibility for provider accounts, the subscription catalogue and billing records.
-            This first release is read-only; it does not change provider access or commercial settings.
+            System-wide oversight of provider accounts, subscription catalogue and billing records.
+            Commercial publication controls are restricted to this MFA-verified platform-owner session.
           </p>
         </div>
         <span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span>
@@ -133,7 +134,7 @@ export default async function PlatformOwnerPage() {
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="catalogue-heading" className="text-lg font-semibold">Commercial catalogue</h2>
-            <p className="mt-1 text-sm text-muted">Existing plan definitions and price-version publication state. No values are editable here.</p>
+            <p className="mt-1 text-sm text-muted">Review catalogue definitions and use the owner-only controls to activate plans or publish approved price versions.</p>
           </div>
           <span className="text-xs text-muted">{number(plans.length)} plans · {number(versions.length)} versions loaded</span>
         </div>
@@ -176,6 +177,16 @@ export default async function PlatformOwnerPage() {
                         ))}
                       </ul>
                     )}
+                    <OwnerCatalogControls
+                      planId={plan.id}
+                      active={plan.active}
+                      versions={planVersions.map(version => ({
+                        id: version.id,
+                        sales_enabled: version.sales_enabled,
+                        version_number: version.version_number,
+                        billing_interval: version.billing_interval
+                      }))}
+                    />
                   </article>
                 );
               })}
@@ -212,7 +223,7 @@ export default async function PlatformOwnerPage() {
       </section>
 
       <footer className="mt-10 border-t border-line pt-4 text-xs text-muted">
-        Read-only owner overview · No provider changes, plan publication, charges, refunds, commission changes or M-Pesa actions are available in this release.
+        Owner-only catalogue controls are available behind MFA and database authorization. Provider subscription charges, refunds, enforcement, commission changes and M-Pesa remain unavailable.
       </footer>
     </main>
   );
