@@ -60,6 +60,6 @@ The CI does not constitute authenticated owner, provider, customer or suspended-
 
 ## Final disposition
 
-**Sequences 38–66 implementation and audit work is recorded. CI passed through Sequence 64, including the profile-media compare-and-swap fix. Sequence 65 verification-document access review CI is running. Sequence 66 verification helper ACL hardening is implemented and live-verified; CI runs #3658/#3659 are running. Authenticated verification, Storage and concurrent refund/upload fixture acceptance remain outstanding. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
+**Sequences 38–67 implementation and audit work is recorded. CI passed through Sequence 66, including profile-media compare-and-swap and verification helper ACL hardening. Sequence 67 provider settings role boundary is implemented and live-verified; CI runs #3665–#3669 are running. Authenticated assistant denial, verification, Storage and concurrent refund/upload fixture acceptance remain outstanding. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
 
 No branch was created. No merge, deployment, production cron activation, provider billing, M-Pesa activation, or external notification delivery occurred.
