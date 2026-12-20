@@ -1,9 +1,9 @@
 /**
  * Lilland subscription feature classification registry.
  *
- * Keep this registry empty until the platform owner approves the baseline,
- * paid, and metered feature matrix. Unknown keys remain unclassified and are
- * never treated as a paid entitlement or as permission to block a workflow.
+ * Persisted owner-approved classifications are authoritative. The static
+ * registry remains an optional fallback for code-defined features. Unknown
+ * keys stay unclassified and never authorize a restriction.
  */
 
 export type SubscriptionFeatureClassification =
@@ -18,16 +18,34 @@ export type SubscriptionFeaturePolicy = {
 };
 
 /**
- * Add keys only after the owner has approved their commercial classification
- * and the feature's server-side enforcement points have been mapped.
+ * Keep this empty until code-defined policies are reviewed. The platform
+ * owner's persisted classification is loaded by the server-side resolver.
  */
 export const SUBSCRIPTION_FEATURE_POLICIES: Readonly<
   Record<string, SubscriptionFeaturePolicy>
 > = Object.freeze({});
 
-export function classifySubscriptionFeature(
-  featureKey: string
+export function normalizeSubscriptionFeatureClassification(
+  value: string | null | undefined
 ): SubscriptionFeatureClassification {
+  if (
+    value === 'baseline' ||
+    value === 'paid' ||
+    value === 'metered' ||
+    value === 'unclassified'
+  ) {
+    return value;
+  }
+  return 'unclassified';
+}
+
+export function classifySubscriptionFeature(
+  featureKey: string,
+  persistedClassification?: string | null
+): SubscriptionFeatureClassification {
+  if (persistedClassification !== undefined && persistedClassification !== null) {
+    return normalizeSubscriptionFeatureClassification(persistedClassification);
+  }
   return SUBSCRIPTION_FEATURE_POLICIES[featureKey]?.classification ?? 'unclassified';
 }
 
