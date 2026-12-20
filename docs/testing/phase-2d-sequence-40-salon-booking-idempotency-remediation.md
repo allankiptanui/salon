@@ -67,4 +67,4 @@ The advisory lock key is scoped to customer and idempotency key, matching the ex
 - The separate QR check-in concurrency and balance-payment branch-boundary findings from Sequence 31 remain outstanding.
 - No deployment, merge, production cron activation, external messaging, M-Pesa activation or subscription enforcement occurred.
 
-**Result:** The two Sequence 31 salon booking idempotency defects are remediated at the database writer boundary; final CI and authenticated acceptance remain outstanding.
+**Result:** The two Sequence 31 salon booking idempotency defects are remediated at the database writer boundary; CI run #3453 passed dependency audit, type checking, lint, unit tests, production build and anonymous/mock browser acceptance. Authenticated replay-equality, changed-payload and concurrency tests remain outstanding.

@@ -46,7 +46,7 @@ Both RPCs remain `SECURITY DEFINER`, deny EXECUTE to `anon` and `authenticated`,
 
 ## Acceptance limits
 
-- CI is pending for Sequence 41.
+- CI run #3458 passed dependency audit, type checking, lint, unit tests, production build and anonymous/mock browser acceptance.
 - No authenticated concurrent QR replay or non-assigned manager payment test was run against production data because isolated test identities are unavailable.
 - No real balance payment or QR check-in was created.
 - No production deployment, merge, cron activation, external message dispatch, M-Pesa activation or subscription enforcement occurred.
