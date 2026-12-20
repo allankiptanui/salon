@@ -60,11 +60,22 @@ export async function POST(request: Request) {
 
   const column = kind === 'avatar' ? 'avatar_path' : 'cover_path';
   const previousPath = kind === 'avatar' ? profile.avatar_path : profile.cover_path;
-  const { error: updateError } = await db.from('professional_profiles')
-    .update({ [column]: path }).eq('id', profileId).eq('provider_account_id', providerAccountId).eq('user_id', user.id);
-  if (updateError) {
+  // Compare-and-swap the previous path so concurrent uploads cannot orphan a
+  // losing file or delete the winner's newly selected object.
+  let updateQuery = db.from('professional_profiles')
+    .update({ [column]: path })
+    .eq('id', profileId)
+    .eq('provider_account_id', providerAccountId)
+    .eq('user_id', user.id);
+  updateQuery = previousPath === null
+    ? updateQuery.is(column, null)
+    : updateQuery.eq(column, previousPath);
+  const { data: updatedProfile, error: updateError } = await updateQuery
+    .select('id')
+    .maybeSingle();
+  if (updateError || !updatedProfile) {
     await db.storage.from('professional-portfolio').remove([path]);
-    return NextResponse.json({ error: 'The image uploaded, but the profile could not be updated. Please retry.' }, { status: 409 });
+    return NextResponse.json({ error: 'The profile image changed during upload. Please retry.' }, { status: 409 });
   }
 
   if (typeof previousPath === 'string' && previousPath.startsWith(`${providerAccountId}/${profileId}/`)) {
