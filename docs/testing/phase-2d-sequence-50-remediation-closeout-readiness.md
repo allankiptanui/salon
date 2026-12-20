@@ -52,7 +52,7 @@ The CI does not constitute authenticated owner, provider, customer or suspended-
 
 ## Remaining release blockers
 
-1. Trigger linkage has a catalog-level inventory (91 public and 11 Storage triggers); all current Storage buckets and five object policies are mapped. Profile-media compare-and-swap is source-tested, with CI pending. Indirect worker/helper call chains and PostgREST exposed-schema configuration are not exhaustively verified.
+1. Trigger linkage has a catalog-level inventory (91 public and 11 Storage triggers); all current Storage buckets and five object policies are mapped. Profile-media compare-and-swap is implemented; its first CI attempts exposed test-harness issues, corrected in the latest commit with rerun queued. Qualification privacy was checked against live RLS and grants. Indirect worker/helper call chains and PostgREST exposed-schema configuration are not exhaustively verified.
 2. Dedicated isolated identities are still unavailable for authenticated platform-owner AAL2 acceptance, non-owner direct-RPC denial, provider cross-tenant isolation, and suspended-profile RLS tests.
 3. Concurrent booking, invoice/payment and callback replay acceptance needs an isolated test database; source-contract tests and live catalog inspection are not substitutes.
 4. Commercial feature classifications, pricing and rollout/rollback policy remain intentionally undecided. Do not enable subscription enforcement until the owner-approved feature map, cohort semantics, monitoring, rollback and acceptance gates are complete.
@@ -60,6 +60,6 @@ The CI does not constitute authenticated owner, provider, customer or suspended-
 
 ## Final disposition
 
-**Sequences 38–63 implementation and audit work is recorded. CI passed through Sequence 61, including the private marketplace helper ACL and independent refund parent-row lock. Sequence 62 Storage-policy documentation and Sequence 63 profile-media compare-and-swap tests are pending CI. Authenticated Storage acceptance and concurrent refund/upload fixture acceptance remain outstanding. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
+**Sequences 38–64 implementation and audit work is recorded. CI passed through Sequence 62, including Storage policy mapping. Sequence 61 refund parent-row lock passed CI. Sequence 63 profile-media compare-and-swap is implemented, with a corrected CI rerun queued after initial test mock/fixture failures. Sequence 64 qualification privacy review is in CI. Authenticated Storage and concurrent refund/upload fixture acceptance remain outstanding. Phase 2D is not yet production/enforcement-ready.** The remaining work is controlled acceptance and completion of the residual database writer audit, not permission to activate paid-feature restrictions or external providers.
 
 No branch was created. No merge, deployment, production cron activation, provider billing, M-Pesa activation, or external notification delivery occurred.
