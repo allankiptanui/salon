@@ -112,7 +112,7 @@ end;
 $function$
 
 
-CREATE OR REPLACE FUNCTION private.confirm_independent_booking_v2(p_hold_id uuid, p_notes text, p_delivery_mode text, p_provider_location_id uuid, p_destination_region_id uuid, p_destination_address text, p_destination_latitude numeric, p_destination_longitude numeric, p_access_instructions text)
+;CREATE OR REPLACE FUNCTION private.confirm_independent_booking_v2(p_hold_id uuid, p_notes text, p_delivery_mode text, p_provider_location_id uuid, p_destination_region_id uuid, p_destination_address text, p_destination_latitude numeric, p_destination_longitude numeric, p_access_instructions text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -250,3 +250,4 @@ exception when exclusion_violation then raise exception 'slot_unavailable';
 end;
 $function$
 
+;
