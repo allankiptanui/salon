@@ -2,9 +2,10 @@ name: CI # Includes independent marketplace feature branch
 
 on:
   push:
-    branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion, feature/salon-operations-workforce-redesign, feature/independent-marketplace-booking]
+    branches: [main, phase-1-foundation-hardening, phase-2-payments-notifications, phase-2-payment-completion, feature/salon-operations-workforce-redesign, feature/independent-marketplace-booking, security/platform-capability-remediation]
   pull_request:
-    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion, feature/salon-operations-workforce-redesign, feature/independent-marketplace-booking]
+    branches: [main, phase-1-foundation-hardening, phase-2-payment-completion, feature/salon-operations-workforce-redesign, feature/independent-marketplace-booking, security/platform-capability-remediation]
+  workflow_dispatch:
 
 jobs:
   verify:
