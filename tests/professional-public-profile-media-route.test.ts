@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
     discoverable: true
   },
   account: { id: '00000000-0000-4000-8000-000000000002', provider_type: 'independent', status: 'active' },
-  owner: { id: '00000000-0000-4000-8000-000000000003', suspended_at: null, deleted_at: null }
+  owner: { id: '00000000-0000-4000-8000-000000000003', suspended_at: null as string | null, deleted_at: null as string | null }
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({
