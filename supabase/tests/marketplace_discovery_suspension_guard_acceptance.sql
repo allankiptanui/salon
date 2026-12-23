@@ -91,6 +91,20 @@ BEGIN
     END IF;
   END LOOP;
 
+
+  -- Batch reputation RPC must funnel every requested provider through the guarded single-provider RPC.
+  SELECT pg_get_functiondef(p.oid)
+    INTO v_definition
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'private'
+    AND p.proname = 'get_independent_professional_reputations';
+
+  IF v_definition IS NULL
+     OR position('private.get_independent_professional_reputation' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Batch reputation RPC bypasses the guarded single-provider reputation function';
+  END IF;
+
   -- These public availability RPCs enforce owner state directly in their bodies.
   FOREACH v_name IN ARRAY ARRAY[
     'filter_independent_marketplace_available_services',
