@@ -80,7 +80,7 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
         <span className="sr-only">Search platform accounts</span>
         <input className="field w-full" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by name, email, phone or account ID" />
       </label>
-      <p className="text-sm text-muted">{visible.length} of {accounts.length} active, non-deleted accounts</p>
+      <p className="text-sm text-muted">{visible.length} of {accounts.length} non-deleted accounts</p>
       {message && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{message}</p>}
       {!visible.length ? (
         <div className="rounded-2xl border border-line p-8 text-center text-sm text-muted">No matching accounts.</div>
