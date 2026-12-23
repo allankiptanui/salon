@@ -10413,6 +10413,18 @@ export type Database = {
         Args: { p_user_id: string; p_capability: string; p_reason: string }
         Returns: string
       }
+      platform_owner_list_security_audit_events: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          actor_user_id: string
+          target_user_id: string | null
+          event_type: string
+          reason: string
+          metadata: Json
+          created_at: string
+        }[]
+      }
       platform_owner_list_capability_grants: {
         Args: Record<PropertyKey, never>
         Returns: {
