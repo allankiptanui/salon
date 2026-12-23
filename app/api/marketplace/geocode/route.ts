@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,6 +14,25 @@ type GoogleGeocodeResult = {
 };
 
 export async function POST(request: Request) {
+  const auth = await createClient();
+  const { data: claimsData, error: claimsError } = await auth.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (claimsError || typeof userId !== 'string' || !userId) {
+    return NextResponse.json({ error: 'Sign in to use provider location lookup.' }, { status: 401 });
+  }
+
+  const { data: profile, error: profileError } = await admin().from('profiles')
+    .select('suspended_at,deleted_at')
+    .eq('id', userId)
+    .maybeSingle();
+  if (profileError || !profile || profile.suspended_at || profile.deleted_at) {
+    return NextResponse.json({ error: 'An active Lilland account is required.' }, { status: 403 });
+  }
+
+  if (!(await rateLimit(`${userId}:marketplace:geocode`, 20, 60_000))) {
+    return NextResponse.json({ error: 'Too many address lookups. Wait and try again.' }, { status: 429 });
+  }
+
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'Google Maps geocoding is not configured.' }, { status: 503 });
