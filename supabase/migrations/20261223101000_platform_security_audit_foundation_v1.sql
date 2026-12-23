@@ -87,7 +87,7 @@ begin
     raise exception using errcode = '42501', message = 'platform_owner_required';
   end if;
 
-  if p_event_type not in (
+  if p_event_type is null or p_event_type not in (
     'capability.granted',
     'capability.revoked',
     'account.globally_suspended',
@@ -136,3 +136,55 @@ comment on table private.platform_security_audit_events is
 
 comment on function private.append_platform_security_audit_event(text, uuid, text, jsonb) is
   'Appends platform security events only for the authenticated platform owner with an aal2 JWT. Must be called in the same transaction as the protected operation.';
+
+ 
+-- Owner-only read path for platform security audit history. The private table
+-- remains inaccessible to browser and service-role table clients.
+create or replace function public.platform_owner_list_security_audit_events(
+  p_limit integer default 100
+)
+returns table (
+  id uuid,
+  actor_user_id uuid,
+  target_user_id uuid,
+  event_type text,
+  reason text,
+  metadata jsonb,
+  created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  return query
+  select
+    audit_event.id,
+    audit_event.actor_user_id,
+    audit_event.target_user_id,
+    audit_event.event_type,
+    audit_event.reason,
+    audit_event.metadata,
+    audit_event.created_at
+  from private.platform_security_audit_events audit_event
+  order by audit_event.created_at desc, audit_event.id desc
+  limit greatest(1, least(coalesce(p_limit, 100), 200));
+end;
+$function$;
+
+revoke all on function public.platform_owner_list_security_audit_events(integer)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_list_security_audit_events(integer)
+  to authenticated;
+
+comment on function public.platform_owner_list_security_audit_events(integer) is
+  'Returns recent platform security audit events only to the authenticated platform owner with aal2.';
