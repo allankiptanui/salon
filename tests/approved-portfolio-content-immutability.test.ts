@@ -9,6 +9,7 @@ const remediation = readFileSync(
   'supabase/migrations/20261223103000_marketplace_moderation_capability_v1.sql',
   'utf8'
 );
+const immutableGuard = remediation.slice(remediation.indexOf('create or replace function private.guard_approved_portfolio_content_immutable()'));
 const publicPortfolioRoute = readFileSync('app/api/marketplace/portfolio/[id]/route.ts', 'utf8');
 
 describe('approved portfolio moderation content integrity', () => {
@@ -24,9 +25,9 @@ describe('approved portfolio moderation content integrity', () => {
 
   it('does not give moderators or service-role writes a content immutability bypass', () => {
     expect(remediation).toContain('create or replace function private.guard_approved_portfolio_content_immutable()');
-    expect(remediation).toContain("current_user not in ('postgres', 'supabase_admin')");
-    expect(remediation).not.toContain("current_user not in ('service_role', 'postgres', 'supabase_admin')");
-    expect(remediation).not.toContain('private.has_platform_capability');
+    expect(immutableGuard).toContain("current_user not in ('postgres', 'supabase_admin')");
+    expect(immutableGuard).not.toContain("current_user not in ('service_role', 'postgres', 'supabase_admin')");
+    expect(immutableGuard).not.toContain('private.has_platform_capability');
   });
 
   it('keeps public media delivery gated by approval, consent, profile discovery and active provider', () => {
