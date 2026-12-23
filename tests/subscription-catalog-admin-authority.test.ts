@@ -21,3 +21,12 @@ describe('ordinary admin subscription catalogue authority', () => {
     expect(component).toContain('Only the platform owner can activate plans or publish price versions.');
   });
 });
+
+
+describe('catalogue draft feature workflow', () => {
+  it('allows inactive feature definitions to be attached to unpublished versions', () => {
+    expect(component).toContain('features[0]?.id');
+    expect(component).not.toContain('feature.active');
+    expect(component).toContain('unpublished price version');
+  });
+});
