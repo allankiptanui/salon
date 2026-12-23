@@ -1,25 +1,18 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/session';
+import { requirePlatformCapability } from '@/lib/platform-capabilities';
 import { admin } from '@/lib/supabase/admin';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 export async function GET(_request:Request,{params}:{params:Promise<{verificationId:string}>}){
-  const session=await getSession();
-  if(!session||session.role!=='admin')return NextResponse.json({error:'Administrator access required.'},{status:403});
+  await requirePlatformCapability('marketplace_moderator');
   const {verificationId}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(verificationId)){
     return NextResponse.json({error:'Invalid verification reference.'},{status:400});
   }
 
   const db=admin();
-  const {data:actor,error:actorError}=await db.from('profiles')
-    .select('role,suspended_at,deleted_at').eq('id',session.userId).maybeSingle();
-  if(actorError||actor?.role!=='admin'||actor.suspended_at||actor.deleted_at){
-    return NextResponse.json({error:'Platform administrator access required.'},{status:403});
-  }
-
   const {data:verification,error:verificationError}=await db.from('professional_verifications')
     .select('id,status').eq('id',verificationId).in('status',['submitted','under_review']).maybeSingle();
   if(verificationError||!verification)return NextResponse.json({error:'Verification is no longer awaiting review.'},{status:404});
