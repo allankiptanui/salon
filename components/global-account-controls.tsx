@@ -6,9 +6,9 @@ type Branch={id:string;name:string;active:boolean};
 export function GlobalAccountControls({userId,role,globalSuspended,canGlobalSuspend,branches=[],showGlobalControls=true,showBranchAccess=true}:{userId:string;role:string;globalSuspended:boolean;canGlobalSuspend:boolean;branches?:Branch[];showGlobalControls?:boolean;showBranchAccess?:boolean}) {
  const router=useRouter();const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
  async function globalChange(suspended:boolean) {
-  if(suspended&&reason.trim().length<8){setMessage('Enter a reason of at least eight characters.');return;}
+  if(suspended&&reason.trim().length<12){setMessage('Enter a reason of at least twelve characters.');return;}
   setBusy(true);setMessage('');
-  try{const r=await fetch('/api/v1/admin/global-suspension',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,suspended,reason:reason.trim()||'Owner restored account access'})});
+  try{const r=await fetch('/api/platform-owner/global-suspension',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,suspended,reason:reason.trim()||'Owner restored account access'})});
    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error?.message??'Could not update global account access.');
    setReason('');setMessage(suspended?'Account globally suspended.':'Global account suspension lifted.');router.refresh();
   }catch(e){setMessage(e instanceof Error?e.message:'Could not update global account access.');}finally{setBusy(false);}
