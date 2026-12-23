@@ -87,7 +87,7 @@ $Dump = Join-Path $Root 'hosted-schema-only.sql'
 if (-not (Test-Path $Dump)) { throw 'Schema dump was not created.' }
 ```
 
-The CLI dump defaults to schema-only (no application data and no custom roles). Treat the dump as confidential because database definitions can reveal internal implementation details. Do not commit it or upload it to the repository.
+The CLI dump defaults to schema-only (no application data and no custom roles). It also excludes Supabase-managed schemas such as auth and storage, plus schemas created by extensions. Therefore this is an application-schema baseline, not a complete or byte-for-byte clone of the hosted Supabase project. The local stack supplies its own managed schemas and standard roles. Before trusting authorization results, reconcile custom roles, extensions, grants, and default privileges. Supabase CLI v3 prints a Target line naming the selected database; confirm it names the expected hosted project for this read-only export. If the target is unclear or wrong, stop. Treat the dump as confidential because database definitions can reveal internal implementation details. Do not commit it or upload it to the repository.
 
 **Target verification:** inspect the command output and confirm the selected target is the expected hosted project for this read-only dump. If the CLI reports a different target, stop. This is the only command in this procedure that should contact the hosted database.
 
@@ -109,14 +109,14 @@ if ($Running -notcontains $DbContainer) {
 }
 ```
 
-Restore the schema dump into the local Postgres container. The command below explicitly connects to the container's local database:
+Restore the schema dump into the local Postgres container. The command below explicitly connects to the container's local database. Because a fresh local stack may have broader default privileges than the source schema dump, review the Supabase dump guidance and the dump's GRANT/REVOKE statements first. If you need to revoke target default privileges to preserve source ACL expectations, run the appropriate ALTER DEFAULT PRIVILEGES statements against this local container only, never against the hosted project. Do not blindly apply broad privilege changes without checking the source grants.
 
 ```powershell
 Get-Content -Raw $Dump | docker exec -i $DbContainer psql -v ON_ERROR_STOP=1 -U postgres -d postgres
 if ($LASTEXITCODE -ne 0) { throw 'Local schema restore failed.' }
 ```
 
-If the dump reports missing extensions, roles, or dependencies, stop and reconcile the local baseline; do not work around errors by applying historical migrations or by changing the hosted project.
+If the dump reports missing extensions, roles, or dependencies, stop and reconcile the local baseline; do not work around errors by applying historical migrations or by changing the hosted project. Because auth/storage are excluded, confirm the required app schemas and functions resolve against the local stack's own auth/storage objects before proceeding.
 
 ## 6. Apply only the nine reviewed forward migrations locally
 
