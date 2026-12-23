@@ -13,6 +13,7 @@ describe('platform owner catalogue publication controls', () => {
     expect(actions).toContain("db.rpc('admin_set_subscription_plan_active'");
     expect(actions).toContain("db.rpc('admin_set_subscription_plan_version_sales'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_classification'");
+    expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_active'");
   });
 
   it('validates identifiers and boolean inputs at the server boundary', () => {
