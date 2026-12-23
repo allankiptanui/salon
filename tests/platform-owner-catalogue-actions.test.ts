@@ -7,13 +7,15 @@ const page = readFileSync('app/platform-owner/page.tsx', 'utf8');
 
 describe('platform owner catalogue publication controls', () => {
   it('requires the platform-owner MFA gate before each privileged operation', () => {
-    expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(5);
+    expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(7);
     expect(actions).toContain("import { createClient } from '@/lib/supabase/server'");
     expect(actions).not.toContain("from '@/lib/supabase/admin'");
     expect(actions).toContain("db.rpc('admin_set_subscription_plan_active'");
     expect(actions).toContain("db.rpc('admin_set_subscription_plan_version_sales'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_classification'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_active'");
+    expect(actions).toContain("db.rpc('platform_owner_grant_capability'");
+    expect(actions).toContain("db.rpc('platform_owner_revoke_capability'");
   });
 
   it('validates identifiers and boolean inputs at the server boundary', () => {
