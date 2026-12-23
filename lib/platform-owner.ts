@@ -9,7 +9,7 @@ import { admin } from '@/lib/supabase/admin';
  * Verifies the request-bound Auth claims, then calls a service-role-only
  * database predicate from this server-only module with the verified subject.
  */
-export async function requirePlatformOwner(): Promise<void> {
+export async function requirePlatformOwner(): Promise<{ userId: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -31,4 +31,6 @@ export async function requirePlatformOwner(): Promise<void> {
   if (ownerError || isOwner !== true) {
     notFound();
   }
+
+  return { userId };
 }
