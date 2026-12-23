@@ -10401,6 +10401,40 @@ export type Database = {
         Returns: Json
       }
     }
+      has_platform_capability: {
+        Args: { p_capability: string }
+        Returns: boolean
+      }
+      platform_owner_grant_capability: {
+        Args: { p_user_id: string; p_capability: string; p_reason: string }
+        Returns: string
+      }
+      platform_owner_revoke_capability: {
+        Args: { p_user_id: string; p_capability: string; p_reason: string }
+        Returns: string
+      }
+      platform_owner_list_capability_grants: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          user_id: string
+          capability: string
+          granted_by: string
+          granted_at: string
+          grant_reason: string
+          revoked_by: string | null
+          revoked_at: string | null
+          revocation_reason: string | null
+        }[]
+      }
+      platform_owner_set_subscription_feature_active: {
+        Args: { p_feature_id: string; p_active: boolean; p_reason: string }
+        Returns: boolean
+      }
+      platform_owner_set_global_suspension: {
+        Args: { p_user_id: string; p_suspended: boolean; p_reason: string }
+        Returns: Json
+      }
     Enums: {
       [_ in never]: never
     }
