@@ -83,6 +83,18 @@ begin
     raise exception 'one_active_capability_unique_index_missing';
   end if;
 
+  if not exists (
+    select 1
+    from pg_constraint constraint_record
+    where constraint_record.conrelid = 'private.platform_security_audit_events'::regclass
+      and pg_get_constraintdef(constraint_record.oid) ilike '%capability.granted%'
+      and pg_get_constraintdef(constraint_record.oid) ilike '%capability.revoked%'
+      and pg_get_constraintdef(constraint_record.oid) ilike '%account.globally_suspended%'
+      and pg_get_constraintdef(constraint_record.oid) ilike '%account.globally_restored%'
+  ) then
+    raise exception 'platform_security_audit_event_type_contract_incomplete';
+  end if;
+
   if not has_function_privilege(
     'authenticated',
     'public.platform_owner_list_security_audit_events(integer)'::regprocedure,
