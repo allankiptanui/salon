@@ -346,7 +346,7 @@ begin
     raise exception using errcode = '22023', message = 'subscription_feature_activation_unchanged';
   end if;
 
-  if p_active and exists (
+  if exists (
     select 1
     from public.subscription_plan_version_features mapping
     join public.subscription_plan_versions version_record
@@ -355,7 +355,7 @@ begin
       and version_record.sales_enabled
   ) then
     raise exception using errcode = '23514',
-      message = 'cannot_activate_feature_with_existing_sales_enabled_mapping';
+      message = 'cannot_change_feature_activation_while_used_by_sales_enabled_plan_version';
   end if;
 
   update public.subscription_features
@@ -378,6 +378,110 @@ begin
   );
 
   return true;
+end;
+$function$;
+
+
+-- Prevent service-role/direct table writes from bypassing the owner publication RPCs.
+-- The owner RPCs execute as the migration/function owner (postgres); browser and
+-- service-role direct updates do not receive this exception.
+create or replace function public.subscription_feature_definition_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if tg_op = 'DELETE' then
+    if exists (
+      select 1 from public.subscription_plan_version_features mapping
+      where mapping.feature_id = old.id
+    ) then
+      raise exception 'subscription_feature_in_use';
+    end if;
+    return old;
+  end if;
+
+  if new.active is distinct from old.active
+     and current_user not in ('postgres', 'supabase_admin') then
+    raise exception 'subscription_feature_activation_requires_platform_owner_rpc';
+  end if;
+
+  if (
+    new.feature_key is distinct from old.feature_key
+    or new.value_type is distinct from old.value_type
+  ) and exists (
+    select 1 from public.subscription_plan_version_features mapping
+    where mapping.feature_id = old.id
+  ) then
+    raise exception 'subscription_feature_contract_is_immutable_after_use';
+  end if;
+
+  return new;
+end;
+$function$;
+
+create or replace function public.subscription_plan_identity_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if new.active is distinct from old.active
+     and current_user not in ('postgres', 'supabase_admin') then
+    raise exception 'subscription_plan_activation_requires_platform_owner_rpc';
+  end if;
+
+  if (
+    new.plan_code is distinct from old.plan_code
+    or new.audience is distinct from old.audience
+  ) and exists (
+    select 1 from public.subscription_plan_versions version_record
+    where version_record.plan_id = old.id
+  ) then
+    raise exception 'subscription_plan_identity_is_immutable_after_versioning';
+  end if;
+
+  return new;
+end;
+$function$;
+
+create or replace function public.subscription_plan_version_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'subscription_plan_versions_cannot_be_deleted';
+  end if;
+
+  if new.sales_enabled is distinct from old.sales_enabled
+     and current_user not in ('postgres', 'supabase_admin') then
+    raise exception 'subscription_plan_publication_requires_platform_owner_rpc';
+  end if;
+
+  if new.plan_id is distinct from old.plan_id
+     or new.version_number is distinct from old.version_number
+     or new.billing_interval is distinct from old.billing_interval
+     or new.currency_code is distinct from old.currency_code
+     or new.amount_minor is distinct from old.amount_minor
+     or new.trial_days is distinct from old.trial_days
+     or new.sales_starts_at is distinct from old.sales_starts_at
+     or new.created_at is distinct from old.created_at then
+    raise exception 'subscription_plan_version_pricing_is_immutable';
+  end if;
+
+  if old.sales_ends_at is not null
+     and new.sales_ends_at is distinct from old.sales_ends_at then
+    raise exception 'subscription_plan_version_sales_end_is_final';
+  end if;
+
+  if new.sales_ends_at is not null
+     and new.sales_ends_at <= new.sales_starts_at then
+    raise exception 'subscription_plan_version_sales_window_invalid';
+  end if;
+
+  return new;
 end;
 $function$;
 
