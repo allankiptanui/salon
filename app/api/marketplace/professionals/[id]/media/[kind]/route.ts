@@ -17,20 +17,21 @@ export async function GET(_request: Request, { params }: Props) {
   try {
     const db = admin();
     const { data: profile } = await db.from('professional_profiles')
-      .select('id,provider_account_id,avatar_path,cover_path,publication_status,discoverable')
+      .select('id,user_id,provider_account_id,avatar_path,cover_path,publication_status,discoverable')
       .eq('id', id).maybeSingle();
     if (!profile || profile.publication_status !== 'published' || !profile.discoverable) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const [{ data: account }, { count }] = await Promise.all([
+    const [{ data: account }, { data: ownerProfile }, { count }] = await Promise.all([
+      db.from('profiles').select('id,suspended_at,deleted_at').eq('id', profile.user_id).maybeSingle(),
       db.from('provider_accounts').select('id,provider_type,status')
         .eq('id', profile.provider_account_id).maybeSingle(),
       db.from('independent_services').select('id', { count: 'exact', head: true })
         .eq('provider_account_id', profile.provider_account_id).eq('professional_profile_id', id)
         .eq('active', true).eq('publication_status', 'published')
     ]);
-    if (!account || account.provider_type !== 'independent' || account.status !== 'active' || !count) {
+    if (!ownerProfile || ownerProfile.suspended_at || ownerProfile.deleted_at || !account || account.provider_type !== 'independent' || account.status !== 'active' || !count) {
       return new NextResponse('Not found', { status: 404 });
     }
 
