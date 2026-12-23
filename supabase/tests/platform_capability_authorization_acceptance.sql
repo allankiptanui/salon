@@ -62,6 +62,18 @@ begin
     raise exception 'legacy_global_admin_role_used_by_capability_helper';
   end if;
 
+  v_signature := 'public.has_platform_capability(text)'::regprocedure;
+  if not has_function_privilege('authenticated', v_signature, 'EXECUTE')
+     or has_function_privilege('anon', v_signature, 'EXECUTE')
+     or has_function_privilege('service_role', v_signature, 'EXECUTE') then
+    raise exception 'public_capability_wrapper_acl_invalid';
+  end if;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition not ilike '%private.has_platform_capability%'
+     or v_definition ilike '%security definer%' then
+    raise exception 'public_capability_wrapper_must_be_invoker_and_delegate_to_private_helper';
+  end if;
+
   raise notice 'PASS — capability helper and owner grant/revoke functions are private, fixed-search-path, authenticated-only, and owner/MFA guarded';
 end;
 $$;
