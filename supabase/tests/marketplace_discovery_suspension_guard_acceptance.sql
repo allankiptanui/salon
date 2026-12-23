@@ -52,14 +52,16 @@ BEGIN
   END LOOP;
 
   -- Public wrapper -> guarded private implementation call graph.
-  FOREACH v_public_name, v_expected_delegate IN ARRAY ARRAY[
-    ['get_independent_professional_booking_options', 'private.get_independent_professional_booking_options'],
-    ['get_independent_professional_public_profile', 'private.get_independent_professional_public_profile'],
-    ['get_independent_professional_reputation', 'private.get_independent_professional_reputation'],
-    ['get_independent_professional_reputations', 'private.get_independent_professional_reputations'],
-    ['search_independent_marketplace', 'private.search_independent_marketplace'],
-    ['search_independent_marketplace_nearby', 'private.search_independent_marketplace_nearby']
-  ]
+  FOR v_public_name, v_expected_delegate IN
+    SELECT *
+    FROM (VALUES
+      ('get_independent_professional_booking_options', 'private.get_independent_professional_booking_options'),
+      ('get_independent_professional_public_profile', 'private.get_independent_professional_public_profile'),
+      ('get_independent_professional_reputation', 'private.get_independent_professional_reputation'),
+      ('get_independent_professional_reputations', 'private.get_independent_professional_reputations'),
+      ('search_independent_marketplace', 'private.search_independent_marketplace'),
+      ('search_independent_marketplace_nearby', 'private.search_independent_marketplace_nearby')
+    ) AS expected(public_name, delegate_name)
   LOOP
     SELECT pg_get_functiondef(p.oid)
       INTO v_definition
