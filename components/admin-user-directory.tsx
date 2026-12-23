@@ -202,7 +202,7 @@ export function AdminUserDirectory({ users, currentUserId, canPromoteAdmin, init
                   <>
                     <UserActions id={selected.id} name={selected.name} role={selected.role} suspended={selected.salonInactive} canPromoteAdmin={canPromoteAdmin} />
                     <div className="border-t border-line pt-3">
-                      <GlobalAccountControls userId={selected.id} role={selected.role} globalSuspended={selected.globalSuspended} canGlobalSuspend={canPromoteAdmin} branches={selected.branches} showBranchAccess={false} />
+                      <GlobalAccountControls userId={selected.id} role={selected.role} globalSuspended={selected.globalSuspended} canGlobalSuspend={false} branches={selected.branches} showGlobalControls={false} showBranchAccess={false} />
                     </div>
                   </>
                 )}
