@@ -141,7 +141,7 @@ AS $function$
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.filter_independent_marketplace_available_services(p_date date, p_service_ids uuid[])
+;CREATE OR REPLACE FUNCTION public.filter_independent_marketplace_available_services(p_date date, p_service_ids uuid[])
  RETURNS TABLE(service_id uuid)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -186,7 +186,7 @@ END;
 $function$
 
 
-CREATE OR REPLACE FUNCTION public.preview_independent_marketplace_service_slots(p_date date, p_service_ids uuid[])
+;CREATE OR REPLACE FUNCTION public.preview_independent_marketplace_service_slots(p_date date, p_service_ids uuid[])
  RETURNS TABLE(service_id uuid, slots timestamp with time zone[])
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -237,7 +237,7 @@ end;
 $function$
 
 
-CREATE OR REPLACE FUNCTION private.compute_independent_booking_slots_core(p_professional_profile_id uuid, p_independent_service_id uuid, p_date date, p_allow_public_discovery boolean DEFAULT false)
+;CREATE OR REPLACE FUNCTION private.compute_independent_booking_slots_core(p_professional_profile_id uuid, p_independent_service_id uuid, p_date date, p_allow_public_discovery boolean DEFAULT false)
  RETURNS TABLE(slot timestamp with time zone)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -348,7 +348,7 @@ end;
 $function$
 
 
-CREATE OR REPLACE FUNCTION private.search_independent_marketplace_nearby(p_query text DEFAULT NULL::text, p_category text DEFAULT NULL::text, p_region_id uuid DEFAULT NULL::uuid, p_latitude double precision DEFAULT NULL::double precision, p_longitude double precision DEFAULT NULL::double precision, p_radius_meters integer DEFAULT 25000, p_min_price_minor bigint DEFAULT NULL::bigint, p_max_price_minor bigint DEFAULT NULL::bigint, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
+;CREATE OR REPLACE FUNCTION private.search_independent_marketplace_nearby(p_query text DEFAULT NULL::text, p_category text DEFAULT NULL::text, p_region_id uuid DEFAULT NULL::uuid, p_latitude double precision DEFAULT NULL::double precision, p_longitude double precision DEFAULT NULL::double precision, p_radius_meters integer DEFAULT 25000, p_min_price_minor bigint DEFAULT NULL::bigint, p_max_price_minor bigint DEFAULT NULL::bigint, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
  RETURNS TABLE(service_id uuid, professional_id uuid, service_name text, service_description text, service_category text, duration_minutes smallint, price_minor bigint, promotional_price_minor bigint, currency_code text, professional_name text, headline text, bio text, years_experience smallint, languages text[], specialties text[], timezone text, location_options jsonb, mobile_service_areas jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -546,7 +546,7 @@ END;
 $function$
 
 
--- Reassert the active customer and active professional checks on both legacy and
+;-- Reassert the active customer and active professional checks on both legacy and
 -- current confirmation implementations, preserving the previously added
 -- customer-side suspension guard.
 -- Ensure global suspension is enforced at Marketplace booking confirmation.
@@ -665,7 +665,7 @@ end;
 $function$
 
 
-CREATE OR REPLACE FUNCTION private.confirm_independent_booking_v2(p_hold_id uuid, p_notes text, p_delivery_mode text, p_provider_location_id uuid, p_destination_region_id uuid, p_destination_address text, p_destination_latitude numeric, p_destination_longitude numeric, p_access_instructions text)
+;CREATE OR REPLACE FUNCTION private.confirm_independent_booking_v2(p_hold_id uuid, p_notes text, p_delivery_mode text, p_provider_location_id uuid, p_destination_region_id uuid, p_destination_address text, p_destination_latitude numeric, p_destination_longitude numeric, p_access_instructions text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -806,3 +806,4 @@ end;
 $function$
 
 
+;
