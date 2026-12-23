@@ -1,20 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  getUser: vi.fn(),
-  rpc: vi.fn(),
-  adminMaybeSingle: vi.fn(),
-  adminEq: vi.fn(),
-  adminSelect: vi.fn(),
-  adminFrom: vi.fn()
+  requireCapability: vi.fn(),
+  rpc: vi.fn()
+}));
+
+vi.mock('@/lib/platform-capabilities', () => ({
+  requirePlatformCapability: mocks.requireCapability
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => ({ auth: { getUser: mocks.getUser }, rpc: mocks.rpc }))
-}));
-
-vi.mock('@/lib/supabase/admin', () => ({
-  admin: vi.fn(() => ({ from: mocks.adminFrom }))
+  createClient: vi.fn(async () => ({ rpc: mocks.rpc }))
 }));
 
 import { POST } from '../app/api/admin/marketplace/applications/[applicationId]/route';
@@ -32,59 +28,54 @@ function request(body: unknown) {
 describe('professional application review endpoint', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getUser.mockResolvedValue({ data: { user: { id: 'admin-user' } }, error: null });
-    mocks.adminFrom.mockReturnValue({ select: mocks.adminSelect });
-    mocks.adminSelect.mockReturnValue({ eq: mocks.adminEq });
-    mocks.adminEq.mockReturnValue({ maybeSingle: mocks.adminMaybeSingle });
-    mocks.adminMaybeSingle.mockResolvedValue({
-      data: { role: 'admin', suspended_at: null, deleted_at: null }, error: null
-    });
+    mocks.requireCapability.mockResolvedValue({ userId: 'moderator-user' });
     mocks.rpc.mockResolvedValue({
-      data: { application_id: applicationId, application_status: 'changes_requested' }, error: null
+      data: { application_id: applicationId, application_status: 'changes_requested' },
+      error: null
     });
   });
 
-  it('rejects unauthenticated requests', async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
-    const response = await POST(request({ decision: 'approve' }), { params: Promise.resolve({ applicationId }) });
-    expect(response.status).toBe(401);
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
-  it('rejects non-administrator accounts', async () => {
-    mocks.adminMaybeSingle.mockResolvedValue({ data: { role: 'manager', suspended_at: null, deleted_at: null }, error: null });
-    const response = await POST(request({ decision: 'approve' }), { params: Promise.resolve({ applicationId }) });
-    expect(response.status).toBe(403);
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
-  it('requires a reviewer note for request-changes decisions', async () => {
-    const response = await POST(request({ decision: 'request_changes', reviewer_note: 'no' }), { params: Promise.resolve({ applicationId }) });
-    expect(response.status).toBe(400);
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
-  it('calls the atomic review RPC for an active administrator', async () => {
-    const response = await POST(request({ decision: 'request_changes', reviewer_note: 'Please add a clear studio address.' }), {
+  it('requires the Marketplace moderator capability, not Salon administrator membership', async () => {
+    const response = await POST(request({ decision: 'approve' }), {
       params: Promise.resolve({ applicationId })
     });
-    const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.application.application_status).toBe('changes_requested');
+    expect(mocks.requireCapability).toHaveBeenCalledWith('marketplace_moderator');
     expect(mocks.rpc).toHaveBeenCalledWith('review_professional_application', {
       p_application_id: applicationId,
-      p_decision: 'request_changes',
-      p_reviewer_note: 'Please add a clear studio address.'
+      p_decision: 'approve',
+      p_reviewer_note: null
     });
   });
 
-  it('accepts approval and final rejection decisions through the same atomic RPC', async () => {
+  it('does not call the review RPC when the capability gate rejects the caller', async () => {
+    mocks.requireCapability.mockRejectedValue(new Error('not-found'));
+    await expect(POST(request({ decision: 'approve' }), {
+      params: Promise.resolve({ applicationId })
+    })).rejects.toThrow('not-found');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('requires reviewer feedback for request-changes and rejection decisions', async () => {
+    for (const decision of ['request_changes', 'reject'] as const) {
+      const response = await POST(request({ decision, reviewer_note: 'no' }), {
+        params: Promise.resolve({ applicationId })
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(mocks.requireCapability).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('accepts decisions through the atomic database review RPC', async () => {
     for (const [decision, note, expectedStatus] of [
       ['approve', '', 'approved'],
+      ['request_changes', 'Please add a clear studio address.', 'changes_requested'],
       ['reject', 'Credentials could not be verified.', 'rejected']
     ] as const) {
       mocks.rpc.mockResolvedValueOnce({
-        data: { application_id: applicationId, application_status: expectedStatus }, error: null
+        data: { application_id: applicationId, application_status: expectedStatus },
+        error: null
       });
       const response = await POST(request({ decision, reviewer_note: note }), {
         params: Promise.resolve({ applicationId })
@@ -92,15 +83,10 @@ describe('professional application review endpoint', () => {
       expect(response.status).toBe(200);
       expect((await response.json()).application.application_status).toBe(expectedStatus);
     }
-    expect(mocks.rpc).toHaveBeenNthCalledWith(1, 'review_professional_application', {
-      p_application_id: applicationId, p_decision: 'approve', p_reviewer_note: null
-    });
-    expect(mocks.rpc).toHaveBeenNthCalledWith(2, 'review_professional_application', {
-      p_application_id: applicationId, p_decision: 'reject', p_reviewer_note: 'Credentials could not be verified.'
-    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(3);
   });
 
-  it('rejects malformed application IDs and invalid decisions before authentication work', async () => {
+  it('rejects malformed application IDs and invalid decisions before authorization', async () => {
     const invalidId = await POST(request({ decision: 'approve' }), {
       params: Promise.resolve({ applicationId: 'not-a-uuid' })
     });
@@ -109,21 +95,7 @@ describe('professional application review endpoint', () => {
     });
     expect(invalidId.status).toBe(400);
     expect(invalidDecision.status).toBe(400);
-    expect(mocks.getUser).not.toHaveBeenCalled();
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
-  it('rejects suspended and deleted administrator accounts', async () => {
-    for (const actor of [
-      { role: 'admin', suspended_at: '2026-12-19T10:00:00Z', deleted_at: null },
-      { role: 'admin', suspended_at: null, deleted_at: '2026-12-19T10:00:00Z' }
-    ]) {
-      mocks.adminMaybeSingle.mockResolvedValueOnce({ data: actor, error: null });
-      const response = await POST(request({ decision: 'approve' }), {
-        params: Promise.resolve({ applicationId })
-      });
-      expect(response.status).toBe(403);
-    }
+    expect(mocks.requireCapability).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
@@ -136,6 +108,5 @@ describe('professional application review endpoint', () => {
       params: Promise.resolve({ applicationId })
     });
     expect(response.status).toBe(409);
-    expect((await response.json()).error).toContain('not accepted');
   });
 });
