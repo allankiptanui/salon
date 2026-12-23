@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { requireRole } from '@/lib/session';
+import { requirePlatformCapability } from '@/lib/platform-capabilities';
 import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
@@ -10,10 +9,7 @@ export const metadata:Metadata={title:'Subscription catalog administration'};
 export const dynamic='force-dynamic';
 
 export default async function SubscriptionCatalogAdminPage(){
-  const session=await requireRole(['admin']);
-  const userDb=await createClient();
-  const {data:actor}=await userDb.from('profiles').select('role,suspended_at,deleted_at').eq('id',session.userId).maybeSingle();
-  if(actor?.role!=='admin'||actor.suspended_at||actor.deleted_at)redirect('/app/admin');
+  await requirePlatformCapability('catalogue_editor');
 
   const db=admin();
   const [{data:plans},{data:versions},{data:features},{data:featureLinks},{data:events}]=await Promise.all([
