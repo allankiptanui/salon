@@ -63,3 +63,53 @@ begin
   raise notice 'PASS — seven Marketplace moderation policies use capability authorization and five provider/self-service policies remain present';
 end;
 $$;
+
+ 
+-- Moderation RPC and trigger capability assertions.
+do $moderation$
+declare
+  v_signature regprocedure;
+  v_definition text;
+  v_name text;
+begin
+  foreach v_name in array array[
+    'public.review_professional_application(uuid,text,text)',
+    'private.get_independent_review_moderation_queue(integer)',
+    'private.moderate_independent_appointment_review(uuid,text,text)'
+  ] loop
+    v_signature := v_name::regprocedure;
+    v_definition := pg_get_functiondef(v_signature::oid);
+
+    if v_definition not ilike '%private.has_platform_capability%'
+       or v_definition ilike '%private.is_platform_admin%' then
+      raise exception 'marketplace_moderation_rpc_capability_guard_invalid: %', v_name;
+    end if;
+
+    if has_function_privilege('anon', v_signature, 'EXECUTE')
+       or not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+      raise exception 'marketplace_moderation_rpc_acl_invalid: %', v_name;
+    end if;
+  end loop;
+
+  foreach v_name in array array[
+    'public.guard_professional_publication_fields()',
+    'public.guard_professional_verification_workflow()'
+  ] loop
+    v_signature := v_name::regprocedure;
+    v_definition := pg_get_functiondef(v_signature::oid);
+    if v_definition not ilike '%private.has_platform_capability%'
+       or v_definition ilike '%private.is_platform_admin%' then
+      raise exception 'marketplace_moderation_trigger_capability_guard_invalid: %', v_name;
+    end if;
+  end loop;
+
+  v_signature := 'private.guard_approved_portfolio_content_immutable()'::regprocedure;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition ilike '%private.is_platform_admin%'
+     or v_definition ilike '%has_platform_capability%' then
+    raise exception 'approved_portfolio_immutability_must_not_have_moderator_bypass';
+  end if;
+
+  raise notice 'PASS — moderation RPCs/triggers use explicit capability and approved portfolio content remains immutable';
+end;
+$moderation$;
