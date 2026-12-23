@@ -21,9 +21,10 @@ export async function GET(_request: Request, { params }: Props) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const [{ data: profile }, { data: account }, { count }] = await Promise.all([
-      db.from('professional_profiles').select('id,provider_account_id,publication_status,discoverable')
+    const [{ data: profile }, { data: account }, { data: ownerProfile }, { count }] = await Promise.all([
+      db.from('professional_profiles').select('id,user_id,provider_account_id,publication_status,discoverable')
         .eq('id', item.professional_profile_id).eq('provider_account_id', item.provider_account_id).maybeSingle(),
+      db.from('profiles').select('id,suspended_at,deleted_at').eq('id', profile?.user_id ?? '').maybeSingle(),
       db.from('provider_accounts').select('id,provider_type,status')
         .eq('id', item.provider_account_id).maybeSingle(),
       db.from('independent_services').select('id', { count: 'exact', head: true })
@@ -31,7 +32,7 @@ export async function GET(_request: Request, { params }: Props) {
         .eq('active', true).eq('publication_status', 'published')
     ]);
     if (!profile || profile.publication_status !== 'published' || !profile.discoverable ||
-        !account || account.provider_type !== 'independent' || account.status !== 'active' || !count) {
+        !ownerProfile || ownerProfile.suspended_at || ownerProfile.deleted_at || !account || account.provider_type !== 'independent' || account.status !== 'active' || !count) {
       return new NextResponse('Not found', { status: 404 });
     }
 
