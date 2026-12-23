@@ -101,7 +101,7 @@ export function OwnerFeaturePolicyControls({ features }: { features: Feature[] }
       ))}
       <p className="text-xs text-muted">
         Feature classification is policy preparation only. Activation controls catalogue availability;
-        it does not set a price, quota, entitlement or enforcement rule.
+        it does not set a price, quota or entitlement. Entitlement enforcement remains disabled until separately configured and tested.
       </p>
     </div>
   );
