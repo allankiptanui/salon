@@ -145,7 +145,7 @@ export default async function PlatformOwnerPage() {
             Commercial publication controls are restricted to this MFA-verified platform-owner session.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><a className="btn-ghost" href="/platform-owner/accounts">Manage global account access</a><span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span></div>
+        <div className="flex flex-wrap items-center gap-2"><a className="btn-ghost" href="/platform-owner/accounts">Global account access</a><a className="btn-ghost" href="/platform-owner/capabilities">Platform capabilities</a><span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span></div>
       </header>
 
       <section aria-labelledby="overview-heading">
