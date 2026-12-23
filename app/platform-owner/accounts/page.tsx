@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Global account access' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformOwnerAccountsPage() {
-  await requirePlatformOwner();
+  const { userId } = await requirePlatformOwner();
 
   const db = admin();
   const { data, error } = await db.from('profiles')
@@ -19,7 +19,7 @@ export default async function PlatformOwnerAccountsPage() {
 
   if (error) throw new Error('platform_account_directory_unavailable');
 
-  const accounts = (data ?? []).map(profile => ({
+  const accounts = (data ?? []).filter(profile => profile.id !== userId).map(profile => ({
     id: profile.id,
     name: profile.full_name ?? 'Unnamed account',
     email: profile.email,
