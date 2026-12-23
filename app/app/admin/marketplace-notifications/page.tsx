@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -11,17 +10,8 @@ const label=(value:string)=>value.replaceAll('_',' ').replaceAll('.',' · ');
 const when=(value:string)=>new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(new Date(value));
 
 export default async function MarketplaceNotificationOperationsPage(){
-  const auth=await createClient();
-  const {data}=await auth.auth.getClaims();
-  const userId=typeof data?.claims?.sub==='string'?data.claims.sub:null;
-  if(!userId)redirect('/login?next=/app/admin/marketplace-notifications');
-
+  await requirePlatformOwner();
   const db=admin();
-  const {data:actor,error:actorError}=await db.from('profiles')
-    .select('role,suspended_at,deleted_at').eq('id',userId).maybeSingle();
-  if(actorError||actor?.role!=='admin'||actor.suspended_at||actor.deleted_at){
-    return <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><PageHeader title="Marketplace notification operations"/><p role="alert" className="card mt-5 text-sm text-danger">Platform administrator access is required.</p></main>;
-  }
 
   const statuses=['queued','processing','retry','sent','delivered','failed','suppressed'] as const;
   const counts=await Promise.all(statuses.map(async status=>{
