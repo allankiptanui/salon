@@ -95,6 +95,58 @@ export async function setSubscriptionFeatureActiveAction(formData: FormData) {
 }
 
 
+export async function grantPlatformCapabilityAction(formData: FormData) {
+  const { userId: actorId } = await requirePlatformOwner();
+  const targetUserId = String(formData.get('userId') ?? '');
+  const capability = String(formData.get('capability') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(targetUserId) ||
+    targetUserId === actorId ||
+    !['marketplace_moderator', 'catalogue_editor'].includes(capability) ||
+    reason.length < 12 ||
+    reason.length > 1000
+  ) {
+    throw new Error('Invalid platform capability grant request.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_grant_capability', {
+    p_user_id: targetUserId,
+    p_capability: capability,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to grant platform capability.');
+  revalidatePath('/platform-owner/capabilities');
+}
+
+export async function revokePlatformCapabilityAction(formData: FormData) {
+  await requirePlatformOwner();
+  const targetUserId = String(formData.get('userId') ?? '');
+  const capability = String(formData.get('capability') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(targetUserId) ||
+    !['marketplace_moderator', 'catalogue_editor'].includes(capability) ||
+    reason.length < 12 ||
+    reason.length > 1000
+  ) {
+    throw new Error('Invalid platform capability revocation request.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_revoke_capability', {
+    p_user_id: targetUserId,
+    p_capability: capability,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to revoke platform capability.');
+  revalidatePath('/platform-owner/capabilities');
+}
+
+
 export async function saveSubscriptionRolloutDraftAction(formData: FormData) {
   await requirePlatformOwner();
 
