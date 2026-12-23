@@ -12,14 +12,15 @@ import { admin } from '@/lib/supabase/admin';
 export async function requirePlatformOwner(): Promise<{ userId: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  const claims = data?.claims;
+  const userId = claims?.sub;
 
   if (error || typeof userId !== 'string' || !userId) {
     redirect('/login');
   }
 
   // Owner controls require a verified second factor for this session.
-  if (data.claims.aal !== 'aal2') {
+  if (claims?.aal !== 'aal2') {
     notFound();
   }
 
