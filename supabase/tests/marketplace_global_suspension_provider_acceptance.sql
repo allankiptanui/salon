@@ -31,6 +31,14 @@ begin
   end if;
 
   v_definition := pg_get_functiondef(
+    'private.search_independent_marketplace_nearby(text,text,uuid,double precision,double precision,integer,bigint,bigint,integer,integer)'::regprocedure
+  );
+  if v_definition not ilike '%owner_profile.suspended_at is null%'
+     or v_definition not ilike '%owner_profile.deleted_at is null%' then
+    raise exception 'marketplace_search_owner_active_guard_missing';
+  end if;
+
+  v_definition := pg_get_functiondef(
     'private.compute_independent_booking_slots_core(uuid,uuid,date,boolean)'::regprocedure
   );
   if v_definition not ilike '%owner_profile.suspended_at is null%'
