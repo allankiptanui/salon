@@ -21,7 +21,7 @@ describe('platform-owner feature policy preparation', () => {
     expect(controls).toContain("'paid'");
     expect(controls).toContain("'metered'");
     expect(controls).toContain("'unclassified'");
-    expect(controls).toContain('Classification is policy preparation only');
+    expect(controls).toContain('Feature classification is policy preparation only');
     expect(controls).toContain('Enforcement remains disabled');
   });
 
