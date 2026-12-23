@@ -20,7 +20,7 @@ export function SubscriptionCatalogAdmin({plans,versions,features,featureLinks,e
   useEffect(()=>{
     if(!plans.some(plan=>plan.id===versionPlan))setVersionPlan(plans[0]?.id??'');
     if(!versions.some(version=>version.id===linkVersion&&!version.sales_enabled))setLinkVersion(versions.find(version=>!version.sales_enabled)?.id??'');
-    if(!features.some(feature=>feature.id===linkFeature&&feature.active))setLinkFeature(features.find(feature=>feature.active)?.id??'');
+    if(!features.some(feature=>feature.id===linkFeature))setLinkFeature(features[0]?.id??'');
   },[plans,versions,features,versionPlan,linkVersion,linkFeature]);
 
   async function run(action:()=>PromiseLike<{error:any;data?:any}>,success:string){
@@ -49,7 +49,7 @@ export function SubscriptionCatalogAdmin({plans,versions,features,featureLinks,e
   }
   async function saveFeature(){
     const version=versions.find(v=>v.id===linkVersion);const feature=features.find(f=>f.id===linkFeature);
-    if(!version||version.sales_enabled||!feature){setError('Choose an unpublished price version and an active feature.');return;}
+    if(!version||version.sales_enabled||!feature){setError('Choose an unpublished price version and a feature definition.');return;}
     let value:any=featureValue;
     if(feature.value_type==='boolean')value=featureValue==='true';
     if(feature.value_type==='integer'){value=Number(featureValue);if(!Number.isInteger(value)){setError('Enter a whole number for this feature.');return;}}
@@ -59,7 +59,7 @@ export function SubscriptionCatalogAdmin({plans,versions,features,featureLinks,e
   return <div className="space-y-6">
     {error&&<p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {notice&&<p role="status" className="rounded-xl border border-line bg-champagne/40 p-3 text-sm">{notice}</p>}
-    <section className="card space-y-3"><div><h2 className="text-lg font-semibold">Prepare subscription plans</h2><p className="text-sm text-muted">Platform administrators can prepare draft catalogue entries. Only the platform owner can activate plans or publish price versions.</p></div>
+    <section className="card space-y-3"><div><h2 className="text-lg font-semibold">Prepare subscription plans</h2><p className="text-sm text-muted">Catalogue editors can prepare draft catalogue entries. Only the platform owner can activate plans or publish price versions.</p></div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Plan code<input className="input mt-1 w-full" value={planCode} onChange={e=>setPlanCode(e.target.value)} placeholder="independent_starter" maxLength={50}/></label><label className="text-sm">Plan name<input className="input mt-1 w-full" value={planName} onChange={e=>setPlanName(e.target.value)} maxLength={120}/></label><label className="text-sm">Audience<select className="input mt-1 w-full" value={audience} onChange={e=>setAudience(e.target.value)}><option value="independent">Independent professionals</option><option value="salon">Salons</option><option value="both">Both</option></select></label><label className="text-sm sm:col-span-2">Description<textarea className="input mt-1 w-full" rows={2} value={description} onChange={e=>setDescription(e.target.value)} maxLength={1000}/></label></div>
       <button type="button" className="btn" disabled={busy} onClick={createPlan}>Create plan</button>
     </section>
