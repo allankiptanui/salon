@@ -8,7 +8,7 @@ describe('platform owner control centre', () => {
   it('uses the exclusive platform-owner gate before reading platform-wide data', () => {
     expect(page).toContain('await requirePlatformOwner()');
     expect(page.indexOf('await requirePlatformOwner()')).toBeLessThan(page.indexOf('const db = admin()'));
-    expect(gate).toContain("data.claims.aal !== 'aal2'");
+    expect(gate).toContain("claims?.aal !== 'aal2'");
     expect(gate).toContain("admin().rpc('is_platform_owner'");
   });
 
