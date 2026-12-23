@@ -83,6 +83,22 @@ begin
     raise exception 'one_active_capability_unique_index_missing';
   end if;
 
+  if not has_function_privilege(
+    'authenticated',
+    'public.platform_owner_list_security_audit_events(integer)'::regprocedure,
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'public.platform_owner_list_security_audit_events(integer)'::regprocedure,
+    'EXECUTE'
+  ) or has_function_privilege(
+    'service_role',
+    'public.platform_owner_list_security_audit_events(integer)'::regprocedure,
+    'EXECUTE'
+  ) then
+    raise exception 'platform_security_audit_reader_acl_invalid';
+  end if;
+
   raise notice 'PASS — platform capability and audit tables have RLS, no client/service-role table grants, guarded history, and expected writer privileges';
 end;
 $$;
