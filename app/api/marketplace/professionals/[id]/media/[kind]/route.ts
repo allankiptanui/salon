@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: Props) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const [{ data: account }, { data: ownerProfile }, { count }] = await Promise.all([
+    const [{ data: ownerProfile }, { data: account }, { count }] = await Promise.all([
       db.from('profiles').select('id,suspended_at,deleted_at').eq('id', profile.user_id).maybeSingle(),
       db.from('provider_accounts').select('id,provider_type,status')
         .eq('id', profile.provider_account_id).maybeSingle(),
