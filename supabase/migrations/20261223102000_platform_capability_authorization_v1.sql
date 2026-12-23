@@ -250,3 +250,99 @@ grant execute on function public.has_platform_capability(text)
 
 comment on function public.has_platform_capability(text) is
   'Request-bound wrapper returning only the current authenticated caller capability result; authorization remains enforced by the private helper.';
+
+ 
+-- Public request-bound wrappers for owner capability management.
+-- The private SECURITY DEFINER functions retain the authorization boundary.
+
+create or replace function public.platform_owner_grant_capability(
+  p_user_id uuid,
+  p_capability text,
+  p_reason text
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.platform_owner_grant_capability(p_user_id, p_capability, p_reason);
+$function$;
+
+revoke all on function public.platform_owner_grant_capability(uuid, text, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_grant_capability(uuid, text, text)
+  to authenticated;
+
+create or replace function public.platform_owner_revoke_capability(
+  p_user_id uuid,
+  p_capability text,
+  p_reason text
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.platform_owner_revoke_capability(p_user_id, p_capability, p_reason);
+$function$;
+
+revoke all on function public.platform_owner_revoke_capability(uuid, text, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_revoke_capability(uuid, text, text)
+  to authenticated;
+
+create or replace function public.platform_owner_list_capability_grants()
+returns table (
+  id uuid,
+  user_id uuid,
+  capability text,
+  granted_by uuid,
+  granted_at timestamptz,
+  grant_reason text,
+  revoked_by uuid,
+  revoked_at timestamptz,
+  revocation_reason text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  return query
+  select
+    grant_record.id,
+    grant_record.user_id,
+    grant_record.capability,
+    grant_record.granted_by,
+    grant_record.granted_at,
+    grant_record.grant_reason,
+    grant_record.revoked_by,
+    grant_record.revoked_at,
+    grant_record.revocation_reason
+  from private.platform_capability_grants grant_record
+  order by grant_record.granted_at desc, grant_record.id;
+end;
+$function$;
+
+revoke all on function public.platform_owner_list_capability_grants()
+  from public, anon, service_role;
+grant execute on function public.platform_owner_list_capability_grants()
+  to authenticated;
+
+comment on function public.platform_owner_grant_capability(uuid, text, text) is
+  'Request-bound public wrapper for the private owner/MFA-authorized capability grant operation.';
+
+comment on function public.platform_owner_revoke_capability(uuid, text, text) is
+  'Request-bound public wrapper for the private owner/MFA-authorized capability revoke operation.';
+
+comment on function public.platform_owner_list_capability_grants() is
+  'Returns capability grant history only to the authenticated platform owner with aal2.';
