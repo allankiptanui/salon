@@ -229,3 +229,24 @@ comment on function private.platform_owner_grant_capability(uuid, text, text) is
 
 comment on function private.platform_owner_revoke_capability(uuid, text, text) is
   'Revokes an active platform capability. Requires the authenticated platform owner and aal2; revocation and audit are atomic.';
+
+ 
+-- Public, request-bound wrapper for server-rendered capability gates.
+-- It reveals only the current caller's boolean capability result.
+create or replace function public.has_platform_capability(p_capability text)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select private.has_platform_capability(p_capability);
+$function$;
+
+revoke all on function public.has_platform_capability(text)
+  from public, anon, service_role;
+grant execute on function public.has_platform_capability(text)
+  to authenticated;
+
+comment on function public.has_platform_capability(text) is
+  'Request-bound wrapper returning only the current authenticated caller capability result; authorization remains enforced by the private helper.';
