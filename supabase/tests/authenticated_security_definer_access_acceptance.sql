@@ -55,8 +55,26 @@ begin
       raise exception 'fixed_search_path_missing: %', v_name;
     end if;
 
-    if v_name like 'admin\_%' and v_definition not ilike '%private.is_platform_admin()%' then
-      raise exception 'platform_admin_guard_missing: %', v_name;
+    if v_name in (
+      'admin_create_subscription_feature',
+      'admin_create_subscription_plan',
+      'admin_create_subscription_plan_version',
+      'admin_set_subscription_plan_version_feature'
+    ) and (
+      v_definition not ilike '%private.has_platform_capability%'
+      or v_definition ilike '%private.is_platform_admin%'
+    ) then
+      raise exception 'catalogue_editor_capability_guard_missing: %', v_name;
+    end if;
+
+    if v_name in (
+      'admin_set_subscription_plan_active',
+      'admin_set_subscription_plan_version_sales'
+    ) and (
+      v_definition not ilike '%aal2%'
+      or v_definition not ilike '%platform_owner_principal%'
+    ) then
+      raise exception 'platform_owner_publication_guard_missing: %', v_name;
     end if;
     if v_name='create_independent_provider_account'
        and (v_definition not ilike '%auth.uid()%' or v_definition not ilike '%active_profile_required%') then
