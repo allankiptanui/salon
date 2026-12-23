@@ -86,8 +86,21 @@ begin
     end if;
 
     if has_function_privilege('anon', v_signature, 'EXECUTE')
+       or has_function_privilege('service_role', v_signature, 'EXECUTE')
        or not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
       raise exception 'marketplace_moderation_rpc_acl_invalid: %', v_name;
+    end if;
+  end loop;
+
+  foreach v_name in array array[
+    'public.get_independent_review_moderation_queue(integer)',
+    'public.moderate_independent_appointment_review(uuid,text,text)'
+  ] loop
+    v_signature := v_name::regprocedure;
+    if has_function_privilege('anon', v_signature, 'EXECUTE')
+       or has_function_privilege('service_role', v_signature, 'EXECUTE')
+       or not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+      raise exception 'marketplace_moderation_wrapper_acl_invalid: %', v_name;
     end if;
   end loop;
 
