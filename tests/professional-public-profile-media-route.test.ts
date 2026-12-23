@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
     publication_status: 'published',
     discoverable: true
   },
-  account: { id: '00000000-0000-4000-8000-000000000002', provider_type: 'independent', status: 'active' }
+  account: { id: '00000000-0000-4000-8000-000000000002', provider_type: 'independent', status: 'active' },
+  owner: { id: '00000000-0000-4000-8000-000000000003', suspended_at: null, deleted_at: null }
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({
@@ -31,12 +32,12 @@ function context(kind = 'avatar') {
   return { params: Promise.resolve({ id, kind }) };
 }
 
-function configure({ profile = mocks.profile, account = mocks.account, count = 1 } = {}) {
+function configure({ profile = mocks.profile, account = mocks.account, owner = mocks.owner, count = 1 } = {}) {
   mocks.from.mockImplementation((table: string) => {
     const chain: any = {
       select: () => chain,
       eq: () => chain,
-      maybeSingle: async () => ({ data: table === 'professional_profiles' ? profile : account, error: null }),
+      maybeSingle: async () => ({ data: table === 'professional_profiles' ? profile : table === 'profiles' ? owner : account, error: null }),
       then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
         Promise.resolve({ count }).then(resolve, reject)
     };
@@ -75,6 +76,17 @@ describe('public professional profile media endpoint', () => {
     configure({ count: 0 });
     const noService = await GET(new Request('http://localhost'), context());
     expect(noService.status).toBe(404);
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('hides profile media when the linked platform account is globally suspended or deleted', async () => {
+    configure({ owner: { ...mocks.owner, suspended_at: '2026-12-23T10:00:00Z' } });
+    const suspended = await GET(new Request('http://localhost'), context());
+    expect(suspended.status).toBe(404);
+
+    configure({ owner: { ...mocks.owner, deleted_at: '2026-12-23T10:00:00Z' } });
+    const deleted = await GET(new Request('http://localhost'), context());
+    expect(deleted.status).toBe(404);
     expect(mocks.createSignedUrl).not.toHaveBeenCalled();
   });
 
