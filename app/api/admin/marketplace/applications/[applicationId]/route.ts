@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { admin } from '@/lib/supabase/admin';
+import { requirePlatformCapability } from '@/lib/platform-capabilities';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,16 +22,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return NextResponse.json({ error: 'Enter reviewer feedback of at least five characters.' }, { status: 400 });
   }
 
+  await requirePlatformCapability('marketplace_moderator');
   const db = await createClient();
-  const { data: { user }, error: authError } = await db.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: 'Sign in with a platform administrator account.' }, { status: 401 });
-
-  const serviceDb = admin();
-  const { data: actor, error: actorError } = await serviceDb.from('profiles')
-    .select('role,suspended_at,deleted_at').eq('id', user.id).maybeSingle();
-  if (actorError || actor?.role !== 'admin' || actor.suspended_at || actor.deleted_at) {
-    return NextResponse.json({ error: 'Active platform administrator access is required.' }, { status: 403 });
-  }
 
   const { data, error } = await db.rpc('review_professional_application', {
     p_application_id: parsedParams.data.applicationId,
