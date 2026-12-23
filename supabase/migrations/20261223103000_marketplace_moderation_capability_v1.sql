@@ -475,18 +475,29 @@ end;
 $function$;
 
 revoke all on function public.review_professional_application(uuid, text, text)
-  from public, anon;
+  from public, anon, service_role;
 grant execute on function public.review_professional_application(uuid, text, text)
   to authenticated;
 
 revoke all on function private.get_independent_review_moderation_queue(integer)
-  from public, anon;
+  from public, anon, service_role;
 grant execute on function private.get_independent_review_moderation_queue(integer)
   to authenticated;
 
 revoke all on function private.moderate_independent_appointment_review(uuid, text, text)
-  from public, anon;
+  from public, anon, service_role;
 grant execute on function private.moderate_independent_appointment_review(uuid, text, text)
+  to authenticated;
+
+
+revoke all on function public.get_independent_review_moderation_queue(integer)
+  from public, anon, service_role;
+grant execute on function public.get_independent_review_moderation_queue(integer)
+  to authenticated;
+
+revoke all on function public.moderate_independent_appointment_review(uuid, text, text)
+  from public, anon, service_role;
+grant execute on function public.moderate_independent_appointment_review(uuid, text, text)
   to authenticated;
 
 comment on function private.guard_approved_portfolio_content_immutable() is
