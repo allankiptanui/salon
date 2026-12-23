@@ -37,7 +37,7 @@ describe('platform owner authority foundation', () => {
 
   it('requires a verified authenticated session, MFA assurance level 2 and the database owner predicate', () => {
     expect(gate).toContain("supabase.auth.getClaims()");
-    expect(gate).toContain("data.claims.aal !== 'aal2'");
+    expect(gate).toContain("claims?.aal !== 'aal2'");
     expect(gate).toContain("admin().rpc('is_platform_owner'");
     expect(gate).toContain('p_user_id: userId');
     expect(gate).toContain("import { admin } from '@/lib/supabase/admin'");
