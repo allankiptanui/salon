@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
 
 const independentLinks = [
   { href: '/provider/bookings', label: 'Bookings' },
@@ -12,6 +14,16 @@ const independentLinks = [
 export default async function ProviderWorkspaceLayout({ children }: { children: React.ReactNode }) {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect('/login?next=/provider');
+
+  const { data: profile, error: profileError } = await admin().from('profiles')
+    .select('suspended_at,deleted_at')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileError || !profile || profile.suspended_at || profile.deleted_at) {
+    redirect('/login?reason=account_unavailable');
+  }
+
   let links = independentLinks;
   if (user) {
     const [{ data: independent }, { data: salon }] = await Promise.all([
