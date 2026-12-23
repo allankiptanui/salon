@@ -20,6 +20,16 @@ export default async function PlatformSecurityAuditPage() {
   const { data, error } = await db.rpc('platform_owner_list_security_audit_events', { p_limit: 100 });
   if (error) throw new Error('platform_security_audit_unavailable');
 
+  const events: Array<{
+    id: string;
+    actor_user_id: string;
+    target_user_id: string | null;
+    event_type: string;
+    reason: string;
+    metadata: unknown;
+    created_at: string;
+  }> = data ?? [];
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <PageHeader
@@ -27,13 +37,13 @@ export default async function PlatformSecurityAuditPage() {
         description="Recent platform-wide capability and global-account security events. This ledger is append-only and separate from Salon branch audit records."
         actions={<a className="btn-ghost" href="/platform-owner">Back to platform control centre</a>}
       />
-      {!data?.length ? (
+      {!events.length ? (
         <div className="mt-6 rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted">
           No platform security events have been recorded yet.
         </div>
       ) : (
         <ol className="mt-6 space-y-3">
-          {data.map(event => (
+          {events.map((event) => (
             <li key={event.id} className="rounded-2xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{event.event_type}</p>
