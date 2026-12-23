@@ -239,8 +239,14 @@ language plpgsql
 set search_path = ''
 as $function$
 declare
-  v_is_moderator boolean := coalesce(private.has_platform_capability('marketplace_moderator'), false);
+  v_is_moderator boolean;
 begin
+  -- Service-role and database-owner trigger invocations do not carry a user
+  -- capability context. Do not call the authenticated-only helper for them.
+  v_is_moderator := case
+    when current_user in ('service_role', 'postgres', 'supabase_admin') then false
+    else coalesce(private.has_platform_capability('marketplace_moderator'), false)
+  end;
   if tg_table_name = 'professional_profiles' then
     if tg_op = 'INSERT' then
       if new.publication_status not in ('draft', 'pending_review')
