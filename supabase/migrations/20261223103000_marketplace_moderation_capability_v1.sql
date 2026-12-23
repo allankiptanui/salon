@@ -241,10 +241,10 @@ as $function$
 declare
   v_is_moderator boolean;
 begin
-  -- Service-role and database-owner trigger invocations do not carry a user
-  -- capability context. Do not call the authenticated-only helper for them.
+  -- Direct service-role table writes do not carry an authorized user capability context.
+  -- SECURITY DEFINER RPCs still resolve the request-bound auth.uid() safely.
   v_is_moderator := case
-    when current_user in ('service_role', 'postgres', 'supabase_admin') then false
+    when current_user = 'service_role' then false
     else coalesce(private.has_platform_capability('marketplace_moderator'), false)
   end;
   if tg_table_name = 'professional_profiles' then
