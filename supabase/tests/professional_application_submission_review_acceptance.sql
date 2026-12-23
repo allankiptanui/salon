@@ -1,9 +1,9 @@
 -- Structural and privilege acceptance checks; behavior is exercised in authenticated
--- integration tests because auth.uid()/private.is_platform_admin() require sessions.
+-- integration tests because auth.uid()/aal2 capability checks require sessions.
 do $acceptance$
 declare
   v_submission_definition text;
-  v_admin_definition text;
+  v_review_definition text;
 begin
   if to_regprocedure('public.submit_professional_application(uuid)') is null then
     raise exception 'missing_professional_application_submission_rpc';
@@ -11,8 +11,8 @@ begin
   if to_regprocedure('public.review_professional_application(uuid,text,text)') is null then
     raise exception 'missing_professional_application_review_rpc';
   end if;
-  if to_regprocedure('private.is_platform_admin()') is null then
-    raise exception 'missing_platform_admin_authorization_helper';
+  if to_regprocedure('private.has_platform_capability(text)') is null then
+    raise exception 'missing_platform_capability_authorization_helper';
   end if;
   if not exists (
     select 1 from pg_proc
@@ -64,11 +64,12 @@ begin
     raise exception 'submission_rpc_must_validate_service_delivery_mode_consistency';
   end if;
 
-  v_admin_definition := lower(pg_get_functiondef('private.is_platform_admin()'::regprocedure));
-  if position('p.role=''admin''' in v_admin_definition)=0
-     or position('p.suspended_at is null' in v_admin_definition)=0
-     or position('p.deleted_at is null' in v_admin_definition)=0 then
-    raise exception 'platform_admin_helper_must_require_active_non_deleted_admin';
+  v_review_definition := lower(pg_get_functiondef(
+    'public.review_professional_application(uuid,text,text)'::regprocedure
+  ));
+  if position('marketplace_moderator' in v_review_definition)=0
+     or position('private.is_platform_admin' in v_review_definition)>0 then
+    raise exception 'application_review_must_require_marketplace_moderator_capability';
   end if;
 
   if not exists (
