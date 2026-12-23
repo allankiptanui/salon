@@ -69,6 +69,32 @@ export async function setSubscriptionFeatureClassificationAction(formData: FormD
 }
 
 
+export async function setSubscriptionFeatureActiveAction(formData: FormData) {
+  await requirePlatformOwner();
+  const featureId = String(formData.get('featureId') ?? '');
+  const activeValue = String(formData.get('active') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(featureId) ||
+    !['true', 'false'].includes(activeValue) ||
+    reason.length < 12 ||
+    reason.length > 1000
+  ) {
+    throw new Error('Invalid feature activation request.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_set_subscription_feature_active', {
+    p_feature_id: featureId,
+    p_active: activeValue === 'true',
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to update feature activation.');
+  revalidatePath('/platform-owner');
+}
+
+
 export async function saveSubscriptionRolloutDraftAction(formData: FormData) {
   await requirePlatformOwner();
 
