@@ -76,6 +76,23 @@ begin
     raise exception 'owner_plan_publication_guard_invalid';
   end if;
 
+  foreach v_name in array array[
+    'subscription_feature_definition_guard',
+    'subscription_plan_identity_guard',
+    'subscription_plan_version_guard'
+  ] loop
+    select p.oid, pg_get_functiondef(p.oid)
+      into v_oid, v_definition
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = v_name;
+
+    if v_oid is null or v_definition not ilike '%requires_platform_owner_rpc%' then
+      raise exception 'catalogue_publication_trigger_guard_missing: %', v_name;
+    end if;
+  end loop;
+
   raise notice 'PASS — catalogue editing is capability-gated and publication remains platform-owner/MFA controlled';
 end;
 $$;
