@@ -74,6 +74,23 @@ begin
     raise exception 'public_capability_wrapper_must_be_invoker_and_delegate_to_private_helper';
   end if;
 
+  foreach v_name in array array[
+    'public.platform_owner_grant_capability(uuid,text,text)',
+    'public.platform_owner_revoke_capability(uuid,text,text)',
+    'public.platform_owner_list_capability_grants()'
+  ] loop
+    v_signature := v_name::regprocedure;
+    if not has_function_privilege('authenticated', v_signature, 'EXECUTE')
+       or has_function_privilege('anon', v_signature, 'EXECUTE')
+       or has_function_privilege('service_role', v_signature, 'EXECUTE') then
+      raise exception 'public_owner_capability_rpc_acl_invalid: %', v_name;
+    end if;
+    v_definition := pg_get_functiondef(v_signature::oid);
+    if v_definition not ilike '%search_path%' then
+      raise exception 'public_owner_capability_rpc_fixed_search_path_missing: %', v_name;
+    end if;
+  end loop;
+
   raise notice 'PASS — capability helper and owner grant/revoke functions are private, fixed-search-path, authenticated-only, and owner/MFA guarded';
 end;
 $$;
