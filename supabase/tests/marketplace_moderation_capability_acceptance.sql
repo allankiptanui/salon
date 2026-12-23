@@ -116,6 +116,13 @@ begin
     end if;
   end loop;
 
+  v_signature := 'public.guard_professional_publication_fields()'::regprocedure;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition not ilike '%current_user = ''service_role''%'
+     or (select prosecdef from pg_proc where oid = v_signature::oid) then
+    raise exception 'publication_trigger_service_role_invoker_handling_invalid';
+  end if;
+
   v_signature := 'private.guard_approved_portfolio_content_immutable()'::regprocedure;
   v_definition := pg_get_functiondef(v_signature::oid);
   if v_definition ilike '%private.is_platform_admin%'
