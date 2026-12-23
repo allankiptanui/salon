@@ -8,13 +8,14 @@ export type PlatformCapability = 'marketplace_moderator' | 'catalogue_editor';
 export async function requirePlatformCapability(capability: PlatformCapability): Promise<{ userId: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  const claims = data?.claims;
+  const userId = claims?.sub;
 
   if (error || typeof userId !== 'string' || !userId) {
     redirect('/login');
   }
 
-  if (data.claims.aal !== 'aal2') {
+  if (claims?.aal !== 'aal2') {
     notFound();
   }
 
