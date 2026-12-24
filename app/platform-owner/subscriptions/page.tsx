@@ -101,6 +101,10 @@ export default async function OwnerSubscriptionManagementPage() {
                 </div>
                 <p className="mt-1 break-all text-xs text-muted">Entity: {event.entity_id} · Actor: {event.actor_user_id ?? 'system'}</p>
                 {event.event_data?.reason && <p className="mt-1 text-sm text-muted">Reason: {String(event.event_data.reason)}</p>}
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-muted">View before/after and event details</summary>
+                  <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-canvas p-3 text-xs whitespace-pre-wrap">{JSON.stringify(event.event_data, null, 2)}</pre>
+                </details>
               </li>
             ))}
           </ol>
