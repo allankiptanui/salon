@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
 import { OwnerCatalogControls } from './owner-catalog-controls';
+import { OwnerPriceVersionControls } from './owner-price-version-controls';
 import { OwnerFeaturePolicyControls } from './owner-feature-policy-controls';
 import { assessSubscriptionEnforcementReadiness } from '@/lib/subscriptions/enforcement-readiness';
 import { OwnerRolloutDraftPanel } from './owner-rollout-draft-panel';
@@ -227,6 +228,7 @@ export default async function PlatformOwnerPage() {
                         billing_interval: version.billing_interval
                       }))}
                     />
+                    <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} />
                   </article>
                 );
               })}
