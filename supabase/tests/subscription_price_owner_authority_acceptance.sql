@@ -1,5 +1,5 @@
--- Structural acceptance for platform-owner-only subscription pricing.
--- Run after 20261224101500_subscription_price_owner_authority_v1.sql.
+-- Structural acceptance for owner-configurable subscription prices and trials.
+-- Run after 20261224110000_subscription_owner_catalogue_authority_v1.sql.
 
 do $$
 declare
@@ -8,28 +8,22 @@ declare
   v_definition text;
   v_trigger_definition text;
 begin
-  select procedure_record.oid, pg_get_functiondef(procedure_record.oid)
-    into v_owner_oid, v_definition
-  from pg_catalog.pg_proc procedure_record
-  join pg_catalog.pg_namespace namespace_record
-    on namespace_record.oid = procedure_record.pronamespace
-  where namespace_record.nspname = 'public'
-    and procedure_record.proname = 'platform_owner_create_subscription_plan_version';
-
+  v_owner_oid := to_regprocedure(
+    'public.platform_owner_create_subscription_plan_version(uuid,text,text,bigint,integer,timestamptz,timestamptz,text)'
+  );
   if v_owner_oid is null then
     raise exception 'platform_owner_price_creation_rpc_missing';
   end if;
 
-  if not (select procedure_record.prosecdef
-          from pg_catalog.pg_proc procedure_record
-          where procedure_record.oid = v_owner_oid)
+  select pg_get_functiondef(v_owner_oid) into v_definition;
+  if not (select prosecdef from pg_proc where oid=v_owner_oid)
      or v_definition not ilike '%auth.uid%'
      or v_definition not ilike '%aal2%'
      or v_definition not ilike '%public.is_platform_owner%'
      or v_definition not ilike '%subscription_catalog_events%'
-     or v_definition ilike '%private.has_platform_capability%'
-     or v_definition not ilike '%trial_days,%'
-     or v_definition not ilike '%    7,%' then
+     or v_definition not ilike '%p_trial_days%'
+     or v_definition not ilike '%subscription_price_incompatible_with_plan_tier%'
+     or v_definition ilike '%private.has_platform_capability%' then
     raise exception 'platform_owner_price_creation_guard_invalid';
   end if;
 
@@ -41,60 +35,49 @@ begin
 
   if exists (
     select 1
-    from pg_catalog.pg_proc procedure_record
-    cross join lateral pg_catalog.aclexplode(
-      coalesce(
-        procedure_record.proacl,
-        pg_catalog.acldefault('f', procedure_record.proowner)
-      )
-    ) acl_entry
-    where procedure_record.oid = v_owner_oid
-      and acl_entry.grantee = 0
-      and acl_entry.privilege_type = 'EXECUTE'
+    from pg_proc p
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    where p.oid = v_owner_oid and a.grantee = 0 and a.privilege_type = 'EXECUTE'
   ) then
     raise exception 'platform_owner_price_creation_public_execute_not_revoked';
   end if;
 
-  select procedure_record.oid
-    into v_legacy_oid
-  from pg_catalog.pg_proc procedure_record
-  join pg_catalog.pg_namespace namespace_record
-    on namespace_record.oid = procedure_record.pronamespace
-  where namespace_record.nspname = 'public'
-    and procedure_record.proname = 'admin_create_subscription_plan_version';
-
+  v_legacy_oid := to_regprocedure(
+    'public.platform_owner_create_subscription_plan_version(uuid,text,text,bigint,timestamptz,timestamptz,text)'
+  );
   if v_legacy_oid is null
      or has_function_privilege('authenticated', v_legacy_oid, 'EXECUTE')
      or has_function_privilege('anon', v_legacy_oid, 'EXECUTE')
      or has_function_privilege('service_role', v_legacy_oid, 'EXECUTE') then
-    raise exception 'legacy_catalogue_editor_price_creation_rpc_still_callable';
+    raise exception 'fixed_trial_legacy_owner_price_rpc_not_revoked';
   end if;
 
-  select pg_catalog.pg_get_functiondef(procedure_record.oid)
-    into v_definition
-  from pg_catalog.pg_proc procedure_record
-  join pg_catalog.pg_namespace namespace_record
-    on namespace_record.oid = procedure_record.pronamespace
-  where namespace_record.nspname = 'public'
-    and procedure_record.proname = 'subscription_plan_version_guard';
+  select p.oid into v_legacy_oid
+  from pg_proc p
+  join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname='admin_create_subscription_plan_version'
+  order by p.oid desc limit 1;
+  if v_legacy_oid is null
+     or has_function_privilege('authenticated', v_legacy_oid, 'EXECUTE')
+     or has_function_privilege('anon', v_legacy_oid, 'EXECUTE')
+     or has_function_privilege('service_role', v_legacy_oid, 'EXECUTE') then
+    raise exception 'legacy_catalogue_editor_price_rpc_still_callable';
+  end if;
 
+  select pg_get_functiondef(oid) into v_definition
+  from pg_proc where oid='public.subscription_plan_version_guard()'::regprocedure;
   if v_definition is null
-     or v_definition not ilike '%subscription_plan_version_insert_requires_platform_owner_rpc%'
+     or v_definition not ilike '%subscription_plan_version_write_requires_platform_owner_rpc%'
      or v_definition not ilike '%subscription_plan_version_pricing_is_immutable%' then
-    raise exception 'price_version_direct_insert_or_immutability_guard_missing';
+    raise exception 'price_version_direct_write_or_immutability_guard_missing';
   end if;
 
-  select pg_catalog.pg_get_triggerdef(trigger_record.oid)
-    into v_trigger_definition
-  from pg_catalog.pg_trigger trigger_record
-  join pg_catalog.pg_class table_record
-    on table_record.oid = trigger_record.tgrelid
-  join pg_catalog.pg_namespace namespace_record
-    on namespace_record.oid = table_record.relnamespace
-  where namespace_record.nspname = 'public'
-    and table_record.relname = 'subscription_plan_versions'
-    and trigger_record.tgname = 'subscription_plan_version_immutable_guard'
-    and not trigger_record.tgisinternal;
+  select pg_get_triggerdef(t.oid) into v_trigger_definition
+  from pg_trigger t
+  join pg_class c on c.oid=t.tgrelid
+  join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relname='subscription_plan_versions'
+    and t.tgname='subscription_plan_version_immutable_guard' and not t.tgisinternal;
 
   if v_trigger_definition is null
      or v_trigger_definition not ilike '%BEFORE%'
@@ -102,9 +85,9 @@ begin
      or v_trigger_definition not ilike '%UPDATE%'
      or v_trigger_definition not ilike '%DELETE%'
      or v_trigger_definition not ilike '%subscription_plan_version_guard%' then
-    raise exception 'price_version_insert_update_delete_trigger_invalid';
+    raise exception 'price_version_trigger_invalid';
   end if;
 
-  raise notice 'PASS — only authenticated platform owner with aal2 can create a price version; legacy editor RPC is closed and direct inserts are guarded';
+  raise notice 'PASS — only the MFA-verified owner can create immutable prices with adjustable trial days; Free is zero-priced with no trial; all legacy and direct-write paths are closed.';
 end;
 $$;
