@@ -91,6 +91,26 @@ begin
     end if;
   end loop;
 
-  raise notice 'PASS — capability helper and owner grant/revoke functions are private, fixed-search-path, authenticated-only, and owner/MFA guarded';
+  v_signature := 'private.platform_owner_grant_capability(uuid,text,text)'::regprocedure;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition ilike '%catalogue_editor%'
+     or v_definition not ilike '%marketplace_moderator%' then
+    raise exception 'legacy_catalogue_editor_grant_not_retired';
+  end if;
+
+  v_signature := 'private.has_platform_capability(text)'::regprocedure;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition ilike '%catalogue_editor%'
+     or v_definition not ilike '%marketplace_moderator%' then
+    raise exception 'legacy_catalogue_editor_capability_not_fail_closed';
+  end if;
+
+  v_signature := 'private.platform_owner_revoke_capability(uuid,text,text)'::regprocedure;
+  v_definition := pg_get_functiondef(v_signature::oid);
+  if v_definition not ilike '%catalogue_editor%' then
+    raise exception 'legacy_catalogue_editor_grants_not_revocable';
+  end if;
+
+  raise notice 'PASS — capability helper and owner grant/revoke functions are private, fixed-search-path, authenticated-only, and owner/MFA guarded; catalogue_editor is fail-closed and only legacy revocation remains supported';
 end;
 $$;
