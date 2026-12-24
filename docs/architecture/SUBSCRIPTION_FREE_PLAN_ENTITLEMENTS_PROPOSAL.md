@@ -1,18 +1,18 @@
-# Lilland Free Plans — Entitlement and Usage Proposal
+# Lilland Free Plans — Approved v1 Entitlement and Usage Specification
 
-**Status:** Product proposal; awaiting explicit approval  
+**Status:** Approved v1 product limits — implementation pending  
 **Date:** 2026-12-24  
 **Repository branch:** `security/platform-capability-remediation`  
 **Scope:** Salon provider accounts and Independent/Marketplace provider accounts  
 **Database effect:** None. This document does not seed catalogue rows, subscriptions, prices, entitlements or usage records.
 
-## 1. Decision requested
+## 1. Approved v1 decision
 
-Approve or revise the proposed Free plans below before the catalogue is populated. The plan codes and entitlement keys are proposed identifiers, not existing live catalogue records.
+The provider approved the exact v1 numeric limits below on 2026-12-24. The plan codes and entitlement keys remain proposed identifiers, not existing live catalogue records.
 
 The proposal applies the agreed seven-day paid-plan trial policy to both provider types. A Free plan itself has no trial and no charge.
 
-## 2. Proposed Free plan limits
+## 2. Approved Free plan limits
 
 | Entitlement | **Salon Free** | **Independent Free** |
 |---|---:|---:|
@@ -20,10 +20,10 @@ The proposal applies the agreed seven-day paid-plan trial policy to both provide
 | Price | KES 0 | KES 0 |
 | Billing/usage cycle | Monthly | Monthly |
 | Trial days on Free plan | 0 | 0 |
-| Confirmed bookings per monthly cycle | **50** | **25** |
+| Confirmed bookings per monthly cycle | **10** | **5** |
 | Branches / service locations | **1 branch** | **1 primary location or service area** |
 | Active team seats | **3 total, including the provider owner** | **1 professional/owner seat** |
-| Active services | **10** | **8** |
+| Active services | **5** | **10** |
 | Public provider profiles | 1 salon profile | 1 professional profile |
 | Public portfolio items | Existing salon gallery; no new paid boost | **5** |
 | Marketplace placement | Standard listing only, where the salon is eligible | Standard organic listing only |
@@ -36,7 +36,7 @@ A monthly cycle is anchored to the Free subscription's effective timestamp. The 
 
 - One salon/provider profile and one operating branch.
 - Public booking page and standard booking availability.
-- Service catalogue with up to 10 active services, names, descriptions, prices and durations.
+- Service catalogue with up to 5 active services, names, descriptions, prices and durations.
 - Basic calendar and appointment management: create, confirm, reschedule, cancel and complete bookings.
 - Assignment to the three included active team seats and basic staff availability.
 - Customer directory, customer appointment history and ordinary booking notes.
@@ -48,7 +48,7 @@ A monthly cycle is anchored to the Free subscription's effective timestamp. The 
 
 - One professional profile, subject to the same verification, moderation and safety requirements as every other Marketplace provider.
 - One primary service location or service area.
-- Up to eight active service listings.
+- Up to ten active service listings.
 - Standard, non-boosted organic Marketplace discovery and a public booking/profile page once approved.
 - Up to five public portfolio items.
 - Basic availability calendar and appointment management.
@@ -109,8 +109,8 @@ These are proposed paid-tier differentiators, subject to confirming the feature 
 |---|---|
 | More than one branch | More than one professional profile or service location |
 | More than three active team seats | Additional team seats |
-| More than 10 active services | More than eight active services |
-| More than 50 confirmed bookings per cycle | More than 25 confirmed bookings per cycle |
+| More than five active services | More than ten active services |
+| More than 10 confirmed bookings per cycle | More than five confirmed bookings per cycle |
 | Advanced multi-branch analytics and comparisons | Advanced performance and revenue analytics |
 | Advanced workforce tools, commissions and payroll workflows | Team scheduling and multi-professional management |
 | Automated marketing campaigns and bulk messaging | Automated marketing campaigns and bulk messaging |
@@ -139,11 +139,11 @@ These are proposed keys to make the entitlement design concrete. They do not cur
 | `customers.records.enabled` | boolean | baseline | true | true |
 | `notifications.in_app.enabled` | boolean | baseline | true | true |
 | `notifications.transactional_email.enabled` | boolean | baseline | true* | true* |
-| `booking.confirmed.max_per_period` | integer | metered | 50 | 25 |
+| `booking.confirmed.max_per_period` | integer | metered | 10 | 5 |
 | `branches.max` | integer | metered | 1 | not applicable |
 | `provider.locations.max` | integer | metered | not applicable | 1 |
 | `team.seats.max` | integer | metered | 3 | 1 |
-| `services.active.max` | integer | metered | 10 | 8 |
+| `services.active.max` | integer | metered | 5 | 10 |
 | `provider.public_profiles.max` | integer | metered | 1 | 1 |
 | `professional.portfolio.items.max` | integer | metered | not applicable | 5 |
 | `marketplace.discovery.standard.enabled` | boolean | baseline | where eligible | true |
@@ -183,9 +183,9 @@ The current repository and live database are not ready to enforce or seed these 
 8. The live database currently has no trial initiation, entitlement materialization, Free conversion or scheduled expiry/renewal worker. Those workflows need independent design and acceptance tests.
 9. Enforcement must remain disabled until real authenticated-session, cross-provider, concurrency, rollback and Salon/Marketplace regression tests pass and a separate enforcement rollout is approved.
 
-## 10. Approval boundary
+## 10. Implementation boundary
 
-Until the provider approves or revises the values in Section 2:
+Although the v1 limits are approved, the live catalogue must remain unseeded until the technical blockers in Section 9 have been resolved and a separate seed operation is authorized:
 
 - Do not create or activate `salon_free` or `independent_free` catalogue rows.
 - Do not create zero-price versions or entitlement mappings.
@@ -193,4 +193,4 @@ Until the provider approves or revises the values in Section 2:
 - Do not enable quota enforcement, trial expiry jobs, payment writers or billing.
 - Do not merge this branch or deploy the applications.
 
-This proposal is a product decision draft only. Once the limits are approved, the next implementation sequence should update the lifecycle specification and owner price-version pathway, then implement and test the quota gates before any catalogue seed.
+This document records the approved v1 product limits. The next implementation sequence should reconcile the lifecycle specification and owner price-version pathway, then implement and test the quota gates. Catalogue seeding remains a separate, explicit operation after those gates pass.
