@@ -54,6 +54,17 @@ begin
   exception when sqlstate '42501' then null;
   end;
 
+  -- A catalogue editor with aal2 is still not the platform owner.
+  perform set_config('request.jwt.claim.sub',v_editor::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_editor,'role','authenticated','aal','aal2')::text,true);
+  begin
+    perform public.platform_owner_create_subscription_plan_version(
+      v_plan, 'monthly', 'KES', 125000, now(), null, 'Rollback-only non-owner price test.'
+    );
+    raise exception 'catalogue_editor_created_owner_only_price';
+  exception when sqlstate '42501' then null;
+  end;
+
   -- Even the platform owner is denied when the session has no second factor.
   perform set_config('request.jwt.claim.sub',v_owner::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner,'role','authenticated','aal','aal1')::text,true);
