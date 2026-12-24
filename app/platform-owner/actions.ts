@@ -23,6 +23,48 @@ export async function setSubscriptionPlanActiveAction(formData: FormData) {
   revalidatePath('/platform-owner');
 }
 
+export async function createSubscriptionPlanVersionAction(formData: FormData) {
+  await requirePlatformOwner();
+
+  const planId = String(formData.get('planId') ?? '');
+  const billingInterval = String(formData.get('billingInterval') ?? '');
+  const amountKes = String(formData.get('amountKes') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(planId) ||
+    !['monthly', 'annual'].includes(billingInterval) ||
+    reason.length < 12 ||
+    reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription price request.');
+  }
+
+  const amountMatch = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(amountKes);
+  if (!amountMatch) {
+    throw new Error('Enter a valid KES amount with no more than two decimal places.');
+  }
+
+  const amountMinorBigInt =
+    BigInt(amountMatch[1]) * 100n + BigInt((amountMatch[2] ?? '').padEnd(2, '0') || '0');
+  if (amountMinorBigInt > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error('The KES amount is too large.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_create_subscription_plan_version', {
+    p_plan_id: planId,
+    p_billing_interval: billingInterval,
+    p_currency_code: 'KES',
+    p_amount_minor: Number(amountMinorBigInt),
+    p_sales_starts_at: new Date().toISOString(),
+    p_sales_ends_at: null,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to create subscription price version.');
+  revalidatePath('/platform-owner');
+}
+
 export async function setSubscriptionPlanVersionSalesAction(formData: FormData) {
   await requirePlatformOwner();
   const versionId = String(formData.get('versionId') ?? '');
