@@ -20,6 +20,7 @@ describe('subscription catalogue authority', () => {
     expect(controls).toContain('createSubscriptionFeatureAction');
     expect(controls).toContain('updateSubscriptionFeatureAction');
     expect(controls).toContain('setSubscriptionPlanFeatureAction');
+    expect(controls).toContain('removeSubscriptionPlanFeatureAction');
     expect(controls).toContain('<option value="bronze">Bronze</option>');
     expect(controls).toContain('<option value="silver">Silver</option>');
     expect(controls).toContain('<option value="gold">Gold</option>');
