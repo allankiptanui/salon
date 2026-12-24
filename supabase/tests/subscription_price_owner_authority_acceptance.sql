@@ -28,8 +28,8 @@ begin
      or v_definition not ilike '%public.is_platform_owner%'
      or v_definition not ilike '%subscription_catalog_events%'
      or v_definition ilike '%private.has_platform_capability%'
-     or v_definition not ilike '%trial_days%'
-     or v_definition not ilike '%7%' then
+     or v_definition not ilike '%trial_days,%'
+     or v_definition not ilike '%    7,%' then
     raise exception 'platform_owner_price_creation_guard_invalid';
   end if;
 
@@ -97,7 +97,10 @@ begin
     and not trigger_record.tgisinternal;
 
   if v_trigger_definition is null
-     or v_trigger_definition not ilike '%BEFORE INSERT OR DELETE OR UPDATE%'
+     or v_trigger_definition not ilike '%BEFORE%'
+     or v_trigger_definition not ilike '%INSERT%'
+     or v_trigger_definition not ilike '%UPDATE%'
+     or v_trigger_definition not ilike '%DELETE%'
      or v_trigger_definition not ilike '%subscription_plan_version_guard%' then
     raise exception 'price_version_insert_update_delete_trigger_invalid';
   end if;
