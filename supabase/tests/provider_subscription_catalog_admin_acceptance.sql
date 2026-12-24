@@ -13,6 +13,7 @@ declare
   v_free_version uuid;
   v_feature uuid;
   v_link uuid;
+  v_removed_link uuid;
   v_event_count integer;
 begin
   select owner_record.user_id into v_owner
@@ -131,6 +132,21 @@ begin
     v_bronze_version,v_feature,'10'::jsonb,
     'Rollback-only entitlement value for Bronze.'
   );
+  v_removed_link := v_link;
+  perform public.platform_owner_remove_subscription_plan_version_feature(
+    v_bronze_version,v_feature,
+    'Remove the first draft quota value before publication.'
+  );
+  if exists (
+    select 1 from public.subscription_plan_version_features
+    where id=v_removed_link
+  ) then
+    raise exception 'owner_draft_entitlement_removal_failed';
+  end if;
+  v_link := public.platform_owner_set_subscription_plan_version_feature(
+    v_bronze_version,v_feature,'10'::jsonb,
+    'Restore the final draft quota value for Bronze.'
+  );
   perform public.platform_owner_set_subscription_feature_classification(
     v_feature,'metered','Booking quota is metered per billing period.'
   );
@@ -194,7 +210,7 @@ begin
   select count(*) into v_event_count
   from public.subscription_catalog_events
   where entity_id in (
-    v_bronze_plan,v_free_plan,v_bronze_version,v_free_version,v_feature,v_link
+    v_bronze_plan,v_free_plan,v_bronze_version,v_free_version,v_feature,v_link,v_removed_link
   );
   if v_event_count < 8 then
     raise exception 'owner_catalogue_audit_events_missing';
