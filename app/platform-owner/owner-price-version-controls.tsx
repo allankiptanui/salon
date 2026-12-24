@@ -1,0 +1,62 @@
+'use server';
+
+import { createSubscriptionPlanVersionAction } from './actions';
+
+export function OwnerPriceVersionControls({
+  planId,
+  planName
+}: {
+  planId: string;
+  planName: string;
+}) {
+  return (
+    <form
+      action={createSubscriptionPlanVersionAction}
+      className="mt-4 grid gap-3 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-2"
+    >
+      <div className="sm:col-span-2">
+        <h4 className="text-sm font-semibold">Set subscription price · {planName}</h4>
+        <p className="mt-1 text-xs text-muted">
+          Platform-owner only. The new version is unpublished and includes the fixed seven-day free trial.
+        </p>
+      </div>
+      <input type="hidden" name="planId" value={planId} />
+      <label className="text-sm">
+        Billing interval
+        <select name="billingInterval" className="input mt-1 w-full" defaultValue="monthly" required>
+          <option value="monthly">Monthly</option>
+          <option value="annual">Annual</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        Subscription amount (KES)
+        <input
+          name="amountKes"
+          className="input mt-1 w-full"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          placeholder="Enter owner-approved amount"
+          required
+        />
+      </label>
+      <label className="text-sm sm:col-span-2">
+        Reason for setting this price
+        <textarea
+          name="reason"
+          className="input mt-1 w-full"
+          rows={2}
+          minLength={12}
+          maxLength={1000}
+          required
+          placeholder="Record the commercial reason for this price version."
+        />
+      </label>
+      <div className="sm:col-span-2">
+        <p className="text-xs text-muted">Trial: 7 days · Currency: KES · Price versions cannot be edited after creation.</p>
+        <button type="submit" className="btn mt-3">Create unpublished price version</button>
+      </div>
+    </form>
+  );
+}
