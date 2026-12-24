@@ -8459,6 +8459,7 @@ export type Database = {
           plan_code?: string
           plan_name?: string
           sort_order?: number
+          tier_code?: string | null
           updated_at?: string
         }
         Relationships: []
