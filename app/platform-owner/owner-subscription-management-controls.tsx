@@ -14,6 +14,7 @@ type Plan = {
 };
 type Version = {
   id: string; plan_id: string; version_number: number; billing_interval: string;
+  sales_starts_at: string; sales_ends_at: string | null;
   currency_code: string; amount_minor: number; trial_days: number;
   sales_enabled: boolean; sales_starts_at: string; sales_ends_at: string | null;
 };
