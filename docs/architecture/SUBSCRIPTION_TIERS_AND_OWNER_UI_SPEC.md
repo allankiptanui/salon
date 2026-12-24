@@ -1,6 +1,6 @@
 # Lilland Subscription Tiers and Platform-Owner UI Specification
 
-**Status:** Three paid tiers confirmed; owner-console requirements recorded; implementation pending  
+**Status:** Three paid tiers confirmed; owner-only catalogue authoring console implemented on the security branch; lifecycle, enforcement and rollout pending  
 **Date:** 2026-12-24  
 **Applies to:** Lilland Salon and Lilland Marketplace  
 **Implementation branch:** `security/platform-capability-remediation`  
@@ -199,32 +199,40 @@ The tier identity must be separate from the public display name and stable plan 
 - Marketplace commission is separate from subscription tiers and remains independently governed.
 - M-Pesa remains disabled (`MPESA_ENABLED=false`) until separately authorized.
 
-## 8. Current UI gap and required implementation sequence
+## 8. Implementation status and remaining work
 
-The existing platform-owner control centre already has partial subscription controls: plan activation, price-version creation, feature classification/activation, and an enforcement-readiness panel. However, it is **not yet the complete subscription-management console described here**.
+The approved security branch now contains the first owner-exclusive catalogue-authoring sequence.
 
-Identified gaps:
-- The price editor currently hardcodes KES and a seven-day trial.
-- The trial value is not owner-editable in the current UI.
-- Plan creation/editing is not a complete owner-only workflow.
-- Feature definitions and entitlement mappings are not fully managed from a single owner experience.
-- Per-tier, per-provider quotas are not yet editable through one owner console.
-- Bronze/Silver/Gold tier identity is not first-class in the current plan schema.
-- Publication preview, version diff and complete lifecycle-policy configuration need implementation.
-- Current catalogue editor draft authority conflicts with the new owner-exclusive configuration requirement and must be narrowed or removed.
-- Subscription lifecycle jobs, trial expiry, automatic Free conversion and quota enforcement are not complete.
+### Implemented on the branch (not deployed)
 
-### Implementation order
+- Dedicated `/platform-owner/subscriptions` page protected by the platform-owner MFA gate.
+- Plan creation for Free, Bronze, Silver and Gold, with separate Salon and Independent audiences.
+- Stable `tier_code` column and uniqueness by tier/audience for new tiered plans.
+- Owner-only plan name, description and display-order editing.
+- Owner-only feature creation, label/description editing, classification and activation.
+- Owner-only feature entitlement assignment to unpublished price versions.
+- Price-version creation with UI-configurable trial duration (0–90 days) and sales start/end window.
+- Free tier price rule: KES 0 and zero trial days. Paid tiers cannot be created with a zero price.
+- Owner-only plan activation and price publication/withdrawal, with mandatory reason fields.
+- Catalogue audit history displayed in the owner console.
+- Old catalogue-editor route redirects to the owner console; the editor component has been removed.
+- Legacy catalogue-editor subscription RPC execution is revoked, and direct service-role writes to plan, feature, price-version and entitlement-mapping definitions are blocked by database triggers.
+- The `catalogue_editor` capability can no longer be newly granted. Existing legacy grants can be revoked but have no subscription catalogue write authority.
+- Supabase TypeScript database types updated to match the new tier column and owner RPC signatures.
 
-1. Reconcile existing catalogue-editor capabilities so only the platform owner can change subscription configuration.
-2. Add the tier identity and per-provider audience model through a reviewed migration.
-3. Build the owner-only tier and plan editor UI.
-4. Build feature/entitlement/quota management for each tier and audience.
-5. Make price, billing interval, currency, trial duration and sales windows owner-configurable through immutable price versions.
-6. Implement plan preview, validation, publication, withdrawal and audit history.
-7. Implement and verify subscription lifecycle, payment authorization, automatic Free downgrade and transactional quota gates.
-8. Run authenticated owner/non-owner, concurrency, data-retention and Salon/Marketplace regression tests.
-9. Only after those gates, prepare a separate explicit catalogue seed operation.
+These changes exist only in `security/platform-capability-remediation`. The migration has not been applied to the live Supabase project, and the new UI has not been deployed.
+
+### Remaining implementation work
+
+1. Add a version comparison/diff and a stronger publication preview before sale.
+2. Complete owner-managed lifecycle policy controls for expiry, Free conversion, payment recovery, grace rules, renewal and cancellation while preserving each subscriber's accepted terms.
+3. Implement transactional quota gates for confirmed bookings, branches/locations, team seats, active services, profiles and portfolio items.
+4. Ensure every Salon and Marketplace booking/resource write path enforces the same entitlement snapshot and usage period.
+5. Implement the trial initiation, explicit payment authorization, expiry worker and automatic Free downgrade transaction.
+6. Complete authenticated-session, non-owner denial, concurrency, replay, rollback, data-retention and Salon/Marketplace regression acceptance.
+7. Keep checkout, recurring charges, M-Pesa, entitlement enforcement, merge and production deployment disabled until each receives its separate approval.
+
+The owner UI currently uses KES for the initial Kenya launch. Additional currencies remain a future product configuration capability, not an enabled payment option in this sequence.
 
 ## 9. Explicit no-change boundary
 
