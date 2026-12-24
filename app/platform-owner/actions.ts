@@ -142,7 +142,7 @@ export async function setSubscriptionPlanFeatureAction(formData: FormData) {
     throw new Error('Invalid subscription entitlement request.');
   }
 
-  let featureValue: unknown;
+  let featureValue: boolean | number | string;
   try {
     featureValue = JSON.parse(featureValueRaw);
   } catch {
