@@ -583,3 +583,158 @@ grant execute on function public.platform_owner_create_subscription_plan_version
 
 comment on function public.subscription_catalog_owner_write_guard() is
   'Blocks direct browser and service-role writes to subscription plan, feature and entitlement-mapping definitions. Configuration writes must use MFA-verified platform-owner RPCs.';
+
+create or replace function public.platform_owner_set_subscription_plan_active(
+  p_plan_id uuid,
+  p_active boolean,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_plan_code text;
+  v_previous boolean;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+  if p_plan_id is null or p_active is null
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_activation_invalid';
+  end if;
+
+  select plan_code, active into v_plan_code, v_previous
+  from public.subscription_plans where id = p_plan_id for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_not_found';
+  end if;
+  if v_previous = p_active then
+    raise exception using errcode = '22023', message = 'subscription_plan_activation_unchanged';
+  end if;
+
+  update public.subscription_plans
+  set active = p_active, updated_at = now()
+  where id = p_plan_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan', p_plan_id,
+    case when p_active then 'plan.activated' else 'plan.deactivated' end,
+    v_actor,
+    jsonb_build_object(
+      'plan_code', v_plan_code, 'previous_active', v_previous,
+      'active', p_active, 'reason', btrim(p_reason)
+    )
+  );
+  return true;
+end;
+$function$;
+
+create or replace function public.platform_owner_set_subscription_plan_version_sales(
+  p_version_id uuid,
+  p_sales_enabled boolean,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_plan_id uuid;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_previous boolean;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+  if p_version_id is null or p_sales_enabled is null
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_sales_change_invalid';
+  end if;
+
+  select plan_id, sales_starts_at, sales_ends_at, sales_enabled
+  into v_plan_id, v_start, v_end, v_previous
+  from public.subscription_plan_versions
+  where id = p_version_id
+  for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_version_not_found';
+  end if;
+  if v_previous = p_sales_enabled then
+    raise exception using errcode = '22023', message = 'subscription_plan_sales_state_unchanged';
+  end if;
+
+  if p_sales_enabled then
+    if not exists (
+      select 1 from public.subscription_plans
+      where id = v_plan_id and active
+    ) then
+      raise exception using errcode = '23514', message = 'active_plan_required';
+    end if;
+    if v_end is not null and v_end <= now() then
+      raise exception using errcode = '22023', message = 'price_sales_window_expired';
+    end if;
+    if exists (
+      select 1
+      from public.subscription_plan_version_features mapping
+      join public.subscription_features feature_record
+        on feature_record.id = mapping.feature_id
+      where mapping.plan_version_id = p_version_id
+        and not feature_record.active
+    ) then
+      raise exception using errcode = '23514',
+        message = 'inactive_feature_cannot_be_published_in_plan_version';
+    end if;
+  end if;
+
+  update public.subscription_plan_versions
+  set sales_enabled = p_sales_enabled
+  where id = p_version_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan_version', p_version_id,
+    case when p_sales_enabled then 'plan_version.sales_enabled' else 'plan_version.sales_disabled' end,
+    v_actor,
+    jsonb_build_object(
+      'plan_id', v_plan_id,
+      'sales_starts_at', v_start,
+      'sales_ends_at', v_end,
+      'previous_sales_enabled', v_previous,
+      'sales_enabled', p_sales_enabled,
+      'reason', btrim(p_reason)
+    )
+  );
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_set_subscription_plan_active(uuid, boolean)
+  from public, anon, authenticated, service_role;
+revoke all on function public.admin_set_subscription_plan_version_sales(uuid, boolean, timestamptz, timestamptz)
+  from public, anon, authenticated, service_role;
+
+revoke all on function public.platform_owner_set_subscription_plan_active(uuid, boolean, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_set_subscription_plan_active(uuid, boolean, text)
+  to authenticated;
+revoke all on function public.platform_owner_set_subscription_plan_version_sales(uuid, boolean, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_set_subscription_plan_version_sales(uuid, boolean, text)
+  to authenticated;
+
