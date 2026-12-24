@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const actions = readFileSync('app/platform-owner/actions.ts', 'utf8');
 const controls = readFileSync('app/platform-owner/owner-price-version-controls.tsx', 'utf8');
-const page = readFileSync('app/platform-owner/page.tsx', 'utf8');
+const page = readFileSync('app/platform-owner/subscriptions/page.tsx', 'utf8');
 const migration = readFileSync(
-  'supabase/migrations/20261224101500_subscription_price_owner_authority_v1.sql',
+  'supabase/migrations/20261224110000_subscription_owner_catalogue_authority_v1.sql',
   'utf8'
 );
 
@@ -15,24 +15,27 @@ describe('platform owner subscription price creation', () => {
     expect(actions).toContain('await requirePlatformOwner();');
     expect(actions).toContain("db.rpc('platform_owner_create_subscription_plan_version'");
     expect(actions).toContain("p_currency_code: 'KES'");
+    expect(actions).toContain('p_trial_days: trialDays');
     expect(actions).toContain('p_reason: reason');
   });
 
-  it('renders price entry only in the owner control centre and fixes trial to seven days', () => {
-    expect(page).toContain('<OwnerPriceVersionControls');
+  it('renders owner-editable price, trial and sales-window controls in the subscription console', () => {
+    expect(page).toContain('<OwnerSubscriptionManagementControls');
     expect(controls).toContain('createSubscriptionPlanVersionAction');
     expect(controls).toContain('Subscription amount (KES)');
-    expect(controls).toContain('Trial: 7 days');
-    expect(controls).not.toContain('name="trialDays"');
+    expect(controls).toContain('name="trialDays"');
+    expect(controls).toContain('name="salesStartsAt"');
+    expect(controls).toContain('name="salesEndsAt"');
+    expect(controls).toContain('name="reason"');
   });
 
-  it('enforces owner MFA in SQL and closes the legacy editor price RPC', () => {
+  it('enforces owner MFA and tier-aware trial rules in SQL', () => {
     expect(migration).toContain("auth.jwt() ->> 'aal'");
     expect(migration).toContain("'aal2'");
     expect(migration).toContain('public.is_platform_owner(v_actor)');
     expect(migration).toContain('revoke all on function public.admin_create_subscription_plan_version');
-    expect(migration).toContain('subscription_plan_version_insert_requires_platform_owner_rpc');
-    expect(migration).toContain('trial_days,');
-    expect(migration).toContain('    7,');
+    expect(migration).toContain('p_trial_days');
+    expect(migration).toContain('subscription_price_incompatible_with_plan_tier');
+    expect(migration).toContain('p_amount_minor = 0 and p_trial_days <> 0');
   });
 });
