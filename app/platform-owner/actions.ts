@@ -6,6 +6,165 @@ import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+
+export async function createSubscriptionPlanAction(formData: FormData) {
+  await requirePlatformOwner();
+  const tierCode = String(formData.get('tierCode') ?? '');
+  const planCode = String(formData.get('planCode') ?? '').trim();
+  const planName = String(formData.get('planName') ?? '').trim();
+  const audience = String(formData.get('audience') ?? '');
+  const description = String(formData.get('description') ?? '').trim();
+  const sortOrder = Number(String(formData.get('sortOrder') ?? '100'));
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !['free', 'bronze', 'silver', 'gold'].includes(tierCode) ||
+    !/^[a-z][a-z0-9_]{1,49}$/.test(planCode) ||
+    planName.length < 1 || planName.length > 120 ||
+    !['salon', 'independent', 'both'].includes(audience) ||
+    description.length > 1000 ||
+    !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000 ||
+    reason.length < 12 || reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription plan definition.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_create_subscription_plan', {
+    p_tier_code: tierCode,
+    p_plan_code: planCode,
+    p_plan_name: planName,
+    p_audience: audience,
+    p_description: description || null,
+    p_sort_order: sortOrder,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to create subscription plan.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
+export async function updateSubscriptionPlanAction(formData: FormData) {
+  await requirePlatformOwner();
+  const planId = String(formData.get('planId') ?? '');
+  const planName = String(formData.get('planName') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const sortOrder = Number(String(formData.get('sortOrder') ?? '100'));
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(planId) || planName.length < 1 || planName.length > 120 ||
+    description.length > 1000 ||
+    !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000 ||
+    reason.length < 12 || reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription plan update.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_update_subscription_plan', {
+    p_plan_id: planId,
+    p_plan_name: planName,
+    p_description: description || null,
+    p_sort_order: sortOrder,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to update subscription plan.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
+export async function createSubscriptionFeatureAction(formData: FormData) {
+  await requirePlatformOwner();
+  const featureKey = String(formData.get('featureKey') ?? '').trim();
+  const featureName = String(formData.get('featureName') ?? '').trim();
+  const valueType = String(formData.get('valueType') ?? '');
+  const description = String(formData.get('description') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !/^[a-z][a-z0-9_.]{1,99}$/.test(featureKey) ||
+    featureName.length < 1 || featureName.length > 120 ||
+    !['boolean', 'integer', 'number', 'text'].includes(valueType) ||
+    description.length > 1000 || reason.length < 12 || reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription feature definition.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_create_subscription_feature', {
+    p_feature_key: featureKey,
+    p_feature_name: featureName,
+    p_value_type: valueType,
+    p_description: description || null,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to create subscription feature.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
+export async function updateSubscriptionFeatureAction(formData: FormData) {
+  await requirePlatformOwner();
+  const featureId = String(formData.get('featureId') ?? '');
+  const featureName = String(formData.get('featureName') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(featureId) || featureName.length < 1 || featureName.length > 120 ||
+    description.length > 1000 || reason.length < 12 || reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription feature update.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_update_subscription_feature', {
+    p_feature_id: featureId,
+    p_feature_name: featureName,
+    p_description: description || null,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to update subscription feature.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
+export async function setSubscriptionPlanFeatureAction(formData: FormData) {
+  await requirePlatformOwner();
+  const versionId = String(formData.get('versionId') ?? '');
+  const featureId = String(formData.get('featureId') ?? '');
+  const featureValueRaw = String(formData.get('featureValueJson') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (!UUID.test(versionId) || !UUID.test(featureId) || !featureValueRaw ||
+      reason.length < 12 || reason.length > 1000) {
+    throw new Error('Invalid subscription entitlement request.');
+  }
+
+  let featureValue: unknown;
+  try {
+    featureValue = JSON.parse(featureValueRaw);
+  } catch {
+    throw new Error('Enter the feature value as valid JSON (for example true, 10, or "text").');
+  }
+  if (featureValue === null || Array.isArray(featureValue) ||
+      (typeof featureValue === 'object')) {
+    throw new Error('Entitlement values must be a JSON boolean, number or string.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_set_subscription_plan_version_feature', {
+    p_plan_version_id: versionId,
+    p_feature_id: featureId,
+    p_feature_value: featureValue,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to save subscription entitlement.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
 export async function setSubscriptionPlanActiveAction(formData: FormData) {
   await requirePlatformOwner();
   const planId = String(formData.get('planId') ?? '');
@@ -29,11 +188,13 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
   const planId = String(formData.get('planId') ?? '');
   const billingInterval = String(formData.get('billingInterval') ?? '');
   const amountKes = String(formData.get('amountKes') ?? '').trim();
+  const trialDays = Number(String(formData.get('trialDays') ?? '7'));
   const reason = String(formData.get('reason') ?? '').trim();
 
   if (
     !UUID.test(planId) ||
     !['monthly', 'annual'].includes(billingInterval) ||
+    !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 90 ||
     reason.length < 12 ||
     reason.length > 1000
   ) {
@@ -57,12 +218,14 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
     p_billing_interval: billingInterval,
     p_currency_code: 'KES',
     p_amount_minor: Number(amountMinorBigInt),
+    p_trial_days: trialDays,
     p_sales_starts_at: new Date().toISOString(),
     p_sales_ends_at: null,
     p_reason: reason
   });
   if (error) throw new Error(error.message || 'Unable to create subscription price version.');
   revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
 }
 
 export async function setSubscriptionPlanVersionSalesAction(formData: FormData) {
