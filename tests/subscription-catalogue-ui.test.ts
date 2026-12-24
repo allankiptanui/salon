@@ -71,6 +71,16 @@ describe('subscription catalogue editor UI', () => {
     expect(html).toContain('Assign entitlement to a price version');
   });
 
+  it('does not expose price or trial-term entry controls to catalogue editors', () => {
+    const html = renderCatalog();
+
+    expect(html).toContain('Price-setting authority');
+    expect(html).toContain('The Lilland platform owner alone creates each price version');
+    expect(html).not.toContain('Price (KES)');
+    expect(html).not.toContain('Trial days');
+    expect(html).not.toContain('Create unpublished price');
+  });
+
   it('does not show entitlement assignment when there is no unpublished version', () => {
     const publishedVersion = { ...draftVersion, id: 'version-live', sales_enabled: true };
     const html = renderCatalog([publishedVersion]);
