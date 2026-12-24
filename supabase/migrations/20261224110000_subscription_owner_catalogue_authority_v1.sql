@@ -463,6 +463,54 @@ begin
 end;
 $function$;
 
+
+-- Price-version rows can only be changed by trusted owner RPCs or migrations.
+-- This prevents service-role table access from modifying the sales window directly.
+create or replace function public.subscription_plan_version_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if current_user not in ('postgres', 'supabase_admin') then
+    raise exception using
+      errcode = '42501',
+      message = 'subscription_plan_version_write_requires_platform_owner_rpc';
+  end if;
+
+  if tg_op = 'INSERT' then
+    return new;
+  end if;
+
+  if tg_op = 'DELETE' then
+    raise exception 'subscription_plan_versions_cannot_be_deleted';
+  end if;
+
+  if new.plan_id is distinct from old.plan_id
+     or new.version_number is distinct from old.version_number
+     or new.billing_interval is distinct from old.billing_interval
+     or new.currency_code is distinct from old.currency_code
+     or new.amount_minor is distinct from old.amount_minor
+     or new.trial_days is distinct from old.trial_days
+     or new.sales_starts_at is distinct from old.sales_starts_at
+     or new.created_at is distinct from old.created_at then
+    raise exception 'subscription_plan_version_pricing_is_immutable';
+  end if;
+
+  if old.sales_ends_at is not null
+     and new.sales_ends_at is distinct from old.sales_ends_at then
+    raise exception 'subscription_plan_version_sales_end_is_final';
+  end if;
+
+  if new.sales_ends_at is not null
+     and new.sales_ends_at <= new.sales_starts_at then
+    raise exception 'subscription_plan_version_sales_window_invalid';
+  end if;
+
+  return new;
+end;
+$function$;
+
 -- No caller other than trusted owner RPCs may write subscription definitions or mappings.
 create or replace function public.subscription_catalog_owner_write_guard()
 returns trigger
