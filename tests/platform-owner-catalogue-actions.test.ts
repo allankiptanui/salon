@@ -7,7 +7,7 @@ const page = readFileSync('app/platform-owner/page.tsx', 'utf8');
 
 describe('platform owner catalogue publication controls', () => {
   it('requires the platform-owner MFA gate before each privileged operation', () => {
-    expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(13);
+    expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(14);
     expect(actions).toContain("import { createClient } from '@/lib/supabase/server'");
     expect(actions).not.toContain("from '@/lib/supabase/admin'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_active'");
