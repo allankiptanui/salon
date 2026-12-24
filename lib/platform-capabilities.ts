@@ -3,7 +3,7 @@ import 'server-only';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 
-export type PlatformCapability = 'marketplace_moderator' | 'catalogue_editor';
+export type PlatformCapability = 'marketplace_moderator';
 
 export async function requirePlatformCapability(capability: PlatformCapability): Promise<{ userId: string }> {
   const supabase = await createClient();
