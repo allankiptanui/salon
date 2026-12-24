@@ -217,7 +217,8 @@ The approved security branch now contains the first owner-exclusive catalogue-au
 - Catalogue audit history displayed in the owner console.
 - Old catalogue-editor route redirects to the owner console; the editor component has been removed.
 - Legacy catalogue-editor subscription RPC execution is revoked, and direct service-role writes to plan, feature, price-version and entitlement-mapping definitions are blocked by database triggers.
-- The `catalogue_editor` capability can no longer be newly granted. Existing legacy grants can be revoked but have no subscription catalogue write authority.
+- The `catalogue_editor` capability can no longer be newly granted or used for authorization; the database grant function and capability resolver fail closed. Existing legacy grants remain in the immutable ledger and can still be revoked.
+- Direct service-role inserts into the subscription catalogue audit table are blocked; owner RPC transactions append audit events atomically.
 - Supabase TypeScript database types updated to match the new tier column and owner RPC signatures.
 
 These changes exist only in `security/platform-capability-remediation`. The migration has not been applied to the live Supabase project, and the new UI has not been deployed.
