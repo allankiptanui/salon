@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const actions = readFileSync('app/platform-owner/actions.ts', 'utf8');
 const controls = readFileSync('app/platform-owner/owner-feature-policy-controls.tsx', 'utf8');
-const page = readFileSync('app/platform-owner/page.tsx', 'utf8');
+const ownerConsole = readFileSync('app/platform-owner/subscriptions/page.tsx', 'utf8');
 const resolver = readFileSync('lib/subscriptions/entitlements.ts', 'utf8');
 const policy = readFileSync('lib/subscriptions/feature-policy.ts', 'utf8');
 
@@ -26,8 +26,8 @@ describe('platform-owner feature policy preparation', () => {
   });
 
   it('loads persisted classifications in the owner portal and entitlement resolver', () => {
-    expect(page).toContain('OwnerFeaturePolicyControls');
-    expect(page).toContain('commercial_classification');
+    expect(ownerConsole).toContain('OwnerFeaturePolicyControls');
+    expect(ownerConsole).toContain('commercial_classification');
     expect(resolver).toContain(".select('feature_key,commercial_classification')");
     expect(resolver).toContain('classifications.get(row.feature_key)');
     expect(policy).toContain('normalizeSubscriptionFeatureClassification');
