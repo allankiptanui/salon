@@ -140,10 +140,11 @@ These are proposed keys to make the entitlement design concrete. They do not cur
 | `notifications.in_app.enabled` | boolean | baseline | true | true |
 | `notifications.transactional_email.enabled` | boolean | baseline | true* | true* |
 | `booking.confirmed.max_per_period` | integer | metered | 50 | 25 |
-| `branches.max` | integer | metered | 1 | 1 |
+| `branches.max` | integer | metered | 1 | not applicable |
+| `provider.locations.max` | integer | metered | not applicable | 1 |
 | `team.seats.max` | integer | metered | 3 | 1 |
 | `services.active.max` | integer | metered | 10 | 8 |
-| `professional.profiles.max` | integer | metered | 1 | 1 |
+| `provider.public_profiles.max` | integer | metered | 1 | 1 |
 | `professional.portfolio.items.max` | integer | metered | not applicable | 5 |
 | `marketplace.discovery.standard.enabled` | boolean | baseline | where eligible | true |
 | `marketplace.discovery.boost.enabled` | boolean | paid | false | false |
