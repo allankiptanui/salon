@@ -3,7 +3,8 @@ import {
   updateSubscriptionPlanAction,
   createSubscriptionFeatureAction,
   updateSubscriptionFeatureAction,
-  setSubscriptionPlanFeatureAction
+  setSubscriptionPlanFeatureAction,
+  removeSubscriptionPlanFeatureAction
 } from './actions';
 import { OwnerCatalogControls } from './owner-catalog-controls';
 import { OwnerPriceVersionControls } from './owner-price-version-controls';
@@ -90,7 +91,7 @@ export function OwnerSubscriptionManagementControls({
                 const links = featureLinks.filter(link => link.plan_version_id === version.id);
                 return <li key={version.id} className="rounded-xl border border-line p-3 text-sm">
                   <div className="flex flex-wrap justify-between gap-2"><strong>v{version.version_number} · {version.billing_interval}</strong><span>{version.currency_code} {(version.amount_minor/100).toLocaleString('en-KE')} · {version.trial_days} trial days · {version.sales_enabled ? 'Published' : 'Draft'}</span></div>
-                  {links.length > 0 && <ul className="mt-2 space-y-1 text-xs text-muted">{links.map(link => <li key={link.id}>{features.find(feature=>feature.id===link.feature_id)?.feature_name ?? 'Feature'} = {JSON.stringify(link.feature_value)}</li>)}</ul>}
+                  {links.length > 0 && <ul className="mt-2 space-y-2 text-xs text-muted">{links.map(link => <li key={link.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-line pt-2"><span>{features.find(feature=>feature.id===link.feature_id)?.feature_name ?? 'Feature'} = {JSON.stringify(link.feature_value)}</span>{!version.sales_enabled && <form action={removeSubscriptionPlanFeatureAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="versionId" value={version.id} /><input type="hidden" name="featureId" value={link.feature_id} /><label className="text-[11px] text-muted">Removal reason<input name="reason" required minLength={12} maxLength={1000} className="input mt-1 w-64" placeholder="Why remove this entitlement?" /></label><button type="submit" className="btn-ghost btn-sm text-danger">Remove</button></form>}</li>)}</ul>}
                 </li>;
               })}</ul>}
             </article>
