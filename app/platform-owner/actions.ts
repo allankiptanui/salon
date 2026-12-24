@@ -260,6 +260,30 @@ export async function setSubscriptionPlanVersionSalesAction(formData: FormData) 
   revalidatePath('/platform-owner/subscriptions');
 }
 
+export async function removeSubscriptionPlanFeatureAction(formData: FormData) {
+  await requirePlatformOwner();
+  const versionId = String(formData.get('versionId') ?? '');
+  const featureId = String(formData.get('featureId') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+
+  if (
+    !UUID.test(versionId) || !UUID.test(featureId) ||
+    reason.length < 12 || reason.length > 1000
+  ) {
+    throw new Error('Invalid subscription entitlement removal request.');
+  }
+
+  const db = await createClient();
+  const { error } = await db.rpc('platform_owner_remove_subscription_plan_version_feature', {
+    p_plan_version_id: versionId,
+    p_feature_id: featureId,
+    p_reason: reason
+  });
+  if (error) throw new Error(error.message || 'Unable to remove subscription entitlement.');
+  revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
+}
+
 export async function setSubscriptionFeatureClassificationAction(formData: FormData) {
   await requirePlatformOwner();
   const featureId = String(formData.get('featureId') ?? '');
