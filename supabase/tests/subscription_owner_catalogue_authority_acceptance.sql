@@ -12,6 +12,7 @@ declare
     'platform_owner_create_subscription_feature',
     'platform_owner_update_subscription_feature',
     'platform_owner_set_subscription_plan_version_feature',
+    'platform_owner_remove_subscription_plan_version_feature',
     'platform_owner_create_subscription_plan_version'
   ];
 begin
