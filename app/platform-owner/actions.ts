@@ -182,6 +182,7 @@ export async function setSubscriptionPlanActiveAction(formData: FormData) {
   });
   if (error) throw new Error(error.message || 'Unable to update plan activation.');
   revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
 }
 
 export async function createSubscriptionPlanVersionAction(formData: FormData) {
@@ -256,6 +257,7 @@ export async function setSubscriptionPlanVersionSalesAction(formData: FormData) 
   });
   if (error) throw new Error(error.message || 'Unable to update price publication.');
   revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
 }
 
 export async function setSubscriptionFeatureClassificationAction(formData: FormData) {
@@ -282,6 +284,7 @@ export async function setSubscriptionFeatureClassificationAction(formData: FormD
   });
   if (error) throw new Error(error.message || 'Unable to update feature classification.');
   revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
 }
 
 
@@ -308,6 +311,7 @@ export async function setSubscriptionFeatureActiveAction(formData: FormData) {
   });
   if (error) throw new Error(error.message || 'Unable to update feature activation.');
   revalidatePath('/platform-owner');
+  revalidatePath('/platform-owner/subscriptions');
 }
 
 
