@@ -878,3 +878,84 @@ comment on function private.has_platform_capability(text) is
   'Returns true only for the authenticated active platform owner or an active Marketplace moderator grant. catalogue_editor is retired and fails closed.';
 comment on function private.platform_owner_grant_capability(uuid, text, text) is
   'Grants only marketplace_moderator. Subscription catalogue configuration is exclusively platform-owner controlled.';
+
+create or replace function public.platform_owner_remove_subscription_plan_version_feature(
+  p_plan_version_id uuid,
+  p_feature_id uuid,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_mapping_id uuid;
+  v_before jsonb;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_plan_version_id is null or p_feature_id is null
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_feature_removal_invalid';
+  end if;
+
+  perform 1
+  from public.subscription_plan_versions
+  where id = p_plan_version_id and not sales_enabled
+  for update;
+
+  if not found then
+    raise exception using errcode = '22023', message = 'plan_version_must_be_unpublished_to_edit_features';
+  end if;
+
+  if exists (
+    select 1
+    from public.provider_subscriptions
+    where plan_version_id = p_plan_version_id
+  ) then
+    raise exception using errcode = '55000', message = 'plan_version_entitlements_are_in_use';
+  end if;
+
+  select id, feature_value
+    into v_mapping_id, v_before
+  from public.subscription_plan_version_features
+  where plan_version_id = p_plan_version_id
+    and feature_id = p_feature_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_feature_mapping_not_found';
+  end if;
+
+  delete from public.subscription_plan_version_features
+  where id = v_mapping_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan_version_feature', v_mapping_id, 'plan_version_feature.removed', v_actor,
+    jsonb_build_object(
+      'plan_version_id', p_plan_version_id,
+      'feature_id', p_feature_id,
+      'before', v_before,
+      'after', null,
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.platform_owner_remove_subscription_plan_version_feature(uuid, uuid, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_remove_subscription_plan_version_feature(uuid, uuid, text)
+  to authenticated;
+
