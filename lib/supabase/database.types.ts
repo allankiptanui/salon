@@ -8434,6 +8434,7 @@ export type Database = {
           plan_code: string
           plan_name: string
           sort_order: number
+          tier_code: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -8446,6 +8447,7 @@ export type Database = {
           plan_code: string
           plan_name: string
           sort_order?: number
+          tier_code?: string | null
           updated_at?: string
         }
         Update: {
@@ -10441,6 +10443,77 @@ export type Database = {
       }
       platform_owner_set_subscription_feature_active: {
         Args: { p_feature_id: string; p_active: boolean; p_reason: string }
+        Returns: boolean
+      }
+      platform_owner_create_subscription_plan: {
+        Args: {
+          p_tier_code: string
+          p_plan_code: string
+          p_plan_name: string
+          p_audience: string
+          p_description: string | null
+          p_sort_order: number
+          p_reason: string
+        }
+        Returns: string
+      }
+      platform_owner_update_subscription_plan: {
+        Args: {
+          p_plan_id: string
+          p_plan_name: string
+          p_description: string | null
+          p_sort_order: number
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_create_subscription_feature: {
+        Args: {
+          p_feature_key: string
+          p_feature_name: string
+          p_value_type: string
+          p_description: string | null
+          p_reason: string
+        }
+        Returns: string
+      }
+      platform_owner_update_subscription_feature: {
+        Args: {
+          p_feature_id: string
+          p_feature_name: string
+          p_description: string | null
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_set_subscription_plan_version_feature: {
+        Args: {
+          p_plan_version_id: string
+          p_feature_id: string
+          p_feature_value: Json
+          p_reason: string
+        }
+        Returns: string
+      }
+      platform_owner_create_subscription_plan_version: {
+        Args: {
+          p_plan_id: string
+          p_billing_interval: string
+          p_currency_code: string
+          p_amount_minor: number
+          p_trial_days: number
+          p_sales_starts_at: string
+          p_sales_ends_at: string | null
+          p_reason: string
+        }
+        Returns: string
+      }
+      platform_owner_set_subscription_plan_active: {
+        Args: { p_plan_id: string; p_active: boolean; p_reason: string }
+        Returns: boolean
+      }
+      platform_owner_set_subscription_plan_version_sales: {
+        Args: { p_version_id: string; p_sales_enabled: boolean; p_reason: string }
         Returns: boolean
       }
       platform_owner_set_global_suspension: {
