@@ -2,7 +2,7 @@
 
 import { setSubscriptionPlanActiveAction, setSubscriptionPlanVersionSalesAction } from './actions';
 
-type Version = { id: string; sales_enabled: boolean; version_number: number; billing_interval: string };
+type Version = { id: string; sales_enabled: boolean; version_number: number; billing_interval: string; sales_starts_at: string; sales_ends_at: string | null };
 
 export function OwnerCatalogControls({
   planId,
@@ -24,7 +24,10 @@ export function OwnerCatalogControls({
       >
         <input type="hidden" name="planId" value={planId} />
         <input type="hidden" name="active" value={String(!active)} />
-        <button type="submit" className="btn-ghost btn-sm">
+        <label className="block text-xs text-muted">Reason for plan status change
+          <input name="reason" className="input mt-1 w-full" minLength={12} maxLength={1000} required placeholder="Explain why the plan is being activated or deactivated." />
+        </label>
+        <button type="submit" className="btn-ghost btn-sm mt-2">
           {active ? 'Deactivate plan' : 'Activate plan'}
         </button>
       </form>
@@ -37,9 +40,12 @@ export function OwnerCatalogControls({
           }}
           className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
         >
-          <span className="text-xs text-muted">v{version.version_number} · {version.billing_interval} · {version.sales_enabled ? 'Published' : 'Unpublished'}</span>
+          <span className="text-xs text-muted">v{version.version_number} · {version.billing_interval} · {version.sales_enabled ? 'Published' : 'Unpublished'} · Starts {new Date(version.sales_starts_at).toLocaleString('en-KE')} · Ends {version.sales_ends_at ? new Date(version.sales_ends_at).toLocaleString('en-KE') : 'No end date'}</span>
           <input type="hidden" name="versionId" value={version.id} />
           <input type="hidden" name="salesEnabled" value={String(!version.sales_enabled)} />
+          <label className="w-full text-xs text-muted">Reason for publication change
+            <input name="reason" className="input mt-1 w-full" minLength={12} maxLength={1000} required placeholder="Explain why this price version is being published or withdrawn." />
+          </label>
           <button type="submit" className="btn-ghost btn-sm">
             {version.sales_enabled ? 'Withdraw from sale' : 'Publish price'}
           </button>
