@@ -40,7 +40,7 @@ export function OwnerCatalogControls({
           }}
           className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
         >
-          <span className="text-xs text-muted">v{version.version_number} · {version.billing_interval} · {version.sales_enabled ? 'Published' : 'Unpublished'} · Starts {new Date(version.sales_starts_at).toLocaleString('en-KE')} · Ends {version.sales_ends_at ? new Date(version.sales_ends_at).toLocaleString('en-KE') : 'No end date'}</span>
+          <span className="text-xs text-muted">v{version.version_number} · {version.billing_interval} · {version.sales_enabled ? 'Published' : 'Unpublished'} · Starts {new Date(version.sales_starts_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })} · Ends {version.sales_ends_at ? new Date(version.sales_ends_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) : 'No end date'}</span>
           <input type="hidden" name="versionId" value={version.id} />
           <input type="hidden" name="salesEnabled" value={String(!version.sales_enabled)} />
           <label className="w-full text-xs text-muted">Reason for publication change
