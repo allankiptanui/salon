@@ -85,7 +85,7 @@ export function OwnerSubscriptionManagementControls({
                 <label className="text-sm sm:col-span-2">Reason for change<input name="reason" className="input mt-1 w-full" minLength={12} maxLength={1000} required /></label>
                 <div className="sm:col-span-2"><button className="btn-ghost btn-sm" type="submit">Save plan details</button></div>
               </form>
-              <OwnerCatalogControls planId={plan.id} active={plan.active} versions={planVersions.map(version => ({id:version.id,sales_enabled:version.sales_enabled,version_number:version.version_number,billing_interval:version.billing_interval}))} />
+              <OwnerCatalogControls planId={plan.id} active={plan.active} versions={planVersions.map(version => ({id:version.id,sales_enabled:version.sales_enabled,version_number:version.version_number,billing_interval:version.billing_interval,sales_starts_at:version.sales_starts_at,sales_ends_at:version.sales_ends_at}))} />
               <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} defaultTrialDays={plan.tier_code === 'free' ? 0 : 7} />
               {planVersions.length > 0 && <ul className="mt-4 space-y-2">{planVersions.map(version => {
                 const links = featureLinks.filter(link => link.plan_version_id === version.id);
