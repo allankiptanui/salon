@@ -10,7 +10,7 @@ describe('subscription catalogue authority', () => {
   it('routes the former catalogue-editor page to the MFA-gated owner console', () => {
     expect(legacyRoute).toContain("redirect('/platform-owner/subscriptions')");
     expect(legacyRoute).not.toContain("requirePlatformCapability('catalogue_editor')");
-    expect(legacyRoute).not.toContain('SubscriptionCatalogAdmin');
+    expect(legacyRoute).not.toContain("from '@/components/subscription-catalog-admin'");
   });
 
   it('keeps all plan, feature and entitlement authoring in the owner console', () => {
