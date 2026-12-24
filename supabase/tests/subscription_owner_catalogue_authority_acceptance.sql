@@ -89,7 +89,8 @@ begin
   foreach v_name in array array[
     'subscription_plans_owner_write_guard',
     'subscription_features_owner_write_guard',
-    'subscription_plan_version_features_owner_write_guard'
+    'subscription_plan_version_features_owner_write_guard',
+    'subscription_catalog_events_owner_insert_guard'
   ] loop
     if not exists (
       select 1
@@ -114,6 +115,17 @@ begin
     raise exception 'direct_catalogue_write_guard_invalid';
   end if;
 
-  raise notice 'PASS — all catalogue authoring RPCs require platform-owner MFA; catalogue-editor RPCs are revoked; plan, feature and entitlement mapping writes are guarded.';
+  select p.oid, pg_get_functiondef(p.oid)
+    into v_oid, v_definition
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and p.proname = 'subscription_catalog_event_insert_guard';
+  if v_oid is null
+     or v_definition not ilike '%subscription_catalog_event_insert_requires_owner_rpc%' then
+    raise exception 'subscription_catalogue_audit_insert_guard_invalid';
+  end if;
+
+  raise notice 'PASS — all catalogue authoring RPCs require platform-owner MFA; catalogue-editor RPCs and direct service-role config/audit writes are blocked.';
 end;
 $$;
