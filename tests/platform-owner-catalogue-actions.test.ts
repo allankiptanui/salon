@@ -40,8 +40,9 @@ describe('platform owner catalogue publication controls', () => {
   });
 
   it('renders publication actions only inside the owner control centre', () => {
-    expect(page).toContain('<OwnerCatalogControls');
-    expect(page).toContain('<OwnerPriceVersionControls');
+    expect(page).not.toContain('<OwnerCatalogControls');
+    expect(page).not.toContain('<OwnerPriceVersionControls');
+    expect(page).not.toContain('<OwnerFeaturePolicyControls');
     expect(page).toContain('href="/platform-owner/subscriptions"');
     expect(controls).toContain('setSubscriptionPlanActiveAction');
     expect(controls).toContain('setSubscriptionPlanVersionSalesAction');
