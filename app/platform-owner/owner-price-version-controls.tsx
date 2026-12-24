@@ -45,6 +45,15 @@ export function OwnerPriceVersionControls({
           required
         />
       </label>
+      <label className="text-sm">
+        Sales start (Africa/Nairobi)
+        <input name="salesStartsAt" className="input mt-1 w-full" type="datetime-local" />
+      </label>
+      <label className="text-sm">
+        Sales end (optional, Africa/Nairobi)
+        <input name="salesEndsAt" className="input mt-1 w-full" type="datetime-local" />
+      </label>
+      <p className="text-xs text-muted sm:col-span-2">Leave the start blank to start immediately. Sales-window values are interpreted in Africa/Nairobi time.</p>
       <label className="text-sm sm:col-span-2">
         Reason for setting this price
         <textarea
