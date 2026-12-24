@@ -71,6 +71,9 @@ begin
     v_plan, 'monthly', 'KES', 125000, now(), null, 'Rollback-only owner price test.'
   );
 
+  -- The unpublished version is intentionally hidden by public catalogue RLS.
+  -- Inspect the snapshot as the database test harness, not as the authenticated caller.
+  perform set_config('role','postgres',true);
   if not exists (
     select 1
     from public.subscription_plan_versions price_version
