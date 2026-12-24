@@ -761,3 +761,120 @@ create trigger subscription_catalog_events_owner_insert_guard
 before insert on public.subscription_catalog_events
 for each row execute function public.subscription_catalog_event_insert_guard();
 
+
+-- Legacy catalogue_editor is no longer an assignable or effective capability.
+-- Historical grant rows remain available for audit/revocation, but fail closed.
+create or replace function private.has_platform_capability(p_capability text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid;
+begin
+  v_user_id := (select auth.uid());
+
+  if v_user_id is null or p_capability is distinct from 'marketplace_moderator' then
+    return false;
+  end if;
+
+  if (select auth.jwt() ->> 'aal') is distinct from 'aal2' then
+    return false;
+  end if;
+
+  if not exists (
+    select 1
+    from public.profiles profile_record
+    where profile_record.id = v_user_id
+      and profile_record.suspended_at is null
+      and profile_record.deleted_at is null
+  ) then
+    return false;
+  end if;
+
+  if public.is_platform_owner(v_user_id) then
+    return true;
+  end if;
+
+  return exists (
+    select 1
+    from private.platform_capability_grants capability_grant
+    where capability_grant.user_id = v_user_id
+      and capability_grant.capability = 'marketplace_moderator'
+      and capability_grant.revoked_at is null
+  );
+end;
+$function$;
+
+create or replace function private.platform_owner_grant_capability(
+  p_user_id uuid,
+  p_capability text,
+  p_reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid;
+  v_target uuid;
+  v_grant_id uuid;
+begin
+  v_actor := (select auth.uid());
+
+  if v_actor is null then
+    raise exception using errcode = '28000', message = 'authentication_required';
+  end if;
+  if (select auth.jwt() ->> 'aal') is distinct from 'aal2' then
+    raise exception using errcode = '42501', message = 'multi_factor_authentication_required';
+  end if;
+  if not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_required';
+  end if;
+  if p_user_id is null or p_user_id = v_actor then
+    raise exception using errcode = '22023', message = 'capability_recipient_invalid';
+  end if;
+  if p_capability is distinct from 'marketplace_moderator' then
+    raise exception using errcode = '22023', message = 'platform_capability_invalid';
+  end if;
+  if p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'platform_capability_grant_reason_invalid';
+  end if;
+
+  select profile_record.id
+    into v_target
+  from auth.users auth_user
+  join public.profiles profile_record on profile_record.id = auth_user.id
+  where auth_user.id = p_user_id
+    and profile_record.suspended_at is null
+    and profile_record.deleted_at is null
+  for update of profile_record;
+
+  if v_target is null then
+    raise exception using errcode = 'P0002', message = 'active_capability_recipient_not_found';
+  end if;
+
+  insert into private.platform_capability_grants (
+    user_id, capability, granted_by, grant_reason
+  )
+  values (
+    p_user_id, p_capability, v_actor, btrim(p_reason)
+  )
+  returning id into v_grant_id;
+
+  perform private.append_platform_security_audit_event(
+    'capability.granted', p_user_id, btrim(p_reason),
+    jsonb_build_object('capability', p_capability, 'grant_id', v_grant_id)
+  );
+
+  return v_grant_id;
+end;
+$function$;
+
+comment on function private.has_platform_capability(text) is
+  'Returns true only for the authenticated active platform owner or an active Marketplace moderator grant. catalogue_editor is retired and fails closed.';
+comment on function private.platform_owner_grant_capability(uuid, text, text) is
+  'Grants only marketplace_moderator. Subscription catalogue configuration is exclusively platform-owner controlled.';
