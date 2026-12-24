@@ -167,6 +167,14 @@ begin
   exception when sqlstate '42501' then null;
   end;
 
+  begin
+    insert into public.subscription_catalog_events(
+      entity_type,entity_id,event_type,actor_user_id,event_data
+    ) values ('plan',gen_random_uuid(),'forged.audit.event',v_non_owner,'{}'::jsonb);
+    raise exception 'service_role_direct_catalogue_audit_insert_was_allowed';
+  exception when sqlstate '42501' then null;
+  end;
+
   perform set_config('role','postgres',true);
   if not exists (
     select 1 from public.subscription_plan_versions
