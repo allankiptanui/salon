@@ -146,7 +146,7 @@ export default async function PlatformOwnerPage() {
             Commercial publication controls are restricted to this MFA-verified platform-owner session.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><a className="btn-ghost" href="/platform-owner/accounts">Global account access</a><a className="btn-ghost" href="/platform-owner/capabilities">Platform capabilities</a><a className="btn-ghost" href="/platform-owner/security-audit">Security audit</a><span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span></div>
+        <div className="flex flex-wrap items-center gap-2"><a className="btn" href="/platform-owner/subscriptions">Manage subscriptions</a><a className="btn-ghost" href="/platform-owner/accounts">Global account access</a><a className="btn-ghost" href="/platform-owner/capabilities">Platform capabilities</a><a className="btn-ghost" href="/platform-owner/security-audit">Security audit</a><span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span></div>
       </header>
 
       <section aria-labelledby="overview-heading">
@@ -174,8 +174,8 @@ export default async function PlatformOwnerPage() {
       <section className="mt-10" aria-labelledby="catalogue-heading">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="catalogue-heading" className="text-lg font-semibold">Commercial catalogue</h2>
-            <p className="mt-1 text-sm text-muted">Review catalogue definitions and use the owner-only controls to activate plans or publish approved price versions.</p>
+            <h2 id="catalogue-heading" className="text-lg font-semibold">Commercial catalogue overview</h2>
+            <p className="mt-1 text-sm text-muted">Review catalogue status. Use the dedicated owner subscription console to create and configure plans, features, entitlements, prices and trials.</p>
           </div>
           <span className="text-xs text-muted">{number(plans.length)} plans · {number(versions.length)} versions loaded</span>
         </div>
