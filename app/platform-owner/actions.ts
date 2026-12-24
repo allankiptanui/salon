@@ -216,8 +216,8 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
     throw new Error('The KES amount is too large.');
   }
 
-  const salesStartsAt = salesStartsRaw ? new Date(salesStartsRaw) : new Date();
-  const salesEndsAt = salesEndsRaw ? new Date(salesEndsRaw) : null;
+  const salesStartsAt = salesStartsRaw ? new Date(`${salesStartsRaw}:00+03:00`) : new Date();
+  const salesEndsAt = salesEndsRaw ? new Date(`${salesEndsRaw}:00+03:00`) : null;
   if (Number.isNaN(salesStartsAt.getTime()) || (salesEndsAt && Number.isNaN(salesEndsAt.getTime())) ||
       (salesEndsAt && salesEndsAt.getTime() <= salesStartsAt.getTime())) {
     throw new Error('Enter a valid price sales window. The end must be after the start.');
