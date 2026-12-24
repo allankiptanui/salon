@@ -210,7 +210,7 @@ The approved security branch now contains the first owner-exclusive catalogue-au
 - Stable `tier_code` column and uniqueness by tier/audience for new tiered plans.
 - Owner-only plan name, description and display-order editing.
 - Owner-only feature creation, label/description editing, classification and activation.
-- Owner-only feature entitlement assignment to unpublished price versions.
+- Owner-only feature entitlement assignment, value updates and removal from unpublished price versions (a version already used by any subscription cannot be edited).
 - Price-version creation with UI-configurable trial duration (0–90 days) and sales start/end window.
 - Free tier price rule: KES 0 and zero trial days. Paid tiers cannot be created with a zero price.
 - Owner-only plan activation and price publication/withdrawal, with mandatory reason fields.
