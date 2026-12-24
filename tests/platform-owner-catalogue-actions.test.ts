@@ -10,8 +10,8 @@ describe('platform owner catalogue publication controls', () => {
     expect(actions.match(/await requirePlatformOwner\(\)/g)).toHaveLength(13);
     expect(actions).toContain("import { createClient } from '@/lib/supabase/server'");
     expect(actions).not.toContain("from '@/lib/supabase/admin'");
-    expect(actions).toContain("db.rpc('admin_set_subscription_plan_active'");
-    expect(actions).toContain("db.rpc('admin_set_subscription_plan_version_sales'");
+    expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_active'");
+    expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_version_sales'");
     expect(actions).toContain("db.rpc('platform_owner_create_subscription_plan_version'");
     expect(actions).toContain("db.rpc('platform_owner_create_subscription_plan'");
     expect(actions).toContain("db.rpc('platform_owner_update_subscription_plan'");
@@ -30,6 +30,9 @@ describe('platform owner catalogue publication controls', () => {
     expect(actions).toContain('amountMinorBigInt > BigInt(Number.MAX_SAFE_INTEGER)');
     expect(actions).toContain('Number.isInteger(trialDays)');
     expect(actions).toContain('p_trial_days: trialDays');
+    expect(actions).toContain('p_reason: reason');
+    expect(actions).toContain('salesStartsRaw');
+    expect(actions).toContain('salesEndsRaw');
     expect(actions).toContain('reason.length < 12');
     expect(actions).toContain("['true', 'false'].includes(activeValue)");
     expect(actions).toContain("['true', 'false'].includes(enabledValue)");
@@ -43,5 +46,6 @@ describe('platform owner catalogue publication controls', () => {
     expect(controls).toContain('setSubscriptionPlanActiveAction');
     expect(controls).toContain('setSubscriptionPlanVersionSalesAction');
     expect(controls).toContain('window.confirm');
+    expect(controls).toContain('name="reason"');
   });
 });
