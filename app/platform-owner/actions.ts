@@ -169,14 +169,16 @@ export async function setSubscriptionPlanActiveAction(formData: FormData) {
   await requirePlatformOwner();
   const planId = String(formData.get('planId') ?? '');
   const activeValue = String(formData.get('active') ?? '');
-  if (!UUID.test(planId) || !['true', 'false'].includes(activeValue)) {
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!UUID.test(planId) || !['true', 'false'].includes(activeValue) || reason.length < 12 || reason.length > 1000) {
     throw new Error('Invalid plan activation request.');
   }
 
   const db = await createClient();
-  const { error } = await db.rpc('admin_set_subscription_plan_active', {
+  const { error } = await db.rpc('platform_owner_set_subscription_plan_active', {
     p_plan_id: planId,
-    p_active: activeValue === 'true'
+    p_active: activeValue === 'true',
+    p_reason: reason
   });
   if (error) throw new Error(error.message || 'Unable to update plan activation.');
   revalidatePath('/platform-owner');
@@ -189,6 +191,8 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
   const billingInterval = String(formData.get('billingInterval') ?? '');
   const amountKes = String(formData.get('amountKes') ?? '').trim();
   const trialDays = Number(String(formData.get('trialDays') ?? '7'));
+  const salesStartsRaw = String(formData.get('salesStartsAt') ?? '').trim();
+  const salesEndsRaw = String(formData.get('salesEndsAt') ?? '').trim();
   const reason = String(formData.get('reason') ?? '').trim();
 
   if (
@@ -212,6 +216,13 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
     throw new Error('The KES amount is too large.');
   }
 
+  const salesStartsAt = salesStartsRaw ? new Date(salesStartsRaw) : new Date();
+  const salesEndsAt = salesEndsRaw ? new Date(salesEndsRaw) : null;
+  if (Number.isNaN(salesStartsAt.getTime()) || (salesEndsAt && Number.isNaN(salesEndsAt.getTime())) ||
+      (salesEndsAt && salesEndsAt.getTime() <= salesStartsAt.getTime())) {
+    throw new Error('Enter a valid price sales window. The end must be after the start.');
+  }
+
   const db = await createClient();
   const { error } = await db.rpc('platform_owner_create_subscription_plan_version', {
     p_plan_id: planId,
@@ -219,8 +230,8 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
     p_currency_code: 'KES',
     p_amount_minor: Number(amountMinorBigInt),
     p_trial_days: trialDays,
-    p_sales_starts_at: new Date().toISOString(),
-    p_sales_ends_at: null,
+    p_sales_starts_at: salesStartsAt.toISOString(),
+    p_sales_ends_at: salesEndsAt?.toISOString() ?? null,
     p_reason: reason
   });
   if (error) throw new Error(error.message || 'Unable to create subscription price version.');
@@ -232,16 +243,16 @@ export async function setSubscriptionPlanVersionSalesAction(formData: FormData) 
   await requirePlatformOwner();
   const versionId = String(formData.get('versionId') ?? '');
   const enabledValue = String(formData.get('salesEnabled') ?? '');
-  if (!UUID.test(versionId) || !['true', 'false'].includes(enabledValue)) {
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!UUID.test(versionId) || !['true', 'false'].includes(enabledValue) || reason.length < 12 || reason.length > 1000) {
     throw new Error('Invalid price publication request.');
   }
 
   const db = await createClient();
-  const { error } = await db.rpc('admin_set_subscription_plan_version_sales', {
+  const { error } = await db.rpc('platform_owner_set_subscription_plan_version_sales', {
     p_version_id: versionId,
     p_sales_enabled: enabledValue === 'true',
-    p_sales_starts_at: null,
-    p_sales_ends_at: null
+    p_reason: reason
   });
   if (error) throw new Error(error.message || 'Unable to update price publication.');
   revalidatePath('/platform-owner');
