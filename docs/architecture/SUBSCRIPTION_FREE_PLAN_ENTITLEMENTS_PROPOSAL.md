@@ -6,6 +6,9 @@
 **Scope:** Salon provider accounts and Independent/Marketplace provider accounts  
 **Database effect:** None. This document does not seed catalogue rows, subscriptions, prices, entitlements or usage records.
 
+**Subscription tier model:** Free is the automatic fallback tier. The three paid tiers are Bronze, Silver and Gold. The complete platform-owner configuration requirements are documented in [SUBSCRIPTION_TIERS_AND_OWNER_UI_SPEC.md](./SUBSCRIPTION_TIERS_AND_OWNER_UI_SPEC.md). Each tier has independently configurable Salon and Independent variants.
+
+
 ## 1. Approved v1 decision
 
 The provider approved the exact v1 numeric limits below on 2026-12-24. The plan codes and entitlement keys remain proposed identifiers, not existing live catalogue records.
