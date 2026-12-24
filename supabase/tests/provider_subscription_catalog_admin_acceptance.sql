@@ -45,9 +45,62 @@ begin
   v_feature := public.admin_create_subscription_feature(
     'rollback.test_feature', 'Rollback Test Feature', 'boolean', 'Rollback-only feature'
   );
-  v_version := public.admin_create_subscription_plan_version(
-    v_plan, 'monthly', 'KES', 125000, 0, now(), null
+  -- The former catalogue-editor price RPC is no longer executable.
+  begin
+    perform public.admin_create_subscription_plan_version(
+      v_plan, 'monthly', 'KES', 125000, 0, now(), null
+    );
+    raise exception 'catalogue_editor_price_creation_was_allowed';
+  exception when sqlstate '42501' then null;
+  end;
+
+  -- Even the platform owner is denied when the session has no second factor.
+  perform set_config('request.jwt.claim.sub',v_owner::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner,'role','authenticated','aal','aal1')::text,true);
+  begin
+    perform public.platform_owner_create_subscription_plan_version(
+      v_plan, 'monthly', 'KES', 125000, now(), null, 'Rollback-only owner price test.'
+    );
+    raise exception 'platform_owner_without_mfa_created_price';
+  exception when sqlstate '42501' then null;
+  end;
+
+  -- The MFA-verified platform owner creates the unpublished version.
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text,true);
+  v_version := public.platform_owner_create_subscription_plan_version(
+    v_plan, 'monthly', 'KES', 125000, now(), null, 'Rollback-only owner price test.'
   );
+
+  if not exists (
+    select 1
+    from public.subscription_plan_versions price_version
+    where price_version.id = v_version
+      and price_version.amount_minor = 125000
+      and price_version.currency_code = 'KES'
+      and price_version.billing_interval = 'monthly'
+      and price_version.trial_days = 7
+      and not price_version.sales_enabled
+  ) then
+    raise exception 'owner_price_version_snapshot_invalid';
+  end if;
+
+  -- service_role direct INSERT must not bypass the owner-only RPC.
+  perform set_config('role','service_role',true);
+  begin
+    insert into public.subscription_plan_versions (
+      plan_id, version_number, billing_interval, currency_code,
+      amount_minor, trial_days, sales_starts_at, sales_enabled
+    ) values (
+      v_plan, 999, 'monthly', 'KES', 100, 7, now(), false
+    );
+    raise exception 'service_role_direct_price_version_insert_was_allowed';
+  exception when sqlstate '42501' then null;
+  end;
+  perform set_config('role','authenticated',true);
+
+  -- Editor can still prepare the feature mapping on the unpublished owner-priced version.
+  perform set_config('request.jwt.claim.sub',v_editor::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_editor,'role','authenticated','aal','aal2')::text,true);
   v_link := public.admin_set_subscription_plan_version_feature(
     v_version, v_feature, 'true'::jsonb
   );
