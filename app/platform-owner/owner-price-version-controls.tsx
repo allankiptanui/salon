@@ -1,5 +1,3 @@
-'use server';
-
 import { createSubscriptionPlanVersionAction } from './actions';
 
 export function OwnerPriceVersionControls({
