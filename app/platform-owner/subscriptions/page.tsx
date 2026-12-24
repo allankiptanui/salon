@@ -15,7 +15,8 @@ export default async function OwnerSubscriptionManagementPage() {
     plansResult,
     versionsResult,
     featuresResult,
-    featureLinksResult
+    featureLinksResult,
+    eventsResult
   ] = await Promise.all([
     db.from('subscription_plans')
       .select('id,tier_code,plan_code,plan_name,audience,description,active,sort_order')
@@ -27,11 +28,14 @@ export default async function OwnerSubscriptionManagementPage() {
       .select('id,feature_key,feature_name,value_type,description,active,commercial_classification')
       .order('feature_name'),
     db.from('subscription_plan_version_features')
-      .select('id,plan_version_id,feature_id,feature_value')
+      .select('id,plan_version_id,feature_id,feature_value'),
+    db.from('subscription_catalog_events')
+      .select('id,entity_type,entity_id,event_type,actor_user_id,event_data,created_at')
+      .order('created_at', { ascending: false }).limit(100)
   ]);
 
   const errors = [
-    plansResult.error, versionsResult.error, featuresResult.error, featureLinksResult.error
+    plansResult.error, versionsResult.error, featuresResult.error, featureLinksResult.error, eventsResult.error
   ].filter(Boolean);
 
   const features = featuresResult.data ?? [];
@@ -81,6 +85,28 @@ export default async function OwnerSubscriptionManagementPage() {
               : 'unclassified'
         }))} />
       </section>
+
+      <section className="mt-10 rounded-2xl border border-line bg-surface p-5">
+        <h2 className="text-xl font-semibold">Subscription catalogue audit history</h2>
+        <p className="mt-1 text-sm text-muted">Owner configuration changes are recorded with actor, event details, reason and timestamp.</p>
+        {(eventsResult.data ?? []).length === 0 ? (
+          <p className="mt-3 text-sm text-muted">No subscription catalogue events have been recorded.</p>
+        ) : (
+          <ol className="mt-4 divide-y divide-line">
+            {(eventsResult.data ?? []).map(event => (
+              <li key={event.id} className="py-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong className="text-sm">{event.entity_type} · {event.event_type}</strong>
+                  <time className="text-xs text-muted">{new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date(event.created_at))}</time>
+                </div>
+                <p className="mt-1 break-all text-xs text-muted">Entity: {event.entity_id} · Actor: {event.actor_user_id ?? 'system'}</p>
+                {event.event_data?.reason && <p className="mt-1 text-sm text-muted">Reason: {String(event.event_data.reason)}</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
     </main>
   );
 }
