@@ -40,7 +40,7 @@ export default async function PlatformCapabilitiesPage() {
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <PageHeader
         title="Platform capability management"
-        description="Grant and revoke Marketplace moderation and subscription catalogue editing independently from Salon roles. Every change requires MFA and creates an immutable audit record."
+        description="Grant and revoke Marketplace moderation independently from Salon roles. Subscription catalogue editing is reserved for the Lilland platform owner. Legacy catalogue-editor grants can still be revoked. Every change requires MFA and creates an immutable audit record."
         actions={<a className="btn-ghost" href="/platform-owner">Back to platform control centre</a>}
       />
       <PlatformCapabilityControls users={users} grants={grants ?? []} />
