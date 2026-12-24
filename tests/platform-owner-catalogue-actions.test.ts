@@ -18,6 +18,7 @@ describe('platform owner catalogue publication controls', () => {
     expect(actions).toContain("db.rpc('platform_owner_create_subscription_feature'");
     expect(actions).toContain("db.rpc('platform_owner_update_subscription_feature'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_version_feature'");
+    expect(actions).toContain("db.rpc('platform_owner_remove_subscription_plan_version_feature'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_classification'");
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_feature_active'");
     expect(actions).toContain("db.rpc('platform_owner_grant_capability'");
