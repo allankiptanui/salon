@@ -23,8 +23,7 @@ type Grant = {
 };
 
 const CAPABILITIES = [
-  { value: 'marketplace_moderator', label: 'Marketplace moderator' },
-  { value: 'catalogue_editor', label: 'Subscription catalogue editor' }
+  { value: 'marketplace_moderator', label: 'Marketplace moderator' }
 ] as const;
 
 function timestamp(value: string) {
@@ -44,7 +43,7 @@ export function PlatformCapabilityControls({ users, grants }: { users: User[]; g
       <section className="rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-lg font-semibold">Grant a platform capability</h2>
         <p className="mt-1 text-sm text-muted">
-          These capabilities do not grant Salon ownership, branch access or general platform administration.
+          Marketplace moderation is the only grantable additional platform capability. Subscription catalogue configuration is exclusively controlled in the owner subscription console.
         </p>
         {!users.length ? (
           <p className="mt-4 text-sm text-muted">No eligible active accounts are available.</p>
