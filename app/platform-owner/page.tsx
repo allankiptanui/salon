@@ -225,7 +225,9 @@ export default async function PlatformOwnerPage() {
                         id: version.id,
                         sales_enabled: version.sales_enabled,
                         version_number: version.version_number,
-                        billing_interval: version.billing_interval
+                        billing_interval: version.billing_interval,
+                        sales_starts_at: version.sales_starts_at,
+                        sales_ends_at: version.sales_ends_at
                       }))}
                     />
                     <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} />
