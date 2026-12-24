@@ -738,3 +738,26 @@ revoke all on function public.platform_owner_set_subscription_plan_version_sales
 grant execute on function public.platform_owner_set_subscription_plan_version_sales(uuid, boolean, text)
   to authenticated;
 
+
+-- Audit records are inserted only by trusted owner RPC transactions (or migrations).
+create or replace function public.subscription_catalog_event_insert_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if current_user not in ('postgres', 'supabase_admin') then
+    raise exception using
+      errcode = '42501',
+      message = 'subscription_catalog_event_insert_requires_owner_rpc';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists subscription_catalog_events_owner_insert_guard
+  on public.subscription_catalog_events;
+create trigger subscription_catalog_events_owner_insert_guard
+before insert on public.subscription_catalog_events
+for each row execute function public.subscription_catalog_event_insert_guard();
+
