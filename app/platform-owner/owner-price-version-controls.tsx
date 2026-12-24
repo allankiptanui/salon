@@ -2,10 +2,12 @@ import { createSubscriptionPlanVersionAction } from './actions';
 
 export function OwnerPriceVersionControls({
   planId,
-  planName
+  planName,
+  defaultTrialDays = 7
 }: {
   planId: string;
   planName: string;
+  defaultTrialDays?: number;
 }) {
   return (
     <form
@@ -15,7 +17,7 @@ export function OwnerPriceVersionControls({
       <div className="sm:col-span-2">
         <h4 className="text-sm font-semibold">Set subscription price · {planName}</h4>
         <p className="mt-1 text-xs text-muted">
-          Platform-owner only. The new version is unpublished and includes the fixed seven-day free trial.
+          Platform-owner only. The new immutable version is unpublished; trial duration is owner-configurable.
         </p>
       </div>
       <input type="hidden" name="planId" value={planId} />
@@ -25,6 +27,10 @@ export function OwnerPriceVersionControls({
           <option value="monthly">Monthly</option>
           <option value="annual">Annual</option>
         </select>
+      </label>
+      <label className="text-sm">
+        Trial duration (days)
+        <input name="trialDays" className="input mt-1 w-full" type="number" min="0" max="90" step="1" defaultValue={defaultTrialDays} required />
       </label>
       <label className="text-sm">
         Subscription amount (KES)
@@ -52,7 +58,7 @@ export function OwnerPriceVersionControls({
         />
       </label>
       <div className="sm:col-span-2">
-        <p className="text-xs text-muted">Trial: 7 days · Currency: KES · Price versions cannot be edited after creation.</p>
+        <p className="text-xs text-muted">Currency: KES · Trial: 0–90 days · A zero-price Free plan must use zero trial days. Price versions cannot be edited after creation.</p>
         <button type="submit" className="btn mt-3">Create unpublished price version</button>
       </div>
     </form>
