@@ -10496,6 +10496,14 @@ export type Database = {
         }
         Returns: string
       }
+      platform_owner_remove_subscription_plan_version_feature: {
+        Args: {
+          p_plan_version_id: string
+          p_feature_id: string
+          p_reason: string
+        }
+        Returns: boolean
+      }
       platform_owner_create_subscription_plan_version: {
         Args: {
           p_plan_id: string
