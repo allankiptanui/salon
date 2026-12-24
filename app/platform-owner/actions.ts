@@ -324,7 +324,7 @@ export async function grantPlatformCapabilityAction(formData: FormData) {
   if (
     !UUID.test(targetUserId) ||
     targetUserId === actorId ||
-    !['marketplace_moderator', 'catalogue_editor'].includes(capability) ||
+    capability !== 'marketplace_moderator' ||
     reason.length < 12 ||
     reason.length > 1000
   ) {
