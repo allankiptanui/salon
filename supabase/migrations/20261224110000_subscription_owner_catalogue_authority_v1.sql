@@ -394,6 +394,7 @@ declare
   v_actor uuid := (select auth.uid());
   v_id uuid;
   v_version integer;
+  v_tier_code text;
 begin
   if v_actor is null
      or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
@@ -417,9 +418,13 @@ begin
     hashtextextended(p_plan_id::text || ':' || p_billing_interval, 0)
   );
 
-  perform 1 from public.subscription_plans where id = p_plan_id for update;
-  if not found then
-    raise exception using errcode = 'P0002', message = 'subscription_plan_not_found';
+  select tier_code into v_tier_code from public.subscription_plans where id = p_plan_id for update;
+  if not found or v_tier_code is null then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_tier_required';
+  end if;
+  if (v_tier_code = 'free' and (p_amount_minor <> 0 or p_trial_days <> 0))
+     or (v_tier_code in ('bronze', 'silver', 'gold') and p_amount_minor = 0) then
+    raise exception using errcode = '22023', message = 'subscription_price_incompatible_with_plan_tier';
   end if;
 
   select coalesce(max(version_number), 0) + 1
