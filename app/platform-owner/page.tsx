@@ -1,9 +1,6 @@
 import type { Metadata } from 'next';
 import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
-import { OwnerCatalogControls } from './owner-catalog-controls';
-import { OwnerPriceVersionControls } from './owner-price-version-controls';
-import { OwnerFeaturePolicyControls } from './owner-feature-policy-controls';
 import { assessSubscriptionEnforcementReadiness } from '@/lib/subscriptions/enforcement-readiness';
 import { OwnerRolloutDraftPanel } from './owner-rollout-draft-panel';
 
@@ -56,7 +53,6 @@ export default async function PlatformOwnerPage() {
     plansResult,
     versionsResult,
     eventsResult,
-    featureDefinitionsResult,
     unclassifiedFeatures,
     entitlementSnapshots,
     rolloutDraftResult,
@@ -84,9 +80,6 @@ export default async function PlatformOwnerPage() {
     db.from('subscription_catalog_events')
       .select('id,entity_type,event_type,created_at')
       .order('created_at', { ascending: false }).limit(8),
-    db.from('subscription_features')
-      .select('id,feature_key,feature_name,commercial_classification,active')
-      .order('feature_name').limit(200),
     db.from('subscription_features').select('id', { count: 'exact', head: true })
       .eq('active', true).eq('commercial_classification', 'unclassified'),
     db.from('provider_subscription_entitlements').select('id', { count: 'exact', head: true }),
@@ -98,7 +91,7 @@ export default async function PlatformOwnerPage() {
     salons.error, independentProviders.error, activeProviders.error, activePlans.error,
     publishedVersions.error, featureCount.error, subscriptions.error, activeSubscriptions.error,
     invoices.error, payments.error, plansResult.error, versionsResult.error,
-    eventsResult.error, featureDefinitionsResult.error, unclassifiedFeatures.error,
+    eventsResult.error, unclassifiedFeatures.error,
     entitlementSnapshots.error, rolloutDraftResult.error,
     activeProviderOptions.error
   ].filter(Boolean);
@@ -113,7 +106,6 @@ export default async function PlatformOwnerPage() {
   const plans = plansResult.data ?? [];
   const versions = versionsResult.data ?? [];
   const events = eventsResult.data ?? [];
-  const featureDefinitions = featureDefinitionsResult.data ?? [];
   const rolloutSnapshot = rolloutDraftResult.data as {
     draft: { proposed_stage: 'compatibility' | 'pilot' | 'monitoring'; pilot_percentage: number; monitoring_window_minutes: number; updated_at: string; updated_by: string | null; reason: string } | null;
     cohort_count: number;
@@ -218,46 +210,12 @@ export default async function PlatformOwnerPage() {
                         ))}
                       </ul>
                     )}
-                    <OwnerCatalogControls
-                      planId={plan.id}
-                      active={plan.active}
-                      versions={planVersions.map(version => ({
-                        id: version.id,
-                        sales_enabled: version.sales_enabled,
-                        version_number: version.version_number,
-                        billing_interval: version.billing_interval,
-                        sales_starts_at: version.sales_starts_at,
-                        sales_ends_at: version.sales_ends_at
-                      }))}
-                    />
-                    <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} />
                   </article>
                 );
               })}
             </div>
           </div>
         )}
-      </section>
-
-      <section className="mt-10" aria-labelledby="feature-policy-heading">
-        <div className="mb-3">
-          <h2 id="feature-policy-heading" className="text-lg font-semibold">Feature policy classifications</h2>
-          <p className="mt-1 text-sm text-muted">
-            Prepare the commercial classification for each feature. Every change requires an audit reason
-            and an MFA-verified platform-owner session.
-          </p>
-        </div>
-        <OwnerFeaturePolicyControls
-          features={featureDefinitions.map(feature => ({
-            ...feature,
-            commercial_classification:
-              feature.commercial_classification === 'baseline' ||
-              feature.commercial_classification === 'paid' ||
-              feature.commercial_classification === 'metered'
-                ? feature.commercial_classification
-                : 'unclassified'
-          }))}
-        />
       </section>
 
       <OwnerRolloutDraftPanel
