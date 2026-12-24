@@ -1,34 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const component = readFileSync('components/subscription-catalog-admin.tsx', 'utf8');
+const legacyRoute = readFileSync('app/app/admin/subscriptions/page.tsx', 'utf8');
+const ownerConsole = readFileSync('app/platform-owner/subscriptions/page.tsx', 'utf8');
+const controls = readFileSync('app/platform-owner/owner-subscription-management-controls.tsx', 'utf8');
+const actions = readFileSync('app/platform-owner/actions.ts', 'utf8');
 
-describe('ordinary admin subscription catalogue authority', () => {
-  it('allows draft preparation without exposing activation or publication RPCs', () => {
-    expect(component).toContain('admin_create_subscription_plan');
-    expect(component).not.toContain('admin_create_subscription_plan_version');
-    expect(component).toContain('admin_create_subscription_feature');
-    expect(component).toContain('admin_set_subscription_plan_version_feature');
-    expect(component).not.toContain('admin_set_subscription_plan_active');
-    expect(component).not.toContain('admin_set_subscription_plan_version_sales');
-    expect(component).not.toContain('setPlanActive');
-    expect(component).not.toContain('setVersionSales');
+describe('subscription catalogue authority', () => {
+  it('routes the former catalogue-editor page to the MFA-gated owner console', () => {
+    expect(legacyRoute).toContain("redirect('/platform-owner/subscriptions')");
+    expect(legacyRoute).not.toContain("requirePlatformCapability('catalogue_editor')");
+    expect(legacyRoute).not.toContain('SubscriptionCatalogAdmin');
   });
 
-  it('shows plan and price publication state as read-only', () => {
-    expect(component).toContain("plan.active?'Active':'Draft / inactive'");
-    expect(component).toContain("v.sales_enabled?'Published · on sale':'Draft · unpublished'");
-    expect(component).toContain('The Lilland platform owner alone sets prices and the seven-day trial terms');
-    expect(component).not.toContain('Create unpublished price');
-    expect(component).not.toContain('Price (KES)');
+  it('keeps all plan, feature and entitlement authoring in the owner console', () => {
+    expect(ownerConsole).toContain('await requirePlatformOwner()');
+    expect(controls).toContain('createSubscriptionPlanAction');
+    expect(controls).toContain('updateSubscriptionPlanAction');
+    expect(controls).toContain('createSubscriptionFeatureAction');
+    expect(controls).toContain('updateSubscriptionFeatureAction');
+    expect(controls).toContain('setSubscriptionPlanFeatureAction');
+    expect(controls).toContain('<option value="bronze">Bronze</option>');
+    expect(controls).toContain('<option value="silver">Silver</option>');
+    expect(controls).toContain('<option value="gold">Gold</option>');
+    expect(controls).toContain('Independent / Marketplace');
   });
-});
 
+  it('does not call legacy catalogue-editor RPCs from owner UI code', () => {
+    expect(controls).not.toContain('admin_create_subscription_plan');
+    expect(controls).not.toContain('admin_create_subscription_feature');
+    expect(controls).not.toContain('admin_set_subscription_plan_version_feature');
+    expect(actions).toContain("db.rpc('platform_owner_create_subscription_plan'");
+    expect(actions).toContain("db.rpc('platform_owner_update_subscription_plan'");
+    expect(actions).toContain("db.rpc('platform_owner_create_subscription_feature'");
+    expect(actions).toContain("db.rpc('platform_owner_update_subscription_feature'");
+    expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_version_feature'");
+  });
 
-describe('catalogue draft feature workflow', () => {
-  it('allows inactive feature definitions to be attached to unpublished versions', () => {
-    expect(component).toContain('features[0]?.id');
-    expect(component).not.toContain('feature.active');
-    expect(component).toContain('unpublished price version');
+  it('allows owner-managed trial values while requiring zero trial days for zero-price plans at the database boundary', () => {
+    const migration = readFileSync('supabase/migrations/20261224110000_subscription_owner_catalogue_authority_v1.sql', 'utf8');
+    const priceControls = readFileSync('app/platform-owner/owner-price-version-controls.tsx', 'utf8');
+    expect(priceControls).toContain('name="trialDays"');
+    expect(actions).toContain('Number.isInteger(trialDays)');
+    expect(actions).toContain('p_trial_days: trialDays');
+    expect(migration).toContain('p_amount_minor = 0 and p_trial_days <> 0');
+    expect(migration).toContain('subscription_price_incompatible_with_plan_tier');
   });
 });
