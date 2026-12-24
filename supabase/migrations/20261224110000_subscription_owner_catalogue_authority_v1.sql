@@ -1,0 +1,532 @@
+-- Make the subscription catalogue exclusively configurable by the MFA-verified Lilland platform owner.
+-- Add owner-authorized plan/feature/mapping RPCs and revoke the legacy catalogue-editor write paths.
+-- No plans, features, prices, subscriptions or entitlement rows are seeded.
+
+alter table public.subscription_plans
+  add column if not exists tier_code text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.subscription_plans'::regclass
+      and conname = 'subscription_plans_tier_code_check'
+  ) then
+    alter table public.subscription_plans
+      add constraint subscription_plans_tier_code_check
+      check (tier_code is null or tier_code in ('free', 'bronze', 'silver', 'gold'));
+  end if;
+end;
+$$;
+
+create unique index if not exists subscription_plans_tier_audience_unique_idx
+  on public.subscription_plans(tier_code, audience)
+  where tier_code is not null;
+
+comment on column public.subscription_plans.tier_code is
+  'Owner-managed stable tier identity: free, bronze, silver or gold. Plan audience has its own independently configured entry.';
+
+create or replace function public.platform_owner_create_subscription_plan(
+  p_tier_code text,
+  p_plan_code text,
+  p_plan_name text,
+  p_audience text,
+  p_description text,
+  p_sort_order integer,
+  p_reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_id uuid;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_tier_code is null or p_tier_code not in ('free', 'bronze', 'silver', 'gold')
+     or p_plan_code is null or p_plan_code !~ '^[a-z][a-z0-9_]{1,49}$'
+     or p_plan_name is null or char_length(btrim(p_plan_name)) not between 1 and 120
+     or p_audience is null or p_audience not in ('salon', 'independent', 'both')
+     or p_sort_order is null or p_sort_order not between 0 and 100000
+     or p_description is not null and char_length(p_description) > 1000
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_definition_invalid';
+  end if;
+
+  insert into public.subscription_plans (
+    tier_code, plan_code, plan_name, audience, description, active, sort_order
+  )
+  values (
+    p_tier_code, btrim(p_plan_code), btrim(p_plan_name), p_audience,
+    nullif(btrim(p_description), ''), false, p_sort_order
+  )
+  returning id into v_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan', v_id, 'plan.created', v_actor,
+    jsonb_build_object(
+      'tier_code', p_tier_code,
+      'plan_code', p_plan_code,
+      'plan_name', btrim(p_plan_name),
+      'audience', p_audience,
+      'sort_order', p_sort_order,
+      'active', false,
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return v_id;
+end;
+$function$;
+
+create or replace function public.platform_owner_update_subscription_plan(
+  p_plan_id uuid,
+  p_plan_name text,
+  p_description text,
+  p_sort_order integer,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_before jsonb;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_plan_id is null
+     or p_plan_name is null or char_length(btrim(p_plan_name)) not between 1 and 120
+     or p_description is not null and char_length(p_description) > 1000
+     or p_sort_order is null or p_sort_order not between 0 and 100000
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_update_invalid';
+  end if;
+
+  select jsonb_build_object(
+    'tier_code', tier_code, 'plan_code', plan_code, 'plan_name', plan_name,
+    'audience', audience, 'description', description, 'sort_order', sort_order,
+    'active', active
+  )
+  into v_before
+  from public.subscription_plans
+  where id = p_plan_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_not_found';
+  end if;
+
+  update public.subscription_plans
+  set plan_name = btrim(p_plan_name),
+      description = nullif(btrim(p_description), ''),
+      sort_order = p_sort_order,
+      updated_at = now()
+  where id = p_plan_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan', p_plan_id, 'plan.updated', v_actor,
+    jsonb_build_object(
+      'before', v_before,
+      'after', jsonb_build_object(
+        'plan_name', btrim(p_plan_name),
+        'description', nullif(btrim(p_description), ''),
+        'sort_order', p_sort_order
+      ),
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return true;
+end;
+$function$;
+
+create or replace function public.platform_owner_create_subscription_feature(
+  p_feature_key text,
+  p_feature_name text,
+  p_value_type text,
+  p_description text,
+  p_reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_id uuid;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_feature_key is null or p_feature_key !~ '^[a-z][a-z0-9_.]{1,99}$'
+     or p_feature_name is null or char_length(btrim(p_feature_name)) not between 1 and 120
+     or p_value_type is null or p_value_type not in ('boolean', 'integer', 'number', 'text')
+     or p_description is not null and char_length(p_description) > 1000
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_feature_definition_invalid';
+  end if;
+
+  insert into public.subscription_features (
+    feature_key, feature_name, value_type, description, active, commercial_classification
+  )
+  values (
+    btrim(p_feature_key), btrim(p_feature_name), p_value_type,
+    nullif(btrim(p_description), ''), false, 'unclassified'
+  )
+  returning id into v_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'feature', v_id, 'feature.created', v_actor,
+    jsonb_build_object(
+      'feature_key', btrim(p_feature_key),
+      'feature_name', btrim(p_feature_name),
+      'value_type', p_value_type,
+      'active', false,
+      'commercial_classification', 'unclassified',
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return v_id;
+end;
+$function$;
+
+create or replace function public.platform_owner_update_subscription_feature(
+  p_feature_id uuid,
+  p_feature_name text,
+  p_description text,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_before jsonb;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_feature_id is null
+     or p_feature_name is null or char_length(btrim(p_feature_name)) not between 1 and 120
+     or p_description is not null and char_length(p_description) > 1000
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_feature_update_invalid';
+  end if;
+
+  select jsonb_build_object(
+    'feature_key', feature_key, 'feature_name', feature_name,
+    'value_type', value_type, 'description', description,
+    'commercial_classification', commercial_classification, 'active', active
+  )
+  into v_before
+  from public.subscription_features
+  where id = p_feature_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_feature_not_found';
+  end if;
+
+  update public.subscription_features
+  set feature_name = btrim(p_feature_name),
+      description = nullif(btrim(p_description), '')
+  where id = p_feature_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'feature', p_feature_id, 'feature.updated', v_actor,
+    jsonb_build_object(
+      'before', v_before,
+      'after', jsonb_build_object(
+        'feature_name', btrim(p_feature_name),
+        'description', nullif(btrim(p_description), '')
+      ),
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return true;
+end;
+$function$;
+
+create or replace function public.platform_owner_set_subscription_plan_version_feature(
+  p_plan_version_id uuid,
+  p_feature_id uuid,
+  p_feature_value jsonb,
+  p_reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_id uuid;
+  v_type text;
+  v_sales_enabled boolean;
+  v_before jsonb;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_plan_version_id is null or p_feature_id is null
+     or p_feature_value is null or jsonb_typeof(p_feature_value) = 'null'
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_plan_feature_invalid';
+  end if;
+
+  select value_type into v_type
+  from public.subscription_features
+  where id = p_feature_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_feature_not_found';
+  end if;
+
+  select sales_enabled into v_sales_enabled
+  from public.subscription_plan_versions
+  where id = p_plan_version_id
+  for update;
+
+  if not found or v_sales_enabled then
+    raise exception using errcode = '22023', message = 'plan_version_must_be_unpublished_to_edit_features';
+  end if;
+
+  if (v_type = 'boolean' and jsonb_typeof(p_feature_value) <> 'boolean')
+     or (v_type = 'integer' and (
+       jsonb_typeof(p_feature_value) <> 'number'
+       or p_feature_value::text !~ '^-?[0-9]+$'
+     ))
+     or (v_type = 'number' and jsonb_typeof(p_feature_value) <> 'number')
+     or (v_type = 'text' and jsonb_typeof(p_feature_value) <> 'string') then
+    raise exception using errcode = '22023', message = 'subscription_feature_value_type_mismatch';
+  end if;
+
+  select feature_value into v_before
+  from public.subscription_plan_version_features
+  where plan_version_id = p_plan_version_id and feature_id = p_feature_id
+  for update;
+
+  insert into public.subscription_plan_version_features (
+    plan_version_id, feature_id, feature_value
+  )
+  values (p_plan_version_id, p_feature_id, p_feature_value)
+  on conflict (plan_version_id, feature_id)
+  do update set feature_value = excluded.feature_value
+  returning id into v_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan_version_feature', v_id, 'plan_version_feature.saved', v_actor,
+    jsonb_build_object(
+      'plan_version_id', p_plan_version_id,
+      'feature_id', p_feature_id,
+      'before', v_before,
+      'after', p_feature_value,
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return v_id;
+end;
+$function$;
+
+-- Price-version creation now accepts an owner-configurable trial duration.
+-- A zero-price Free plan has no trial; paid offers default to seven days in the UI.
+create or replace function public.platform_owner_create_subscription_plan_version(
+  p_plan_id uuid,
+  p_billing_interval text,
+  p_currency_code text,
+  p_amount_minor bigint,
+  p_trial_days integer,
+  p_sales_starts_at timestamptz,
+  p_sales_ends_at timestamptz,
+  p_reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_id uuid;
+  v_version integer;
+begin
+  if v_actor is null
+     or (select auth.jwt() ->> 'aal') is distinct from 'aal2'
+     or not public.is_platform_owner(v_actor) then
+    raise exception using errcode = '42501', message = 'platform_owner_mfa_required';
+  end if;
+
+  if p_plan_id is null
+     or p_billing_interval is null or p_billing_interval not in ('monthly', 'annual')
+     or p_currency_code is null or p_currency_code !~ '^[A-Z]{3}$'
+     or p_amount_minor is null or p_amount_minor < 0
+     or p_trial_days is null or p_trial_days not between 0 and 90
+     or p_amount_minor = 0 and p_trial_days <> 0
+     or p_sales_starts_at is null
+     or p_sales_ends_at is not null and p_sales_ends_at <= p_sales_starts_at
+     or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
+    raise exception using errcode = '22023', message = 'subscription_price_version_invalid';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_plan_id::text || ':' || p_billing_interval, 0)
+  );
+
+  perform 1 from public.subscription_plans where id = p_plan_id for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'subscription_plan_not_found';
+  end if;
+
+  select coalesce(max(version_number), 0) + 1
+  into v_version
+  from public.subscription_plan_versions
+  where plan_id = p_plan_id and billing_interval = p_billing_interval;
+
+  insert into public.subscription_plan_versions (
+    plan_id, version_number, billing_interval, currency_code,
+    amount_minor, trial_days, sales_starts_at, sales_ends_at, sales_enabled
+  )
+  values (
+    p_plan_id, v_version, p_billing_interval, p_currency_code,
+    p_amount_minor, p_trial_days, p_sales_starts_at, p_sales_ends_at, false
+  )
+  returning id into v_id;
+
+  insert into public.subscription_catalog_events (
+    entity_type, entity_id, event_type, actor_user_id, event_data
+  )
+  values (
+    'plan_version', v_id, 'plan_version.created', v_actor,
+    jsonb_build_object(
+      'plan_id', p_plan_id,
+      'version_number', v_version,
+      'billing_interval', p_billing_interval,
+      'currency_code', p_currency_code,
+      'amount_minor', p_amount_minor,
+      'trial_days', p_trial_days,
+      'sales_enabled', false,
+      'reason', btrim(p_reason)
+    )
+  );
+
+  return v_id;
+end;
+$function$;
+
+-- No caller other than trusted owner RPCs may write subscription definitions or mappings.
+create or replace function public.subscription_catalog_owner_write_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if current_user not in ('postgres', 'supabase_admin') then
+    raise exception using
+      errcode = '42501',
+      message = 'subscription_catalog_write_requires_platform_owner_rpc';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists subscription_plans_owner_write_guard on public.subscription_plans;
+create trigger subscription_plans_owner_write_guard
+before insert or update or delete on public.subscription_plans
+for each row execute function public.subscription_catalog_owner_write_guard();
+
+drop trigger if exists subscription_features_owner_write_guard on public.subscription_features;
+create trigger subscription_features_owner_write_guard
+before insert or update or delete on public.subscription_features
+for each row execute function public.subscription_catalog_owner_write_guard();
+
+drop trigger if exists subscription_plan_version_features_owner_write_guard on public.subscription_plan_version_features;
+create trigger subscription_plan_version_features_owner_write_guard
+before insert or update or delete on public.subscription_plan_version_features
+for each row execute function public.subscription_catalog_owner_write_guard();
+
+revoke all on function public.admin_create_subscription_plan(text, text, text, text)
+  from public, anon, authenticated, service_role;
+revoke all on function public.admin_create_subscription_feature(text, text, text, text)
+  from public, anon, authenticated, service_role;
+revoke all on function public.admin_set_subscription_plan_version_feature(uuid, uuid, jsonb)
+  from public, anon, authenticated, service_role;
+revoke all on function public.admin_create_subscription_plan_version(uuid, text, text, bigint, integer, timestamptz, timestamptz)
+  from public, anon, authenticated, service_role;
+revoke all on function public.platform_owner_create_subscription_plan_version(uuid, text, text, bigint, timestamptz, timestamptz, text)
+  from public, anon, authenticated, service_role;
+
+revoke all on function public.platform_owner_create_subscription_plan(text, text, text, text, text, integer, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_create_subscription_plan(text, text, text, text, text, integer, text)
+  to authenticated;
+revoke all on function public.platform_owner_update_subscription_plan(uuid, text, text, integer, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_update_subscription_plan(uuid, text, text, integer, text)
+  to authenticated;
+revoke all on function public.platform_owner_create_subscription_feature(text, text, text, text, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_create_subscription_feature(text, text, text, text, text)
+  to authenticated;
+revoke all on function public.platform_owner_update_subscription_feature(uuid, text, text, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_update_subscription_feature(uuid, text, text, text)
+  to authenticated;
+revoke all on function public.platform_owner_set_subscription_plan_version_feature(uuid, uuid, jsonb, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_set_subscription_plan_version_feature(uuid, uuid, jsonb, text)
+  to authenticated;
+revoke all on function public.platform_owner_create_subscription_plan_version(uuid, text, text, bigint, integer, timestamptz, timestamptz, text)
+  from public, anon, service_role;
+grant execute on function public.platform_owner_create_subscription_plan_version(uuid, text, text, bigint, integer, timestamptz, timestamptz, text)
+  to authenticated;
+
+comment on function public.subscription_catalog_owner_write_guard() is
+  'Blocks direct browser and service-role writes to subscription plan, feature and entitlement-mapping definitions. Configuration writes must use MFA-verified platform-owner RPCs.';
