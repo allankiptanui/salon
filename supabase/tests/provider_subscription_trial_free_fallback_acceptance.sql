@@ -492,7 +492,7 @@ begin
     select 1 from public.provider_subscription_entitlements
     where subscription_id = v_subscription_id
       and provider_account_id = v_provider_account
-      and (effective_until is null or effective_until > now())
+      and (effective_until is null or effective_until > clock_timestamp())
   ) then
     raise exception 'paid_trial_entitlements_not_ended';
   end if;
