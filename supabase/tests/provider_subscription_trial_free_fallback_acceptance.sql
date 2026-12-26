@@ -119,8 +119,8 @@ begin
   end;
 
   v_paid_version_id := public.platform_owner_create_subscription_plan_version(
-    v_paid_plan_id, 'monthly', 'KES', 150000, 7, now(), null,
-    'Create rollback-only paid trial price with the required seven-day term.'
+    v_paid_plan_id, 'monthly', 'KES', 150000, 14, now(), null,
+    'Create rollback-only paid trial price with owner-configured fourteen-day term.'
   );
 
   v_free_version_id := public.platform_owner_create_subscription_plan_version(
