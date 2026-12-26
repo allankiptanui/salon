@@ -9767,6 +9767,10 @@ export type Database = {
         }
         Returns: string
       }
+      provider_can_start_subscription_trial: {
+        Args: { p_provider_account_id: string }
+        Returns: boolean
+      }
       expire_unpaid_provider_trial_to_free: {
         Args: {
           p_subscription_id: string
