@@ -507,7 +507,7 @@ begin
 
   -- Pin the trial to a specific perpetual Free price version. The expiry
   -- worker must not silently switch to a different Free offer if the owner
-  -- publishes a replacement during the seven-day trial.
+  -- publishes a replacement during the owner-configured trial.
   select free_price.id
     into v_free_fallback_plan_version_id
   from public.subscription_plans free_plan
