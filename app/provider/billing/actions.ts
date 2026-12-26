@@ -40,7 +40,7 @@ export async function startProviderSubscriptionTrialAction(formData: FormData) {
   if (error) {
     const message = error.message || 'Unable to start the provider trial.';
     if (message.includes('provider_trial_already_consumed')) {
-      throw new Error('This provider account has already used its one-time seven-day trial.');
+      throw new Error('This provider account has already used its one-time trial.');
     }
     if (message.includes('published_free_fallback_required_before_trial')) {
       throw new Error('A matching Free plan is not yet available. Trial activation is temporarily unavailable.');
