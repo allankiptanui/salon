@@ -280,7 +280,8 @@ begin
   where subscription_id = v_subscription_id
     and event_type = 'trial.started';
 
-  if v_trial_event ->> 'trial_duration_days' <> '14'
+  if v_trial_event is null
+     or v_trial_event ->> 'trial_duration_days' <> '14'
      or v_trial_event ->> 'trial_duration_hours' <> '336'
      or v_trial_event ->> 'recurring_payment_authorized' <> 'false'
      or v_trial_event ->> 'payment_collected' <> 'false' then
