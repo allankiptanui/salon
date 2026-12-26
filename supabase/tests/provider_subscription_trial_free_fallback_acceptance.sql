@@ -24,6 +24,9 @@ declare
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
   v_claim_free_version_id uuid;
+  v_terms_version text;
+  v_terms_accepted_at timestamptz;
+  v_terms_channel text;
   v_old_status text;
   v_new_status text;
   v_new_amount bigint;
@@ -201,9 +204,23 @@ begin
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_provider_actor,'role','authenticated','aal','aal1')::text, true);
 
+  -- The RPC itself rejects a trial request that omits explicit terms acceptance.
+  begin
+    perform public.provider_start_subscription_trial(
+      v_provider_account,
+      v_paid_version_id,
+      false,
+      'trial-no-consent-' || v_suffix
+    );
+    raise exception 'trial_started_without_terms_acceptance';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
   v_subscription_id := public.provider_start_subscription_trial(
     v_provider_account,
     v_paid_version_id,
+    true,
     'trial-accept-' || v_suffix
   );
 
@@ -211,6 +228,7 @@ begin
   v_duplicate_id := public.provider_start_subscription_trial(
     v_provider_account,
     v_paid_version_id,
+    true,
     'trial-accept-' || v_suffix
   );
 
@@ -223,6 +241,7 @@ begin
     perform public.provider_start_subscription_trial(
       v_provider_account,
       v_paid_version_id,
+      true,
       'second-trial-' || v_suffix
     );
     raise exception 'second_trial_claim_was_allowed';
@@ -231,8 +250,10 @@ begin
   end;
 
   perform set_config('role', 'postgres', true);
-  select trial_started_at, trial_ends_at, free_fallback_plan_version_id
-    into v_trial_started_at, v_trial_ends_at, v_claim_free_version_id
+  select trial_started_at, trial_ends_at, free_fallback_plan_version_id,
+         terms_version, terms_accepted_at, terms_acceptance_channel
+    into v_trial_started_at, v_trial_ends_at, v_claim_free_version_id,
+         v_terms_version, v_terms_accepted_at, v_terms_channel
   from public.provider_subscription_trial_claims
   where provider_account_id = v_provider_account
     and subscription_id = v_subscription_id;
@@ -244,6 +265,12 @@ begin
   if v_trial_ends_at is null
      or abs(extract(epoch from (v_trial_ends_at-v_trial_started_at)) - 604800) > 1 then
     raise exception 'trial_claim_is_not_exactly_168_hours';
+  end if;
+
+  if v_terms_version <> 'provider-trial-free-fallback-v1'
+     or v_terms_accepted_at is distinct from v_trial_started_at
+     or v_terms_channel <> 'provider_billing_workspace' then
+    raise exception 'trial_terms_acceptance_not_recorded';
   end if;
 
   if not exists (
