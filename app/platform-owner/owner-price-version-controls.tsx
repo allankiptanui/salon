@@ -17,7 +17,7 @@ export function OwnerPriceVersionControls({
       <div className="sm:col-span-2">
         <h4 className="text-sm font-semibold">Set subscription price · {planName}</h4>
         <p className="mt-1 text-xs text-muted">
-          Platform-owner only. The new immutable version is unpublished. Paid tiers use the fixed seven-day trial; Free is monthly, KES 0, has no trial and has no sales end date.
+          Platform-owner only. The new immutable version is unpublished. Paid-plan trial duration is owner-configurable for future price versions (default seven days); Free is monthly, KES 0, has no trial and has no sales end date.
         </p>
       </div>
       <input type="hidden" name="planId" value={planId} />
@@ -35,11 +35,27 @@ export function OwnerPriceVersionControls({
           </select>
         </label>
       )}
-      <input type="hidden" name="trialDays" value={defaultTrialDays} />
-      <div className="text-sm">
-        Trial term
-        <p className="input mt-1 w-full bg-canvas text-muted">{defaultTrialDays === 0 ? 'No trial (Free plan)' : '7 days (paid plan)'}</p>
-      </div>
+      {defaultTrialDays === 0 ? (
+        <>
+          <input type="hidden" name="trialDays" value="0" />
+          <div className="text-sm">Trial term<p className="input mt-1 w-full bg-canvas text-muted">No trial (Free plan)</p></div>
+        </>
+      ) : (
+        <label className="text-sm">
+          Trial duration (days)
+          <input
+            name="trialDays"
+            className="input mt-1 w-full"
+            type="number"
+            min="0"
+            max="90"
+            step="1"
+            defaultValue={defaultTrialDays}
+            required
+          />
+          <span className="mt-1 block text-xs text-muted">Default: seven days. The value applies only to this new price version; existing trials are unchanged.</span>
+        </label>
+      )}
       {defaultTrialDays === 0 ? (
         <>
           <input type="hidden" name="amountKes" value="0" />
@@ -86,7 +102,7 @@ export function OwnerPriceVersionControls({
         />
       </label>
       <div className="sm:col-span-2">
-        <p className="text-xs text-muted">Currency: KES · Paid plans have a fixed seven-day trial. Free plans have no trial. Price versions cannot be edited after creation.</p>
+        <p className="text-xs text-muted">Currency: KES · Paid trial duration: owner-configurable from 0 to 90 days (default seven). Free plans have no trial. Price versions cannot be edited after creation.</p>
         <button type="submit" className="btn mt-3">Create unpublished price version</button>
       </div>
     </form>
