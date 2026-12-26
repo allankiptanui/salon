@@ -1,6 +1,6 @@
 # Provider Subscription Lifecycle — Design and Acceptance Specification
 
-**Status:** Design baseline only; no lifecycle migration or billing activation authorized  
+**Status:** Owner-only catalogue, seven-day trial activation and no-authorization Free fallback are implemented on the security branch; no lifecycle migration has been applied to the live database. Payment authorization, paid billing, renewals and entitlement enforcement remain disabled  
 **Reviewed branch:** `security/platform-capability-remediation`  
 **Reviewed branch head:** `4d7fa99732165fb36cbfff139d7eaa59377219fc`  
 **Date:** 2026-12-24  
@@ -61,21 +61,21 @@ If no valid recurring authorization exists at trial expiry, the system must not 
 
 ## 2. Existing implementation verified
 
-The current repository/live-schema review established the following:
+The current repository and live-schema review established the following baseline:
 
-- The database has `subscription_plans`, `subscription_plan_versions`, `subscription_features`, `subscription_plan_version_features`, `provider_subscriptions`, `provider_subscription_entitlements`, `subscription_invoices`, `subscription_invoice_lines`, `subscription_payments`, `subscription_payment_events`, `subscription_events` and usage tables.
-- `subscription_plan_versions` already stores `billing_interval`, `currency_code`, `amount_minor` and `trial_days`. The current database constraint permits trial values from 0 through 90.
-- `provider_subscriptions` has `trial_ends_at` and subscription status fields including `pending`, `trialing`, `active`, `past_due`, `grace_period`, `incomplete`, `cancelled` and `expired`.
-- A trigger copies the selected published price version's billing interval, currency and amount to a new provider subscription and checks provider audience compatibility.
-- The price-version trigger prevents edits to the version's amount, currency, interval and trial-days fields after creation. This makes price versions immutable, but it does not by itself prove that the creator was authorized to choose the amount.
-- The current `admin_create_subscription_plan_version` RPC is available to the `catalogue_editor` capability. The Subscription Catalogue Editor UI also exposes the price and trial-days inputs to that workflow. This conflicts with the new Owner-only price-setting decision and must be corrected before a price can be offered for sale.
-- The platform owner with MFA can activate a plan/feature and publish a price version. Publication authority is already separate from catalogue editing.
-- The billing page is currently read-only. There are no verified subscription writers that create provider subscriptions, materialize entitlement snapshots, issue subscription invoices or settle subscription payments.
-- Subscription enforcement remains in compatibility mode and is disabled. No plans, features, price versions, provider subscriptions, invoices or payments are seeded in the live project.
-- M-Pesa remains disabled. The current migration/schema foundation is not proof that checkout, Daraja initiation, callback validation, settlement or renewal charging is implemented.
+- The live database contains `subscription_plans`, `subscription_plan_versions`, `subscription_features`, `subscription_plan_version_features`, `provider_subscriptions`, `provider_subscription_entitlements`, `subscription_invoices`, `subscription_invoice_lines`, `subscription_payments`, `subscription_payment_events`, `subscription_events` and usage tables.
+- The live `provider_subscriptions` table has the states `pending`, `trialing`, `active`, `past_due`, `grace_period`, `incomplete`, `cancelled` and `expired`. It snapshots the selected plan version's amount, currency and billing interval through a database trigger.
+- The live schema has no provider trial-claim table, no recurring-payment authorization/mandate table and no lifecycle writer for provider subscription creation, entitlement materialization, trial expiry or Free conversion.
+- The current live billing page is read-only. There is no live recurring subscription charge or renewal writer. M-Pesa remains disabled.
+- The live catalogue remains empty. No plans, features, prices, subscriptions, invoices, payments, entitlement snapshots or usage rows have been seeded.
+- On `security/platform-capability-remediation`, the platform-owner subscription console now controls plans, features, entitlement mappings, prices, trial terms and publication. `catalogue_editor` is retired and fails closed.
+- The branch price migration requires exactly seven trial days for paid tiers and zero trial days for a zero-price Free tier. KES 0/0 is the only supported Free price configuration in this initial launch path.
+- The branch trial migration adds one durable trial claim per provider account, an authenticated provider billing-owner/admin trial-start RPC, an idempotent no-charge trial-to-Free conversion, a batch expiry worker and a one-minute `pg_cron` schedule.
+- Trial activation is blocked unless a matching published Free plan and zero-price monthly KES version with active entitlement mappings already exist. The expiry worker does not invent or seed that fallback.
+- The provider billing page on the branch displays the seven-day offer and calls the authorized trial-start action. It states that no payment is collected and that, in this release, an unpaid trial falls back to Free.
+- The branch contains no payment-authorization or recurring-charge path. Therefore the trial expiry implementation in this sequence handles the no-authorization path only. It never attempts a gateway charge and creates no invoice or payment during downgrade.
 
-This specification does not change any of those live states.
-
+**Deployment boundary:** these new trial/catalogue migrations and UI changes exist only in the GitHub branch. They have not been applied to the live Supabase project or deployed to either application.
 ## 3. Required catalogue and pricing design
 
 ### 3.1 Separate editorial and pricing authority
@@ -140,13 +140,22 @@ A catalogue editor must not make a draft price live by changing a column, callin
 
 ### 4.2 Trial expiry and payment conversion
 
-At the exact trial end timestamp, a server-side worker/cron or durable scheduled job processes the subscription idempotently:
+The approved Free-plan specification sets the no-authorization outcome: when a seven-day paid trial ends without an explicitly authorized and successfully settled payment, the provider account moves to its matching Free plan. It does not remain indefinitely on an expired paid subscription.
 
-- **No valid recurring-payment authorization:** do not call a gateway and do not create a charge. Transition to the designated expired/non-paid state and notify the provider owner.
-- **Valid recurring-payment authorization:** attempt only the exact owner-published amount/currency/interval bound to the accepted price version and consent record. On confirmed settlement, transition to `active` and create the invoice/payment/event records atomically with the verified settlement state.
-- **Payment pending or failed:** do not mark the subscription paid. Use a separately approved retry/grace policy, with bounded attempts and explicit end times. Do not invent an unlimited grace period or retry schedule.
+The branch-only implementation does the following:
 
-Notifications should be scheduled for 72 hours before trial expiry, 24 hours before expiry, and at expiry. They must be idempotent and must not imply that a charge will happen unless a valid payment authorization exists.
+- The provider account receives one seven-day trial claim. Duplicate requests with the same idempotency key return the same subscription; another key cannot consume a second trial.
+- Trial activation creates the `trialing` subscription, immutable plan/price snapshot, complete entitlement snapshot, trial claim and lifecycle event in one database transaction.
+- Trial activation is denied until an active, sales-enabled matching Free plan and its published KES 0 monthly price version (`trial_days = 0`) with active entitlement mappings are available.
+- A `pg_cron` worker is configured in the branch migration to run every minute. It processes due trials using row locking and idempotent lifecycle operations.
+- In this release there is no payment-authorization record, reusable mandate, charge adapter or recurring payment writer. Consequently the supported expiry path is the no-authorization path: mark the original trial subscription expired, end its entitlement snapshot, create the matching active Free subscription and its entitlement snapshot, and write lifecycle events in one transaction.
+- The downgrade preserves customers, appointments, invoices, payments, branches, team members, service definitions, portfolio content and historical records. It does not cancel confirmed appointments, issue an invoice or create a payment.
+- The Free subscription's monthly usage cycle begins at conversion time. Its end is calculated in `Africa/Nairobi` and stored in UTC, clamping to the final day of shorter months.
+- If the required Free plan/version is unavailable or the provider account is not active, the worker leaves the trial unchanged and records a warning rather than ending access without a fallback.
+
+**Not implemented:** explicit payment authorization/mandate capture, a gateway settlement path, paid conversion after successful settlement, handling of an authorized-but-pending/failed payment, pre-expiry reminders, and notification delivery. No charge is attempted by this sequence.
+
+Once payment authorization and settlement are implemented, the expiry worker must be extended so an authorized payment is not treated as an unpaid trial. Any pending/failed payment must follow a separately approved bounded recovery policy; it must never be treated as settled.
 
 ### 4.3 Paid renewals, cancellation and recovery
 
@@ -169,22 +178,22 @@ Notifications should be scheduled for 72 hours before trial expiry, 24 hours bef
 
 ## 5. Target state transition matrix
 
-This is the intended business model, not a claim that all transitions currently exist.
+The table distinguishes the currently implemented branch transitions from future payment/cancellation work.
 
-| Current state | Event/condition | Next state | Required guard |
+| Current state | Event/condition | Next state | Status and required guard |
 |---|---|---|---|
-| none | First eligible subscription accepted | `trialing` | Active provider, billing authority, published version, atomic one-time trial claim |
-| `trialing` | Trial ends; no recurring authorization | `expired` | No payment attempt; expiry job idempotent |
-| `trialing` | Trial ends; authorized payment settles | `active` | Exact consent and price snapshot; verified settlement |
-| `trialing` | Authorized payment is pending/failed | `incomplete` or `past_due` | Explicit payment-state policy; never mark paid |
-| `active` | Period renewal settles | `active` | One invoice/settlement per period; same accepted price |
-| `active` | Renewal payment fails | `past_due` | Failed attempt recorded; bounded recovery policy |
-| `past_due` | Matching payment settles within allowed recovery | `active` | Idempotent settlement and current period match |
-| `active` | Cancellation effective immediately | `cancelled` | Authorized actor, cancellation event, financial history retained |
-| `active` | End-of-period cancellation requested | `active` until period end, then `cancelled` | Recorded `cancel_at_period_end` intent and scheduled transition |
-| any non-terminal | Provider account/user globally suspended | Restricted per suspension policy | Suspension guard takes precedence; no new checkout or charge initiation |
+| none, or active Free | Provider billing owner/admin confirms eligible published paid plan | `trialing` | Implemented on branch; active provider, provider billing authority, one-time trial claim, published seven-day price and published matching Free fallback |
+| `trialing` | Trial reaches end with no recurring authorization | Original subscription `expired`; new matching Free subscription `active` | Implemented on branch; one transaction, no gateway call, no invoice/payment, idempotent Free conversion |
+| `trialing` | Explicitly authorized payment is successfully settled | `active` paid subscription | Future work; requires recorded consent, accepted immutable price snapshot and verified payment settlement |
+| `trialing` | Authorized payment is pending or fails | `incomplete` or `past_due` | Not implemented; retry schedule and grace period require approval |
+| `active` | Paid renewal settles | `active` | Not implemented; one invoice/settlement per billing period and accepted immutable price |
+| `active` | Renewal payment fails | `past_due` | Not implemented; bounded recovery policy required |
+| `past_due` | Matching payment settles within allowed recovery | `active` | Not implemented; idempotent settlement and current-period match required |
+| `active` | Cancellation effective immediately | `cancelled` | Not implemented; authorized actor and financial history retained |
+| `active` | End-of-period cancellation requested | `active` until period end, then `cancelled` | Not implemented; recorded intent and scheduled transition required |
+| any non-terminal | Provider account/user globally suspended | Restricted per suspension policy | Existing suspension controls take precedence; no new checkout or charge initiation |
 
-The exact use of `incomplete`, `grace_period`, retry timing, cancellation effective dates and post-expiry feature access must be fixed in the implementation migration and acceptance tests before enforcement is enabled.
+The automatic Free conversion applies only to the no-authorization trial-expiry path implemented in this sequence. It is not a substitute for the still-unimplemented payment-pending, failed-renewal, cancellation, refund or paid-renewal state machines.
 
 ## 6. Data and transaction invariants
 
@@ -268,29 +277,33 @@ All behavioral tests must use deterministic synthetic actors and provider accoun
 - Subscription entitlement enforcement remains disabled until its separate rollout and rollback approval is recorded.
 - No merge, production deployment, M-Pesa activation or live subscription seed is included in this acceptance specification.
 
-## 8. Explicit decisions still required before the lifecycle migration
+## 8. Explicit decisions still required before paid billing and recovery
 
-The following items are intentionally left open rather than guessed:
+The no-authorization trial outcome and Free-plan limits are already specified in `SUBSCRIPTION_FREE_PLAN_ENTITLEMENTS_PROPOSAL.md`. The remaining decisions concern payment and cancellation behavior that this sequence deliberately does not enable:
 
-1. Post-trial and post-renewal-failure access policy: which features are downgraded, what customer-facing bookings remain possible, and how long any grace period lasts.
-2. Whether renewals are automatic only under an explicit reusable payment mandate, or require a fresh approval for every billing period.
-3. Payment retry schedule, maximum attempts, grace duration and notification cadence after a failed paid renewal.
+1. Whether recurring renewals use a reusable payment mandate or require fresh approval for every billing period, and the precise scope and wording of that consent.
+2. Payment retry schedule, maximum attempts, grace duration, and notification cadence after a paid renewal is pending or fails.
+3. Whether a pending/failed first paid conversion remains `incomplete`, enters `past_due`, or receives another explicitly bounded recovery state.
 4. Cancellation timing (immediate vs period-end), refund eligibility and proration rules.
 5. Treatment of taxes, gateway fees and whether displayed plan prices are tax-inclusive.
-6. Trial eligibility across multiple provider accounts controlled by the same beneficial owner, including any owner-approved exception process.
-7. Whether annual plans also receive the same seven-day trial and whether any published plan may opt out. The current design baseline assumes the seven-day trial applies to both monthly and annual provider plans.
+6. Trial eligibility across multiple provider accounts controlled by the same beneficial owner, including whether the platform owner may grant an audited exception.
+7. Whether a newly registered provider should be assigned to Free immediately or should enter Free only after a paid trial or explicit plan selection. This sequence implements trial-to-Free conversion; it does not automatically assign Free subscriptions to every newly created provider.
 
-No migration, subscription writer, trial job, payment operation, plan seed or enforcement change should be implemented until these decisions are resolved and a separate implementation review is completed.
+No recurring charge, payment retry, recovery grace period, refund/proration rule or gateway adapter is enabled by this specification.
 
 ## 9. Immediate implementation gaps identified
 
-The next implementation work, after this design is approved, should be split into separately reviewable changes:
+The implementation should continue in separately reviewable sequences:
 
-1. **Pricing authority correction:** move price-version creation and all amount/currency/interval/trial fields behind a platform-owner+`aal2` RPC; remove those controls from the catalogue-editor UI; add negative database authorization tests.
-2. **Trial/lifecycle foundation:** introduce atomic provider subscription initiation, the one-time trial claim, immutable subscription/entitlement snapshots and lifecycle events.
-3. **Billing ledger:** implement invoice/payment writers with idempotency, reconciliation, reversal and callback integrity.
-4. **Payment authorization and gateway adapter:** store explicit consent/mandate evidence and implement a provider-neutral charge interface; keep the Daraja adapter disabled until separately approved.
-5. **Expiry/renewal jobs:** idempotent trial expiry, reminders, authorized renewals and bounded recovery.
-6. **Enforcement readiness:** classify all features, complete real-session boundary tests, define rollback and only then seek a separate rollout approval.
+1. **Owner-only catalogue and price authority:** implemented on the security branch. The owner console authors all catalogue content; paid price versions require exactly seven trial days and Free price versions require zero trial days. The migration is not applied live.
+2. **Trial activation and no-authorization Free fallback:** implemented on the security branch. Provider billing owners/admins can start one seven-day trial; a one-minute cron worker converts due unpaid trials to the matching published Free plan without charging or issuing an invoice/payment. The migration is not applied live.
+3. **Disposable-database behavioral acceptance:** the migration includes rollback-only tests for trial activation, one-time eligibility, idempotent expiry, Free conversion and no-charge invariants. These SQL tests have not yet been executed against a disposable PostgreSQL database; CI currently verifies source/type/unit/browser checks only.
+4. **Payment authorization and paid conversion:** not implemented. Add an explicit consent/mandate evidence model, provider-neutral adapter and verified settlement path only after the renewal-authorization policy is approved. Keep Daraja disabled.
+5. **Renewals, failed-payment recovery and cancellation:** not implemented. Add bounded retries, grace, cancel-at-period-end, refunds and reversal handling only after the remaining business decisions are approved.
+6. **Quota gates:** not implemented. The approved Salon Free/Independent Free limits require transactional confirmed-booking, branch/location, team-seat, service and portfolio gates in every Salon and Marketplace writer. The current usage recorder is not a quota gate.
+7. **Initial Free assignment:** not implemented. Decide whether newly created provider accounts start in Free immediately or choose Free through an explicit plan-selection action. Do not infer this from the trial fallback routine.
+8. **Enforcement readiness:** compatibility mode remains non-blocking. Complete real authenticated-session, cross-provider, concurrency, rollback and Salon/Marketplace regression acceptance before asking for a separate enforcement rollout approval.
 
-**Current outcome:** the lifecycle and pricing rules are documented. No source application code, migration, live database row, payment, trial, subscription, or deployment was changed by this specification.
+The new trial migration does not seed plans, prices, features or entitlements. The matching Free and paid plan variants must be configured by the platform owner through the owner console before trial activation can succeed.
+
+**Current outcome:** source migrations and application code are prepared on `security/platform-capability-remediation` only. No live Supabase migration, catalogue seed, payment, M-Pesa operation, merge or deployment was performed.
