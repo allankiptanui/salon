@@ -23,6 +23,7 @@ begin
      or v_definition not ilike '%v_trial_days <> 7%'
      or v_definition not ilike '%published_free_fallback_required_before_trial%'
      or v_definition not ilike '%provider_subscription_trial_claims%'
+     or v_definition not ilike '%free_fallback_plan_version_id%'
      or v_definition not ilike '%provider_subscription_entitlements%'
      or v_definition not ilike '%subscription_events%' then
     raise exception 'provider_trial_start_rpc_guard_invalid';
@@ -32,6 +33,23 @@ begin
      or has_function_privilege('anon',v_oid,'EXECUTE')
      or has_function_privilege('service_role',v_oid,'EXECUTE') then
     raise exception 'provider_trial_start_rpc_acl_invalid';
+  end if;
+
+  v_oid := to_regprocedure(
+    'public.provider_can_start_subscription_trial(uuid)'
+  );
+  if v_oid is null
+     or not has_function_privilege('authenticated',v_oid,'EXECUTE')
+     or has_function_privilege('anon',v_oid,'EXECUTE')
+     or has_function_privilege('service_role',v_oid,'EXECUTE') then
+    raise exception 'provider_trial_eligibility_rpc_acl_invalid';
+  end if;
+  select pg_get_functiondef(v_oid) into v_definition;
+  if not (select prosecdef from pg_proc where oid=v_oid)
+     or v_definition not ilike '%provider_account_can_manage_billing%'
+     or v_definition not ilike '%provider_subscription_trial_claims%'
+     or v_definition not ilike '%sales_ends_at is null%' then
+    raise exception 'provider_trial_eligibility_rpc_guard_invalid';
   end if;
 
   v_oid := to_regprocedure(
@@ -109,7 +127,7 @@ begin
       'subscription_events_trusted_insert_guard'
     );
 
-  if v_trigger_count <> 5 then
+  if v_trigger_count <> 9 then
     raise exception 'provider_subscription_lifecycle_write_guards_missing';
   end if;
 
@@ -123,6 +141,22 @@ begin
     raise exception 'provider_trial_free_fallback_cron_schedule_missing';
   end if;
 
-  raise notice 'PASS — provider billing authority, one-time trial claim, seven-day trial, no-charge Free conversion, trusted write guards, idempotency and cron schedule are present.';
+  if not exists (
+    select 1 from pg_trigger
+    where not tgisinternal and tgname='provider_trial_free_fallback_plan_guard'
+  ) or not exists (
+    select 1 from pg_trigger
+    where not tgisinternal and tgname='provider_trial_free_fallback_price_guard'
+  ) or not exists (
+    select 1 from pg_trigger
+    where not tgisinternal and tgname='provider_trial_free_fallback_mapping_guard'
+  ) or not exists (
+    select 1 from pg_trigger
+    where not tgisinternal and tgname='provider_trial_free_fallback_feature_guard'
+  ) then
+    raise exception 'free_fallback_snapshot_protection_triggers_missing';
+  end if;
+
+  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, trusted write guards, idempotency and cron schedule are present.';
 end;
 $$;
