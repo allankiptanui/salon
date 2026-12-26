@@ -27,7 +27,9 @@ begin
      or v_definition not ilike '%terms_accepted_at%'
      or v_definition not ilike '%provider-trial-free-fallback-v1%'
      or v_definition not ilike '%provider_account_can_manage_billing%'
-     or v_definition not ilike '%v_trial_days <> 7%'
+     or v_definition not ilike '%v_trial_days < 1%'
+     or v_definition not ilike '%v_trial_days > 90%'
+     or v_definition not ilike '%make_interval(days => v_trial_days)%'
      or v_definition not ilike '%published_free_fallback_required_before_trial%'
      or v_definition not ilike '%provider_subscription_trial_claims%'
      or v_definition not ilike '%free_fallback_plan_version_id%'
@@ -216,6 +218,6 @@ begin
     raise exception 'free_monthly_cycle_did_not_handle_leap_year';
   end if;
 
-  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, anchored monthly rollover, leap-year handling, trusted write guards, idempotency and cron schedules are present.';
+  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, owner-configured 1–90 day trial, no-charge conversion, anchored monthly rollover, leap-year handling, trusted write guards, idempotency and cron schedules are present.';
 end;
 $$;
