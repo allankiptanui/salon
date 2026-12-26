@@ -34,6 +34,9 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(start).toContain('published_free_fallback_required_before_trial');
     expect(start).toContain('provider_subscription_trial_claims');
     expect(start).toContain('for update');
+    expect(start).toContain('free_fallback_plan_version_id');
+    expect(start).toContain('free_price.sales_ends_at is null');
+    expect(start).toContain('for share of mapping_record, feature_record');
     expect(start).toContain('subscription_events');
   });
 
@@ -55,6 +58,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(expiry).toContain('free_plan.audience = v_provider_type');
     expect(expiry).toContain('free_price.amount_minor = 0');
     expect(expiry).toContain('free_price.trial_days = 0');
+    expect(expiry).toContain('trial_claim.free_fallback_plan_version_id');
     expect(expiry).toContain("'payment_attempted', false");
     expect(expiry).toContain("'payment_collected', false");
     expect(expiry).toContain("'subscription.downgraded_to_free'");
@@ -90,6 +94,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(databaseTypes).toContain('expire_due_provider_subscription_trials');
     expect(databaseTypes).toContain('provider_subscription_trial_claims');
     expect(databaseTypes).toContain('provider_subscription_lifecycle_operations');
+    expect(databaseTypes).toContain('free_fallback_plan_version_id: string');
   });
 
   it('matches the approved Free limits without seeding catalogue data', () => {
