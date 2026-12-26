@@ -266,6 +266,46 @@ create trigger provider_trial_free_fallback_feature_guard
 before update on public.subscription_features
 for each row execute function public.provider_trial_free_fallback_feature_guard();
 
+create or replace function private.provider_subscription_monthly_period_boundary(
+  p_anchor timestamptz,
+  p_month_offset integer
+)
+returns timestamptz
+language plpgsql
+stable
+set search_path = 'pg_catalog'
+as $function$
+declare
+  v_local_anchor timestamp without time zone;
+  v_month_start timestamp without time zone;
+  v_month_last_day date;
+begin
+  if p_anchor is null or p_month_offset is null
+     or p_month_offset < 0 or p_month_offset > 120000 then
+    raise exception using errcode = '22023',
+      message = 'provider_subscription_monthly_period_boundary_invalid';
+  end if;
+
+  v_local_anchor := p_anchor at time zone 'Africa/Nairobi';
+  v_month_start :=
+    date_trunc('month', v_local_anchor) + (p_month_offset * interval '1 month');
+  v_month_last_day :=
+    (v_month_start + interval '1 month' - interval '1 day')::date;
+
+  return (
+    v_month_start::date
+    + least(
+        extract(day from v_local_anchor)::integer,
+        extract(day from v_month_last_day)::integer
+      ) - 1
+    + v_local_anchor::time
+  ) at time zone 'Africa/Nairobi';
+end;
+$function$;
+
+revoke all on function private.provider_subscription_monthly_period_boundary(timestamptz, integer)
+  from public, anon, authenticated, service_role;
+
 create or replace function public.provider_start_subscription_trial(
   p_provider_account_id uuid,
   p_plan_version_id uuid,
@@ -607,9 +647,6 @@ declare
   v_free_plan_version_id uuid;
   v_free_plan_id uuid;
   v_free_period_end timestamptz;
-  v_local_cycle_start timestamp without time zone;
-  v_local_next_month_start timestamp without time zone;
-  v_local_next_month_last_day date;
   v_mapping_count integer;
   v_active_mapping_count integer;
   v_new_subscription_id uuid;
@@ -726,21 +763,11 @@ begin
     raise exception using errcode = '55000', message = 'provider_trial_not_due_for_expiry';
   end if;
 
-  -- Anchor each Free cycle to the conversion's Nairobi local time and clamp
-  -- day-of-month to the final day of shorter months (e.g. Jan 31 -> Feb 28/29).
-  v_local_cycle_start := v_now at time zone 'Africa/Nairobi';
-  v_local_next_month_start := date_trunc('month', v_local_cycle_start) + interval '1 month';
-  v_local_next_month_last_day := (
-    v_local_next_month_start + interval '1 month' - interval '1 day'
-  )::date;
-  v_free_period_end := (
-    v_local_next_month_start::date
-    + least(
-        extract(day from v_local_cycle_start)::integer,
-        extract(day from v_local_next_month_last_day)::integer
-      ) - 1
-    + v_local_cycle_start::time
-  ) at time zone 'Africa/Nairobi';
+  -- The Free usage period is anchored to the conversion timestamp. Each
+  -- monthly boundary is calculated from that original anchor, so Jan 31 ->
+  -- Feb 28/29 -> Mar 31 rather than drifting permanently to day 28/29.
+  v_free_period_end :=
+    private.provider_subscription_monthly_period_boundary(v_now, 1);
 
   -- This release has no recurring-payment authorization or gateway writer.
   -- Therefore a trial reaching its end follows the no-authorization path only.
@@ -904,6 +931,134 @@ revoke all on function public.expire_due_provider_subscription_trials(integer)
 grant execute on function public.expire_due_provider_subscription_trials(integer)
   to service_role;
 
+create or replace function public.advance_due_provider_free_subscription_periods(
+  p_batch_size integer default 100
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_role text := coalesce((select auth.jwt() ->> 'role'), '');
+  v_subscription record;
+  v_now timestamptz;
+  v_anchor_local timestamp without time zone;
+  v_now_local timestamp without time zone;
+  v_month_offset integer;
+  v_new_period_start timestamptz;
+  v_new_period_end timestamptz;
+  v_advanced integer := 0;
+  v_batch_size integer := least(greatest(coalesce(p_batch_size, 100), 1), 500);
+begin
+  if v_role <> 'service_role' and session_user not in ('postgres', 'supabase_admin') then
+    raise exception using errcode = '42501', message = 'subscription_free_period_worker_required';
+  end if;
+
+  for v_subscription in
+    select subscription_record.id,
+           subscription_record.provider_account_id,
+           subscription_record.started_at,
+           subscription_record.current_period_start,
+           subscription_record.current_period_end
+    from public.provider_subscriptions subscription_record
+    join public.subscription_plan_versions price_record
+      on price_record.id = subscription_record.plan_version_id
+    join public.subscription_plans plan_record
+      on plan_record.id = price_record.plan_id
+    where subscription_record.status = 'active'
+      and plan_record.tier_code = 'free'
+      and subscription_record.started_at is not null
+      and subscription_record.current_period_end <= clock_timestamp()
+    order by subscription_record.current_period_end, subscription_record.id
+    limit v_batch_size
+    for update of subscription_record skip locked
+  loop
+    begin
+      v_now := clock_timestamp();
+      v_anchor_local := v_subscription.started_at at time zone 'Africa/Nairobi';
+      v_now_local := v_now at time zone 'Africa/Nairobi';
+
+      v_month_offset :=
+        (extract(year from v_now_local)::integer - extract(year from v_anchor_local)::integer) * 12
+        + extract(month from v_now_local)::integer
+        - extract(month from v_anchor_local)::integer;
+
+      if v_month_offset < 0 then
+        raise exception 'free_subscription_anchor_is_after_current_period';
+      end if;
+
+      v_new_period_start :=
+        private.provider_subscription_monthly_period_boundary(
+          v_subscription.started_at, v_month_offset
+        );
+
+      if v_new_period_start > v_now then
+        v_month_offset := v_month_offset - 1;
+      end if;
+
+      if v_month_offset < 0 then
+        raise exception 'free_subscription_period_offset_invalid';
+      end if;
+
+      v_new_period_start :=
+        private.provider_subscription_monthly_period_boundary(
+          v_subscription.started_at, v_month_offset
+        );
+      v_new_period_end :=
+        private.provider_subscription_monthly_period_boundary(
+          v_subscription.started_at, v_month_offset + 1
+        );
+
+      if v_new_period_start > v_now
+         or v_new_period_end <= v_now
+         or v_new_period_end <= v_subscription.current_period_end then
+        raise exception 'free_subscription_period_rollover_invalid';
+      end if;
+
+      update public.provider_subscriptions
+      set current_period_start = v_new_period_start,
+          current_period_end = v_new_period_end,
+          updated_at = v_now
+      where id = v_subscription.id
+        and provider_account_id = v_subscription.provider_account_id;
+
+      insert into public.subscription_events (
+        provider_account_id, subscription_id, actor_user_id, event_type, event_data
+      )
+      values (
+        v_subscription.provider_account_id,
+        v_subscription.id,
+        null,
+        'free_period.rolled_over',
+        jsonb_build_object(
+          'previous_period_start', v_subscription.current_period_start,
+          'previous_period_end', v_subscription.current_period_end,
+          'current_period_start', v_new_period_start,
+          'current_period_end', v_new_period_end,
+          'monthly_cycle_anchor', v_subscription.started_at,
+          'monthly_cycle_timezone', 'Africa/Nairobi',
+          'payment_attempted', false,
+          'payment_collected', false
+        )
+      );
+
+      v_advanced := v_advanced + 1;
+    exception when others then
+      raise warning 'free_period_rollover_failed subscription_id=% sqlstate=%',
+        v_subscription.id, sqlstate;
+    end;
+  end loop;
+
+  return v_advanced;
+end;
+$function$;
+
+revoke all on function public.advance_due_provider_free_subscription_periods(integer)
+  from public, anon, authenticated;
+grant execute on function public.advance_due_provider_free_subscription_periods(integer)
+  to service_role;
+
 -- The one-minute cron job is dormant until this migration is approved and applied.
 -- Every operation is idempotent; if no published Free plan exists, the worker logs
 -- a warning and leaves the trial unchanged rather than destructively expiring access.
@@ -924,6 +1079,20 @@ begin
     '* * * * *',
     'select public.expire_due_provider_subscription_trials(100);'
   );
+
+  select jobid into v_job_id
+  from cron.job
+  where jobname = 'lilland-provider-free-period-rollover-v1';
+
+  if v_job_id is not null then
+    perform cron.unschedule(v_job_id);
+  end if;
+
+  perform cron.schedule(
+    'lilland-provider-free-period-rollover-v1',
+    '* * * * *',
+    'select public.advance_due_provider_free_subscription_periods(100);'
+  );
 end;
 $cron$;
 
@@ -937,6 +1106,10 @@ comment on function public.expire_unpaid_provider_trial_to_free(uuid, text) is
   'Converts an expired unpaid trial to the matching published zero-price Free plan. No payment is attempted or collected.';
 comment on function public.expire_due_provider_subscription_trials(integer) is
   'Service-role/cron batch worker for idempotent trial expiry and Free conversion.';
+comment on function public.advance_due_provider_free_subscription_periods(integer) is
+  'Service-role/cron batch worker that advances monthly Free usage periods from the original provider activation anchor without charging.';
+comment on function private.provider_subscription_monthly_period_boundary(timestamptz, integer) is
+  'Returns a Nairobi-local monthly boundary anchored to the original activation day/time and clamped to each month end.';
 
 create or replace function public.provider_can_start_subscription_trial(
   p_provider_account_id uuid
