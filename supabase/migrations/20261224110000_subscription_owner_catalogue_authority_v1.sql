@@ -423,7 +423,8 @@ begin
     raise exception using errcode = 'P0002', message = 'subscription_plan_tier_required';
   end if;
   if (v_tier_code = 'free' and (p_amount_minor <> 0 or p_trial_days <> 0))
-     or (v_tier_code in ('bronze', 'silver', 'gold') and p_amount_minor = 0) then
+     or (v_tier_code in ('bronze', 'silver', 'gold')
+         and (p_amount_minor = 0 or p_trial_days <> 7)) then
     raise exception using errcode = '22023', message = 'subscription_price_incompatible_with_plan_tier';
   end if;
 
