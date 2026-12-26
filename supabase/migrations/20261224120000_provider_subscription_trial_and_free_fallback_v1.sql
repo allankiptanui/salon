@@ -691,6 +691,7 @@ begin
       'trial_ends_at', v_trial_end,
       'trial_duration_days', v_trial_days,
       'trial_duration_hours', v_trial_days * 24,
+      'payment_attempted', false,
       'terms_version', 'provider-trial-free-fallback-v1',
       'terms_accepted_at', v_now,
       'terms_acceptance_channel', 'provider_billing_workspace',
