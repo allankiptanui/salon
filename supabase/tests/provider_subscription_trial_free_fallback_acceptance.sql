@@ -75,6 +75,27 @@ begin
       and profile_record.deleted_at is null
   ) actor_record on true
   where account_record.status = 'active'
+    and not exists (
+      select 1
+      from public.provider_subscription_trial_claims existing_claim
+      where existing_claim.provider_account_id = account_record.id
+    )
+    and not exists (
+      select 1
+      from public.provider_subscriptions existing_subscription
+      left join public.subscription_plan_versions existing_price
+        on existing_price.id = existing_subscription.plan_version_id
+      left join public.subscription_plans existing_plan
+        on existing_plan.id = existing_price.plan_id
+      where existing_subscription.provider_account_id = account_record.id
+        and existing_subscription.status in (
+          'pending', 'trialing', 'active', 'past_due', 'grace_period', 'incomplete'
+        )
+        and not (
+          existing_subscription.status = 'active'
+          and existing_plan.tier_code = 'free'
+        )
+    )
   order by account_record.created_at, account_record.id
   limit 1;
 
@@ -276,30 +297,19 @@ begin
   order by created_at desc
   limit 1;
 
-  if v_trial_event ->> 'trial_duration_days' <> '14'
-     or v_trial_event ->> 'trial_duration_hours' <> '336'
-     or v_trial_event ->> 'payment_attempted' <> 'false'
-     or v_trial_event ->> 'payment_collected' <> 'false' then
-    raise exception 'trial_started_event_does_not_match_owner_configured_duration';
-  end if;
-
-  if v_terms_version <> 'provider-trial-free-fallback-v1'
-     or v_terms_accepted_at is distinct from v_trial_started_at
-     or v_terms_channel <> 'provider_billing_workspace' then
-    raise exception 'trial_terms_acceptance_not_recorded';
-  end if;
-
-  select event_data into v_trial_event
-  from public.subscription_events
-  where subscription_id = v_subscription_id
-    and event_type = 'trial.started';
-
   if v_trial_event is null
-     or v_trial_event ->> 'trial_duration_days' <> '14'
-     or v_trial_event ->> 'trial_duration_hours' <> '336'
-     or v_trial_event ->> 'recurring_payment_authorized' <> 'false'
-     or v_trial_event ->> 'payment_collected' <> 'false' then
+     or v_trial_event ->> 'trial_duration_days' is distinct from '14'
+     or v_trial_event ->> 'trial_duration_hours' is distinct from '336'
+     or v_trial_event ->> 'payment_attempted' is distinct from 'false'
+     or v_trial_event ->> 'payment_collected' is distinct from 'false'
+     or v_trial_event ->> 'recurring_payment_authorized' is distinct from 'false' then
     raise exception 'trial_started_event_duration_or_payment_flags_invalid';
+  end if;
+
+  if v_terms_version is distinct from 'provider-trial-free-fallback-v1'
+     or v_terms_accepted_at is distinct from v_trial_started_at
+     or v_terms_channel is distinct from 'provider_billing_workspace' then
+    raise exception 'trial_terms_acceptance_not_recorded';
   end if;
 
   if not exists (
