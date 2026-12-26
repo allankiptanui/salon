@@ -1,3 +1,5 @@
+create extension if not exists pg_cron with schema pg_catalog;
+
 -- Provider subscription trial activation and automatic no-authorization Free fallback.
 -- This migration creates no catalogue rows, subscriptions, invoices, payments or usage records.
 -- Trial activation requires a published paid price with exactly seven trial days and a published
@@ -426,6 +428,18 @@ begin
 
   if not found then
     raise exception using errcode = 'P0002', message = 'provider_trial_not_found';
+  end if;
+
+  -- Re-check after acquiring the subscription row lock so concurrent retries
+  -- return the result committed by the first worker rather than failing stale state.
+  select *
+    into v_existing_operation
+  from public.provider_subscription_lifecycle_operations
+  where source_subscription_id = p_subscription_id
+    and operation_type = 'trial_to_free';
+
+  if found then
+    return v_existing_operation.target_subscription_id;
   end if;
 
   if v_trial_status <> 'trialing' or v_trial_end is null or v_trial_end > v_now then
