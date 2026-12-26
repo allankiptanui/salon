@@ -13,7 +13,7 @@ declare
   v_february_2028_boundary timestamptz;
 begin
   v_oid := to_regprocedure(
-    'public.provider_start_subscription_trial(uuid,uuid,text)'
+    'public.provider_start_subscription_trial(uuid,uuid,boolean,text)'
   );
   if v_oid is null then
     raise exception 'provider_trial_start_rpc_missing';
@@ -23,6 +23,9 @@ begin
   if not (select prosecdef from pg_proc where oid=v_oid)
      or v_definition not ilike '%search_path%'
      or v_definition not ilike '%auth.uid%'
+     or v_definition not ilike '%p_terms_accepted is distinct from true%'
+     or v_definition not ilike '%terms_accepted_at%'
+     or v_definition not ilike '%provider-trial-free-fallback-v1%'
      or v_definition not ilike '%provider_account_can_manage_billing%'
      or v_definition not ilike '%v_trial_days <> 7%'
      or v_definition not ilike '%published_free_fallback_required_before_trial%'
