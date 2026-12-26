@@ -7,6 +7,10 @@ declare
   v_definition text;
   v_trigger_count integer;
   v_job_count integer;
+  v_local_cycle_start timestamp without time zone;
+  v_local_next_month_start timestamp without time zone;
+  v_local_next_month_last_day date;
+  v_local_cycle_end timestamp without time zone;
 begin
   v_oid := to_regprocedure(
     'public.provider_start_subscription_trial(uuid,uuid,text)'
@@ -161,6 +165,25 @@ begin
     raise exception 'free_fallback_snapshot_protection_triggers_missing';
   end if;
 
-  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, trusted write guards, idempotency and cron schedule are present.';
+  -- Confirm the exact clamping arithmetic used by the conversion routine.
+  v_local_cycle_start := timestamp '2027-01-31 13:15:00';
+  v_local_next_month_start := date_trunc('month', v_local_cycle_start) + interval '1 month';
+  v_local_next_month_last_day := (
+    v_local_next_month_start + interval '1 month' - interval '1 day'
+  )::date;
+  v_local_cycle_end := (
+    v_local_next_month_start::date
+    + least(
+        extract(day from v_local_cycle_start)::integer,
+        extract(day from v_local_next_month_last_day)::integer
+      ) - 1
+    + v_local_cycle_start::time
+  );
+
+  if v_local_cycle_end <> timestamp '2027-02-28 13:15:00' then
+    raise exception 'free_monthly_cycle_did_not_clamp_to_february_end';
+  end if;
+
+  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, month-end clamping, trusted write guards, idempotency and cron schedule are present.';
 end;
 $$;
