@@ -24,10 +24,11 @@ create table public.provider_subscription_trial_claims (
     check (terms_acceptance_channel = 'provider_billing_workspace'),
   trial_started_at timestamptz not null,
   trial_ends_at timestamptz not null,
+  trial_days integer not null check (trial_days between 1 and 90),
   created_at timestamptz not null default now(),
   foreign key (subscription_id, provider_account_id)
     references public.provider_subscriptions(id, provider_account_id) on delete restrict,
-  check (trial_ends_at = trial_started_at + interval '168 hours')
+  check (trial_ends_at = trial_started_at + make_interval(days => trial_days))
 );
 
 create index provider_subscription_trial_claims_due_idx
@@ -500,7 +501,7 @@ begin
      or (v_audience <> 'both' and v_audience <> v_provider_type)
      or v_currency <> 'KES'
      or v_amount <= 0
-     or v_trial_days <> 7 then
+     or v_trial_days < 1 or v_trial_days > 90 then
     raise exception using errcode = '22023', message = 'subscription_price_not_eligible_for_paid_trial';
   end if;
 
@@ -627,7 +628,7 @@ begin
     );
   end if;
 
-  v_trial_end := v_now + interval '168 hours';
+  v_trial_end := v_now + make_interval(days => v_trial_days);
 
   insert into public.provider_subscriptions (
     provider_account_id, plan_version_id, status,
@@ -667,12 +668,12 @@ begin
   insert into public.provider_subscription_trial_claims (
     provider_account_id, subscription_id, plan_version_id, free_fallback_plan_version_id,
     actor_user_id, idempotency_key, terms_version, terms_accepted_at,
-    terms_acceptance_channel, trial_started_at, trial_ends_at
+    terms_acceptance_channel, trial_started_at, trial_ends_at, trial_days
   )
   values (
     p_provider_account_id, v_subscription_id, p_plan_version_id, v_free_fallback_plan_version_id,
     v_actor, btrim(p_idempotency_key), 'provider-trial-free-fallback-v1',
-    v_now, 'provider_billing_workspace', v_now, v_trial_end
+    v_now, 'provider_billing_workspace', v_now, v_trial_end, v_trial_days
   );
 
   insert into public.subscription_events (
@@ -1181,7 +1182,7 @@ comment on table public.provider_subscription_trial_claims is
 comment on table public.provider_subscription_lifecycle_operations is
   'Append-only idempotency ledger for subscription lifecycle conversions, including trial-to-Free.';
 comment on function public.provider_start_subscription_trial(uuid, uuid, boolean, text) is
-  'Starts one 168-hour paid-plan trial after an authorized provider billing actor accepts the trial/Free fallback terms and selects a published price with a pinned published Free fallback. No payment is collected or attempted.';
+  'Starts one owner-configured 1–90 day paid-plan trial (default seven days) after an authorized provider billing actor accepts the trial/Free fallback terms and selects a published price with a pinned published Free fallback. No payment is collected or attempted.';
 comment on function public.expire_unpaid_provider_trial_to_free(uuid, text) is
   'Converts an expired unpaid trial to the matching published zero-price Free plan. No payment is attempted or collected.';
 comment on function public.expire_due_provider_subscription_trials(integer) is
