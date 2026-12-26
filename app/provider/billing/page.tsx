@@ -139,7 +139,6 @@ export default async function ProviderBillingPage() {
     <div className="space-y-10">
       {accounts.map(account => {
         const accountSubscriptions = (subscriptions ?? []).filter(row => row.provider_account_id === account.id);
-        const hasCurrentSubscription = accountSubscriptions.some(row => CURRENT_STATUSES.includes(row.status));
         const active = accountSubscriptions.find(row => CURRENT_STATUSES.includes(row.status)) ?? accountSubscriptions[0] ?? null;
         const version = active ? currentVersionById.get(active.plan_version_id) : null;
         const plan = version ? currentPlanById.get(version.plan_id) : null;
