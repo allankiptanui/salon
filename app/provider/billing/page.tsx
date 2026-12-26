@@ -73,6 +73,16 @@ export default async function ProviderBillingPage() {
   }
 
   const accountIds = accounts.map(account => account.id);
+  const trialEligibilityResults = await Promise.all(accounts.map(async account => {
+    const { data, error } = await db.rpc('provider_can_start_subscription_trial', {
+      p_provider_account_id: account.id
+    });
+    return { accountId: account.id, eligible: data === true, error };
+  }));
+  const trialEligibilityByAccount = new Map(
+    trialEligibilityResults.map(result => [result.accountId, result.eligible])
+  );
+  const trialEligibilityError = trialEligibilityResults.some(result => !!result.error);
   const [{ data: subscriptions, error: subscriptionError }, { data: plans, error: planError }, { data: invoices, error: invoiceError }, { data: payments, error: paymentError }] = await Promise.all([
     db.from('provider_subscriptions').select('id,provider_account_id,plan_version_id,status,billing_interval,currency_code,amount_minor,current_period_start,current_period_end,trial_ends_at,grace_ends_at,cancel_at_period_end,cancelled_at,created_at')
       .in('provider_account_id', accountIds).order('created_at', { ascending: false }).limit(50),
@@ -118,7 +128,7 @@ export default async function ProviderBillingPage() {
         .in('subscription_id', currentSubscriptionIds).in('provider_account_id', accountIds).order('feature_key')
     : { data: [] as any[], error: null };
 
-  const loadErrors = subscriptionError || planError || invoiceError || paymentError || catalogError || catalogFeatureError || catalogFeaturesError || entitlementError;
+  const loadErrors = subscriptionError || planError || invoiceError || paymentError || catalogError || catalogFeatureError || catalogFeaturesError || entitlementError || trialEligibilityError;
 
   return <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -133,8 +143,7 @@ export default async function ProviderBillingPage() {
         const active = accountSubscriptions.find(row => CURRENT_STATUSES.includes(row.status)) ?? accountSubscriptions[0] ?? null;
         const version = active ? currentVersionById.get(active.plan_version_id) : null;
         const plan = version ? currentPlanById.get(version.plan_id) : null;
-        const canStartPaidTrial = !hasCurrentSubscription ||
-          (active?.status === 'active' && plan?.tier_code === 'free');
+        const canStartPaidTrial = trialEligibilityByAccount.get(account.id) === true;
         const accountEntitlements = active ? (entitlements ?? []).filter(row => row.subscription_id === active.id && row.provider_account_id === account.id) : [];
         const accountInvoices = (invoices ?? []).filter(row => row.provider_account_id === account.id).slice(0, 20);
         const invoiceIds = accountInvoices.map(row => row.id);
