@@ -123,6 +123,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(databaseTypes).toContain('provider_subscription_lifecycle_operations');
     expect(databaseTypes).toContain('free_fallback_plan_version_id: string');
     expect(databaseTypes).toContain('terms_accepted_at: string');
+    expect(databaseTypes).toContain('trial_days: number');
   });
 
   it('matches the approved Free limits without seeding catalogue data', () => {
