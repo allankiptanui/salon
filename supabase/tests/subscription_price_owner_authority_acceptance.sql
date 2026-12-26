@@ -23,6 +23,7 @@ begin
      or v_definition not ilike '%subscription_catalog_events%'
      or v_definition not ilike '%p_trial_days%'
      or v_definition not ilike '%subscription_price_incompatible_with_plan_tier%'
+     or v_definition not ilike '%p_currency_code <> ''KES''%'
      or v_definition not ilike '%p_billing_interval <> ''monthly''%'
      or v_definition not ilike '%p_sales_ends_at is not null%'
      or v_definition ilike '%private.has_platform_capability%' then
