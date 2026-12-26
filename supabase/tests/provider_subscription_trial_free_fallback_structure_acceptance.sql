@@ -7,10 +7,10 @@ declare
   v_definition text;
   v_trigger_count integer;
   v_job_count integer;
-  v_local_cycle_start timestamp without time zone;
-  v_local_next_month_start timestamp without time zone;
-  v_local_next_month_last_day date;
-  v_local_cycle_end timestamp without time zone;
+  v_anchor timestamptz;
+  v_february_boundary timestamptz;
+  v_march_boundary timestamptz;
+  v_february_2028_boundary timestamptz;
 begin
   v_oid := to_regprocedure(
     'public.provider_start_subscription_trial(uuid,uuid,text)'
@@ -139,14 +139,39 @@ begin
     raise exception 'provider_subscription_lifecycle_write_guards_missing';
   end if;
 
+  v_oid := to_regprocedure(
+    'public.advance_due_provider_free_subscription_periods(integer)'
+  );
+  if v_oid is null then
+    raise exception 'provider_free_period_rollover_rpc_missing';
+  end if;
+
+  select pg_get_functiondef(v_oid) into v_definition;
+  if not (select prosecdef from pg_proc where oid=v_oid)
+     or v_definition not ilike '%skip locked%'
+     or v_definition not ilike '%provider_subscription_monthly_period_boundary%'
+     or v_definition not ilike '%free_period.rolled_over%'
+     or v_definition not ilike '%subscription_events%' then
+    raise exception 'provider_free_period_rollover_guard_invalid';
+  end if;
+
+  if has_function_privilege('authenticated',v_oid,'EXECUTE')
+     or has_function_privilege('anon',v_oid,'EXECUTE')
+     or not has_function_privilege('service_role',v_oid,'EXECUTE') then
+    raise exception 'provider_free_period_rollover_rpc_acl_invalid';
+  end if;
+
   select count(*) into v_job_count
   from cron.job
-  where jobname='lilland-provider-trial-expiry-free-downgrade-v1'
+  where jobname in (
+    'lilland-provider-trial-expiry-free-downgrade-v1',
+    'lilland-provider-free-period-rollover-v1'
+  )
     and schedule='* * * * *'
     and active;
 
-  if v_job_count <> 1 then
-    raise exception 'provider_trial_free_fallback_cron_schedule_missing';
+  if v_job_count <> 2 then
+    raise exception 'provider_trial_and_free_period_cron_schedules_missing';
   end if;
 
   if not exists (
@@ -165,25 +190,29 @@ begin
     raise exception 'free_fallback_snapshot_protection_triggers_missing';
   end if;
 
-  -- Confirm the exact clamping arithmetic used by the conversion routine.
-  v_local_cycle_start := timestamp '2027-01-31 13:15:00';
-  v_local_next_month_start := date_trunc('month', v_local_cycle_start) + interval '1 month';
-  v_local_next_month_last_day := (
-    v_local_next_month_start + interval '1 month' - interval '1 day'
-  )::date;
-  v_local_cycle_end := (
-    v_local_next_month_start::date
-    + least(
-        extract(day from v_local_cycle_start)::integer,
-        extract(day from v_local_next_month_last_day)::integer
-      ) - 1
-    + v_local_cycle_start::time
-  );
+  -- Confirm that the original anchor is preserved after a short-month clamp.
+  v_anchor := timestamp '2027-01-31 13:15:00' at time zone 'Africa/Nairobi';
+  v_february_boundary :=
+    private.provider_subscription_monthly_period_boundary(v_anchor, 1);
+  v_march_boundary :=
+    private.provider_subscription_monthly_period_boundary(v_anchor, 2);
 
-  if v_local_cycle_end <> timestamp '2027-02-28 13:15:00' then
-    raise exception 'free_monthly_cycle_did_not_clamp_to_february_end';
+  if v_february_boundary <>
+       (timestamp '2027-02-28 13:15:00' at time zone 'Africa/Nairobi')
+     or v_march_boundary <>
+       (timestamp '2027-03-31 13:15:00' at time zone 'Africa/Nairobi') then
+    raise exception 'free_monthly_cycle_anchor_drifted_after_short_month';
   end if;
 
-  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, month-end clamping, trusted write guards, idempotency and cron schedule are present.';
+  v_anchor := timestamp '2028-01-31 13:15:00' at time zone 'Africa/Nairobi';
+  v_february_2028_boundary :=
+    private.provider_subscription_monthly_period_boundary(v_anchor, 1);
+
+  if v_february_2028_boundary <>
+       (timestamp '2028-02-29 13:15:00' at time zone 'Africa/Nairobi') then
+    raise exception 'free_monthly_cycle_did_not_handle_leap_year';
+  end if;
+
+  raise notice 'PASS — provider billing authority, one-time trial claim, pinned and protected Free fallback version, seven-day trial, no-charge conversion, anchored monthly rollover, leap-year handling, trusted write guards, idempotency and cron schedules are present.';
 end;
 $$;
