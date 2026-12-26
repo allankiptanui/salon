@@ -44,6 +44,7 @@ describe('provider billing workspace', () => {
     expect(billing).toContain("db.rpc('provider_can_start_subscription_trial'");
     expect(billing).toContain('trialEligibilityByAccount.get(account.id) === true');
     expect(billing).toContain('Start {item.trial_days}-day free trial');
+    expect(billing).toContain('item.trial_days > 0 && item.amount_minor > 0');
     expect(billing).toContain('In this release, no payment is attempted or collected');
     expect(billing).toContain('name="acceptTrialTerms"');
     expect(trialActions).toContain("acceptTrialTerms !== 'on'");
@@ -60,6 +61,7 @@ describe('provider billing workspace', () => {
     expect(trialActions).not.toContain('payment_method');
     expect(lifecycleMigration).toContain("'payment_attempted', false");
     expect(lifecycleMigration).toContain("'payment_collected', false");
+    expect(lifecycleMigration).toContain("'payment_attempted', false");
   });
 
   it('keeps subscription initiation inside the database authorization and idempotency boundary', () => {
