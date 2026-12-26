@@ -117,7 +117,7 @@ The platform owner may publish only when:
 - plan audience is `salon`, `independent` or `both` and matches the intended provider account type;
 - plan and all mapped features are active;
 - amount/currency/interval are valid;
-- the trial configuration is exactly seven days for this provider-trial offer;
+- the trial duration is copied from the selected immutable price version, with seven days as the owner-console default;
 - sales start/end dates are valid;
 - all user-facing feature descriptions and commercial terms are available;
 - the price version is complete and immutable; and
@@ -228,13 +228,13 @@ All behavioral tests must use deterministic synthetic actors and provider accoun
 - A new version changes only future selections; an existing subscription and its next renewal retain the accepted snapshot until the provider explicitly accepts a new version.
 - Owner changes produce append-only audit records with actor and reason.
 
-### B. Seven-day trial
+### B. Owner-configured paid trial
 
-- Salon and independent provider accounts each receive the same seven-day trial on their first eligible subscription.
+- Salon and Independent provider accounts each receive one trial on their first eligible subscription. The platform owner sets the duration for future price versions (default seven days), and each trial snapshots that duration.
 - Trial does not start on signup, provider onboarding, plan view or catalogue selection without final confirmation.
 - Trial starts server-side and ends the duration stored on the accepted price version later.
 - Trial entitlements match the selected published plan version.
-- There are no trial-period invoices marked payable and no payment initiation during the seven-day interval.
+- There are no trial-period invoices marked payable and no payment initiation during the configured trial interval.
 - No recurring authorization means no charge at expiry; state becomes expired/non-paid.
 - Explicit authorization binds the exact future amount, currency, plan, interval and first charge date.
 - Retried requests and concurrent start requests produce one subscription and one trial claim.
@@ -264,7 +264,7 @@ All behavioral tests must use deterministic synthetic actors and provider accoun
 - Platform owner audit access is explicit and does not use broad provider-account membership checks.
 - Customer, stylist, receptionist and ordinary manager cannot read or modify billing records outside documented permission.
 - Booking, Marketplace discovery/booking, workforce, cash management, customer access, notifications and M-Pesa-disabled behavior regressions pass.
-- The seven-day trial and billing jobs do not send messages to another provider account or expose private billing data.
+- The trial and billing jobs do not send messages to another provider account or expose private billing data.
 
 ### E. Release and rollout gates
 
