@@ -441,6 +441,74 @@ begin
     raise exception 'trial_to_free_lifecycle_operation_not_unique';
   end if;
 
+  -- Once the provider is on Free, the owner cannot withdraw that active
+  -- subscription's plan, price version, mapped feature or commercial class.
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_platform_owner::text, true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_platform_owner,'role','authenticated','aal','aal2')::text, true);
+
+  begin
+    perform public.platform_owner_set_subscription_plan_active(
+      v_free_plan_id, false, 'Attempt to deactivate an active Free subscriber plan.'
+    );
+    raise exception 'active_free_plan_deactivation_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_plan_version_sales(
+      v_free_version_id, false, 'Attempt to withdraw an active Free subscriber price.'
+    );
+    raise exception 'active_free_price_withdrawal_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_feature_active(
+      v_feature_id, false, 'Attempt to disable an active Free subscriber feature.'
+    );
+    raise exception 'active_free_feature_deactivation_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_feature_classification(
+      v_feature_id, 'paid', 'Attempt to reclassify active Free subscriber feature.'
+    );
+    raise exception 'active_free_feature_reclassification_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  perform set_config('role', 'postgres', true);
+
+  begin
+    update public.subscription_plan_version_features
+    set feature_value = 'false'::jsonb
+    where plan_version_id = v_free_version_id
+      and feature_id = v_feature_id;
+    raise exception 'active_free_entitlement_update_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    insert into public.subscription_plan_version_features (
+      plan_version_id, feature_id, feature_value
+    )
+    values (v_free_version_id, v_feature_id, 'true'::jsonb);
+    raise exception 'active_free_entitlement_insert_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    update public.subscription_plan_version_features
+    set plan_version_id = v_paid_version_id
+    where plan_version_id = v_free_version_id
+      and feature_id = v_feature_id;
+    raise exception 'active_free_entitlement_move_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
   select count(*) into v_invoice_count
   from public.subscription_invoices
   where subscription_id in (v_subscription_id,v_free_subscription_id);
