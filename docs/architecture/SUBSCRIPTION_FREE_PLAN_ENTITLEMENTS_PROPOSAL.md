@@ -174,26 +174,28 @@ After the seven-day trial ends:
 
 ## 9. Implementation blockers to resolve before seeding
 
-The current repository and live database are not ready to enforce or seed these proposed limits:
+The approved Free-plan limits are defined, and the trial/Free fallback foundation is prepared on the security branch. The live catalogue remains empty, and quota enforcement is not ready.
 
 1. The live catalogue currently has zero plan rows, zero feature rows, zero price versions, zero subscriptions, zero entitlement snapshots and zero usage rows.
-2. `lib/subscriptions/feature-policy.ts` intentionally has an empty static registry; `isSubscriptionEnforcementEnabled()` remains permanently false. The feature set must be classified and accepted before enforcement can be enabled.
-3. The current usage recorder is an idempotent accumulator, not a quota gate. It does not verify that the feature is in the provider's entitlement snapshot or atomically reject a booking when the limit would be exceeded. A new transactional quota-consumption path is required.
+2. `lib/subscriptions/feature-policy.ts` intentionally has an empty static registry; `isSubscriptionEnforcementEnabled()` remains permanently false. Every feature must be classified and accepted before enforcement can be enabled.
+3. The current usage recorder is an idempotent accumulator, not a quota gate. It does not verify that the feature is in the provider's entitlement snapshot or atomically reject a booking when the limit would be exceeded. A transactional quota-consumption path is required.
 4. Every booking confirmation writer must call the same server/database quota gate. This includes Salon, Marketplace, manual/receptionist, walk-in, RPC and API paths. A UI-only check is insufficient.
 5. Seat, branch, service and portfolio limits require their own atomic checks on resource creation/activation. The booking usage counter cannot enforce those limits.
-6. The current owner price-version creation path fixes every new price version to seven trial days. It must be revised so a zero-price Free version can have `trial_days = 0`, while paid provider price versions retain the approved seven-day trial. Do not work around this by creating a fake trial or by inserting catalogue rows directly.
-7. The existing lifecycle design describes expiry to an `expired` state without this automatic Free conversion. That document and the lifecycle acceptance tests must be reconciled with this proposal after approval.
-8. The live database currently has no trial initiation, entitlement materialization, Free conversion or scheduled expiry/renewal worker. Those workflows need independent design and acceptance tests.
-9. Enforcement must remain disabled until real authenticated-session, cross-provider, concurrency, rollback and Salon/Marketplace regression tests pass and a separate enforcement rollout is approved.
+6. The owner price-version pathway is corrected on the security branch: paid Bronze/Silver/Gold versions require exactly seven trial days, while Free versions require KES 0 and zero trial days. The migration is not applied to the live database.
+7. The lifecycle design has been reconciled with this approved no-authorization Free fallback: a trial expiry ends the old paid trial and creates the matching Free subscription in one transaction. This new migration is still branch-only.
+8. The branch now contains one-time trial claims, provider-authorized trial initiation, entitlement snapshots, an idempotent no-charge trial-to-Free conversion and a one-minute expiry worker. The live database does not yet have these objects or a scheduled job. The current release has no payment-authorization or charge writer; the worker never attempts a payment.
+9. Automatic Free conversion requires the matching published Free plan/version and active feature mappings to exist first. Trial activation is blocked until that fallback is configured. Do not seed these rows until the separate seed operation is authorized.
+10. Initial Free assignment to newly registered providers is not yet implemented. The current lifecycle routine handles trial-to-Free conversion only; whether a new provider starts on Free immediately remains a separate onboarding decision.
+11. Enforcement must remain disabled until real authenticated-session, cross-provider, concurrency, rollback and Salon/Marketplace regression tests pass and a separate enforcement rollout is approved.
 
 ## 10. Implementation boundary
 
-Although the v1 limits are approved, the live catalogue must remain unseeded until the technical blockers in Section 9 have been resolved and a separate seed operation is authorized:
+Although the v1 limits are approved, the live catalogue must remain unseeded until the technical blockers above have been resolved and a separate seed operation is authorized:
 
 - Do not create or activate `salon_free` or `independent_free` catalogue rows.
 - Do not create zero-price versions or entitlement mappings.
 - Do not seed feature classifications or plan limits into Supabase.
-- Do not enable quota enforcement, trial expiry jobs, payment writers or billing.
-- Do not merge this branch or deploy the applications.
+- Do not enable quota enforcement or payment writers. The trial-expiry migration is branch-only and has not been applied live.
+- Do not initiate recurring charges, enable M-Pesa/Daraja, merge the branch or deploy either application.
 
-This document records the approved v1 product limits. The next implementation sequence should reconcile the lifecycle specification and owner price-version pathway, then implement and test the quota gates. Catalogue seeding remains a separate, explicit operation after those gates pass.
+This document records the approved v1 product limits. The next implementation sequence is to implement and test the transactional quota gates, then complete initial Free assignment and payment authorization/recovery in separately reviewed phases. Catalogue seeding remains a separate, explicit operation after those gates pass.
