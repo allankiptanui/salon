@@ -36,6 +36,6 @@ describe('platform owner subscription price creation', () => {
     expect(migration).toContain('revoke all on function public.admin_create_subscription_plan_version');
     expect(migration).toContain('p_trial_days');
     expect(migration).toContain('subscription_price_incompatible_with_plan_tier');
-    expect(migration).toContain('p_amount_minor = 0 and p_trial_days <> 0');
+    expect(migration).toContain('p_amount_minor = 0 or p_trial_days <> 7');
   });
 });
