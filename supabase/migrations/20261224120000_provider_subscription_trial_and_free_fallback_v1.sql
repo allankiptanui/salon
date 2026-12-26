@@ -224,7 +224,7 @@ end;
 $function$;
 
 create trigger provider_trial_free_fallback_mapping_guard
-before update or delete on public.subscription_plan_version_features
+before insert or update or delete on public.subscription_plan_version_features
 for each row execute function public.provider_trial_free_fallback_mapping_guard();
 
 create or replace function public.provider_trial_free_fallback_feature_guard()
@@ -597,6 +597,9 @@ declare
   v_free_plan_version_id uuid;
   v_free_plan_id uuid;
   v_free_period_end timestamptz;
+  v_local_cycle_start timestamp without time zone;
+  v_local_next_month_start timestamp without time zone;
+  v_local_next_month_last_day date;
   v_mapping_count integer;
   v_active_mapping_count integer;
   v_new_subscription_id uuid;
@@ -713,9 +716,21 @@ begin
     raise exception using errcode = '55000', message = 'provider_trial_not_due_for_expiry';
   end if;
 
-  v_free_period_end :=
-    ((v_now at time zone 'Africa/Nairobi') + interval '1 month')
-      at time zone 'Africa/Nairobi';
+  -- Anchor each Free cycle to the conversion's Nairobi local time and clamp
+  -- day-of-month to the final day of shorter months (e.g. Jan 31 -> Feb 28/29).
+  v_local_cycle_start := v_now at time zone 'Africa/Nairobi';
+  v_local_next_month_start := date_trunc('month', v_local_cycle_start) + interval '1 month';
+  v_local_next_month_last_day := (
+    v_local_next_month_start + interval '1 month' - interval '1 day'
+  )::date;
+  v_free_period_end := (
+    v_local_next_month_start::date
+    + least(
+        extract(day from v_local_cycle_start)::integer,
+        extract(day from v_local_next_month_last_day)::integer
+      ) - 1
+    + v_local_cycle_start::time
+  ) at time zone 'Africa/Nairobi';
 
   -- This release has no recurring-payment authorization or gateway writer.
   -- Therefore a trial reaching its end follows the no-authorization path only.
