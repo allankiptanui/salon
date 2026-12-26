@@ -5480,6 +5480,9 @@ export type Database = {
           plan_version_id: string
           provider_account_id: string
           subscription_id: string
+          terms_acceptance_channel: string
+          terms_accepted_at: string
+          terms_version: string
           trial_ends_at: string
           trial_started_at: string
         }
@@ -5491,6 +5494,9 @@ export type Database = {
           plan_version_id: string
           provider_account_id: string
           subscription_id: string
+          terms_acceptance_channel: string
+          terms_accepted_at: string
+          terms_version: string
           trial_ends_at: string
           trial_started_at: string
         }
@@ -9772,6 +9778,7 @@ export type Database = {
         Args: {
           p_provider_account_id: string
           p_plan_version_id: string
+          p_terms_accepted: boolean
           p_idempotency_key: string
         }
         Returns: string
