@@ -69,9 +69,15 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(expiry).toContain("'payment_attempted', false");
     expect(expiry).toContain("'payment_collected', false");
     expect(expiry).toContain("'subscription.downgraded_to_free'");
-    expect(expiry).toContain("at time zone 'Africa/Nairobi'");
-    expect(expiry).toContain('least(');
-    expect(expiry).toContain('v_local_next_month_last_day');
+    expect(migration).toContain('private.provider_subscription_monthly_period_boundary');
+    expect(migration).toContain('public.advance_due_provider_free_subscription_periods');
+    expect(migration).toContain("'free_period.rolled_over'");
+    const monthlyBoundary = migration.slice(
+      migration.indexOf('create or replace function private.provider_subscription_monthly_period_boundary'),
+      migration.indexOf('$function$;', migration.indexOf('create or replace function private.provider_subscription_monthly_period_boundary')) + 11
+    );
+    expect(monthlyBoundary).toContain("at time zone 'Africa/Nairobi'");
+    expect(monthlyBoundary).toContain('least(');
     expect(expiry).not.toContain('subscription_invoices');
     expect(expiry).not.toContain('subscription_payments');
   });
