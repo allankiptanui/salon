@@ -9,11 +9,13 @@ export async function startProviderSubscriptionTrialAction(formData: FormData) {
   const providerAccountId = String(formData.get('providerAccountId') ?? '');
   const planVersionId = String(formData.get('planVersionId') ?? '');
   const idempotencyKey = String(formData.get('idempotencyKey') ?? '');
+  const acceptTrialTerms = String(formData.get('acceptTrialTerms') ?? '');
 
   if (
     !UUID.test(providerAccountId) ||
     !UUID.test(planVersionId) ||
-    !UUID.test(idempotencyKey)
+    !UUID.test(idempotencyKey) ||
+    acceptTrialTerms !== 'on'
   ) {
     throw new Error('Invalid trial activation request. Refresh the billing page and try again.');
   }
