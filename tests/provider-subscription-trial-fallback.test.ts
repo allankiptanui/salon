@@ -23,7 +23,10 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(ownerPriceMigration).toContain("p_tier_code = 'free' and p_audience = 'both'");
     expect(ownerPriceMigration).toContain('p_trial_days <> 7');
     expect(ownerPriceMigration).toContain('p_trial_days <> 0');
-    expect(migration).toContain("check (trial_ends_at = trial_started_at + interval '7 days')");
+    expect(migration).toContain("check (trial_ends_at = trial_started_at + interval '168 hours')");
+    expect(migration).toContain('terms_accepted_at timestamptz not null');
+    expect(migration).toContain('p_terms_accepted is distinct from true');
+    expect(migration).toContain("'provider-trial-free-fallback-v1'");
     expect(migration).toContain('v_trial_end := v_now + interval \'7 days\'');
   });
 
@@ -91,6 +94,9 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(providerPage).toContain('Start 7-day free trial');
     expect(providerPage).toContain('No payment is collected during the trial');
     expect(providerAction).toContain("db.rpc('provider_start_subscription_trial'");
+    expect(providerAction).toContain('p_terms_accepted: true');
+    expect(providerAction).toContain("acceptTrialTerms !== 'on'");
+    expect(providerPage).toContain('This is not recurring-payment authorization.');
     expect(providerAction).toContain('createClient');
     expect(providerAction).not.toContain("from '@/lib/supabase/admin'");
     expect(providerAction).not.toContain('mpesa');
@@ -106,6 +112,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(databaseTypes).toContain('provider_subscription_trial_claims');
     expect(databaseTypes).toContain('provider_subscription_lifecycle_operations');
     expect(databaseTypes).toContain('free_fallback_plan_version_id: string');
+    expect(databaseTypes).toContain('terms_accepted_at: string');
   });
 
   it('matches the approved Free limits without seeding catalogue data', () => {
