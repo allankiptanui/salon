@@ -46,7 +46,7 @@ describe('subscription catalogue authority', () => {
     expect(priceControls).toContain('name="trialDays"');
     expect(actions).toContain('Number.isInteger(trialDays)');
     expect(actions).toContain('p_trial_days: trialDays');
-    expect(migration).toContain('p_amount_minor = 0 and p_trial_days <> 0');
+    expect(migration).toContain('p_amount_minor <> 0 or p_trial_days <> 0');
     expect(migration).toContain('p_trial_days <> 7');
     expect(migration).toContain("p_billing_interval <> 'monthly'");
     expect(migration).toContain('p_sales_ends_at is not null');
