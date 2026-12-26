@@ -54,6 +54,7 @@ begin
      or p_plan_code is null or p_plan_code !~ '^[a-z][a-z0-9_]{1,49}$'
      or p_plan_name is null or char_length(btrim(p_plan_name)) not between 1 and 120
      or p_audience is null or p_audience not in ('salon', 'independent', 'both')
+     or (p_tier_code = 'free' and p_audience = 'both')
      or p_sort_order is null or p_sort_order not between 0 and 100000
      or p_description is not null and char_length(p_description) > 1000
      or p_reason is null or char_length(btrim(p_reason)) not between 12 and 1000 then
@@ -422,7 +423,11 @@ begin
   if not found or v_tier_code is null then
     raise exception using errcode = 'P0002', message = 'subscription_plan_tier_required';
   end if;
-  if (v_tier_code = 'free' and (p_amount_minor <> 0 or p_trial_days <> 0))
+  if (v_tier_code = 'free' and (
+        p_amount_minor <> 0 or p_trial_days <> 0
+        or p_billing_interval <> 'monthly'
+        or p_sales_ends_at is not null
+      ))
      or (v_tier_code in ('bronze', 'silver', 'gold')
          and (p_amount_minor = 0 or p_trial_days <> 7)) then
     raise exception using errcode = '22023', message = 'subscription_price_incompatible_with_plan_tier';
