@@ -2,7 +2,7 @@ create extension if not exists pg_cron with schema pg_catalog;
 
 -- Provider subscription trial activation and automatic no-authorization Free fallback.
 -- This migration creates no catalogue rows, subscriptions, invoices, payments or usage records.
--- Trial activation requires a published paid price with exactly seven trial days and a published
+-- Trial activation requires a published paid price with an owner-configured 1–90 day trial and a published
 -- zero-price Free fallback for the provider type. No payment gateway or charge path is introduced.
 
 create table public.provider_subscription_trial_claims (
@@ -689,7 +689,8 @@ begin
       'amount_minor', v_amount,
       'trial_started_at', v_now,
       'trial_ends_at', v_trial_end,
-      'trial_duration_hours', 168,
+      'trial_duration_days', v_trial_days,
+      'trial_duration_hours', v_trial_days * 24,
       'terms_version', 'provider-trial-free-fallback-v1',
       'terms_accepted_at', v_now,
       'terms_acceptance_channel', 'provider_billing_workspace',
