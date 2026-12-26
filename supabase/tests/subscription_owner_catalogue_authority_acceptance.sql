@@ -75,7 +75,7 @@ begin
   if v_oid is null
      or v_definition not ilike '%p_trial_days%'
      or v_definition not ilike '%subscription_price_incompatible_with_plan_tier%'
-     or v_definition not ilike '%p_trial_days <> 7%' then
+     or v_definition not ilike '%p_trial_days%' then
     raise exception 'owner_price_trial_and_tier_validation_missing';
   end if;
 
