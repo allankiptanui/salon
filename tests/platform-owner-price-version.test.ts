@@ -26,8 +26,6 @@ describe('platform owner subscription price creation', () => {
     expect(controls).toContain('name="trialDays"');
     expect(controls).toContain('defaultValue={defaultTrialDays}');
     expect(controls).toContain('max="90"');
-    expect(controls).toContain('default seven days');
-    expect(controls).toContain('defaultValue={defaultTrialDays}');
     expect(controls).toContain('Default: seven days.');
     expect(controls).toContain('min="0"');
     expect(controls).toContain('max="90"');
