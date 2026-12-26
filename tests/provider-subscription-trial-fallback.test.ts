@@ -27,7 +27,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(migration).toContain('terms_accepted_at timestamptz not null');
     expect(migration).toContain('p_terms_accepted is distinct from true');
     expect(migration).toContain("'provider-trial-free-fallback-v1'");
-    expect(migration).toContain('v_trial_end := v_now + interval \'7 days\'');
+    expect(migration).toContain('v_trial_end := v_now + interval \'168 hours\'');
   });
 
   it('requires active provider billing authority and a published Free fallback before trial activation', () => {
