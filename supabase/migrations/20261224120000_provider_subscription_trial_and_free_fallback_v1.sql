@@ -1078,6 +1078,7 @@ begin
         );
 
       if v_new_period_start > v_now
+         or v_new_period_start < v_subscription.current_period_end
          or v_new_period_end <= v_now
          or v_new_period_end <= v_subscription.current_period_end then
         raise exception 'free_subscription_period_rollover_invalid';
