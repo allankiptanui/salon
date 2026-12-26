@@ -38,7 +38,7 @@ describe('subscription catalogue authority', () => {
     expect(actions).toContain("db.rpc('platform_owner_set_subscription_plan_version_feature'");
   });
 
-  it('allows owner-managed trial values while requiring zero trial days for zero-price plans at the database boundary', () => {
+  it('enforces seven-day paid trials and zero-day Free plans', () => {
     const migration = readFileSync('supabase/migrations/20261224110000_subscription_owner_catalogue_authority_v1.sql', 'utf8');
     const priceControls = readFileSync('app/platform-owner/owner-price-version-controls.tsx', 'utf8');
     expect(priceControls).toContain('name="trialDays"');
