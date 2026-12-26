@@ -33,6 +33,7 @@ export async function startProviderSubscriptionTrialAction(formData: FormData) {
   const { error } = await db.rpc('provider_start_subscription_trial', {
     p_provider_account_id: providerAccountId,
     p_plan_version_id: planVersionId,
+    p_terms_accepted: true,
     p_idempotency_key: idempotencyKey
   });
 
