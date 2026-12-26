@@ -30,6 +30,7 @@ describe('platform owner catalogue publication controls', () => {
     expect(actions).toContain('UUID.test(versionId)');
     expect(actions).toContain('amountMinorBigInt > BigInt(Number.MAX_SAFE_INTEGER)');
     expect(actions).toContain('Number.isInteger(trialDays)');
+    expect(actions).toContain("(tierCode === 'free' && audience === 'both')");
     expect(actions).toContain('p_trial_days: trialDays');
     expect(actions).toContain('p_reason: reason');
     expect(actions).toContain('salesStartsRaw');
