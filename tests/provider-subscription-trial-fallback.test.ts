@@ -17,6 +17,7 @@ const freeSpec = readFileSync('docs/architecture/SUBSCRIPTION_FREE_PLAN_ENTITLEM
 describe('provider subscription trial and Free fallback foundation', () => {
   it('enforces one seven-day paid trial and a zero-day Free price', () => {
     expect(ownerPriceMigration).toContain('if not found or v_tier_code is null then');
+    expect(ownerPriceMigration).toContain("p_currency_code <> 'KES'");
     expect(ownerPriceMigration).toContain("p_billing_interval <> 'monthly'");
     expect(ownerPriceMigration).toContain('p_sales_ends_at is not null');
     expect(ownerPriceMigration).toContain("p_tier_code = 'free' and p_audience = 'both'");
