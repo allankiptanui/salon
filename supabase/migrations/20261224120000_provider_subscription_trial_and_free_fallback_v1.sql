@@ -278,6 +278,8 @@ declare
   v_amount bigint;
   v_interval text;
   v_trial_days integer;
+  v_paid_sales_starts_at timestamptz;
+  v_paid_sales_ends_at timestamptz;
   v_trial_end timestamptz;
   v_free_fallback_plan_version_id uuid;
   v_mapping_count integer;
@@ -326,11 +328,15 @@ begin
     raise exception using errcode = '23505', message = 'provider_trial_already_consumed';
   end if;
 
+  -- Begin the trial clock only after the provider row lock has been acquired.
+  v_now := clock_timestamp();
+
   select plan_record.id, plan_record.tier_code, plan_record.audience,
          price_record.currency_code, price_record.amount_minor,
-         price_record.billing_interval, price_record.trial_days
+         price_record.billing_interval, price_record.trial_days,
+         price_record.sales_starts_at, price_record.sales_ends_at
     into v_plan_id, v_tier_code, v_audience, v_currency, v_amount,
-         v_interval, v_trial_days
+         v_interval, v_trial_days, v_paid_sales_starts_at, v_paid_sales_ends_at
   from public.subscription_plan_versions price_record
   join public.subscription_plans plan_record
     on plan_record.id = price_record.plan_id
@@ -435,6 +441,13 @@ begin
 
   if v_mapping_count = 0 or v_mapping_count <> v_active_mapping_count then
     raise exception using errcode = '55000', message = 'published_free_fallback_requires_all_active_entitlements';
+  end if;
+
+  -- Re-evaluate the paid price window after all provider/catalogue locks.
+  v_now := clock_timestamp();
+  if v_paid_sales_starts_at > v_now
+     or (v_paid_sales_ends_at is not null and v_paid_sales_ends_at <= v_now) then
+    raise exception using errcode = '55000', message = 'published_subscription_price_window_elapsed';
   end if;
 
   select subscription_record.id, subscription_record.status, current_plan.tier_code
@@ -666,6 +679,30 @@ begin
 
   if not found then
     raise exception using errcode = '55000', message = 'published_free_plan_not_available_for_provider';
+  end if;
+
+  perform 1
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = v_free_plan_version_id
+  order by feature_record.id
+  for share of mapping_record, feature_record;
+
+  select count(*), count(*) filter (where feature_record.active)
+    into v_mapping_count, v_active_mapping_count
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = v_free_plan_version_id;
+
+  if v_mapping_count = 0 or v_mapping_count <> v_active_mapping_count then
+    raise exception using errcode = '55000', message = 'free_fallback_entitlements_changed';
+  end if;
+
+  v_now := clock_timestamp();
+  if v_trial_end > v_now then
+    raise exception using errcode = '55000', message = 'provider_trial_not_due_for_expiry';
   end if;
 
   v_free_period_end :=
