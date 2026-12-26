@@ -5471,6 +5471,105 @@ export type Database = {
           },
         ]
       }
+      provider_subscription_trial_claims: {
+        Row: {
+          actor_user_id: string
+          created_at: string
+          idempotency_key: string
+          plan_version_id: string
+          provider_account_id: string
+          subscription_id: string
+          trial_ends_at: string
+          trial_started_at: string
+        }
+        Insert: {
+          actor_user_id: string
+          created_at?: string
+          idempotency_key: string
+          plan_version_id: string
+          provider_account_id: string
+          subscription_id: string
+          trial_ends_at: string
+          trial_started_at: string
+        }
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "provider_subscription_trial_claims_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_trial_claims_plan_version_id_fkey"
+            columns: ["plan_version_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plan_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_trial_claims_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: true
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_trial_claims_subscription_id_provider_account_id_fkey"
+            columns: ["subscription_id", "provider_account_id"]
+            isOneToOne: true
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          }
+        ]
+      }
+      provider_subscription_lifecycle_operations: {
+        Row: {
+          created_at: string
+          id: string
+          idempotency_key: string
+          operation_data: NonNullable<Json>
+          operation_type: string
+          provider_account_id: string
+          source_subscription_id: string
+          target_subscription_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          operation_data?: NonNullable<Json>
+          operation_type: string
+          provider_account_id: string
+          source_subscription_id: string
+          target_subscription_id: string
+        }
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "provider_subscription_lifecycle_operations_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_lifecycle_operations_source_subscription_id_provider_account_id_fkey"
+            columns: ["source_subscription_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_lifecycle_operations_target_subscription_id_provider_account_id_fkey"
+            columns: ["target_subscription_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          }
+        ]
+      }
       provider_subscriptions: {
         Row: {
           amount_minor: number
@@ -9659,6 +9758,25 @@ export type Database = {
           p_salon: string
         }
         Returns: undefined
+      }
+      provider_start_subscription_trial: {
+        Args: {
+          p_provider_account_id: string
+          p_plan_version_id: string
+          p_idempotency_key: string
+        }
+        Returns: string
+      }
+      expire_unpaid_provider_trial_to_free: {
+        Args: {
+          p_subscription_id: string
+          p_idempotency_key: string
+        }
+        Returns: string
+      }
+      expire_due_provider_subscription_trials: {
+        Args: { p_batch_size?: number }
+        Returns: number
       }
       provider_account_can_manage_billing: {
         Args: { p_provider_account_id: string }
