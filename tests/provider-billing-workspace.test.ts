@@ -45,6 +45,7 @@ describe('provider billing workspace', () => {
     expect(billing).toContain('trialEligibilityByAccount.get(account.id) === true');
     expect(billing).toContain('Start 7-day free trial');
     expect(billing).toContain('No payment is collected during the trial');
+    expect(billing).toContain('Starting the displayed seven-day trial creates no charge');
     expect(billing).toContain('matching Free plan automatically');
     expect(trialActions).toContain("db.rpc('provider_start_subscription_trial'");
     expect(trialActions).toContain('revalidatePath(\'/provider/billing\')');
