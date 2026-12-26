@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const billing = readFileSync('app/provider/billing/page.tsx', 'utf8');
+const trialActions = readFileSync('app/provider/billing/actions.ts', 'utf8');
+const lifecycleMigration = readFileSync(
+  'supabase/migrations/20261224120000_provider_subscription_trial_and_free_fallback_v1.sql',
+  'utf8'
+);
 const layout = readFileSync('app/provider/layout.tsx', 'utf8');
 const settings = readFileSync('app/app/[role]/settings/page.tsx', 'utf8');
 
@@ -15,7 +20,7 @@ describe('provider billing workspace', () => {
     expect(billing).toContain("account.provider_type === 'salon' ? 'Salon provider' : 'Independent provider'");
   });
 
-  it('shows only active plans eligible for the provider account audience', () => {
+  it('shows only published plans and versions eligible for the provider audience', () => {
     expect(billing).toContain("from('subscription_plans')");
     expect(billing).toContain(".eq('active', true)");
     expect(billing).toContain(".eq('sales_enabled', true)");
@@ -35,13 +40,30 @@ describe('provider billing workspace', () => {
     expect(billing).toContain('Subscription payments');
   });
 
-  it('does not initiate charges or mutate subscription records from the read-only workspace', () => {
-    expect(billing).not.toContain(".insert(");
-    expect(billing).not.toContain(".update(");
-    expect(billing).not.toContain(".upsert(");
-    expect(billing).not.toContain(".rpc(");
-    expect(billing).toContain('This page cannot initiate a charge.');
-    expect(billing).toContain('Checkout, renewals and subscription changes are not enabled.');
+  it('offers the one-time trial only when the request-bound eligibility RPC allows it', () => {
+    expect(billing).toContain("db.rpc('provider_can_start_subscription_trial'");
+    expect(billing).toContain('trialEligibilityByAccount.get(account.id) === true');
+    expect(billing).toContain('Start 7-day free trial');
+    expect(billing).toContain('No payment is collected during the trial');
+    expect(billing).toContain('matching Free plan automatically');
+    expect(trialActions).toContain("db.rpc('provider_start_subscription_trial'");
+    expect(trialActions).toContain('revalidatePath(\'/provider/billing\')');
+  });
+
+  it('does not expose charge initiation, payment method collection or gateway calls', () => {
+    expect(billing).not.toContain("db.rpc('create_subscription_payment'");
+    expect(billing).not.toContain("db.rpc('initiate_mpesa_subscription'");
+    expect(trialActions).not.toContain('mpesa');
+    expect(trialActions).not.toContain('payment_method');
+    expect(lifecycleMigration).toContain("'payment_attempted', false");
+    expect(lifecycleMigration).toContain("'payment_collected', false");
+  });
+
+  it('keeps subscription initiation inside the database authorization and idempotency boundary', () => {
+    expect(lifecycleMigration).toContain('public.provider_account_can_manage_billing(p_provider_account_id)');
+    expect(lifecycleMigration).toContain('provider_trial_already_consumed');
+    expect(lifecycleMigration).toContain('published_free_fallback_required_before_trial');
+    expect(lifecycleMigration).toContain('provider_subscription_trial_claims');
   });
 
   it('provides billing navigation to salon administrators and independent professionals', () => {
