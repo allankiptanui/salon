@@ -29,7 +29,6 @@ declare
   v_terms_version text;
   v_terms_accepted_at timestamptz;
   v_terms_channel text;
-  v_trial_event jsonb;
   v_old_status text;
   v_new_status text;
   v_new_amount bigint;
