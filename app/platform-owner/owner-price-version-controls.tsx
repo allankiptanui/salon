@@ -28,10 +28,11 @@ export function OwnerPriceVersionControls({
           <option value="annual">Annual</option>
         </select>
       </label>
-      <label className="text-sm">
-        Trial duration (days)
-        <input name="trialDays" className="input mt-1 w-full" type="number" min="0" max="90" step="1" defaultValue={defaultTrialDays} required />
-      </label>
+      <input type="hidden" name="trialDays" value={defaultTrialDays} />
+      <div className="text-sm">
+        Trial term
+        <p className="input mt-1 w-full bg-canvas text-muted">{defaultTrialDays === 0 ? 'No trial (Free plan)' : '7 days (paid plan)'}</p>
+      </div>
       <label className="text-sm">
         Subscription amount (KES)
         <input
@@ -67,7 +68,7 @@ export function OwnerPriceVersionControls({
         />
       </label>
       <div className="sm:col-span-2">
-        <p className="text-xs text-muted">Currency: KES · Trial: 0–90 days · A zero-price Free plan must use zero trial days. Price versions cannot be edited after creation.</p>
+        <p className="text-xs text-muted">Currency: KES · Paid plans have a fixed seven-day trial. Free plans have no trial. Price versions cannot be edited after creation.</p>
         <button type="submit" className="btn mt-3">Create unpublished price version</button>
       </div>
     </form>
