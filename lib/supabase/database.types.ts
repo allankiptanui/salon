@@ -9791,6 +9791,10 @@ export type Database = {
         Args: { p_batch_size?: number }
         Returns: number
       }
+      advance_due_provider_free_subscription_periods: {
+        Args: { p_batch_size?: number }
+        Returns: number
+      }
       provider_account_can_manage_billing: {
         Args: { p_provider_account_id: string }
         Returns: boolean
