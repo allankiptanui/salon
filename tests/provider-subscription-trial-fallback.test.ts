@@ -98,7 +98,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(providerPage).toContain("db.rpc('provider_can_start_subscription_trial'");
     expect(providerPage).toContain("trialEligibilityByAccount.get(account.id) === true");
     expect(providerPage).toContain('Start 7-day free trial');
-    expect(providerPage).toContain('no payment is attempted or collected in this release');
+    expect(providerPage).toContain('In this release, no payment is attempted or collected');
     expect(providerAction).toContain("db.rpc('provider_start_subscription_trial'");
     expect(providerAction).toContain('p_terms_accepted: true');
     expect(providerAction).toContain("acceptTrialTerms !== 'on'");
