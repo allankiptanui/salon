@@ -1,6 +1,6 @@
 # Provider Subscription Lifecycle — Design and Acceptance Specification
 
-**Status:** Owner-only catalogue, seven-day trial activation and no-authorization Free fallback are implemented on the security branch; no lifecycle migration has been applied to the live database. Payment authorization, paid billing, renewals and entitlement enforcement remain disabled  
+**Status:** Owner-only catalogue, owner-configurable paid trial activation (default seven days) and no-authorization Free fallback are implemented on the security branch; no lifecycle migration has been applied to the live database. Payment authorization, paid billing, renewals and entitlement enforcement remain disabled  
 **Reviewed branch:** `security/platform-capability-remediation`  
 **Reviewed branch head:** `4d7fa99732165fb36cbfff139d7eaa59377219fc`  
 **Date:** 2026-12-24  
@@ -26,11 +26,11 @@ A provider owner or administrator must never be able to edit the subscription am
 
 A catalogue editor may prepare plan descriptions, feature definitions and draft entitlement mappings within the existing capability boundary. A catalogue editor must not create or change a payable price version. A draft price may be proposed to the platform owner outside the charging path, but it is not a price until the platform owner creates and publishes the authoritative version.
 
-### 1.2 Seven-day trial
+### 1.2 Owner-configurable paid trial duration
 
 - Both salon provider accounts and independent/freelance provider accounts are in scope.
-- The first eligible subscription for a provider account receives **one seven-day trial**.
-- The trial lasts exactly seven 24-hour periods (168 hours), calculated from the server-side trial activation timestamp in UTC.
+- The first eligible subscription for a provider account receives **one trial per provider account**, using the duration stored in the selected immutable paid price version. The default configured value is seven days.
+- The trial lasts the exact number of 24-hour periods configured by the platform owner (1–90 days for paid offers), calculated from the server-side activation timestamp in UTC. The owner UI defaults new paid price versions to seven days; Free plans always have zero trial days.
 - Account registration, provider onboarding, browsing the catalogue, or creating a draft plan does not start the trial.
 - The trial starts only when an authorized provider billing actor confirms the selected published plan and the server successfully creates the subscription.
 - The trial receives the entitlement snapshot of the selected published plan for the trial period.
@@ -38,7 +38,7 @@ A catalogue editor may prepare plan descriptions, feature definitions and draft 
 - A plan change, retry, cancellation/recreation, or second subscription attempt must not reset or extend the account's consumed trial.
 - Eligibility must be claimed atomically per `provider_account_id`; concurrent requests must not create two trials.
 - A new provider account must not silently inherit a trial. Its eligibility must be evaluated and recorded independently. Any exception or repeat-trial grant requires a separately authorized and audited platform-owner decision.
-- Trial duration is a platform pricing/configuration decision, not a value supplied by a provider or catalogue editor. The provider-facing offer must display the seven-day period and exact end date before activation.
+- Trial duration is a platform-owner configuration decision, not a value supplied by a provider. The provider-facing offer displays the selected version's exact duration and end date before activation. Changing a future price version does not alter an already accepted trial.
 
 ### 1.3 Payment authorization
 
@@ -72,7 +72,7 @@ The current repository and live-schema review established the following baseline
 - The branch price migration requires exactly seven trial days for paid tiers and zero trial days for a zero-price Free tier. KES 0/0 is the only supported Free price configuration in this initial launch path.
 - The branch trial migration adds one durable trial claim per provider account, an authenticated provider billing-owner/admin trial-start RPC, an idempotent no-charge trial-to-Free conversion, a batch expiry worker, and a separate monthly Free-period rollover worker; both workers have one-minute `pg_cron` schedules.
 - Trial activation is blocked unless a matching published Free plan and zero-price monthly KES version with active entitlement mappings already exist. The expiry worker does not invent or seed that fallback.
-- The provider billing page on the branch displays the seven-day offer and calls the authorized trial-start action. It states that no payment is collected and that, in this release, an unpaid trial falls back to Free.
+- The provider billing page on the branch displays the owner-configured trial offer and calls the authorized trial-start action. It states that no payment is collected and that, in this release, an unpaid trial falls back to Free.
 - The branch contains no payment-authorization or recurring-charge path. Therefore the trial expiry implementation in this sequence handles the no-authorization path only. It never attempts a gateway charge and creates no invoice or payment during downgrade.
 
 **Deployment boundary:** these new trial/catalogue migrations and UI changes exist only in the GitHub branch. They have not been applied to the live Supabase project or deployed to either application.
@@ -88,7 +88,7 @@ Keep catalogue editing and platform pricing as separate capabilities:
 | Draft feature definitions and entitlement mapping | Yes, subject to draft rules | Yes | No |
 | Set amount or currency | No | Yes | No |
 | Set billing interval for a price version | No | Yes | No |
-| Set the seven-day trial configuration | No | Yes | No |
+| Set the owner-configured trial configuration | No | Yes | No |
 | Activate/deactivate plan or feature | No | Yes | No |
 | Publish/withdraw a price version | No | Yes | No |
 | Select a published plan for own provider account | No | No | Yes |
@@ -140,11 +140,11 @@ A catalogue editor must not make a draft price live by changing a column, callin
 
 ### 4.2 Trial expiry and payment conversion
 
-The approved Free-plan specification sets the no-authorization outcome: when a seven-day paid trial ends without an explicitly authorized and successfully settled payment, the provider account moves to its matching Free plan. It does not remain indefinitely on an expired paid subscription.
+The approved Free-plan specification sets the no-authorization outcome: when an owner-configured paid trial ends without an explicitly authorized and successfully settled payment, the provider account moves to its matching Free plan. It does not remain indefinitely on an expired paid subscription.
 
 The branch-only implementation does the following:
 
-- The provider account receives one seven-day trial claim. Duplicate requests with the same idempotency key return the same subscription; another key cannot consume a second trial.
+- The provider account receives one owner-configured trial claim (default seven days). Duplicate requests with the same idempotency key return the same subscription; another key cannot consume a second trial.
 - Trial activation creates the `trialing` subscription, immutable plan/price snapshot, complete entitlement snapshot, trial claim and lifecycle event in one database transaction.
 - Trial activation is denied until an active, sales-enabled matching Free plan and its published KES 0 monthly price version (`trial_days = 0`) with active entitlement mappings are available.
 - A `pg_cron` worker is configured in the branch migration to run every minute. It processes due trials using row locking and idempotent lifecycle operations.
@@ -182,7 +182,7 @@ The table distinguishes the currently implemented branch transitions from future
 
 | Current state | Event/condition | Next state | Status and required guard |
 |---|---|---|---|
-| none, or active Free | Provider billing owner/admin confirms eligible published paid plan | `trialing` | Implemented on branch; active provider, provider billing authority, one-time trial claim, published seven-day price and published matching Free fallback |
+| none, or active Free | Provider billing owner/admin confirms eligible published paid plan | `trialing` | Implemented on branch; active provider, provider billing authority, one-time trial claim, published paid price with an owner-configured positive trial duration and published matching Free fallback |
 | `trialing` | Trial reaches end with no recurring authorization | Original subscription `expired`; new matching Free subscription `active` | Implemented on branch; one transaction, no gateway call, no invoice/payment, idempotent Free conversion |
 | `trialing` | Explicitly authorized payment is successfully settled | `active` paid subscription | Future work; requires recorded consent, accepted immutable price snapshot and verified payment settlement |
 | `trialing` | Authorized payment is pending or fails | `incomplete` or `past_due` | Not implemented; retry schedule and grace period require approval |
@@ -198,7 +198,7 @@ The automatic Free conversion applies only to the no-authorization trial-expiry 
 ## 6. Data and transaction invariants
 
 1. **One active subscription policy:** define and enforce whether one provider account may have more than one non-terminal subscription. Default recommendation: at most one active/trialing/past-due subscription per provider account, protected by a database constraint and row lock.
-2. **One trial:** a provider account can consume the seven-day trial once. Enforce in PostgreSQL, not only in application code.
+2. **One trial:** a provider account can consume the owner-configured trial once. Enforce in PostgreSQL, not only in application code.
 3. **Server-derived price:** client payloads never determine an amount, currency, interval, trial length or entitlement value.
 4. **Immutable agreement:** snapshot the price version, amount, currency, interval, trial timestamps and consent reference on subscription creation.
 5. **Atomicity:** subscription, entitlement snapshot, initial event, invoice creation (when applicable), and corresponding audit records either commit together or roll back together.
@@ -232,7 +232,7 @@ All behavioral tests must use deterministic synthetic actors and provider accoun
 
 - Salon and independent provider accounts each receive the same seven-day trial on their first eligible subscription.
 - Trial does not start on signup, provider onboarding, plan view or catalogue selection without final confirmation.
-- Trial starts server-side and ends exactly 168 hours later.
+- Trial starts server-side and ends the duration stored on the accepted price version later.
 - Trial entitlements match the selected published plan version.
 - There are no trial-period invoices marked payable and no payment initiation during the seven-day interval.
 - No recurring authorization means no charge at expiry; state becomes expired/non-paid.
@@ -296,7 +296,7 @@ No recurring charge, payment retry, recovery grace period, refund/proration rule
 The implementation should continue in separately reviewable sequences:
 
 1. **Owner-only catalogue and price authority:** implemented on the security branch. The owner console authors all catalogue content; paid price versions require exactly seven trial days and Free price versions require zero trial days. The migration is not applied live.
-2. **Trial activation, no-authorization Free fallback and Free-period rollover:** implemented on the security branch. Provider billing owners/admins can start one seven-day trial; one cron worker converts due unpaid trials to the matching published Free plan without charging or issuing an invoice/payment, and a separate worker advances monthly Free usage periods from the original activation anchor. Plan, price and entitlement data remain protected while a Free subscription is active. The migration is not applied live.
+2. **Trial activation, no-authorization Free fallback and Free-period rollover:** implemented on the security branch. Provider billing owners/admins can start one owner-configured trial; one cron worker converts due unpaid trials to the matching published Free plan without charging or issuing an invoice/payment, and a separate worker advances monthly Free usage periods from the original activation anchor. Plan, price and entitlement data remain protected while a Free subscription is active. The migration is not applied live.
 3. **Disposable-database behavioral acceptance:** the migration includes rollback-only tests for trial activation, one-time eligibility, idempotent expiry, Free conversion and no-charge invariants. These SQL tests have not yet been executed against a disposable PostgreSQL database; CI currently verifies source/type/unit/browser checks only.
 4. **Payment authorization and paid conversion:** not implemented. Add an explicit consent/mandate evidence model, provider-neutral adapter and verified settlement path only after the renewal-authorization policy is approved. Keep Daraja disabled.
 5. **Renewals, failed-payment recovery and cancellation:** not implemented. Add bounded retries, grace, cancel-at-period-end, refunds and reversal handling only after the remaining business decisions are approved.
