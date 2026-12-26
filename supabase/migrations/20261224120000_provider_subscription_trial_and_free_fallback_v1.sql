@@ -130,16 +130,29 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 begin
-  if exists (
-    select 1
-    from public.subscription_plan_versions fallback_price
-    join public.provider_subscription_trial_claims trial_claim
-      on trial_claim.free_fallback_plan_version_id = fallback_price.id
-    join public.provider_subscriptions trial_subscription
-      on trial_subscription.id = trial_claim.subscription_id
-     and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where fallback_price.plan_id = old.id
-      and trial_subscription.status = 'trialing'
+  if (
+    exists (
+      select 1
+      from public.subscription_plan_versions fallback_price
+      join public.provider_subscription_trial_claims trial_claim
+        on trial_claim.free_fallback_plan_version_id = fallback_price.id
+      join public.provider_subscriptions trial_subscription
+        on trial_subscription.id = trial_claim.subscription_id
+       and trial_subscription.provider_account_id = trial_claim.provider_account_id
+      where fallback_price.plan_id = old.id
+        and trial_subscription.status = 'trialing'
+    )
+    or exists (
+      select 1
+      from public.provider_subscriptions free_subscription
+      join public.subscription_plan_versions free_price
+        on free_price.id = free_subscription.plan_version_id
+      join public.subscription_plans free_plan
+        on free_plan.id = free_price.plan_id
+      where free_plan.id = old.id
+        and free_plan.tier_code = 'free'
+        and free_subscription.status = 'active'
+    )
   ) and (
     new.active is distinct from true
     or new.tier_code is distinct from old.tier_code
@@ -147,7 +160,7 @@ begin
   ) then
     raise exception using
       errcode = '55000',
-      message = 'free_fallback_plan_locked_by_active_trial';
+      message = 'free_fallback_plan_locked_by_active_trial_or_subscription';
   end if;
   return new;
 end;
@@ -163,14 +176,27 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 begin
-  if exists (
-    select 1
-    from public.provider_subscription_trial_claims trial_claim
-    join public.provider_subscriptions trial_subscription
-      on trial_subscription.id = trial_claim.subscription_id
-     and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where trial_claim.free_fallback_plan_version_id = old.id
-      and trial_subscription.status = 'trialing'
+  if (
+    exists (
+      select 1
+      from public.provider_subscription_trial_claims trial_claim
+      join public.provider_subscriptions trial_subscription
+        on trial_subscription.id = trial_claim.subscription_id
+       and trial_subscription.provider_account_id = trial_claim.provider_account_id
+      where trial_claim.free_fallback_plan_version_id = old.id
+        and trial_subscription.status = 'trialing'
+    )
+    or exists (
+      select 1
+      from public.provider_subscriptions free_subscription
+      join public.subscription_plan_versions free_price
+        on free_price.id = free_subscription.plan_version_id
+      join public.subscription_plans free_plan
+        on free_plan.id = free_price.plan_id
+      where free_subscription.plan_version_id = old.id
+        and free_subscription.status = 'active'
+        and free_plan.tier_code = 'free'
+    )
   ) and (
     new.sales_enabled is distinct from true
     or new.sales_ends_at is not null
@@ -179,7 +205,7 @@ begin
   ) then
     raise exception using
       errcode = '55000',
-      message = 'free_fallback_price_locked_by_active_trial';
+      message = 'free_fallback_price_locked_by_active_trial_or_subscription';
   end if;
   return new;
 end;
@@ -195,32 +221,58 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 begin
-  if tg_op in ('UPDATE', 'DELETE') and exists (
-    select 1
-    from public.provider_subscription_trial_claims trial_claim
-    join public.provider_subscriptions trial_subscription
-      on trial_subscription.id = trial_claim.subscription_id
-     and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where trial_claim.free_fallback_plan_version_id = old.plan_version_id
-      and trial_subscription.status = 'trialing'
+  if tg_op in ('UPDATE', 'DELETE') and (
+    exists (
+      select 1
+      from public.provider_subscription_trial_claims trial_claim
+      join public.provider_subscriptions trial_subscription
+        on trial_subscription.id = trial_claim.subscription_id
+       and trial_subscription.provider_account_id = trial_claim.provider_account_id
+      where trial_claim.free_fallback_plan_version_id = old.plan_version_id
+        and trial_subscription.status = 'trialing'
+    )
+    or exists (
+      select 1
+      from public.provider_subscriptions free_subscription
+      join public.subscription_plan_versions free_price
+        on free_price.id = free_subscription.plan_version_id
+      join public.subscription_plans free_plan
+        on free_plan.id = free_price.plan_id
+      where free_subscription.plan_version_id = old.plan_version_id
+        and free_subscription.status = 'active'
+        and free_plan.tier_code = 'free'
+    )
   ) then
     raise exception using
       errcode = '55000',
-      message = 'free_fallback_entitlements_locked_by_active_trial';
+      message = 'free_fallback_entitlements_locked_by_active_trial_or_subscription';
   end if;
 
-  if tg_op in ('INSERT', 'UPDATE') and exists (
-    select 1
-    from public.provider_subscription_trial_claims trial_claim
-    join public.provider_subscriptions trial_subscription
-      on trial_subscription.id = trial_claim.subscription_id
-     and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where trial_claim.free_fallback_plan_version_id = new.plan_version_id
-      and trial_subscription.status = 'trialing'
+  if tg_op in ('INSERT', 'UPDATE') and (
+    exists (
+      select 1
+      from public.provider_subscription_trial_claims trial_claim
+      join public.provider_subscriptions trial_subscription
+        on trial_subscription.id = trial_claim.subscription_id
+       and trial_subscription.provider_account_id = trial_claim.provider_account_id
+      where trial_claim.free_fallback_plan_version_id = new.plan_version_id
+        and trial_subscription.status = 'trialing'
+    )
+    or exists (
+      select 1
+      from public.provider_subscriptions free_subscription
+      join public.subscription_plan_versions free_price
+        on free_price.id = free_subscription.plan_version_id
+      join public.subscription_plans free_plan
+        on free_plan.id = free_price.plan_id
+      where free_subscription.plan_version_id = new.plan_version_id
+        and free_subscription.status = 'active'
+        and free_plan.tier_code = 'free'
+    )
   ) then
     raise exception using
       errcode = '55000',
-      message = 'free_fallback_entitlements_locked_by_active_trial';
+      message = 'free_fallback_entitlements_locked_by_active_trial_or_subscription';
   end if;
 
   if tg_op = 'DELETE' then
@@ -240,23 +292,38 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 begin
-  if exists (
-    select 1
-    from public.subscription_plan_version_features mapping_record
-    join public.provider_subscription_trial_claims trial_claim
-      on trial_claim.free_fallback_plan_version_id = mapping_record.plan_version_id
-    join public.provider_subscriptions trial_subscription
-      on trial_subscription.id = trial_claim.subscription_id
-     and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where mapping_record.feature_id = old.id
-      and trial_subscription.status = 'trialing'
+  if (
+    exists (
+      select 1
+      from public.subscription_plan_version_features mapping_record
+      join public.provider_subscription_trial_claims trial_claim
+        on trial_claim.free_fallback_plan_version_id = mapping_record.plan_version_id
+      join public.provider_subscriptions trial_subscription
+        on trial_subscription.id = trial_claim.subscription_id
+       and trial_subscription.provider_account_id = trial_claim.provider_account_id
+      where mapping_record.feature_id = old.id
+        and trial_subscription.status = 'trialing'
+    )
+    or exists (
+      select 1
+      from public.subscription_plan_version_features mapping_record
+      join public.provider_subscriptions free_subscription
+        on free_subscription.plan_version_id = mapping_record.plan_version_id
+      join public.subscription_plan_versions free_price
+        on free_price.id = free_subscription.plan_version_id
+      join public.subscription_plans free_plan
+        on free_plan.id = free_price.plan_id
+      where mapping_record.feature_id = old.id
+        and free_subscription.status = 'active'
+        and free_plan.tier_code = 'free'
+    )
   ) and (
     (old.active and not new.active)
     or new.commercial_classification is distinct from old.commercial_classification
   ) then
     raise exception using
       errcode = '55000',
-      message = 'free_fallback_feature_locked_by_active_trial';
+      message = 'free_fallback_feature_locked_by_active_trial_or_subscription';
   end if;
   return new;
 end;
