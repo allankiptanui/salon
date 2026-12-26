@@ -274,6 +274,8 @@ declare
   v_trial_days integer;
   v_trial_end timestamptz;
   v_free_fallback_plan_version_id uuid;
+  v_mapping_count integer;
+  v_active_mapping_count integer;
   v_existing_claim public.provider_subscription_trial_claims%rowtype;
   v_current_subscription_id uuid;
   v_current_status text;
@@ -337,6 +339,27 @@ begin
     raise exception using errcode = 'P0002', message = 'published_subscription_price_not_found';
   end if;
 
+  -- Lock every paid-plan mapping and feature while the trial entitlement
+  -- snapshot is created. Do not silently drop an inactive feature from a trial.
+  perform 1
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = p_plan_version_id
+  order by feature_record.id
+  for share of mapping_record, feature_record;
+
+  select count(*), count(*) filter (where feature_record.active)
+    into v_mapping_count, v_active_mapping_count
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = p_plan_version_id;
+
+  if v_mapping_count = 0 or v_mapping_count <> v_active_mapping_count then
+    raise exception using errcode = '23514', message = 'paid_trial_plan_requires_all_active_entitlements';
+  end if;
+
   if v_tier_code is null or v_tier_code not in ('bronze', 'silver', 'gold')
      or (v_audience <> 'both' and v_audience <> v_provider_type)
      or v_currency <> 'KES'
@@ -385,6 +408,27 @@ begin
 
   if not found then
     raise exception using errcode = '55000', message = 'published_free_fallback_required_before_trial';
+  end if;
+
+  -- Pin and lock every feature mapping and feature definition for the chosen
+  -- Free version. The snapshot can be used only if every mapping is active.
+  perform 1
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = v_free_fallback_plan_version_id
+  order by feature_record.id
+  for share of mapping_record, feature_record;
+
+  select count(*), count(*) filter (where feature_record.active)
+    into v_mapping_count, v_active_mapping_count
+  from public.subscription_plan_version_features mapping_record
+  join public.subscription_features feature_record
+    on feature_record.id = mapping_record.feature_id
+  where mapping_record.plan_version_id = v_free_fallback_plan_version_id;
+
+  if v_mapping_count = 0 or v_mapping_count <> v_active_mapping_count then
+    raise exception using errcode = '55000', message = 'published_free_fallback_requires_all_active_entitlements';
   end if;
 
   select subscription_record.id, subscription_record.status, current_plan.tier_code
