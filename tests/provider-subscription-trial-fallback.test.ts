@@ -15,15 +15,16 @@ const databaseTypes = readFileSync('lib/supabase/database.types.ts', 'utf8');
 const freeSpec = readFileSync('docs/architecture/SUBSCRIPTION_FREE_PLAN_ENTITLEMENTS_PROPOSAL.md', 'utf8');
 
 describe('provider subscription trial and Free fallback foundation', () => {
-  it('enforces one seven-day paid trial and a zero-day Free price', () => {
+  it('uses a seven-day default while allowing owner-configured paid trials and zero-day Free', () => {
     expect(ownerPriceMigration).toContain('if not found or v_tier_code is null then');
     expect(ownerPriceMigration).toContain("p_currency_code <> 'KES'");
     expect(ownerPriceMigration).toContain("p_billing_interval <> 'monthly'");
     expect(ownerPriceMigration).toContain('p_sales_ends_at is not null');
     expect(ownerPriceMigration).toContain("p_tier_code = 'free' and p_audience = 'both'");
-    expect(ownerPriceMigration).toContain('p_trial_days <> 7');
     expect(ownerPriceMigration).toContain('p_trial_days <> 0');
-    expect(migration).toContain("check (trial_ends_at = trial_started_at + interval '168 hours')");
+    expect(migration).toContain('check (trial_ends_at = trial_started_at + make_interval(days => trial_days))');
+    expect(migration).toContain('trial_days integer not null check (trial_days between 1 and 90)');
+    expect(migration).toContain('v_trial_end := v_now + make_interval(days => v_trial_days)');
     expect(migration).toContain('terms_accepted_at timestamptz not null');
     expect(migration).toContain('p_terms_accepted is distinct from true');
     expect(migration).toContain("'provider-trial-free-fallback-v1'");
@@ -97,11 +98,11 @@ describe('provider subscription trial and Free fallback foundation', () => {
   it('exposes an eligibility hint and request-bound provider start action without a charge path', () => {
     expect(providerPage).toContain("db.rpc('provider_can_start_subscription_trial'");
     expect(providerPage).toContain("trialEligibilityByAccount.get(account.id) === true");
-    expect(providerPage).toContain('Start 7-day free trial');
+    expect(providerPage).toContain('Start {item.trial_days}-day free trial');
+    expect(providerPage).toContain('item.trial_days > 0 && item.amount_minor > 0');
     expect(providerPage).toContain('In this release, no payment is attempted or collected');
+    expect(providerPage).toContain('trial lasts {item.trial_days} days');
     expect(providerAction).toContain("db.rpc('provider_start_subscription_trial'");
-    expect(providerAction).toContain('p_terms_accepted: true');
-    expect(providerAction).toContain("acceptTrialTerms !== 'on'");
     expect(providerAction).toContain('p_terms_accepted: true');
     expect(providerAction).toContain("acceptTrialTerms !== 'on'");
     expect(providerPage).toContain('This is not recurring-payment authorization.');
