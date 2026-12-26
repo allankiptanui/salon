@@ -23,6 +23,7 @@ declare
   v_duplicate_free_id uuid;
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
+  v_trial_days integer;
   v_claim_free_version_id uuid;
   v_terms_version text;
   v_terms_accepted_at timestamptz;
@@ -147,13 +148,13 @@ begin
     null;
   end;
 
-  -- The database rejects a non-seven-day paid trial.
+  -- The database rejects a paid trial duration above the owner-configured maximum.
   begin
     perform public.platform_owner_create_subscription_plan_version(
-      v_paid_plan_id, 'annual', 'KES', 1200000, 6, now(), null,
-      'Invalid six-day paid trial must be rejected.'
+      v_paid_plan_id, 'annual', 'KES', 1200000, 91, now(), null,
+      'Invalid ninety-one-day paid trial must be rejected.'
     );
-    raise exception 'paid_trial_duration_other_than_seven_days_was_allowed';
+    raise exception 'paid_trial_duration_above_ninety_days_was_allowed';
   exception when sqlstate '22023' then
     null;
   end;
@@ -251,9 +252,9 @@ begin
 
   perform set_config('role', 'postgres', true);
   select trial_started_at, trial_ends_at, free_fallback_plan_version_id,
-         terms_version, terms_accepted_at, terms_acceptance_channel
+         terms_version, terms_accepted_at, terms_acceptance_channel, trial_days
     into v_trial_started_at, v_trial_ends_at, v_claim_free_version_id,
-         v_terms_version, v_terms_accepted_at, v_terms_channel
+         v_terms_version, v_terms_accepted_at, v_terms_channel, v_trial_days
   from public.provider_subscription_trial_claims
   where provider_account_id = v_provider_account
     and subscription_id = v_subscription_id;
@@ -262,9 +263,9 @@ begin
     raise exception 'trial_did_not_pin_selected_free_fallback_version';
   end if;
 
-  if v_trial_ends_at is null
-     or abs(extract(epoch from (v_trial_ends_at-v_trial_started_at)) - 604800) > 1 then
-    raise exception 'trial_claim_is_not_exactly_168_hours';
+  if v_trial_ends_at is null or v_trial_days <> 14
+     or abs(extract(epoch from (v_trial_ends_at-v_trial_started_at)) - 1209600) > 1 then
+    raise exception 'trial_claim_does_not_match_owner_configured_fourteen_days';
   end if;
 
   if v_terms_version <> 'provider-trial-free-fallback-v1'
