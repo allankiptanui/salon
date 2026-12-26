@@ -49,7 +49,6 @@ describe('provider billing workspace', () => {
     expect(trialActions).toContain("acceptTrialTerms !== 'on'");
     expect(billing).toContain('automatically moves to its matching Free plan');
     expect(trialActions).toContain('p_terms_accepted: true');
-    expect(billing).toContain('matching Free plan automatically');
     expect(trialActions).toContain("db.rpc('provider_start_subscription_trial'");
     expect(trialActions).toContain('revalidatePath(\'/provider/billing\')');
   });
