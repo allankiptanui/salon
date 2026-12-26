@@ -124,7 +124,11 @@ begin
       'provider_subscription_lifecycle_operation_write_guard',
       'provider_subscriptions_trusted_write_guard',
       'provider_subscription_entitlements_trusted_write_guard',
-      'subscription_events_trusted_insert_guard'
+      'subscription_events_trusted_insert_guard',
+      'provider_trial_free_fallback_plan_guard',
+      'provider_trial_free_fallback_price_guard',
+      'provider_trial_free_fallback_mapping_guard',
+      'provider_trial_free_fallback_feature_guard'
     );
 
   if v_trigger_count <> 9 then
