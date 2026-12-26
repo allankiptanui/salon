@@ -5486,8 +5486,6 @@ export type Database = {
           trial_ends_at: string
           trial_started_at: string
           trial_days: number
-          trial_days: number
-          trial_days: number
         }
         Insert: {
           actor_user_id: string
@@ -5502,6 +5500,7 @@ export type Database = {
           terms_version: string
           trial_ends_at: string
           trial_started_at: string
+          trial_days: number
         }
         Update: never
         Relationships: [
