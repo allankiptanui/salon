@@ -28,6 +28,7 @@ declare
   v_terms_version text;
   v_terms_accepted_at timestamptz;
   v_terms_channel text;
+  v_trial_event jsonb;
   v_old_status text;
   v_new_status text;
   v_new_amount bigint;
@@ -272,6 +273,18 @@ begin
      or v_terms_accepted_at is distinct from v_trial_started_at
      or v_terms_channel <> 'provider_billing_workspace' then
     raise exception 'trial_terms_acceptance_not_recorded';
+  end if;
+
+  select event_data into v_trial_event
+  from public.subscription_events
+  where subscription_id = v_subscription_id
+    and event_type = 'trial.started';
+
+  if v_trial_event ->> 'trial_duration_days' <> '14'
+     or v_trial_event ->> 'trial_duration_hours' <> '336'
+     or v_trial_event ->> 'recurring_payment_authorized' <> 'false'
+     or v_trial_event ->> 'payment_collected' <> 'false' then
+    raise exception 'trial_started_event_duration_or_payment_flags_invalid';
   end if;
 
   if not exists (
