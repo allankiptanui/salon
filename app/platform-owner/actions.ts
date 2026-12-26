@@ -199,7 +199,7 @@ export async function createSubscriptionPlanVersionAction(formData: FormData) {
   if (
     !UUID.test(planId) ||
     !['monthly', 'annual'].includes(billingInterval) ||
-    !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 90 ||
+    !Number.isInteger(trialDays) || ![0, 7].includes(trialDays) ||
     reason.length < 12 ||
     reason.length > 1000
   ) {
