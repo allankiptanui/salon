@@ -194,28 +194,35 @@ returns trigger
 language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
-declare
-  v_version_id uuid;
 begin
-  if tg_op = 'DELETE' then
-    v_version_id := old.plan_version_id;
-  else
-    v_version_id := new.plan_version_id;
-  end if;
-
-  if exists (
+  if tg_op in ('UPDATE', 'DELETE') and exists (
     select 1
     from public.provider_subscription_trial_claims trial_claim
     join public.provider_subscriptions trial_subscription
       on trial_subscription.id = trial_claim.subscription_id
      and trial_subscription.provider_account_id = trial_claim.provider_account_id
-    where trial_claim.free_fallback_plan_version_id = v_version_id
+    where trial_claim.free_fallback_plan_version_id = old.plan_version_id
       and trial_subscription.status = 'trialing'
   ) then
     raise exception using
       errcode = '55000',
       message = 'free_fallback_entitlements_locked_by_active_trial';
   end if;
+
+  if tg_op in ('INSERT', 'UPDATE') and exists (
+    select 1
+    from public.provider_subscription_trial_claims trial_claim
+    join public.provider_subscriptions trial_subscription
+      on trial_subscription.id = trial_claim.subscription_id
+     and trial_subscription.provider_account_id = trial_claim.provider_account_id
+    where trial_claim.free_fallback_plan_version_id = new.plan_version_id
+      and trial_subscription.status = 'trialing'
+  ) then
+    raise exception using
+      errcode = '55000',
+      message = 'free_fallback_entitlements_locked_by_active_trial';
+  end if;
+
   if tg_op = 'DELETE' then
     return old;
   end if;
