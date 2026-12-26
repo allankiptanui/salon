@@ -465,6 +465,12 @@ begin
   limit 1
   for update of subscription_record;
 
+  v_now := clock_timestamp();
+  if v_paid_sales_starts_at > v_now
+     or (v_paid_sales_ends_at is not null and v_paid_sales_ends_at <= v_now) then
+    raise exception using errcode = '55000', message = 'published_subscription_price_window_elapsed';
+  end if;
+
   if v_current_subscription_id is not null then
     if v_current_status <> 'active' or v_current_tier is distinct from 'free' then
       raise exception using errcode = '55000', message = 'provider_subscription_already_current';
@@ -591,6 +597,8 @@ declare
   v_free_plan_version_id uuid;
   v_free_plan_id uuid;
   v_free_period_end timestamptz;
+  v_mapping_count integer;
+  v_active_mapping_count integer;
   v_new_subscription_id uuid;
   v_existing_operation public.provider_subscription_lifecycle_operations%rowtype;
 begin
