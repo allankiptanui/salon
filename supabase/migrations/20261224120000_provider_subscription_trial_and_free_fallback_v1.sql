@@ -27,7 +27,7 @@ create table public.provider_subscription_trial_claims (
   created_at timestamptz not null default now(),
   foreign key (subscription_id, provider_account_id)
     references public.provider_subscriptions(id, provider_account_id) on delete restrict,
-  check (trial_ends_at = trial_started_at + interval '7 days')
+  check (trial_ends_at = trial_started_at + interval '168 hours')
 );
 
 create index provider_subscription_trial_claims_due_idx
