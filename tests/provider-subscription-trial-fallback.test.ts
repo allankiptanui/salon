@@ -78,6 +78,10 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(migration).toContain('expire_unpaid_provider_trial_to_free');
     expect(migration).toContain("'lilland-provider-trial-expiry-free-downgrade-v1'");
     expect(migration).toContain("'* * * * *'");
+    expect(migration).toContain('lilland-provider-free-period-rollover-v1');
+    expect(migration).toContain('public.advance_due_provider_free_subscription_periods(100)');
+    expect(migration).toContain('free_period.rolled_over');
+    expect(migration).toContain('private.provider_subscription_monthly_period_boundary');
     expect(migration).toContain('revoke all on function public.expire_due_provider_subscription_trials(integer)');
   });
 
@@ -98,6 +102,7 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(databaseTypes).toContain('provider_can_start_subscription_trial');
     expect(databaseTypes).toContain('expire_unpaid_provider_trial_to_free');
     expect(databaseTypes).toContain('expire_due_provider_subscription_trials');
+    expect(databaseTypes).toContain('advance_due_provider_free_subscription_periods');
     expect(databaseTypes).toContain('provider_subscription_trial_claims');
     expect(databaseTypes).toContain('provider_subscription_lifecycle_operations');
     expect(databaseTypes).toContain('free_fallback_plan_version_id: string');
