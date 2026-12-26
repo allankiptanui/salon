@@ -70,7 +70,7 @@ The current repository and live-schema review established the following baseline
 - The live catalogue remains empty. No plans, features, prices, subscriptions, invoices, payments, entitlement snapshots or usage rows have been seeded.
 - On `security/platform-capability-remediation`, the platform-owner subscription console now controls plans, features, entitlement mappings, prices, trial terms and publication. `catalogue_editor` is retired and fails closed.
 - The branch price migration requires exactly seven trial days for paid tiers and zero trial days for a zero-price Free tier. KES 0/0 is the only supported Free price configuration in this initial launch path.
-- The branch trial migration adds one durable trial claim per provider account, an authenticated provider billing-owner/admin trial-start RPC, an idempotent no-charge trial-to-Free conversion, a batch expiry worker and a one-minute `pg_cron` schedule.
+- The branch trial migration adds one durable trial claim per provider account, an authenticated provider billing-owner/admin trial-start RPC, an idempotent no-charge trial-to-Free conversion, a batch expiry worker, and a separate monthly Free-period rollover worker; both workers have one-minute `pg_cron` schedules.
 - Trial activation is blocked unless a matching published Free plan and zero-price monthly KES version with active entitlement mappings already exist. The expiry worker does not invent or seed that fallback.
 - The provider billing page on the branch displays the seven-day offer and calls the authorized trial-start action. It states that no payment is collected and that, in this release, an unpaid trial falls back to Free.
 - The branch contains no payment-authorization or recurring-charge path. Therefore the trial expiry implementation in this sequence handles the no-authorization path only. It never attempts a gateway charge and creates no invoice or payment during downgrade.
@@ -150,7 +150,7 @@ The branch-only implementation does the following:
 - A `pg_cron` worker is configured in the branch migration to run every minute. It processes due trials using row locking and idempotent lifecycle operations.
 - In this release there is no payment-authorization record, reusable mandate, charge adapter or recurring payment writer. Consequently the supported expiry path is the no-authorization path: mark the original trial subscription expired, end its entitlement snapshot, create the matching active Free subscription and its entitlement snapshot, and write lifecycle events in one transaction.
 - The downgrade preserves customers, appointments, invoices, payments, branches, team members, service definitions, portfolio content and historical records. It does not cancel confirmed appointments, issue an invoice or create a payment.
-- The Free subscription's monthly usage cycle begins at conversion time. Its end is calculated in `Africa/Nairobi` and stored in UTC, clamping to the final day of shorter months.
+- The Free subscription's monthly usage cycle begins at conversion time. A private boundary helper calculates periods in `Africa/Nairobi` and stores timestamps in UTC; a scheduled worker advances expired periods from the original activation-day anchor, clamps shorter months, preserves the original day after the short month, and writes append-only rollover events. For example, a January 31 anchor yields February 28/29 and then March 31.
 - If the required Free plan/version is unavailable or the provider account is not active, the worker leaves the trial unchanged and records a warning rather than ending access without a fallback.
 
 **Not implemented:** explicit payment authorization/mandate capture, a gateway settlement path, paid conversion after successful settlement, handling of an authorized-but-pending/failed payment, pre-expiry reminders, and notification delivery. No charge is attempted by this sequence.
@@ -240,7 +240,7 @@ All behavioral tests must use deterministic synthetic actors and provider accoun
 - Retried requests and concurrent start requests produce one subscription and one trial claim.
 - Plan change, cancellation/recreation, repeated clicks and re-authentication cannot reset the trial.
 - A second provider account does not silently acquire a repeat trial; eligibility/exception handling is logged.
-- Scheduled expiry and reminder jobs can run repeatedly without duplicate events or charges.
+- Scheduled trial expiry and Free-period rollover jobs can run repeatedly without duplicate conversions or rollover events. Monthly boundary tests cover January 31 to February 28/29 to March 31.
 
 ### C. Subscription, invoices and payments
 
@@ -296,7 +296,7 @@ No recurring charge, payment retry, recovery grace period, refund/proration rule
 The implementation should continue in separately reviewable sequences:
 
 1. **Owner-only catalogue and price authority:** implemented on the security branch. The owner console authors all catalogue content; paid price versions require exactly seven trial days and Free price versions require zero trial days. The migration is not applied live.
-2. **Trial activation and no-authorization Free fallback:** implemented on the security branch. Provider billing owners/admins can start one seven-day trial; a one-minute cron worker converts due unpaid trials to the matching published Free plan without charging or issuing an invoice/payment. The migration is not applied live.
+2. **Trial activation, no-authorization Free fallback and Free-period rollover:** implemented on the security branch. Provider billing owners/admins can start one seven-day trial; one cron worker converts due unpaid trials to the matching published Free plan without charging or issuing an invoice/payment, and a separate worker advances monthly Free usage periods from the original activation anchor. Plan, price and entitlement data remain protected while a Free subscription is active. The migration is not applied live.
 3. **Disposable-database behavioral acceptance:** the migration includes rollback-only tests for trial activation, one-time eligibility, idempotent expiry, Free conversion and no-charge invariants. These SQL tests have not yet been executed against a disposable PostgreSQL database; CI currently verifies source/type/unit/browser checks only.
 4. **Payment authorization and paid conversion:** not implemented. Add an explicit consent/mandate evidence model, provider-neutral adapter and verified settlement path only after the renewal-authorization policy is approved. Keep Daraja disabled.
 5. **Renewals, failed-payment recovery and cancellation:** not implemented. Add bounded retries, grace, cancel-at-period-end, refunds and reversal handling only after the remaining business decisions are approved.
