@@ -696,3 +696,102 @@ comment on function public.expire_unpaid_provider_trial_to_free(uuid, text) is
   'Converts an expired unpaid trial to the matching published zero-price Free plan. No payment is attempted or collected.';
 comment on function public.expire_due_provider_subscription_trials(integer) is
   'Service-role/cron batch worker for idempotent trial expiry and Free conversion.';
+
+create or replace function public.provider_can_start_subscription_trial(
+  p_provider_account_id uuid
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_provider_type text;
+  v_provider_status text;
+  v_current_status text;
+  v_current_tier text;
+begin
+  if v_actor is null or p_provider_account_id is null
+     or not public.provider_account_can_manage_billing(p_provider_account_id) then
+    return false;
+  end if;
+
+  select provider_record.provider_type, provider_record.status
+    into v_provider_type, v_provider_status
+  from public.provider_accounts provider_record
+  where provider_record.id = p_provider_account_id;
+
+  if not found or v_provider_status <> 'active' then
+    return false;
+  end if;
+
+  if exists (
+    select 1
+    from public.provider_subscription_trial_claims trial_claim
+    where trial_claim.provider_account_id = p_provider_account_id
+  ) then
+    return false;
+  end if;
+
+  select subscription_record.status, plan_record.tier_code
+    into v_current_status, v_current_tier
+  from public.provider_subscriptions subscription_record
+  join public.subscription_plan_versions price_record
+    on price_record.id = subscription_record.plan_version_id
+  join public.subscription_plans plan_record
+    on plan_record.id = price_record.plan_id
+  where subscription_record.provider_account_id = p_provider_account_id
+    and subscription_record.status in (
+      'pending', 'trialing', 'active', 'past_due', 'grace_period', 'incomplete'
+    )
+  order by subscription_record.created_at desc
+  limit 1;
+
+  if found and not (v_current_status = 'active' and v_current_tier = 'free') then
+    return false;
+  end if;
+
+  return exists (
+    select 1
+    from public.subscription_plans free_plan
+    join public.subscription_plan_versions free_price
+      on free_price.plan_id = free_plan.id
+    where free_plan.tier_code = 'free'
+      and free_plan.audience = v_provider_type
+      and free_plan.active
+      and free_price.billing_interval = 'monthly'
+      and free_price.currency_code = 'KES'
+      and free_price.amount_minor = 0
+      and free_price.trial_days = 0
+      and free_price.sales_enabled
+      and free_price.sales_starts_at <= now()
+      and (free_price.sales_ends_at is null or free_price.sales_ends_at > now())
+      and exists (
+        select 1
+        from public.subscription_plan_version_features free_mapping
+        join public.subscription_features free_feature
+          on free_feature.id = free_mapping.feature_id
+        where free_mapping.plan_version_id = free_price.id
+          and free_feature.active
+      )
+      and not exists (
+        select 1
+        from public.subscription_plan_version_features invalid_mapping
+        join public.subscription_features invalid_feature
+          on invalid_feature.id = invalid_mapping.feature_id
+        where invalid_mapping.plan_version_id = free_price.id
+          and not invalid_feature.active
+      )
+  );
+end;
+$function$;
+
+revoke all on function public.provider_can_start_subscription_trial(uuid)
+  from public, anon, service_role;
+grant execute on function public.provider_can_start_subscription_trial(uuid)
+  to authenticated;
+
+comment on function public.provider_can_start_subscription_trial(uuid) is
+  'Request-bound UI eligibility hint for a provider billing owner/admin. The trial-start RPC repeats all authorization and eligibility checks.';
