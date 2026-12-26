@@ -69,11 +69,7 @@ begin
       errcode = '42501',
       message = 'provider_subscription_lifecycle_write_requires_trusted_rpc';
   end if;
-  if tg_op = 'DELETE' then
-    raise exception using errcode = '55000',
-      message = 'provider_subscription_lifecycle_history_is_immutable';
-  end if;
-  if tg_op = 'UPDATE' then
+  if tg_op = 'DELETE' or tg_op = 'UPDATE' then
     raise exception using errcode = '55000',
       message = 'provider_subscription_lifecycle_history_is_immutable';
   end if;
@@ -102,7 +98,10 @@ begin
       errcode = '42501',
       message = 'provider_subscription_write_requires_trusted_rpc';
   end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
 end;
 $function$;
 
@@ -423,8 +422,11 @@ begin
          subscription_record.trial_ends_at
     into v_provider_account_id, v_trial_status, v_trial_end
   from public.provider_subscriptions subscription_record
+  join public.provider_subscription_trial_claims trial_claim
+    on trial_claim.subscription_id = subscription_record.id
+   and trial_claim.provider_account_id = subscription_record.provider_account_id
   where subscription_record.id = p_subscription_id
-  for update;
+  for update of subscription_record;
 
   if not found then
     raise exception using errcode = 'P0002', message = 'provider_trial_not_found';
