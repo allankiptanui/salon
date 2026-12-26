@@ -19,11 +19,14 @@ describe('platform owner subscription price creation', () => {
     expect(actions).toContain('p_reason: reason');
   });
 
-  it('renders owner-editable price, trial and sales-window controls in the subscription console', () => {
+  it('renders owner-controlled price and fixed trial terms in the subscription console', () => {
     expect(page).toContain('<OwnerSubscriptionManagementControls');
     expect(controls).toContain('createSubscriptionPlanVersionAction');
     expect(controls).toContain('Subscription amount (KES)');
     expect(controls).toContain('name="trialDays"');
+    expect(controls).toContain('7 days (paid plan)');
+    expect(controls).toContain('No trial (Free plan)');
+    expect(controls).not.toContain('type="number" min="0" max="90"');
     expect(controls).toContain('name="salesStartsAt"');
     expect(controls).toContain('name="salesEndsAt"');
     expect(controls).toContain('name="reason"');
