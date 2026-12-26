@@ -396,7 +396,7 @@ begin
       v_feature_id, false, 'Attempt to disable feature required by pinned Free fallback.'
     );
     raise exception 'pinned_free_entitlement_feature_deactivation_was_allowed';
-  exception when sqlstate '55000' then null;
+  exception when check_violation then null;
   end;
 
   begin
