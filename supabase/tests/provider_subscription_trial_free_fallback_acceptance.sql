@@ -93,7 +93,7 @@ begin
     'trial_accept_paid_' || v_suffix,
     'Trial Acceptance Paid',
     v_provider_type,
-    'Rollback-only seven-day paid trial acceptance plan.',
+    'Rollback-only owner-configurable paid trial acceptance plan.',
     1,
     'Create rollback-only paid plan to verify trial activation and Free conversion.'
   );
@@ -201,7 +201,7 @@ begin
     'Publish rollback-only zero-price Free fallback.'
   );
 
-  -- Provider billing actor starts a single seven-day trial.
+  -- Provider billing actor starts the owner-configured fourteen-day trial.
   perform set_config('request.jwt.claim.sub', v_provider_actor::text, true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub',v_provider_actor,'role','authenticated','aal','aal1')::text, true);
@@ -585,4 +585,4 @@ $test$;
 
 rollback;
 
-select 'PASS — one seven-day trial per provider, idempotent activation, no-charge expiry and matching Free conversion, entitlement snapshots and trusted write guards; all test data rolled back' as result;
+select 'PASS — one owner-configured trial per provider (tested at fourteen days), idempotent activation, no-charge expiry and matching Free conversion, entitlement snapshots and trusted write guards; all test data rolled back' as result;
