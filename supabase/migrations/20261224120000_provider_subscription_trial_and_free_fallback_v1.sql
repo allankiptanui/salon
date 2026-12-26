@@ -195,8 +195,14 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 declare
-  v_version_id uuid := case when tg_op = 'DELETE' then old.plan_version_id else new.plan_version_id end;
+  v_version_id uuid;
 begin
+  if tg_op = 'DELETE' then
+    v_version_id := old.plan_version_id;
+  else
+    v_version_id := new.plan_version_id;
+  end if;
+
   if exists (
     select 1
     from public.provider_subscription_trial_claims trial_claim
