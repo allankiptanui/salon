@@ -122,6 +122,134 @@ create trigger subscription_events_trusted_insert_guard
 before insert on public.subscription_events
 for each row execute function public.provider_subscription_record_write_guard();
 
+-- A trial is promised a specific perpetual Free fallback. Keep its plan, price
+-- version, feature mappings and mapped feature activation intact until conversion.
+create or replace function public.provider_trial_free_fallback_plan_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if exists (
+    select 1
+    from public.subscription_plan_versions fallback_price
+    join public.provider_subscription_trial_claims trial_claim
+      on trial_claim.free_fallback_plan_version_id = fallback_price.id
+    join public.provider_subscriptions trial_subscription
+      on trial_subscription.id = trial_claim.subscription_id
+     and trial_subscription.provider_account_id = trial_claim.provider_account_id
+    where fallback_price.plan_id = old.id
+      and trial_subscription.status = 'trialing'
+  ) and (
+    new.active is distinct from true
+    or new.tier_code is distinct from old.tier_code
+    or new.audience is distinct from old.audience
+  ) then
+    raise exception using
+      errcode = '55000',
+      message = 'free_fallback_plan_locked_by_active_trial';
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger provider_trial_free_fallback_plan_guard
+before update on public.subscription_plans
+for each row execute function public.provider_trial_free_fallback_plan_guard();
+
+create or replace function public.provider_trial_free_fallback_price_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if exists (
+    select 1
+    from public.provider_subscription_trial_claims trial_claim
+    join public.provider_subscriptions trial_subscription
+      on trial_subscription.id = trial_claim.subscription_id
+     and trial_subscription.provider_account_id = trial_claim.provider_account_id
+    where trial_claim.free_fallback_plan_version_id = old.id
+      and trial_subscription.status = 'trialing'
+  ) and (
+    new.sales_enabled is distinct from true
+    or new.sales_ends_at is not null
+    or new.sales_starts_at > now()
+    or new.plan_id is distinct from old.plan_id
+  ) then
+    raise exception using
+      errcode = '55000',
+      message = 'free_fallback_price_locked_by_active_trial';
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger provider_trial_free_fallback_price_guard
+before update on public.subscription_plan_versions
+for each row execute function public.provider_trial_free_fallback_price_guard();
+
+create or replace function public.provider_trial_free_fallback_mapping_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+declare
+  v_version_id uuid := case when tg_op = 'DELETE' then old.plan_version_id else new.plan_version_id end;
+begin
+  if exists (
+    select 1
+    from public.provider_subscription_trial_claims trial_claim
+    join public.provider_subscriptions trial_subscription
+      on trial_subscription.id = trial_claim.subscription_id
+     and trial_subscription.provider_account_id = trial_claim.provider_account_id
+    where trial_claim.free_fallback_plan_version_id = v_version_id
+      and trial_subscription.status = 'trialing'
+  ) then
+    raise exception using
+      errcode = '55000',
+      message = 'free_fallback_entitlements_locked_by_active_trial';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger provider_trial_free_fallback_mapping_guard
+before update or delete on public.subscription_plan_version_features
+for each row execute function public.provider_trial_free_fallback_mapping_guard();
+
+create or replace function public.provider_trial_free_fallback_feature_guard()
+returns trigger
+language plpgsql
+set search_path = 'pg_catalog', 'public'
+as $function$
+begin
+  if old.active and not new.active and exists (
+    select 1
+    from public.subscription_plan_version_features mapping_record
+    join public.provider_subscription_trial_claims trial_claim
+      on trial_claim.free_fallback_plan_version_id = mapping_record.plan_version_id
+    join public.provider_subscriptions trial_subscription
+      on trial_subscription.id = trial_claim.subscription_id
+     and trial_subscription.provider_account_id = trial_claim.provider_account_id
+    where mapping_record.feature_id = old.id
+      and trial_subscription.status = 'trialing'
+  ) then
+    raise exception using
+      errcode = '55000',
+      message = 'free_fallback_feature_locked_by_active_trial';
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger provider_trial_free_fallback_feature_guard
+before update on public.subscription_features
+for each row execute function public.provider_trial_free_fallback_feature_guard();
+
 create or replace function public.provider_start_subscription_trial(
   p_provider_account_id uuid,
   p_plan_version_id uuid,
@@ -151,7 +279,6 @@ declare
   v_current_status text;
   v_current_tier text;
   v_subscription_id uuid;
-  v_free_fallback_available boolean;
 begin
   if v_actor is null then
     raise exception using errcode = '28000', message = 'authentication_required';
