@@ -424,7 +424,7 @@ begin
     raise exception using errcode = 'P0002', message = 'subscription_plan_tier_required';
   end if;
   if (v_tier_code = 'free' and (
-        p_amount_minor <> 0 or p_trial_days <> 0
+        p_amount_minor <> 0 or p_trial_days <> 0 or p_currency_code <> 'KES'
         or p_billing_interval <> 'monthly'
         or p_sales_ends_at is not null
       ))
