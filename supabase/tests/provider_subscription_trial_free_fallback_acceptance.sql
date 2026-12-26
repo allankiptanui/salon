@@ -24,7 +24,6 @@ declare
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
   v_trial_days integer;
-  v_trial_days integer;
   v_claim_free_version_id uuid;
   v_terms_version text;
   v_terms_accepted_at timestamptz;
