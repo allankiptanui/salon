@@ -103,6 +103,17 @@ begin
     'Create rollback-only Free plan required for safe trial expiry conversion.'
   );
 
+  begin
+    perform public.platform_owner_create_subscription_plan(
+      'free','trial_accept_shared_free_' || v_suffix,'Shared Free','both',
+      'A shared Free audience must be rejected.',0,
+      'Free plans must have separate Salon and Independent audiences.'
+    );
+    raise exception 'shared_both_audience_free_plan_was_allowed';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
   v_paid_version_id := public.platform_owner_create_subscription_plan_version(
     v_paid_plan_id, 'monthly', 'KES', 150000, 7, now(), null,
     'Create rollback-only paid trial price with the required seven-day term.'
@@ -112,6 +123,26 @@ begin
     v_free_plan_id, 'monthly', 'KES', 0, 0, now(), null,
     'Create rollback-only zero-price Free plan with no trial.'
   );
+
+  begin
+    perform public.platform_owner_create_subscription_plan_version(
+      v_free_plan_id, 'annual', 'KES', 0, 0, now(), null,
+      'Invalid annual Free price must be rejected.'
+    );
+    raise exception 'annual_free_price_was_allowed';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
+  begin
+    perform public.platform_owner_create_subscription_plan_version(
+      v_free_plan_id, 'monthly', 'KES', 0, 0, now(), now() + interval '30 days',
+      'Invalid time-limited Free fallback must be rejected.'
+    );
+    raise exception 'time_limited_free_price_was_allowed';
+  exception when sqlstate '22023' then
+    null;
+  end;
 
   -- The database rejects a non-seven-day paid trial.
   begin
