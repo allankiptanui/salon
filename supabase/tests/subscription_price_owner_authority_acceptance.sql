@@ -21,7 +21,7 @@ begin
      or v_definition not ilike '%aal2%'
      or v_definition not ilike '%public.is_platform_owner%'
      or v_definition not ilike '%subscription_catalog_events%'
-     or v_definition not ilike '%p_trial_days%'
+     or v_definition not ilike '%p_trial_days not between 0 and 90%'
      or v_definition not ilike '%subscription_price_incompatible_with_plan_tier%'
      or v_definition not ilike '%p_currency_code <> ''KES''%'
      or v_definition not ilike '%p_billing_interval <> ''monthly''%'
