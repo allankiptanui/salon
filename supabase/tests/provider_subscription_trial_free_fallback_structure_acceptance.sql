@@ -128,7 +128,8 @@ begin
   if not exists (
     select 1 from pg_constraint
     where conrelid='public.provider_subscription_lifecycle_operations'::regclass
-      and conname='provider_subscription_lifecycle_operations_source_subscription_id_operation_type_key'
+      and contype='u'
+      and pg_get_constraintdef(oid) = 'UNIQUE (source_subscription_id, operation_type)'
   ) then
     raise exception 'trial_conversion_one_time_idempotency_constraint_missing';
   end if;
