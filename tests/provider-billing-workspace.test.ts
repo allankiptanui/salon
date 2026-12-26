@@ -43,7 +43,7 @@ describe('provider billing workspace', () => {
   it('offers the one-time trial only when the request-bound eligibility RPC allows it', () => {
     expect(billing).toContain("db.rpc('provider_can_start_subscription_trial'");
     expect(billing).toContain('trialEligibilityByAccount.get(account.id) === true');
-    expect(billing).toContain('Start 7-day free trial');
+    expect(billing).toContain('Start {item.trial_days}-day free trial');
     expect(billing).toContain('In this release, no payment is attempted or collected');
     expect(billing).toContain('name="acceptTrialTerms"');
     expect(trialActions).toContain("acceptTrialTerms !== 'on'");
