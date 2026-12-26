@@ -23,6 +23,7 @@ declare
   v_duplicate_free_id uuid;
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
+  v_claim_free_version_id uuid;
   v_old_status text;
   v_new_status text;
   v_new_amount bigint;
@@ -199,11 +200,15 @@ begin
   end;
 
   perform set_config('role', 'postgres', true);
-  select trial_started_at, trial_ends_at
-    into v_trial_started_at, v_trial_ends_at
+  select trial_started_at, trial_ends_at, free_fallback_plan_version_id
+    into v_trial_started_at, v_trial_ends_at, v_claim_free_version_id
   from public.provider_subscription_trial_claims
   where provider_account_id = v_provider_account
     and subscription_id = v_subscription_id;
+
+  if v_claim_free_version_id <> v_free_version_id then
+    raise exception 'trial_did_not_pin_selected_free_fallback_version';
+  end if;
 
   if v_trial_ends_at is null
      or abs(extract(epoch from (v_trial_ends_at-v_trial_started_at)) - 604800) > 1 then
@@ -231,6 +236,48 @@ begin
   if v_entitlement_count <> 1 then
     raise exception 'paid_trial_entitlement_snapshot_missing';
   end if;
+
+  -- The owner cannot disable, withdraw or mutate the pinned Free fallback
+  -- while a provider is still in its trial.
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_platform_owner::text, true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_platform_owner,'role','authenticated','aal','aal2')::text, true);
+
+  begin
+    perform public.platform_owner_set_subscription_plan_active(
+      v_free_plan_id, false, 'Attempt to deactivate pinned Free fallback.'
+    );
+    raise exception 'pinned_free_plan_deactivation_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_plan_version_sales(
+      v_free_version_id, false, 'Attempt to withdraw pinned Free fallback price.'
+    );
+    raise exception 'pinned_free_price_withdrawal_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_plan_version_feature(
+      v_free_version_id, v_feature_id, 'false'::jsonb,
+      'Attempt to mutate pinned Free fallback entitlements.'
+    );
+    raise exception 'pinned_free_entitlement_mutation_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    perform public.platform_owner_set_subscription_feature_active(
+      v_feature_id, false, 'Attempt to disable feature required by pinned Free fallback.'
+    );
+    raise exception 'pinned_free_entitlement_feature_deactivation_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  perform set_config('role', 'postgres', true);
 
   -- Move the trial end into the past in this rollback-only test transaction.
   update public.provider_subscriptions
