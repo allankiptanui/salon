@@ -207,7 +207,7 @@ begin
     raise exception using errcode = 'P0002', message = 'published_subscription_price_not_found';
   end if;
 
-  if v_tier_code not in ('bronze', 'silver', 'gold')
+  if v_tier_code is null or v_tier_code not in ('bronze', 'silver', 'gold')
      or (v_audience <> 'both' and v_audience <> v_provider_type)
      or v_currency <> 'KES'
      or v_amount <= 0
