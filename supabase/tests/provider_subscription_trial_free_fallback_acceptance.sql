@@ -24,6 +24,7 @@ declare
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
   v_trial_days integer;
+  v_trial_days integer;
   v_claim_free_version_id uuid;
   v_terms_version text;
   v_terms_accepted_at timestamptz;
@@ -193,7 +194,7 @@ begin
   );
   perform public.platform_owner_set_subscription_plan_version_sales(
     v_paid_version_id, true,
-    'Publish rollback-only seven-day paid price for trial acceptance.'
+    'Publish rollback-only owner-configured fourteen-day paid price for trial acceptance.'
   );
   perform public.platform_owner_set_subscription_plan_version_sales(
     v_free_version_id, true,
