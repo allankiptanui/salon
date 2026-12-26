@@ -233,7 +233,7 @@ language plpgsql
 set search_path = 'pg_catalog', 'public'
 as $function$
 begin
-  if old.active and not new.active and exists (
+  if exists (
     select 1
     from public.subscription_plan_version_features mapping_record
     join public.provider_subscription_trial_claims trial_claim
@@ -243,6 +243,9 @@ begin
      and trial_subscription.provider_account_id = trial_claim.provider_account_id
     where mapping_record.feature_id = old.id
       and trial_subscription.status = 'trialing'
+  ) and (
+    (old.active and not new.active)
+    or new.commercial_classification is distinct from old.commercial_classification
   ) then
     raise exception using
       errcode = '55000',
