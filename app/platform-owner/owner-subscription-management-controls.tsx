@@ -47,6 +47,7 @@ export function OwnerSubscriptionManagementControls({
             <select name="audience" className="input mt-1 w-full" defaultValue="salon" required>
               <option value="salon">Salon</option><option value="independent">Independent / Marketplace</option><option value="both">Both (same configuration)</option>
             </select>
+            <p className="mt-1 text-xs text-muted">Free must be created as two separate plans: Salon Free and Independent Free. Both is available for paid tiers only.</p>
           </label>
           <label className="text-sm">Plan code
             <input name="planCode" className="input mt-1 w-full" placeholder="salon_bronze" pattern="[a-z][a-z0-9_]{1,49}" maxLength={50} required />
