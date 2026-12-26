@@ -8,7 +8,7 @@
 
 ## 1. Approved subscription structure
 
-Lilland will have **three paid tiers: Bronze, Silver and Gold**. The existing Free plans remain the no-charge baseline and automatic fallback when a seven-day paid trial expires without an explicitly authorized and successfully settled payment.
+Lilland will have **three paid tiers: Bronze, Silver and Gold**. The existing Free plans remain the no-charge baseline and automatic fallback when an owner-configured paid trial expires without an explicitly authorized and successfully settled payment (seven days is the default).
 
 The structure is therefore:
 
@@ -119,7 +119,7 @@ The editor must provide separate values for Salon and Independent configurations
 The owner can configure for each plan:
 - Monthly and annual price.
 - Currency (KES for the initial Kenya launch; future currencies only when intentionally enabled).
-- Trial duration (current default seven days for eligible paid offers).
+- Trial duration (owner-configurable from 0 to 90 days for future paid price versions; default seven days. Free is always zero days).
 - Trial eligibility and one-time usage rule.
 - Sales start and end dates.
 - A reason for the change.
