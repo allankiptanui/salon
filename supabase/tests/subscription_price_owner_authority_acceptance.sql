@@ -23,6 +23,8 @@ begin
      or v_definition not ilike '%subscription_catalog_events%'
      or v_definition not ilike '%p_trial_days%'
      or v_definition not ilike '%subscription_price_incompatible_with_plan_tier%'
+     or v_definition not ilike '%p_billing_interval <> ''monthly''%'
+     or v_definition not ilike '%p_sales_ends_at is not null%'
      or v_definition ilike '%private.has_platform_capability%' then
     raise exception 'platform_owner_price_creation_guard_invalid';
   end if;
@@ -40,6 +42,17 @@ begin
     where p.oid = v_owner_oid and a.grantee = 0 and a.privilege_type = 'EXECUTE'
   ) then
     raise exception 'platform_owner_price_creation_public_execute_not_revoked';
+  end if;
+
+  select pg_get_functiondef(p.oid) into v_definition
+  from pg_proc p
+  join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname='platform_owner_create_subscription_plan'
+  order by p.oid desc limit 1;
+
+  if v_definition is null
+     or v_definition not ilike '%p_tier_code = ''free'' and p_audience = ''both''%' then
+    raise exception 'free_plan_must_have_separate_provider_audiences';
   end if;
 
   v_legacy_oid := to_regprocedure(
