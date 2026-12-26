@@ -291,14 +291,39 @@ begin
   exception when sqlstate '55000' then null;
   end;
 
+  perform set_config('role', 'postgres', true);
+
   begin
-    perform public.platform_owner_set_subscription_plan_version_feature(
-      v_free_version_id, v_feature_id, 'false'::jsonb,
-      'Attempt to mutate pinned Free fallback entitlements.'
-    );
+    update public.subscription_plan_version_features
+    set feature_value = 'false'::jsonb
+    where plan_version_id = v_free_version_id
+      and feature_id = v_feature_id;
     raise exception 'pinned_free_entitlement_mutation_was_allowed';
   exception when sqlstate '55000' then null;
   end;
+
+  begin
+    insert into public.subscription_plan_version_features (
+      plan_version_id, feature_id, feature_value
+    )
+    values (v_free_version_id, v_feature_id, 'true'::jsonb);
+    raise exception 'pinned_free_entitlement_insertion_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    update public.subscription_plan_version_features
+    set plan_version_id = v_paid_version_id
+    where plan_version_id = v_free_version_id
+      and feature_id = v_feature_id;
+    raise exception 'pinned_free_entitlement_move_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_platform_owner::text, true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_platform_owner,'role','authenticated','aal','aal2')::text, true);
 
   begin
     perform public.platform_owner_set_subscription_feature_active(
