@@ -22,6 +22,7 @@ export async function createSubscriptionPlanAction(formData: FormData) {
     !/^[a-z][a-z0-9_]{1,49}$/.test(planCode) ||
     planName.length < 1 || planName.length > 120 ||
     !['salon', 'independent', 'both'].includes(audience) ||
+    (tierCode === 'free' && audience === 'both') ||
     description.length > 1000 ||
     !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000 ||
     reason.length < 12 || reason.length > 1000
