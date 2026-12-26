@@ -17,6 +17,11 @@ create table public.provider_subscription_trial_claims (
     references public.profiles(id) on delete restrict,
   idempotency_key text not null
     check (char_length(btrim(idempotency_key)) between 8 and 160),
+  terms_version text not null
+    check (terms_version = 'provider-trial-free-fallback-v1'),
+  terms_accepted_at timestamptz not null,
+  terms_acceptance_channel text not null
+    check (terms_acceptance_channel = 'provider_billing_workspace'),
   trial_started_at timestamptz not null,
   trial_ends_at timestamptz not null,
   created_at timestamptz not null default now(),
@@ -376,6 +381,7 @@ revoke all on function private.provider_subscription_monthly_period_boundary(tim
 create or replace function public.provider_start_subscription_trial(
   p_provider_account_id uuid,
   p_plan_version_id uuid,
+  p_terms_accepted boolean,
   p_idempotency_key text
 )
 returns uuid
@@ -412,6 +418,7 @@ begin
   end if;
 
   if p_provider_account_id is null or p_plan_version_id is null
+     or p_terms_accepted is distinct from true
      or p_idempotency_key is null
      or char_length(btrim(p_idempotency_key)) not between 8 and 160 then
     raise exception using errcode = '22023', message = 'subscription_trial_request_invalid';
@@ -620,7 +627,7 @@ begin
     );
   end if;
 
-  v_trial_end := v_now + interval '7 days';
+  v_trial_end := v_now + interval '168 hours';
 
   insert into public.provider_subscriptions (
     provider_account_id, plan_version_id, status,
@@ -659,11 +666,13 @@ begin
 
   insert into public.provider_subscription_trial_claims (
     provider_account_id, subscription_id, plan_version_id, free_fallback_plan_version_id,
-    actor_user_id, idempotency_key, trial_started_at, trial_ends_at
+    actor_user_id, idempotency_key, terms_version, terms_accepted_at,
+    terms_acceptance_channel, trial_started_at, trial_ends_at
   )
   values (
     p_provider_account_id, v_subscription_id, p_plan_version_id, v_free_fallback_plan_version_id,
-    v_actor, btrim(p_idempotency_key), v_now, v_trial_end
+    v_actor, btrim(p_idempotency_key), 'provider-trial-free-fallback-v1',
+    v_now, 'provider_billing_workspace', v_now, v_trial_end
   );
 
   insert into public.subscription_events (
@@ -680,6 +689,9 @@ begin
       'trial_started_at', v_now,
       'trial_ends_at', v_trial_end,
       'trial_duration_hours', 168,
+      'terms_version', 'provider-trial-free-fallback-v1',
+      'terms_accepted_at', v_now,
+      'terms_acceptance_channel', 'provider_billing_workspace',
       'payment_collected', false,
       'recurring_payment_authorized', false
     )
@@ -689,9 +701,9 @@ begin
 end;
 $function$;
 
-revoke all on function public.provider_start_subscription_trial(uuid, uuid, text)
+revoke all on function public.provider_start_subscription_trial(uuid, uuid, boolean, text)
   from public, anon, service_role;
-grant execute on function public.provider_start_subscription_trial(uuid, uuid, text)
+grant execute on function public.provider_start_subscription_trial(uuid, uuid, boolean, text)
   to authenticated;
 
 create or replace function public.expire_unpaid_provider_trial_to_free(
@@ -1168,8 +1180,8 @@ comment on table public.provider_subscription_trial_claims is
   'One immutable first-trial claim per provider account. A Free plan does not consume eligibility.';
 comment on table public.provider_subscription_lifecycle_operations is
   'Append-only idempotency ledger for subscription lifecycle conversions, including trial-to-Free.';
-comment on function public.provider_start_subscription_trial(uuid, uuid, text) is
-  'Starts one seven-day paid-plan trial after an authorized provider billing actor selects a published price and a matching published Free fallback exists. No payment is collected.';
+comment on function public.provider_start_subscription_trial(uuid, uuid, boolean, text) is
+  'Starts one 168-hour paid-plan trial after an authorized provider billing actor accepts the trial/Free fallback terms and selects a published price with a pinned published Free fallback. No payment is collected or attempted.';
 comment on function public.expire_unpaid_provider_trial_to_free(uuid, text) is
   'Converts an expired unpaid trial to the matching published zero-price Free plan. No payment is attempted or collected.';
 comment on function public.expire_due_provider_subscription_trials(integer) is
