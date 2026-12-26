@@ -29,6 +29,9 @@ describe('platform owner subscription price creation', () => {
     expect(controls).not.toContain('type="number" min="0" max="90"');
     expect(controls).toContain('name="salesStartsAt"');
     expect(controls).toContain('name="salesEndsAt"');
+    expect(controls).toContain('value="monthly"');
+    expect(controls).toContain('value="0"');
+    expect(controls).toContain('Free fallback price versions have no sales end date');
     expect(controls).toContain('name="reason"');
   });
 
