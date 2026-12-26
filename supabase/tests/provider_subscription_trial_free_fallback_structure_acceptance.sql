@@ -118,6 +118,14 @@ begin
   end if;
 
   if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='provider_subscription_trial_claims'
+      and column_name='trial_days'
+  ) then
+    raise exception 'provider_trial_duration_snapshot_column_missing';
+  end if;
+
+  if not exists (
     select 1 from pg_constraint
     where conrelid='public.provider_subscription_lifecycle_operations'::regclass
       and conname='provider_subscription_lifecycle_operations_source_subscription_id_operation_type_key'
