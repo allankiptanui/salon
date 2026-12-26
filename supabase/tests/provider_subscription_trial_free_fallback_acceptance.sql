@@ -535,7 +535,7 @@ begin
       v_feature_id, false, 'Attempt to disable an active Free subscriber feature.'
     );
     raise exception 'active_free_feature_deactivation_was_allowed';
-  exception when sqlstate '55000' then null;
+  exception when check_violation then null;
   end;
 
   begin
