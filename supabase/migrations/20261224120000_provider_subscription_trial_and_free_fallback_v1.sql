@@ -11,6 +11,8 @@ create table public.provider_subscription_trial_claims (
   subscription_id uuid not null unique,
   plan_version_id uuid not null
     references public.subscription_plan_versions(id) on delete restrict,
+  free_fallback_plan_version_id uuid not null
+    references public.subscription_plan_versions(id) on delete restrict,
   actor_user_id uuid not null
     references public.profiles(id) on delete restrict,
   idempotency_key text not null
@@ -143,6 +145,7 @@ declare
   v_interval text;
   v_trial_days integer;
   v_trial_end timestamptz;
+  v_free_fallback_plan_version_id uuid;
   v_existing_claim public.provider_subscription_trial_claims%rowtype;
   v_current_subscription_id uuid;
   v_current_status text;
@@ -215,42 +218,45 @@ begin
     raise exception using errcode = '22023', message = 'subscription_price_not_eligible_for_paid_trial';
   end if;
 
-  -- Do not start a trial unless the matching no-charge Free fallback is already
-  -- configured and published. This prevents a trial ending without a safe fallback.
-  select exists (
-    select 1
-    from public.subscription_plans free_plan
-    join public.subscription_plan_versions free_price
-      on free_price.plan_id = free_plan.id
-    where free_plan.tier_code = 'free'
-      and free_plan.audience = v_provider_type
-      and free_plan.active
-      and free_price.billing_interval = 'monthly'
-      and free_price.currency_code = 'KES'
-      and free_price.amount_minor = 0
-      and free_price.trial_days = 0
-      and free_price.sales_enabled
-      and free_price.sales_starts_at <= v_now
-      and (free_price.sales_ends_at is null or free_price.sales_ends_at > v_now)
-      and exists (
-        select 1
-        from public.subscription_plan_version_features free_mapping
-        join public.subscription_features free_feature
-          on free_feature.id = free_mapping.feature_id
-        where free_mapping.plan_version_id = free_price.id
-          and free_feature.active
-      )
-      and not exists (
-        select 1
-        from public.subscription_plan_version_features invalid_mapping
-        join public.subscription_features invalid_feature
-          on invalid_feature.id = invalid_mapping.feature_id
-        where invalid_mapping.plan_version_id = free_price.id
-          and not invalid_feature.active
-      )
-  ) into v_free_fallback_available;
+  -- Pin the trial to a specific perpetual Free price version. The expiry
+  -- worker must not silently switch to a different Free offer if the owner
+  -- publishes a replacement during the seven-day trial.
+  select free_price.id
+    into v_free_fallback_plan_version_id
+  from public.subscription_plans free_plan
+  join public.subscription_plan_versions free_price
+    on free_price.plan_id = free_plan.id
+  where free_plan.tier_code = 'free'
+    and free_plan.audience = v_provider_type
+    and free_plan.active
+    and free_price.billing_interval = 'monthly'
+    and free_price.currency_code = 'KES'
+    and free_price.amount_minor = 0
+    and free_price.trial_days = 0
+    and free_price.sales_enabled
+    and free_price.sales_starts_at <= v_now
+    and free_price.sales_ends_at is null
+    and exists (
+      select 1
+      from public.subscription_plan_version_features free_mapping
+      join public.subscription_features free_feature
+        on free_feature.id = free_mapping.feature_id
+      where free_mapping.plan_version_id = free_price.id
+        and free_feature.active
+    )
+    and not exists (
+      select 1
+      from public.subscription_plan_version_features invalid_mapping
+      join public.subscription_features invalid_feature
+        on invalid_feature.id = invalid_mapping.feature_id
+      where invalid_mapping.plan_version_id = free_price.id
+        and not invalid_feature.active
+    )
+  order by free_price.version_number desc, free_price.created_at desc
+  limit 1
+  for share of free_plan, free_price;
 
-  if not v_free_fallback_available then
+  if not found then
     raise exception using errcode = '55000', message = 'published_free_fallback_required_before_trial';
   end if;
 
@@ -339,11 +345,11 @@ begin
   end if;
 
   insert into public.provider_subscription_trial_claims (
-    provider_account_id, subscription_id, plan_version_id,
+    provider_account_id, subscription_id, plan_version_id, free_fallback_plan_version_id,
     actor_user_id, idempotency_key, trial_started_at, trial_ends_at
   )
   values (
-    p_provider_account_id, v_subscription_id, p_plan_version_id,
+    p_provider_account_id, v_subscription_id, p_plan_version_id, v_free_fallback_plan_version_id,
     v_actor, btrim(p_idempotency_key), v_now, v_trial_end
   );
 
@@ -419,8 +425,9 @@ begin
 
   select subscription_record.provider_account_id,
          subscription_record.status,
-         subscription_record.trial_ends_at
-    into v_provider_account_id, v_trial_status, v_trial_end
+         subscription_record.trial_ends_at,
+         trial_claim.free_fallback_plan_version_id
+    into v_provider_account_id, v_trial_status, v_trial_end, v_free_plan_version_id
   from public.provider_subscriptions subscription_record
   join public.provider_subscription_trial_claims trial_claim
     on trial_claim.subscription_id = subscription_record.id
@@ -458,21 +465,18 @@ begin
     raise exception using errcode = '55000', message = 'provider_account_not_active_for_free_conversion';
   end if;
 
-  select free_plan.id, free_price.id
-    into v_free_plan_id, v_free_plan_version_id
+  select free_plan.id
+    into v_free_plan_id
   from public.subscription_plans free_plan
   join public.subscription_plan_versions free_price
     on free_price.plan_id = free_plan.id
-  where free_plan.tier_code = 'free'
+  where free_price.id = v_free_plan_version_id
+    and free_plan.tier_code = 'free'
     and free_plan.audience = v_provider_type
-    and free_plan.active
     and free_price.billing_interval = 'monthly'
     and free_price.currency_code = 'KES'
     and free_price.amount_minor = 0
     and free_price.trial_days = 0
-    and free_price.sales_enabled
-    and free_price.sales_starts_at <= v_now
-    and (free_price.sales_ends_at is null or free_price.sales_ends_at > v_now)
     and exists (
       select 1
       from public.subscription_plan_version_features free_mapping
@@ -481,16 +485,6 @@ begin
       where free_mapping.plan_version_id = free_price.id
         and free_feature.active
     )
-    and not exists (
-      select 1
-      from public.subscription_plan_version_features invalid_mapping
-      join public.subscription_features invalid_feature
-        on invalid_feature.id = invalid_mapping.feature_id
-      where invalid_mapping.plan_version_id = free_price.id
-        and not invalid_feature.active
-    )
-  order by free_price.version_number desc, free_price.created_at desc
-  limit 1
   for share of free_plan, free_price;
 
   if not found then
@@ -767,7 +761,7 @@ begin
       and free_price.trial_days = 0
       and free_price.sales_enabled
       and free_price.sales_starts_at <= now()
-      and (free_price.sales_ends_at is null or free_price.sales_ends_at > now())
+      and free_price.sales_ends_at is null
       and exists (
         select 1
         from public.subscription_plan_version_features free_mapping
