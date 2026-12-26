@@ -25,6 +25,8 @@ describe('subscription catalogue authority', () => {
     expect(controls).toContain('<option value="silver">Silver</option>');
     expect(controls).toContain('<option value="gold">Gold</option>');
     expect(controls).toContain('Independent / Marketplace');
+    expect(controls).toContain('Free must be created as two separate plans');
+    expect(actions).toContain("(tierCode === 'free' && audience === 'both')");
   });
 
   it('does not call legacy catalogue-editor RPCs from owner UI code', () => {
