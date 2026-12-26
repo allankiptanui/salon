@@ -63,6 +63,8 @@ describe('provider subscription trial and Free fallback foundation', () => {
     expect(expiry).toContain("'payment_collected', false");
     expect(expiry).toContain("'subscription.downgraded_to_free'");
     expect(expiry).toContain("at time zone 'Africa/Nairobi'");
+    expect(expiry).toContain('least(');
+    expect(expiry).toContain('v_local_next_month_last_day');
     expect(expiry).not.toContain('subscription_invoices');
     expect(expiry).not.toContain('subscription_payments');
   });
