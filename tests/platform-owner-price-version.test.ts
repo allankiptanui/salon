@@ -25,6 +25,9 @@ describe('platform owner subscription price creation', () => {
     expect(controls).toContain('Subscription amount (KES)');
     expect(controls).toContain('name="trialDays"');
     expect(controls).toContain('defaultValue={defaultTrialDays}');
+    expect(controls).toContain('max="90"');
+    expect(controls).toContain('default seven days');
+    expect(controls).toContain('defaultValue={defaultTrialDays}');
     expect(controls).toContain('Default: seven days.');
     expect(controls).toContain('min="0"');
     expect(controls).toContain('max="90"');
@@ -45,6 +48,7 @@ describe('platform owner subscription price creation', () => {
     expect(migration).toContain('p_trial_days');
     expect(migration).toContain('subscription_price_incompatible_with_plan_tier');
     expect(migration).toContain('p_amount_minor = 0');
+    expect(migration).toContain('p_trial_days not between 0 and 90');
     expect(migration).toContain("p_currency_code <> 'KES'");
     expect(migration).toContain("p_billing_interval <> 'monthly'");
     expect(migration).toContain('p_sales_ends_at is not null');
