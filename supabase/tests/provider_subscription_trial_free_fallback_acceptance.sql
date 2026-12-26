@@ -308,6 +308,14 @@ begin
   exception when sqlstate '55000' then null;
   end;
 
+  begin
+    perform public.platform_owner_set_subscription_feature_classification(
+      v_feature_id, 'paid', 'Attempt to reclassify pinned Free baseline feature.'
+    );
+    raise exception 'pinned_free_entitlement_feature_reclassification_was_allowed';
+  exception when sqlstate '55000' then null;
+  end;
+
   perform set_config('role', 'postgres', true);
 
   -- Move the trial end into the past in this rollback-only test transaction.
