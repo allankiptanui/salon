@@ -24,6 +24,7 @@ declare
   v_trial_started_at timestamptz;
   v_trial_ends_at timestamptz;
   v_trial_days integer;
+  v_trial_event jsonb;
   v_claim_free_version_id uuid;
   v_terms_version text;
   v_terms_accepted_at timestamptz;
@@ -267,6 +268,20 @@ begin
   if v_trial_ends_at is null or v_trial_days <> 14
      or abs(extract(epoch from (v_trial_ends_at-v_trial_started_at)) - 1209600) > 1 then
     raise exception 'trial_claim_does_not_match_owner_configured_fourteen_days';
+  end if;
+
+  select event_data into v_trial_event
+  from public.subscription_events
+  where subscription_id = v_subscription_id
+    and event_type = 'trial.started'
+  order by created_at desc
+  limit 1;
+
+  if v_trial_event ->> 'trial_duration_days' <> '14'
+     or v_trial_event ->> 'trial_duration_hours' <> '336'
+     or v_trial_event ->> 'payment_attempted' <> 'false'
+     or v_trial_event ->> 'payment_collected' <> 'false' then
+    raise exception 'trial_started_event_does_not_match_owner_configured_duration';
   end if;
 
   if v_terms_version <> 'provider-trial-free-fallback-v1'
