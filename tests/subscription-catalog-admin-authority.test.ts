@@ -45,6 +45,7 @@ describe('subscription catalogue authority', () => {
     expect(actions).toContain('Number.isInteger(trialDays)');
     expect(actions).toContain('p_trial_days: trialDays');
     expect(migration).toContain('p_amount_minor = 0 and p_trial_days <> 0');
+    expect(migration).toContain('p_trial_days <> 7');
     expect(migration).toContain('subscription_price_incompatible_with_plan_tier');
   });
 });
