@@ -13,7 +13,7 @@
 
 The provider approved the exact v1 numeric limits below on 2026-12-24. The plan codes and entitlement keys remain proposed identifiers, not existing live catalogue records.
 
-The proposal applies the agreed seven-day paid-plan trial policy to both provider types. A Free plan itself has no trial and no charge.
+The proposal applies a seven-day default paid-plan trial to both provider types. In the owner-controlled catalogue, the platform owner may configure 0–90 trial days for future paid price versions; each accepted trial keeps the duration in its immutable price version. A Free plan itself always has zero trial days and no charge.
 
 ## 2. Approved Free plan limits
 
@@ -162,13 +162,13 @@ Feature keys with `not applicable` must be omitted from that plan's mapping rath
 
 ## 8. Downgrade behavior and trial relationship
 
-After the seven-day trial ends:
+After the configured paid trial ends:
 
 - If an explicitly authorized payment is successfully settled, the provider enters the paid plan under the accepted immutable price version.
 - If payment was not explicitly authorized, no charge or payment attempt is made; the provider moves automatically to the matching provider-type Free plan.
 - If an authorized payment is pending or fails, the transition must follow a separately approved bounded recovery policy. It must not be treated as settled.
 - The Free plan has `trial_days = 0`, `amount_minor = 0` and no payment mandate or charge.
-- Assigning a provider to Free does not consume a never-used paid trial. A provider that has already used its one seven-day trial cannot obtain another trial by moving to Free and upgrading later.
+- Assigning a provider to Free does not consume a never-used paid trial. A provider that has already used its one paid trial cannot obtain another trial by moving to Free and upgrading later.
 - The downgrade is one database transaction: end the previous non-terminal subscription, create/activate the appropriate Free subscription, materialize its complete entitlement snapshot, reset the new Free usage period, and append the relevant audit/lifecycle events. A retry must not create another Free subscription or duplicate entitlements.
 - Existing appointments, customers, invoices, payments, refunds and financial evidence are not modified by the downgrade.
 
@@ -181,7 +181,7 @@ The approved Free-plan limits are defined, and the trial/Free fallback foundatio
 3. The current usage recorder is an idempotent accumulator, not a quota gate. It does not verify that the feature is in the provider's entitlement snapshot or atomically reject a booking when the limit would be exceeded. A transactional quota-consumption path is required.
 4. Every booking confirmation writer must call the same server/database quota gate. This includes Salon, Marketplace, manual/receptionist, walk-in, RPC and API paths. A UI-only check is insufficient.
 5. Seat, branch, service and portfolio limits require their own atomic checks on resource creation/activation. The booking usage counter cannot enforce those limits.
-6. The owner price-version pathway is corrected on the security branch: paid Bronze/Silver/Gold versions require exactly seven trial days, while Free versions require KES 0 and zero trial days. The migration is not applied to the live database.
+6. The owner price-version pathway is corrected on the security branch: paid Bronze/Silver/Gold versions allow owner-configured trial durations from 0 to 90 days (default seven), while Free versions require KES 0 and zero trial days. The migration is not applied to the live database.
 7. The lifecycle design has been reconciled with this approved no-authorization Free fallback: a trial expiry ends the old paid trial and creates the matching Free subscription in one transaction. This new migration is still branch-only.
 8. The branch now contains one-time trial claims, provider-authorized trial initiation, entitlement snapshots, an idempotent no-charge trial-to-Free conversion, a one-minute expiry worker and a separate one-minute monthly Free-period rollover worker. The rollover preserves the original activation-day anchor and clamps short months. The pinned fallback plan, price and entitlements remain protected while a trial or active Free subscription uses them. The live database does not yet have these objects or scheduled jobs. The current release has no payment-authorization or charge writer; neither worker attempts a payment.
 9. Automatic Free conversion requires the matching published Free plan/version and active feature mappings to exist first. Trial activation is blocked until that fallback is configured. Do not seed these rows until the separate seed operation is authorized.
