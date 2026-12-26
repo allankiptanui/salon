@@ -5475,6 +5475,8 @@ export type Database = {
         Row: {
           actor_user_id: string
           created_at: string
+          free_fallback_plan_version_id: string
+          free_fallback_plan_version_id: string
           idempotency_key: string
           plan_version_id: string
           provider_account_id: string
@@ -5504,6 +5506,13 @@ export type Database = {
           {
             foreignKeyName: "provider_subscription_trial_claims_plan_version_id_fkey"
             columns: ["plan_version_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plan_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_trial_claims_free_fallback_plan_version_id_fkey"
+            columns: ["free_fallback_plan_version_id"]
             isOneToOne: false
             referencedRelation: "subscription_plan_versions"
             referencedColumns: ["id"]
