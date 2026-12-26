@@ -17,43 +17,61 @@ export function OwnerPriceVersionControls({
       <div className="sm:col-span-2">
         <h4 className="text-sm font-semibold">Set subscription price · {planName}</h4>
         <p className="mt-1 text-xs text-muted">
-          Platform-owner only. The new immutable version is unpublished; trial duration is owner-configurable.
+          Platform-owner only. The new immutable version is unpublished. Paid tiers use the fixed seven-day trial; Free is monthly, KES 0, has no trial and has no sales end date.
         </p>
       </div>
       <input type="hidden" name="planId" value={planId} />
-      <label className="text-sm">
-        Billing interval
-        <select name="billingInterval" className="input mt-1 w-full" defaultValue="monthly" required>
-          <option value="monthly">Monthly</option>
-          <option value="annual">Annual</option>
-        </select>
-      </label>
+      {defaultTrialDays === 0 ? (
+        <>
+          <input type="hidden" name="billingInterval" value="monthly" />
+          <div className="text-sm">Billing interval<p className="input mt-1 w-full bg-canvas text-muted">Monthly (Free plan)</p></div>
+        </>
+      ) : (
+        <label className="text-sm">
+          Billing interval
+          <select name="billingInterval" className="input mt-1 w-full" defaultValue="monthly" required>
+            <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
+          </select>
+        </label>
+      )}
       <input type="hidden" name="trialDays" value={defaultTrialDays} />
       <div className="text-sm">
         Trial term
         <p className="input mt-1 w-full bg-canvas text-muted">{defaultTrialDays === 0 ? 'No trial (Free plan)' : '7 days (paid plan)'}</p>
       </div>
-      <label className="text-sm">
-        Subscription amount (KES)
-        <input
-          name="amountKes"
-          className="input mt-1 w-full"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.01"
-          placeholder="Enter owner-approved amount"
-          required
-        />
-      </label>
+      {defaultTrialDays === 0 ? (
+        <>
+          <input type="hidden" name="amountKes" value="0" />
+          <div className="text-sm">Subscription amount<p className="input mt-1 w-full bg-canvas text-muted">KES 0.00 (Free plan)</p></div>
+        </>
+      ) : (
+        <label className="text-sm">
+          Subscription amount (KES)
+          <input
+            name="amountKes"
+            className="input mt-1 w-full"
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
+            placeholder="Enter owner-approved amount"
+            required
+          />
+        </label>
+      )}
       <label className="text-sm">
         Sales start (Africa/Nairobi)
         <input name="salesStartsAt" className="input mt-1 w-full" type="datetime-local" />
       </label>
-      <label className="text-sm">
-        Sales end (optional, Africa/Nairobi)
-        <input name="salesEndsAt" className="input mt-1 w-full" type="datetime-local" />
-      </label>
+      {defaultTrialDays === 0 ? (
+        <p className="text-xs text-muted">Free fallback price versions have no sales end date so active trials always have a valid fallback.</p>
+      ) : (
+        <label className="text-sm">
+          Sales end (optional, Africa/Nairobi)
+          <input name="salesEndsAt" className="input mt-1 w-full" type="datetime-local" />
+        </label>
+      )}
       <p className="text-xs text-muted sm:col-span-2">Leave the start blank to start immediately. Sales-window values are interpreted in Africa/Nairobi time.</p>
       <label className="text-sm sm:col-span-2">
         Reason for setting this price
