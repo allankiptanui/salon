@@ -59,7 +59,6 @@ The correction should check and safely log the cleanup result using a correlatio
 
 This commit is a documentation/audit update only. No migration was applied, no live rows were changed, no Auth users were created/deleted, and no deployment or merge to `main` occurred. Any future live migration application requires separate explicit approval.
 
-
 ## Implementation progress — 2026-12-27
 
 Source implementation has now been prepared on `integration/full-reconciliation`:
@@ -83,9 +82,7 @@ Source implementation has now been prepared on `integration/full-reconciliation`
 
 This is source preparation only. No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
 
-
 Implementation refinement: the RPC now locks and binds the exact profile already linked to the application, rather than selecting an unrelated profile if multiple profiles exist for the same provider owner. The final migration source revision is recorded on the integration branch; it remains unapplied to the live database.
-
 
 ## Implementation progress — signup rollback reconciliation source
 
@@ -104,10 +101,8 @@ A source-only forward migration and route hardening have been added on `integrat
 
 - This is a durable queue record, **not an automatic retry worker**. No worker, cron schedule or operator retry endpoint has been added. Pending records require a separately designed and authorized reconciliation worker/process.
 - The migration has not been applied to the live Supabase project. The acceptance SQL and Vitest tests have not been run.
-- The in-memory rate limiter remains instance-local and must be replaced with shared atomic enforcement before public signup.
 - Draft terms/privacy versions remain a public-signup release blocker. Do not enable public signup.
 - No live DB writes, Auth-user changes, deployment or merge to `main` occurred.
-
 
 ## Implementation progress — shared signup rate limiting
 
@@ -120,9 +115,21 @@ The live `lilland-salon` database already contains a shared atomic rate limiter,
 - Professional signup already awaits both email and IP checks, so both now use shared database enforcement across app instances.
 - Added `tests/rate-limit.test.ts` and `supabase/tests/shared_rate_limit_acceptance.sql`.
 
-### Rate-limiter semantics and remaining operational work
+### Rate-limiter semantics and operational cleanup
 
-- The existing RPC uses **fixed time buckets**, not a true sliding window. Requests can therefore cluster around a bucket boundary. The existing signup limits are still enforced atomically per bucket; a future change to sliding-window semantics should be a separately reviewed migration.
-- A database cleanup function exists, but live inspection found no scheduled cron job invoking it. Expired key rows can accumulate; schedule/monitor cleanup before public signup.
-- The existing RPC and table are already live; this source change introduces no schema change and requires no migration.
-- Unit tests and the SQL acceptance script have not been run. No live writes, deployment, Auth-user changes or merge to `main` occurred.
+- The existing RPC uses **fixed time buckets**, not a true sliding window. Requests can therefore cluster around a bucket boundary. A sliding-window change requires separate review.
+- The live cleanup function `public.cleanup_api_rate_limits()` deletes rows whose `updated_at` is older than two days. It is SECURITY DEFINER with `search_path=public`; EXECUTE is granted to `service_role`, not `anon` or `authenticated`.
+- Live `pg_cron` is installed. The database currently has four active jobs (shift clock-out, early-start transition, provider trial expiry and Free-period rollover); none schedules rate-limit cleanup. Recent runs for those jobs succeeded.
+- Live inspection found 49 rate-limit rows, with the oldest updated on 2026-12-05. The cleanup function was not invoked during this audit.
+- The source tree contains no Supabase Edge Functions, and the live project currently lists no deployed Edge Functions. The professional Auth cleanup queue table is also absent from the live database because its migration remains unapplied.
+- Added source migration `20261227170000_shared_rate_limit_cleanup_schedule_v1.sql`, which registers the named `lilland-api-rate-limit-cleanup-v1` job hourly at minute 17. The job calls only the existing cleanup function; it does not touch Auth users or the signup cleanup queue.
+- Added `supabase/tests/shared_rate_limit_cleanup_schedule_acceptance.sql` to verify the extension, function security contract, grants and exactly one active job with the expected schedule/command.
+
+### Not yet verified / approval boundary
+
+- The new scheduling migration is source-only and has **not** been applied. No cron job has been created or changed in the live database.
+- The cleanup function has not been manually invoked, and no rate-limit rows have been deleted.
+- The new SQL acceptance script, existing rate-limit acceptance script, Vitest, TypeScript, lint, build and browser acceptance have not been run.
+- The professional Auth cleanup queue still needs a separate worker design. Any worker must act only on explicit queue records and must verify that the Auth identity is still an incomplete rollback artifact; it must never sweep or delete ordinary customer accounts.
+- Draft terms/privacy versions remain a public-signup release blocker.
+- No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
