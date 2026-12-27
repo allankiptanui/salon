@@ -155,7 +155,7 @@ begin
 
     if exists(select 1 from jsonb_array_elements(p_lines) x(value)
       where x.value->>'quality_event_id'=v_quality.id::text
-      group by x.value->>'quality_event_id' having count(*)>1) then
+      group by lower(x.value->>'quality_event_id') having count(*)>1) then
       raise exception using errcode='22023',message='inventory_quarantine_duplicate_quality_event';
     end if;
   end loop;
@@ -188,6 +188,7 @@ declare
   v_request public.inventory_control_events%rowtype;
   v_line jsonb;
   v_quality public.inventory_quality_events%rowtype;
+  v_batch public.inventory_batches%rowtype;
   v_header uuid;
   v_seq integer:=0;
   v_branch uuid;
@@ -291,12 +292,14 @@ begin
       if v_line->>'inspection_result'<>'pass' or v_condition in ('expired','recalled') then
         raise exception using errcode='23514',message='inventory_quarantine_release_blocked';
       end if;
-      if v_quality.batch_id is not null and exists(
-        select 1 from public.inventory_batches b
+      if v_quality.batch_id is not null then
+        select * into v_batch from public.inventory_batches b
         where b.salon_id=p_salon_id and b.id=v_quality.batch_id
-          and (b.recalled_at is not null or (b.expires_on is not null and b.expires_on<current_date))
-      ) then
-        raise exception using errcode='23514',message='inventory_quarantine_batch_not_releasable';
+        for update;
+        if not found or v_batch.recalled_at is not null
+           or (v_batch.expires_on is not null and v_batch.expires_on<current_date) then
+          raise exception using errcode='23514',message='inventory_quarantine_batch_not_releasable';
+        end if;
       end if;
     end if;
 
