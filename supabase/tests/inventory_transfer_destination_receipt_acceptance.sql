@@ -37,6 +37,7 @@ begin
   end if;
 
   if position('partially_received' in v_def)=0
+     or position('reconciling' in v_def)=0
      or position('WITH ORDINALITY' in upper(v_def))=0
      or position('parent_header_id' in v_def)=0
      or position('posted_at' in v_def)=0 then
