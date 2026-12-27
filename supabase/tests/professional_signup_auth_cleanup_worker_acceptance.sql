@@ -62,7 +62,10 @@ begin
     if v_name like 'can_delete_%'
        and (v_definition not like '%profile_has_business_references%'
          or v_definition not like '%auth_identity_has_business_references%'
-         or v_definition not like '%safety_delay_not_elapsed%') then
+         or v_definition not like '%safety_delay_not_elapsed%'
+         or v_definition not like '%signup_consent_record_exists%'
+         or v_definition not like '%professional_application_exists%'
+         or v_definition not like '%professional_profile_exists%') then
       raise exception 'cleanup_preflight_guard_missing';
     end if;
 
