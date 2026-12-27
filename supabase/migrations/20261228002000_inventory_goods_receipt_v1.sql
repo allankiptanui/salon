@@ -165,7 +165,22 @@ begin
         salon_id,variant_id,batch_code,supplier_reference,expires_on
       ) values (
         p_salon_id,v_variant,v_batch_code,btrim(p_supplier_reference),v_expiry
-      ) returning id into v_batch;
+      ) on conflict(salon_id,variant_id,batch_code) do nothing
+      returning id into v_batch;
+
+      if v_batch is null then
+        select b.id into v_batch
+        from public.inventory_batches b
+        where b.salon_id=p_salon_id and b.variant_id=v_variant
+          and b.batch_code=v_batch_code
+          and b.supplier_reference is not distinct from btrim(p_supplier_reference)
+          and b.expires_on is not distinct from v_expiry
+          and b.recalled_at is null
+        for update;
+        if not found then
+          raise exception using errcode='23514',message='inventory_batch_identity_conflict';
+        end if;
+      end if;
     elsif v_expiry is not null then
       raise exception using errcode='22023',message='inventory_expiry_requires_batch_code';
     end if;
