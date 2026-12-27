@@ -481,6 +481,35 @@ begin
 end;
 $fn$;
 
+create function public.inventory_idempotency_identity_guard()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $fn$
+begin
+  if tg_op = 'DELETE' then
+    raise exception using errcode = '55000', message = 'inventory_idempotency_identity_immutable';
+  end if;
+  if new.id is distinct from old.id
+     or new.salon_id is distinct from old.salon_id
+     or new.actor_id is distinct from old.actor_id
+     or new.operation is distinct from old.operation
+     or new.idempotency_key is distinct from old.idempotency_key
+     or new.request_sha256 is distinct from old.request_sha256
+     or new.created_at is distinct from old.created_at then
+    raise exception using errcode = '55000', message = 'inventory_idempotency_identity_immutable';
+  end if;
+  return new;
+end;
+$fn$;
+
+create trigger inventory_idempotency_identity_immutable
+  before update or delete on public.inventory_idempotency
+  for each row execute function public.inventory_idempotency_identity_guard();
+create trigger inventory_idempotency_no_truncate
+  before truncate on public.inventory_idempotency
+  for each statement execute function public.inventory_reject_immutable_mutation();
+
 create function public.inventory_movement_line_insert_guard()
 returns trigger
 language plpgsql
