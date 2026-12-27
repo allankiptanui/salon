@@ -278,3 +278,11 @@ Not yet implemented:
 
 Verification:
 - Source-only. SQL acceptance is structural and has not been executed. PostgreSQL parse/execution, runtime RPC tests, concurrency tests, typecheck, build, live database writes, browser acceptance and deployment have not been performed. The live `lilland-salon` database remains unchanged.
+
+### Transfer line identity hardening — 2026-12-28
+
+A pre-receipt source audit found that dispatch sorted request lines by variant and batch. That ordering was not a safe identity for later receipt reconciliation: two lines can use the same variant/batch but different source or destination endpoints, and a sort tie does not preserve their original request identity.
+
+Corrected dispatch to iterate the immutable request-event array with WITH ORDINALITY and write movement-line line_number in that same order. The ordinal now provides a stable correlation between each original request line and its dispatch movement line. The structural acceptance SQL now asserts this invariant.
+
+This is a source correction only. The migration has not been applied or parsed by PostgreSQL, and the acceptance SQL has not been executed. This correction is required before implementing partial destination receipt; it does not itself receive stock or alter the live database.
