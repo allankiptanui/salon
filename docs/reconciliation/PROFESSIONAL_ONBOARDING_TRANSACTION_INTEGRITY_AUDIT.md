@@ -1,0 +1,60 @@
+# Professional Onboarding Transaction Integrity Audit
+
+Date: 2026-12-27
+Branch: `integration/full-reconciliation`
+
+## Scope
+
+Read-only review of the professional setup route, signup route, current route tests, historical onboarding migration sources, and the live `lilland-salon` schema/function definitions. No live database writes or migrations were performed.
+
+## Confirmed findings
+
+### 1. Progress synchronization is not atomic
+
+`app/api/v1/professionals/setup/route.ts` currently performs the following operations as separate service-role requests:
+
+1. Link the application to the provider account and professional profile.
+2. Create default booking-policy and payout-readiness rows.
+3. Read source records and existing progress sections.
+4. Update application delivery modes.
+5. Upsert all seven progress-section rows.
+6. Append section-progress events.
+7. Update the application current-section cursor.
+
+A failure after any successful earlier request leaves a partially updated application. The section event insert is explicitly fail-open: errors are logged but the request continues. The route can therefore return progress without a matching audit event. The section write and cursor update can also diverge.
+
+### 2. The live schema supports a transactional progress RPC
+
+The live schema confirms:
+- `professional_applications` has a unique `user_id`, nullable provider/profile links, delivery modes, lifecycle status and current-section cursor.
+- `professional_application_sections` has a unique constraint on `(application_id, section_key)`, status, completion timestamp and update timestamp.
+- `professional_application_events` is append-only, with actor, event type, status transition fields and JSON event data.
+- Existing lifecycle submission and moderation RPCs already lock the application row and append events in the same database transaction.
+
+A forward-only RPC can therefore lock the application, revalidate the authenticated owner and active independent provider account, derive readiness from source tables, update links/defaults/sections/cursor, and append changed-section events in one transaction. It should use `auth.uid()` rather than accept an arbitrary actor ID. The route should call that RPC through the authenticated server client, not use the service-role client for progress synchronization.
+
+### 3. Signup rollback errors are currently discarded
+
+`app/api/v1/professionals/signup/route.ts` creates an Auth user, writes consent, then initializes the application through a service-role-only RPC. On consent or application initialization failure it attempts `deleteUser`, but ignores the deletion result. The email-configuration safety branch does the same. A failed cleanup can leave an orphan Auth identity without an application or required consent record, while the response reports only generic failure.
+
+The correction should check and safely log the cleanup result using a correlation identifier and stable error code, without logging email, phone, password, tokens or raw request data. A durable reconciliation path for failed Auth cleanup is still needed; logging alone does not guarantee cleanup.
+
+### 4. Other release blockers remain
+
+- The signup route's email/IP rate limiter is currently instance-local; it is not a shared distributed limit across horizontally scaled instances.
+- Professional signup still uses draft legal terms/privacy version identifiers. Public signup must remain unavailable until approved legal text and version identifiers replace them.
+- The existing route unit tests mock service-role access as unavailable and do not exercise the full progress synchronization failure matrix.
+- The existing onboarding tests do not prove transaction rollback, append-only event consistency, or orphan-identity cleanup behavior.
+
+## Required implementation sequence
+
+1. Add a new forward-only migration defining a narrowly granted, authenticated, actor-bound progress synchronization RPC. It must be atomic and must not alter existing application lifecycle states.
+2. Replace the service-role multi-request synchronizer with one authenticated RPC call. Treat RPC errors as failures; do not return success with stale progress.
+3. Add route tests for owner revocation, suspended/deleted actor, mismatched provider/profile links, concurrent refreshes, section event failure/transaction rollback, and idempotent repeated refresh.
+4. Harden signup compensating cleanup: inspect and record cleanup failures without sensitive data; define a durable orphan-account reconciliation mechanism before public launch.
+5. Replace the instance-local rate limiter with a shared atomic limiter before public launch.
+6. Keep signup disabled until final legal terms/privacy versions are approved.
+
+## Safety boundary
+
+This commit is a documentation/audit update only. No migration was applied, no live rows were changed, no Auth users were created/deleted, and no deployment or merge to `main` occurred. Any future live migration application requires separate explicit approval.
