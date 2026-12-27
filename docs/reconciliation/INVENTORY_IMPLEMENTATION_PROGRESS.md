@@ -135,3 +135,20 @@ The live dependency presence is a positive prerequisite, not proof that the comp
 3. **Operational workflows:** transfer request/approval/dispatch/partial receipt/discrepancy/completion, stock posting, reservations, FEFO, quarantine/recall, procurement matching, refunds and service consumption still have no enabled transactional RPC/API path.
 
 No inventory migration, live write, fixture, test, SQL verification, typecheck, build or browser acceptance was performed in this follow-up.
+
+
+## Approved custody policy — Option A (2026-12-27)
+
+The product decision is now confirmed: **every stock balance must have a physical location and an accountable custody holder**. The source-only forward migration `20261227210000_inventory_custody_location_accountability_v1.sql` implements the schema boundary:
+
+- Every custody account now requires a physical `location_id`.
+- `staff` custody requires a named `custodian_user_id`.
+- `reservation` custody requires both a named custodian and a non-empty reservation/appointment `external_reference`.
+- `in_transit` custody requires a named transporter/receiver and a non-empty transit reference.
+- `location` and `quarantine` custody require a named custodian or an accountable department/role recorded in `external_reference`.
+- `supplier` and `customer` custody require an external party reference and remain tied to a physical branch location.
+- A movement source or destination must provide its branch, physical location and custody account together. The movement-line trigger now rejects a custody account whose location differs from the movement endpoint.
+
+Added `supabase/tests/inventory_custody_location_accountability_acceptance.sql` for structural acceptance after applying the migration in an isolated database.
+
+**Scope and verification:** source changes only. The migration has not been applied to the live `lilland-salon` database. The SQL acceptance file has not been executed; no PostgreSQL parse, typecheck, build, or browser test is claimed. Existing stock data was not modified. The inventory role permission matrix remains unapproved, and stock-writing RPCs/API/UI remain disabled. The next inventory gate is the role permission matrix; transfer and stock-posting workflows still require transactional authorization and acceptance tests.
