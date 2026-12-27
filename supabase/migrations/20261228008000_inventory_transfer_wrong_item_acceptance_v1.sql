@@ -118,6 +118,7 @@ begin
     v_payload||jsonb_build_object(
       'wrong_item_event_id',p_wrong_item_event_id,
       'quality_event_id',v_quality.id,
+      'quantity',v_quality.quantity,
       'transfer_id',v_identification.entity_id
     )
   ) returning id into v_request_id;
@@ -156,6 +157,7 @@ declare
   v_amount bigint;
   v_average numeric(20,6);
   v_costed numeric(18,6);
+  v_amount numeric(30,6);
   v_header uuid;
   v_rows integer;
 begin
@@ -199,10 +201,13 @@ begin
     return jsonb_build_object('request_id',p_request_id,'state','rejected');
   end if;
 
+  v_amount:=ceil((v_request.metadata->>'invoice_unit_cost_minor')::numeric
+    * (v_request.metadata->>'quantity')::numeric);
+  if v_amount is null or v_amount<0 or v_amount>9223372036854775807::numeric then
+    raise exception using errcode='22003',message='inventory_wrong_item_acceptance_value_out_of_range';
+  end if;
   if not private.inventory_can_approve_v1(
-    p_salon_id,v_branch,'approve_wrong_item_acceptance',v_request.actor_id,
-    ceil(((v_request.metadata->>'invoice_unit_cost_minor')::numeric
-      * (v_request.metadata->>'quantity')::numeric))::bigint
+    p_salon_id,v_branch,'approve_wrong_item_acceptance',v_request.actor_id,v_amount::bigint
   ) then
     raise exception using errcode='42501',message='inventory_wrong_item_acceptance_approval_threshold_not_met';
   end if;
@@ -316,9 +321,9 @@ begin
   insert into public.inventory_movement_headers(
     salon_id,branch_id,movement_type,lifecycle_state,parent_header_id,reason,
     requested_by,requested_at,completed_by,completed_at,posted_at
-  ) values(p_salon_id,v_branch,'receipt','completed',
+  ) values(p_salon_id,v_branch,'receipt','draft',
     (v_identification.entity_id)::uuid,'Accepted quarantined wrong-item stock against verified invoice',
-    v_request.actor_id,clock_timestamp(),v_actor,clock_timestamp(),clock_timestamp())
+    v_request.actor_id,clock_timestamp(),null,null,null)
   returning id into v_header;
 
   insert into public.inventory_movement_lines(
@@ -338,6 +343,11 @@ begin
     jsonb_build_object('source_quality_event_id',v_quality.id,'request_id',p_request_id,
       'invoice_reference',v_request.metadata->>'invoice_reference','invoice_date',v_request.metadata->>'invoice_date',
       'invoice_unit_cost_minor',v_unit_cost));
+
+  update public.inventory_movement_headers
+  set lifecycle_state='completed',completed_by=v_actor,completed_at=clock_timestamp(),
+      posted_at=clock_timestamp(),updated_at=clock_timestamp()
+  where salon_id=p_salon_id and id=v_header and posted_at is null;
 
   insert into public.inventory_control_events(
     salon_id,branch_id,actor_id,event_type,entity_type,entity_id,correlation_id,reason,metadata
