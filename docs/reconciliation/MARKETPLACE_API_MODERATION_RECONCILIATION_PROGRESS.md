@@ -79,3 +79,17 @@ Both files were fetched again from the integration branch after creation and the
 - No SQL migration or live database write was performed.
 - No behavioral test, Vitest, typecheck, build or browser acceptance was run.
 - No deployment or merge to `main` was performed.
+
+
+## Follow-on implementation — reputation eligibility correction (source only)
+
+A forward migration source and structural verification script have now been added:
+
+- `supabase/migrations/20261227140000_independent_reputation_provider_eligibility_v1.sql`
+- `supabase/verification/independent_reputation_provider_eligibility_v1.sql`
+
+The migration updates `private.get_independent_professional_reputation(uuid)` so public aggregates are returned only when the profile is published/discoverable, its owner profile is active, its provider account is an active independent account, at least one service for that profile/account is active and published, and the underlying appointment/review remains completed/published. Existing anon/authenticated EXECUTE access is preserved because reputation is a public read surface.
+
+The structural script checks those predicates and confirms the expected public EXECUTE grants. It is an acceptance script, not evidence of a passing test.
+
+**Important:** the migration has been committed to the integration branch only. It has not been applied to the existing Supabase database. The existing live function remains unchanged until an explicitly approved migration execution.
