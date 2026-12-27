@@ -123,3 +123,9 @@ The route checks the authenticated user and active platform-admin profile, then 
 The reviewed marketplace API source files were fetched from `feature/independent-marketplace-booking`; they are source-donor findings and are not proof those routes exist on `integration/full-reconciliation`. The live database inspection is read-only. No source files, database rows, functions, migrations or deployments were changed. No tests, typecheck, build, authenticated browser acceptance or signed-URL negative tests were run.
 
 Priority: fix M1 before exposing verification documents to any moderator UI; add M2 path validation as defence in depth; retain the live database moderation guards and append-only event model.
+
+## Follow-up source and live revalidation — 2026-12-27
+
+A second read-only live function-definition check confirms that the provider-owner suspension/deletion predicates are present in the live slot core, both booking-confirmation overloads, public-profile RPC, booking-options RPC, search RPC and reputation RPC. The reputation eligibility correction in `20261227140000_independent_reputation_provider_eligibility_v1.sql` additionally requires an active independent provider account and an active published service. The earlier residual reputation gap is therefore closed in the current live definition.
+
+The live shared slot core still does not enforce `professional_booking_policies.minimum_notice_hours` or `advance_booking_days`. A source-only forward migration `20261227200000_independent_booking_policy_window_enforcement_v1.sql` now adds those predicates with the existing 2-hour/60-day defaults. It has not been applied. The new structural acceptance script has not been executed.
