@@ -45,7 +45,7 @@ begin
   select * into v_transfer from public.inventory_movement_headers h
   where h.salon_id=p_salon_id and h.id=p_transfer_id and h.movement_type='transfer'
   for update;
-  if not found or v_transfer.lifecycle_state not in ('partially_received','reconciling','received') then
+  if not found or v_transfer.lifecycle_state not in ('partially_received','reconciling','received','completed') then
     raise exception using errcode='55000',message='inventory_wrong_item_transfer_unavailable';
   end if;
   if not private.has_inventory_capability_v1(p_salon_id,v_transfer.destination_branch_id,'receive_transfer')
@@ -96,9 +96,8 @@ begin
     if not found then
       raise exception using errcode='23503',message='inventory_wrong_item_batch_variant_mismatch';
     end if;
-    if v_batch.recalled_at is not null then
-      raise exception using errcode='23514',message='inventory_wrong_item_batch_recalled';
-    end if;
+    -- Even expired or recalled unexpected stock must be identified and isolated;
+    -- quarantine is permitted, but no usable-stock release is performed here.
   end if;
 
   if not exists(
