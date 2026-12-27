@@ -113,3 +113,15 @@ Before any inventory migration is proposed for application:
 5. Keep the live database unchanged until a separately approved migration plan is ready.
 
 This inspection was read-only. No SQL migration or data write was executed.
+
+
+### Additional live-schema constraint mismatch
+
+Read-only catalog inspection also confirmed:
+
+- Live `salon_branches` already has the composite unique key `(salon_id, id)` required by the inventory FKs.
+- Live `salon_branch_assignments` already has composite foreign keys to both `salon_branches(salon_id,id)` and `salon_memberships(salon_id,user_id)`.
+- Live `salon_memberships.role` explicitly permits `owner`, `admin`, `manager`, `receptionist`, and `staff`.
+- The proposed dependency migration's `CREATE TABLE salon_memberships` check constraint permits only `owner`, `admin`, `manager`, and `staff`, omitting the existing `receptionist` membership role.
+
+This further confirms that the proposed dependency migration is not an accurate representation of the existing tenant model. The inventory integration should consume the existing membership and branch-assignment tables, preserve the receptionist role, and avoid replacing or narrowing existing constraints.
