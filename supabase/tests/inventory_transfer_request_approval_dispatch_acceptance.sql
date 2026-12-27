@@ -28,4 +28,11 @@ begin
      or position('ORDER BY X.ORDINAL' in upper(v_def))=0 then
     raise exception 'inventory_transfer_dispatch_guards_or_line_identity_missing';
   end if;
+
+  select pg_get_functiondef('private.inventory_request_transfer_v1(uuid,uuid,uuid,uuid,uuid,text,jsonb,text)'::regprocedure) into v_def;
+  if position('v_transit_custody_id' in v_def)=0
+     or position('transfer:' in v_def)=0
+     or position('inventory_custody_accounts' in v_def)=0 then
+    raise exception 'inventory_transfer_dedicated_transit_custody_missing';
+  end if;
 end $$;
