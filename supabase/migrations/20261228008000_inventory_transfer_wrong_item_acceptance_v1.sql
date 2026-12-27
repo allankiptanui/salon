@@ -76,15 +76,6 @@ begin
     raise exception using errcode='23514',message='inventory_wrong_item_quarantine_record_mismatch';
   end if;
 
-  if exists(
-    select 1 from public.inventory_control_events e
-    where e.salon_id=p_salon_id
-      and e.event_type in ('transfer.wrong_item_acceptance_submitted','transfer.wrong_item_acceptance_posted')
-      and e.metadata->>'wrong_item_event_id'=p_wrong_item_event_id::text
-  ) then
-    raise exception using errcode='55000',message='inventory_wrong_item_acceptance_already_requested';
-  end if;
-
   v_payload:=jsonb_build_object(
     'wrong_item_event_id',p_wrong_item_event_id,
     'invoice_reference',btrim(p_invoice_reference),
@@ -108,6 +99,15 @@ begin
     raise exception using errcode='22023',message='inventory_idempotency_payload_mismatch';
   end if;
   if v_existing.state='completed' then return v_existing.result; end if;
+
+  if exists(
+    select 1 from public.inventory_control_events e
+    where e.salon_id=p_salon_id
+      and e.event_type in ('transfer.wrong_item_acceptance_submitted','transfer.wrong_item_acceptance_posted')
+      and e.metadata->>'wrong_item_event_id'=p_wrong_item_event_id::text
+  ) then
+    raise exception using errcode='55000',message='inventory_wrong_item_acceptance_already_requested';
+  end if;
 
   insert into public.inventory_control_events(
     salon_id,branch_id,actor_id,event_type,entity_type,entity_id,correlation_id,reason,metadata
