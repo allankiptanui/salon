@@ -26,7 +26,9 @@ begin
      or position('wrong_item_quantity' in v_def)=0
      or position('wrong_item_description' in v_def)=0
      or position('actual_variant_id' in v_def)=0
-     or position('inventory_wrong_item_actual_variant_matches_expected' in v_def)=0
+     or position('inventory_wrong_item_actual_identity_matches_expected' in v_def)=0
+     or position('tracking_mode=''batch''' in v_def)=0
+     or position('inventory_wrong_item_serial_tracking_unsupported' in v_def)=0
      or position('inventory_wrong_item_already_identified' in v_def)=0 then
     raise exception 'inventory_wrong_item_receipt_identity_validation_missing';
   end if;
