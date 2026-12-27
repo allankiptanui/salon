@@ -79,14 +79,21 @@ begin
   if not found then
     raise exception using errcode='23503',message='inventory_wrong_item_dispatch_line_missing';
   end if;
-  if v_dispatch.variant_id=p_actual_variant_id then
-    raise exception using errcode='22023',message='inventory_wrong_item_actual_variant_matches_expected';
+  if v_dispatch.variant_id=p_actual_variant_id
+     and v_dispatch.batch_id is not distinct from p_actual_batch_id then
+    raise exception using errcode='22023',message='inventory_wrong_item_actual_identity_matches_expected';
   end if;
 
   select * into v_variant from public.inventory_variants iv
   where iv.salon_id=p_salon_id and iv.id=p_actual_variant_id and iv.active;
   if not found then
     raise exception using errcode='23503',message='inventory_wrong_item_actual_variant_unavailable';
+  end if;
+  if v_variant.tracking_mode='serial' then
+    raise exception using errcode='0A000',message='inventory_wrong_item_serial_tracking_unsupported';
+  end if;
+  if v_variant.tracking_mode='batch' and p_actual_batch_id is null then
+    raise exception using errcode='22023',message='inventory_wrong_item_batch_required';
   end if;
 
   if p_actual_batch_id is not null then
