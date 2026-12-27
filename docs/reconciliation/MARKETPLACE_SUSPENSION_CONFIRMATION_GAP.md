@@ -40,6 +40,10 @@ A suspended or deleted independent professional may be hidden from normal discov
 - `20261223108000_marketplace_global_suspension_provider_guard_v1.sql`: owner profile is joined with both suspension/deletion predicates in `get_independent_professional_public_profile`, `filter_independent_marketplace_available_services`, `preview_independent_marketplace_service_slots`, and `compute_independent_booking_slots_core`.
 - `20261223106000_platform_global_suspension_v1.sql`: suspension updates the global profile state and audit event; it does not deactivate provider accounts or erase provider memberships.
 
+## Existing acceptance-test inconsistency
+
+The source branch already contains `supabase/tests/marketplace_global_suspension_provider_acceptance.sql`. Its structural assertion for `private.confirm_independent_booking_v2` requires both `owner_profile.suspended_at IS NULL` and `owner_profile.deleted_at IS NULL`. Those predicates are absent from the v2 definition in the reviewed migration. Therefore this assertion is expected to fail against the reviewed migration state. The same test does not assert the legacy `private.confirm_independent_booking` overload, and the separate booking acceptance script only checks the customer guard. Update the test to cover both confirmation overloads and run it against the ordered migration set after the forward correction.
+
 ## Integration disposition
 
 **Do not treat the Marketplace suspension work as complete yet.** Keep the positive discovery/slot guards, but add a forward-only confirmation correction and the database acceptance tests before integrating the Marketplace booking security slice. No live migration has been applied.
