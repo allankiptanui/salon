@@ -115,3 +115,23 @@ The domain helpers and Zod request schemas were reviewed against the SQL constra
 2. **Calendar-valid as-of dates:** the usable-stock helper originally checked only the `YYYY-MM-DD` string shape, allowing impossible dates such as `2026-02-30`. It now verifies that the parsed UTC date round-trips to the exact input. A regression test covers the invalid calendar date.
 
 The source changes are committed on the integration branch. The tests were added but **not executed**; no typecheck or build was run. These corrections do not enable inventory writes or change the live database.
+
+
+## Follow-up live dependency check — 2026-12-27
+
+Read-only inspection of the selected live project confirms:
+
+- `public.salons`, `public.salon_branches`, `public.salon_memberships`, `public.salon_customers` and `public.salon_branch_assignments` already exist.
+- The live public schema contains **zero** of the 17 target `inventory_*` tables.
+- Neither `20261227120000_inventory_tenant_dependencies_v1` nor `20261227121000_inventory_17_table_foundation_v1` appears in the live migration ledger.
+- The tenant dependency migration is correctly validation-only in its current source revision; it does not bootstrap or backfill the existing tenant model.
+
+The live dependency presence is a positive prerequisite, not proof that the complete DDL will apply. The inventory foundation remains source-only and is not approved for live application.
+
+## Remaining design blockers
+
+1. **Permission matrix:** owner/admin, manager, receptionist, stylist/staff and customer inventory capabilities remain unapproved. No inventory API or write RPC should be enabled until the user approves the capability matrix.
+2. **Custody location invariant:** staff and reservation custody accounts currently permit a NULL `location_id`, while every stock-balance row requires a physical location and a composite FK to a custody account with that same location. This makes locationless staff/reservation stock unrepresentable. Candidate rule: staff/reservation accounts require both a physical `location_id` and `custodian_user_id`. This is not silently assumed; confirm the physical-location rule before finalizing the DDL.
+3. **Operational workflows:** transfer request/approval/dispatch/partial receipt/discrepancy/completion, stock posting, reservations, FEFO, quarantine/recall, procurement matching, refunds and service consumption still have no enabled transactional RPC/API path.
+
+No inventory migration, live write, fixture, test, SQL verification, typecheck, build or browser acceptance was performed in this follow-up.
