@@ -47,3 +47,11 @@ The source branch already contains `supabase/tests/marketplace_global_suspension
 ## Integration disposition
 
 **Do not treat the Marketplace suspension work as complete yet.** Keep the positive discovery/slot guards, but add a forward-only confirmation correction and the database acceptance tests before integrating the Marketplace booking security slice. No live migration has been applied.
+
+
+
+## Follow-up resolution (2026-12-27)
+
+The reviewed forward migration `20261223108000_marketplace_global_suspension_provider_guard_v1.sql` does replace both `private.confirm_independent_booking(uuid,text,uuid)` and `private.confirm_independent_booking_v2(...)`. Both definitions join the professional owner profile and require `suspended_at IS NULL` and `deleted_at IS NULL`. The earlier finding that these confirmation RPCs lacked provider-owner checks is therefore superseded by the restored migration source.
+
+The new structural acceptance script `supabase/tests/marketplace_booking_policy_window_acceptance.sql` asserts both confirmation definitions retain those predicates. It is not executed evidence. Authenticated behavioral tests for active/suspended/deleted providers, existing holds, customer state and idempotent retries remain outstanding.
