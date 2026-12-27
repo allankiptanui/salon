@@ -200,6 +200,8 @@ declare
   v_price bigint;
   v_amount bigint:=0;
   v_line_value bigint;
+  v_average_cost numeric(20,6);
+  v_costed_quantity numeric(18,6);
   v_reviewer uuid;
   v_result jsonb;
 begin
@@ -273,8 +275,10 @@ begin
   insert into public.inventory_movement_headers(
     salon_id,branch_id,movement_type,lifecycle_state,reason,requested_by,requested_at,
     completed_by,completed_at,posted_at
-  ) values(p_salon_id,v_branch,'adjustment','draft',
-    'Approved quarantine release/disposal request '||p_request_id::text,
+  ) values(p_salon_id,v_branch,
+    case when not exists(select 1 from jsonb_array_elements(v_request.metadata->'lines') x(value)
+      where x.value->>'disposition'<>'dispose') then 'wastage' else 'adjustment' end,
+    'draft','Approved quarantine release/disposal request '||p_request_id::text,
     v_request.actor_id,clock_timestamp(),null,null,null)
   returning id into v_header;
 
@@ -351,13 +355,28 @@ begin
         'release','pass',v_quantity,btrim(v_line->>'inspection_outcome'),v_actor,
         jsonb_build_object('request_id',p_request_id,'source_quality_event_id',v_quality.id));
     else
+      -- Disposal removes costed inventory as well as physical quantity. Keep
+      -- the weighted-average unit cost but reduce the branch's costed quantity.
+      select c.average_unit_cost_minor,c.quantity_costed
+        into v_average_cost,v_costed_quantity
+      from public.inventory_branch_costing c
+      where c.salon_id=p_salon_id and c.branch_id=v_branch
+        and c.variant_id=v_quality.variant_id
+      for update;
+      if not found or v_costed_quantity<v_quantity then
+        raise exception using errcode='23514',message='inventory_quarantine_disposal_costing_insufficient';
+      end if;
+      update public.inventory_branch_costing
+      set quantity_costed=quantity_costed-v_quantity,updated_at=clock_timestamp()
+      where salon_id=p_salon_id and branch_id=v_branch and variant_id=v_quality.variant_id;
+
       insert into public.inventory_movement_lines(
         salon_id,header_id,line_number,variant_id,batch_id,
         source_branch_id,source_location_id,source_custody_account_id,
-        quantity,quantity_base,line_action,source_reference,created_by
+        quantity,quantity_base,unit_cost_minor,line_action,source_reference,created_by
       ) values(p_salon_id,v_header,v_seq,v_quality.variant_id,v_quality.batch_id,
         v_branch,v_quality.location_id,v_balance.custody_account_id,
-        v_quantity,v_quantity,'writeoff',
+        v_quantity,v_quantity,v_average_cost,'writeoff',
         'quality-event:'||v_quality.id::text,v_actor);
       insert into public.inventory_quality_events(
         salon_id,branch_id,variant_id,batch_id,location_id,event_type,outcome,quantity,reason,actor_id,metadata
