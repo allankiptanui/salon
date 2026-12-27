@@ -98,6 +98,7 @@ create table public.inventory_packaging (
   active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint inventory_packaging_salon_id_uq unique (salon_id, id),
+  constraint inventory_packaging_salon_variant_id_uq unique (salon_id, variant_id, id),
   constraint inventory_packaging_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
   constraint inventory_packaging_code_uq unique (salon_id, variant_id, package_code)
@@ -118,10 +119,9 @@ create table public.inventory_barcodes (
   created_at timestamptz not null default now(),
   constraint inventory_barcodes_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
-  constraint inventory_barcodes_packaging_fk
-    foreign key (salon_id, packaging_id) references public.inventory_packaging(salon_id, id),
-  constraint inventory_barcodes_packaging_variant_chk
-    check (packaging_id is null or variant_id is not null)
+  constraint inventory_barcodes_packaging_variant_fk
+    foreign key (salon_id, variant_id, packaging_id)
+    references public.inventory_packaging(salon_id, variant_id, id)
 );
 create unique index inventory_barcodes_active_code_uq
   on public.inventory_barcodes(salon_id, btrim(barcode)) where active;
@@ -179,6 +179,7 @@ create table public.inventory_custody_accounts (
   active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint inventory_custody_accounts_salon_branch_id_uq unique (salon_id, branch_id, id),
+  constraint inventory_custody_accounts_location_id_uq unique (salon_id, branch_id, location_id, id),
   constraint inventory_custody_accounts_branch_fk
     foreign key (salon_id, branch_id) references public.salon_branches(salon_id, id),
   constraint inventory_custody_accounts_location_fk
@@ -318,8 +319,9 @@ create table public.inventory_movement_lines (
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
   constraint inventory_movement_lines_batch_fk
     foreign key (salon_id, batch_id) references public.inventory_batches(salon_id, id),
-  constraint inventory_movement_lines_packaging_fk
-    foreign key (salon_id, packaging_id) references public.inventory_packaging(salon_id, id),
+  constraint inventory_movement_lines_packaging_variant_fk
+    foreign key (salon_id, variant_id, packaging_id)
+    references public.inventory_packaging(salon_id, variant_id, id),
   constraint inventory_movement_lines_source_location_fk
     foreign key (salon_id, source_branch_id, source_location_id)
     references public.inventory_locations(salon_id, branch_id, id),
@@ -357,22 +359,47 @@ create table public.inventory_stock_balances (
     check (stock_condition in ('usable','quarantined','damaged','expired','recalled','in_transit')),
   quantity_on_hand numeric(18,6) not null default 0 check (quantity_on_hand >= 0),
   updated_at timestamptz not null default now(),
-  constraint inventory_stock_balances_pk
-    primary key (salon_id, branch_id, location_id, custody_account_id, variant_id, batch_id, stock_condition),
+  id uuid not null default gen_random_uuid() primary key,
   constraint inventory_stock_balances_location_fk
     foreign key (salon_id, branch_id, location_id)
     references public.inventory_locations(salon_id, branch_id, id),
   constraint inventory_stock_balances_custody_fk
-    foreign key (salon_id, branch_id, custody_account_id)
-    references public.inventory_custody_accounts(salon_id, branch_id, id),
+    foreign key (salon_id, branch_id, location_id, custody_account_id)
+    references public.inventory_custody_accounts(salon_id, branch_id, location_id, id),
   constraint inventory_stock_balances_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
   constraint inventory_stock_balances_batch_fk
     foreign key (salon_id, batch_id) references public.inventory_batches(salon_id, id)
 );
+create unique index inventory_stock_balances_identity_uq
+  on public.inventory_stock_balances(
+    salon_id, branch_id, location_id, custody_account_id, variant_id,
+    coalesce(batch_id, '00000000-0000-0000-0000-000000000000'::uuid), stock_condition
+  );
 create index inventory_stock_balances_available_idx
   on public.inventory_stock_balances(salon_id, branch_id, variant_id, location_id)
   where stock_condition = 'usable';
+
+-- Only physically usable, unreserved, non-expired and non-recalled stock is
+-- exposed by this server-side availability projection.
+create view public.inventory_usable_stock_v1 as
+select b.salon_id, b.branch_id, b.location_id, b.variant_id,
+       sum(b.quantity_on_hand) as quantity_usable
+from public.inventory_stock_balances b
+join public.inventory_custody_accounts ca
+  on ca.salon_id = b.salon_id
+ and ca.branch_id = b.branch_id
+ and ca.location_id = b.location_id
+ and ca.id = b.custody_account_id
+left join public.inventory_batches batch
+  on batch.salon_id = b.salon_id and batch.id = b.batch_id
+where b.stock_condition = 'usable'
+  and ca.account_type not in ('reservation','in_transit','supplier','customer','quarantine')
+  and (batch.id is null or (batch.recalled_at is null and (batch.expires_on is null or batch.expires_on >= current_date)))
+group by b.salon_id, b.branch_id, b.location_id, b.variant_id;
+
+revoke all on public.inventory_usable_stock_v1 from public, anon, authenticated, service_role;
+grant select on public.inventory_usable_stock_v1 to service_role;
 
 -- 15. Idempotency: store SHA-256 digest bytes, actor and operation scope.
 create table public.inventory_idempotency (
@@ -441,6 +468,31 @@ begin
   raise exception using errcode = '55000', message = 'inventory_immutable_record';
 end;
 $fn$;
+
+create function public.inventory_movement_line_insert_guard()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $fn$
+declare
+  v_posted_at timestamptz;
+  v_state text;
+begin
+  select h.posted_at, h.lifecycle_state
+    into v_posted_at, v_state
+  from public.inventory_movement_headers h
+  where h.salon_id = new.salon_id and h.id = new.header_id
+  for update;
+  if not found or v_posted_at is not null
+     or v_state in ('completed','rejected','cancelled') then
+    raise exception using errcode = '55000', message = 'inventory_movement_header_closed';
+  end if;
+  return new;
+end;
+$fn$;
+create trigger inventory_movement_lines_insert_guard
+  before insert on public.inventory_movement_lines
+  for each row execute function public.inventory_movement_line_insert_guard();
 
 create trigger inventory_movement_lines_immutable
   before update or delete on public.inventory_movement_lines
