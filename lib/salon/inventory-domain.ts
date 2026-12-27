@@ -90,6 +90,10 @@ export function calculateUsableQuantity(
   asOfDate: string
 ): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDate)) throw new Error('invalid_as_of_date');
+  const parsedDate = new Date(`${asOfDate}T00:00:00.000Z`);
+  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== asOfDate) {
+    throw new Error('invalid_as_of_date');
+  }
   let total = 0n;
   for (const row of rows) {
     if (!row.custodyActive || row.condition !== 'usable') continue;
