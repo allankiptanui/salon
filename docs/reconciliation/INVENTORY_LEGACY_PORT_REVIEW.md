@@ -184,3 +184,16 @@ The source tree also contains **20 migration files with no matching live ledger 
 The inventory legacy migration is **not** recorded as applied and must not be applied: it conflicts with the new 17-table schema contract. The other five timestamped files are also not to be applied merely because they are absent from the ledger; first compare their effects with live schema and application behavior. The 14 baseline files likewise require schema-state reconciliation, not replay.
 
 This is a source/ledger metadata comparison, not proof that all 239 matching migrations produced the expected live objects. Catalog-level validation is still required for each subsystem.
+
+
+## Existing tenant-table RLS and grants (read-only catalog inspection)
+
+All five existing tenant/branch tables have RLS enabled. RLS is not forced on these tables.
+
+- `salons`, `salon_branches`, `salon_memberships`, and `salon_customers` have authenticated SELECT grants with scoped SELECT policies.
+- `salon_branch_assignments` has no authenticated table grant; its grants are service-role only.
+- No `anon` grants were returned for these tables.
+- The existing policies scope salon reads to active membership/customer associations, branch reads to active salon membership/customer associations, and membership/customer-link reads to the current user's own records.
+- Service role has full table privileges on these existing tenancy tables.
+
+The inventory foundation must continue to use trusted server-side reads for membership and branch assignment resolution. The new migration must not revoke or broaden grants on these existing tables. Because RLS is not forced, future privileged database functions must retain explicit actor, tenant and branch checks and must not rely on RLS as their only authorization boundary.
