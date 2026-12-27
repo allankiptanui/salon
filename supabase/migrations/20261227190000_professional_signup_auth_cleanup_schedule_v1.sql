@@ -73,12 +73,24 @@ grant execute on function public.cleanup_api_rate_limits() to postgres;
 
 do $privilege_check$
 begin
-  if has_schema_privilege('anon', 'net', 'USAGE')
-     or has_schema_privilege('authenticated', 'net', 'USAGE')
-     or has_schema_privilege('service_role', 'net', 'USAGE')
-     or has_schema_privilege('authenticator', 'net', 'USAGE')
-     or has_schema_privilege('cli_login_postgres', 'net', 'USAGE')
-     or has_schema_privilege('supabase_read_only_user', 'net', 'USAGE') then
+  if exists (
+    select 1
+    from pg_catalog.pg_namespace n
+    cross join lateral pg_catalog.aclexplode(n.nspacl) acl
+    where n.nspname = 'net'
+      and acl.grantee = 0
+      and acl.privilege_type = 'USAGE'
+  ) then
+    raise exception 'pg_net_public_schema_usage_not_revoked';
+  end if;
+
+  if exists (
+    select 1
+    from pg_catalog.pg_roles r
+    where r.rolcanlogin
+      and r.rolname not in ('postgres', 'supabase_admin', 'supabase_functions_admin')
+      and has_schema_privilege(r.rolname, 'net', 'USAGE')
+  ) then
     raise exception 'pg_net_schema_access_not_restricted';
   end if;
 
@@ -87,22 +99,28 @@ begin
     raise exception 'trusted_pg_net_callers_lost_schema_access';
   end if;
 
-  if has_table_privilege('anon', 'net.http_request_queue', 'SELECT')
-     or has_table_privilege('authenticated', 'net.http_request_queue', 'SELECT')
-     or has_table_privilege('service_role', 'net.http_request_queue', 'SELECT')
-     or has_table_privilege('authenticator', 'net.http_request_queue', 'SELECT')
-     or has_table_privilege('cli_login_postgres', 'net.http_request_queue', 'SELECT')
-     or has_table_privilege('supabase_read_only_user', 'net.http_request_queue', 'SELECT') then
-    raise exception 'pg_net_request_queue_read_access_not_restricted';
+  if exists (
+    select 1
+    from pg_catalog.pg_class c
+    cross join lateral pg_catalog.aclexplode(c.relacl) acl
+    where c.oid in ('net.http_request_queue'::regclass, 'net._http_response'::regclass)
+      and acl.grantee = 0
+      and acl.privilege_type = 'SELECT'
+  ) then
+    raise exception 'pg_net_public_table_select_not_revoked';
   end if;
 
-  if has_table_privilege('anon', 'net._http_response', 'SELECT')
-     or has_table_privilege('authenticated', 'net._http_response', 'SELECT')
-     or has_table_privilege('service_role', 'net._http_response', 'SELECT')
-     or has_table_privilege('authenticator', 'net._http_response', 'SELECT')
-     or has_table_privilege('cli_login_postgres', 'net._http_response', 'SELECT')
-     or has_table_privilege('supabase_read_only_user', 'net._http_response', 'SELECT') then
-    raise exception 'pg_net_response_read_access_not_restricted';
+  if exists (
+    select 1
+    from pg_catalog.pg_roles r
+    where r.rolcanlogin
+      and r.rolname not in ('postgres', 'supabase_admin')
+      and (
+        has_table_privilege(r.rolname, 'net.http_request_queue', 'SELECT')
+        or has_table_privilege(r.rolname, 'net._http_response', 'SELECT')
+      )
+  ) then
+    raise exception 'pg_net_table_read_access_not_restricted';
   end if;
 
   if not has_function_privilege('postgres', 'public.cleanup_api_rate_limits()', 'EXECUTE') then
