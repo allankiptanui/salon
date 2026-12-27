@@ -343,12 +343,12 @@ Added source-only migration:
 
 Implemented:
 - A branch-authorized staff member can submit a reasoned disposition request against an existing immutable quarantine/damage/expiry/recall quality event. Submission does not change stock.
-- Each line records the source quality event, exact quantity, inspection result and proposed disposition (`release` or `dispose`). Duplicate source events in one request are rejected.
+- Each line records the source quality event, exact quantity, inspection result and proposed disposition (`release` or `dispose`). Duplicate source events in one request are rejected case-insensitively after UUID normalization.
 - The source quality event is locked during submission. Submitted quantities are reserved against the original event quantity, including already-posted dispositions and other still-pending requests, so concurrent or repeated requests cannot consume the same quarantined quantity twice.
 - Release requires a passing inspection, an active stock destination (stockroom, retail floor or backbar), and an active location custody account at that destination.
 - Expired and recalled conditions are never releasable. The approval/posting transaction rechecks the batch's recall flag and expiry date, so an old passing inspection cannot override a later recall or expiry.
 - Disposal requires a failed inspection and the branch-scoped `writeoff_stock` capability. Release uses the branch-scoped `release_quarantine` capability.
-- The original submitter cannot review their own request. The independent reviewer is checked through the owner-configurable approval threshold helper; manager authority remains fail-closed under the existing policy.
+- The original submitter cannot review their own request. The independent reviewer is checked through the owner-configurable approval threshold helper; manager authority remains fail-closed under the existing policy. Batch rows are locked during final release validation so recall/expiry checks are serialized with posting.
 - Approval and posting occur atomically: the workflow locks the request and source balance, decrements the exact quarantined/damaged/expired/recalled condition balance, appends immutable movement lines and quality events, and records a posted control event. Release adds the quantity to usable stock at the approved destination; disposal records a write-off.
 - Actor/operation-scoped SHA-256 idempotency protects submission; changed-payload reuse is rejected. A request can be reviewed only once.
 
