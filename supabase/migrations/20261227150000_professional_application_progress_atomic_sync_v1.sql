@@ -34,22 +34,23 @@ begin
     raise exception using errcode = '22023', message = 'provider_account_required';
   end if;
 
-  if not exists (
-    select 1
-    from public.profiles actor
-    join public.provider_account_memberships membership
-      on membership.user_id = actor.id
-    join public.provider_accounts account
-      on account.id = membership.provider_account_id
-    where actor.id = v_actor_id
-      and actor.suspended_at is null
-      and actor.deleted_at is null
-      and membership.provider_account_id = p_provider_account_id
-      and membership.role = 'owner'
-      and membership.active = true
-      and account.provider_type = 'independent'
-      and account.status = 'active'
-  ) then
+  perform 1
+  from public.profiles actor
+  join public.provider_account_memberships membership
+    on membership.user_id = actor.id
+  join public.provider_accounts account
+    on account.id = membership.provider_account_id
+  where actor.id = v_actor_id
+    and actor.suspended_at is null
+    and actor.deleted_at is null
+    and membership.provider_account_id = p_provider_account_id
+    and membership.role = 'owner'
+    and membership.active = true
+    and account.provider_type = 'independent'
+    and account.status = 'active'
+  for share of actor, membership, account;
+
+  if not found then
     raise exception using errcode = '42501', message = 'provider_access_denied';
   end if;
 
