@@ -43,6 +43,13 @@ describe('inventory catalogue request schemas', () => {
     }).success).toBe(false);
   });
 
+  it('accepts zero-cost stock while retaining positive quantity validation', () => {
+    expect(inventoryStockChangeBody.safeParse({
+      branchId: a, locationId: b, variantId: a, custodyAccountId: b,
+      quantity: '1', unitCostMinor: '0', reason: 'Donated stock', idempotencyKey: 'inventory-op-000002'
+    }).success).toBe(true);
+  });
+
   it('rejects zero or over-precision package conversion quantities', () => {
     expect(inventoryPackagingBody.safeParse({
       variantId: a, packageCode: 'BOTTLE-500', packageLabel: '500 ml bottle',
