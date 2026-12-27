@@ -14,10 +14,6 @@ vi.mock('@/lib/api', () => ({
   fail: (status: number, code: string, message: string) => new Response(JSON.stringify({ error: { code, message } }), { status, headers: { 'content-type': 'application/json' } })
 }));
 
-vi.mock('@/lib/supabase/admin', () => ({
-  admin: vi.fn(() => { throw new Error('admin client is not part of this route unit-test fixture'); })
-}));
-
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({
     auth: { getUser: mocks.getUser },
@@ -76,6 +72,40 @@ describe('professional setup API authorization', () => {
     expect(mocks.rpc).toHaveBeenCalledWith('create_independent_provider_account', {
       p_account_name: 'Amina Studio'
     });
+  });
+
+  it('refreshes progress through the authenticated atomic database function', async () => {
+    const application = {
+      id: 'application-1',
+      application_status: 'draft',
+      current_section: 'services',
+      sections: [{ section_key: 'services', section_status: 'completed', completed_at: null }]
+    };
+    mocks.rpc.mockResolvedValue({ data: application, error: null });
+    const response = await POST(request({
+      action: 'refresh_progress',
+      provider_account_id: '00000000-0000-4000-8000-000000000001'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.data.application).toEqual(application);
+    expect(mocks.rpc).toHaveBeenCalledWith('sync_professional_application_progress', {
+      p_provider_account_id: '00000000-0000-4000-8000-000000000001'
+    });
+  });
+
+  it('does not report a successful progress refresh when the atomic RPC fails', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'provider_access_denied' }
+    });
+    const response = await POST(request({
+      action: 'refresh_progress',
+      provider_account_id: '00000000-0000-4000-8000-000000000001'
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(403);
+    expect(body.error.code).toBe('provider_access_denied');
   });
 
   it('does not write a profile when the caller is not an active owner', async () => {
