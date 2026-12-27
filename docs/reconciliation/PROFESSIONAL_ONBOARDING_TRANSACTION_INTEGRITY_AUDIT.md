@@ -183,3 +183,56 @@ A guarded, source-only Supabase Edge Function and its database control plane hav
 
 
 Worker hardening refinement: the retry budget is consumed when a claim is acquired, not only when an error response is recorded. Repeated Edge Function crashes therefore cannot cause infinite retries; stale leases are reclaimed with `SKIP LOCKED`, and a record with eight claimed attempts is abandoned on lease expiry. The acceptance script now checks this crash-recovery bound and the exact empty search path.
+
+
+## Implementation progress — secure worker invocation and scheduling preparation
+
+A further source-only phase now prepares secure scheduled invocation for the Auth cleanup worker.
+
+### Invocation authentication hardening
+
+- Replaced the incoming service-role bearer requirement with a dedicated `LILLAND_CLEANUP_WORKER_TOKEN` environment secret.
+- The worker validates `x-lilland-worker-token` using SHA-256 digests and a fixed-length comparison loop.
+- The project publishable key is carried separately in the `apikey` header; it is not treated as worker authorization.
+- The Edge Function must be deployed with `verify_jwt=false`, because this is a service-to-service request authenticated by the dedicated worker token rather than a user session JWT.
+- The Supabase service-role key remains server-side in the function environment and is never placed in the scheduled HTTP request or cron command.
+
+### Scheduler and pg_net privilege hardening
+
+Added `supabase/migrations/20261227190000_professional_signup_auth_cleanup_schedule_v1.sql`:
+
+- Requires `pg_cron`, `pg_net`, Vault, the queue/worker RPCs, the existing rate-limit cleanup function, and all three expected Vault secret names.
+- Schedules the cleanup worker every 15 minutes with a 10-row claim limit.
+- Idempotently registers the existing hourly API rate-limit cleanup job.
+- Stores only Vault secret names in `cron.job.command`; it does not embed URL keys or token values.
+- Revokes PUBLIC, anon, authenticated and service_role access to the `net` schema, request queue, response table and queue sequence.
+- Verifies that no untrusted login role retains net-schema usage or queue/response read access, while trusted platform roles retain the required schema access.
+- Explicitly checks that the cron owner can execute the rate-limit cleanup function.
+
+Added `supabase/tests/professional_signup_auth_cleanup_schedule_acceptance.sql` to verify the role boundary, cron definitions, Vault references and absence of embedded credential literals. Updated the rate-limit schedule acceptance check to verify postgres cron-owner execution.
+
+### Live infrastructure findings and activation blockers
+
+Read-only inspection of `lilland-salon` found:
+
+- `pg_cron` 1.6.4, `pg_net` 0.20.4 and Supabase Vault 0.3.2 are installed.
+- Four existing cron jobs are active.
+- Vault currently contains no secrets.
+- No Edge Functions are currently deployed.
+- The `net` schema and pg_net request/response objects currently inherit PUBLIC grants. The ACL grantor is `supabase_admin`; Supabase's November 30, 2026 changelog explains that existing projects receive the updated revoke behavior on their next Postgres upgrade/restore. The migration performs post-revoke checks and will abort rather than schedule a credential-bearing request if access remains broad.
+- The existing `cleanup_api_rate_limits()` function is owned by postgres and postgres already has EXECUTE permission.
+
+The exact Vault secret names, setup sequence, deployment settings, activation order, monitoring and rollback steps are documented in `docs/reconciliation/PROFESSIONAL_SIGNUP_CLEANUP_SCHEDULER_RUNBOOK.md`.
+
+### Not yet performed
+
+- No Vault secrets were created or read.
+- No Postgres upgrade was requested or performed.
+- No live pg_net grants were changed.
+- No migration was applied and no cron job was created or altered.
+- No Edge Function was deployed and no worker token was provisioned.
+- No HTTP request was enqueued; no queue rows or Auth users were touched.
+- Deno tests, SQL acceptance, TypeScript checks, lint, build and browser acceptance have not been run.
+- No production deployment or merge to `main` occurred.
+
+This is source preparation only. Activation requires a separate approval for the Postgres upgrade if needed, Vault/Edge Function secret provisioning, function deployment, and the forward migrations.
