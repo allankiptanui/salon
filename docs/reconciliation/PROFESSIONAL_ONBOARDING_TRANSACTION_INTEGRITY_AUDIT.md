@@ -58,3 +58,27 @@ The correction should check and safely log the cleanup result using a correlatio
 ## Safety boundary
 
 This commit is a documentation/audit update only. No migration was applied, no live rows were changed, no Auth users were created/deleted, and no deployment or merge to `main` occurred. Any future live migration application requires separate explicit approval.
+
+
+## Implementation progress — 2026-12-27
+
+Source implementation has now been prepared on `integration/full-reconciliation`:
+
+- Added `supabase/migrations/20261227150000_professional_application_progress_atomic_sync_v1.sql`.
+- Added `public.sync_professional_application_progress(uuid)`, a SECURITY DEFINER RPC with an empty pinned search path, authenticated actor derived from `auth.uid()`, active owner/account checks, row locks on actor/membership/account and application/profile, and one transaction for application links, default readiness rows, section state, append-only progress events and cursor.
+- The RPC preserves the `review` cursor for submitted, under-review, approved, rejected and withdrawn applications; it does not rewrite application lifecycle status.
+- Replaced the route's service-role multi-request synchronizer with the authenticated RPC. The route no longer imports or uses the service-role Supabase client for progress synchronization.
+- Route actions now return an explicit failure if progress synchronization fails rather than silently reporting a fully successful setup operation.
+- Added route tests for authenticated progress refresh and authorization failure.
+- Added `supabase/tests/professional_application_progress_atomic_sync_acceptance.sql` for structural privilege, search-path, actor-binding, lock and audit-contract checks.
+
+### Not yet verified
+
+- The migration has **not** been applied to live Supabase.
+- The structural SQL acceptance script has not been executed.
+- Vitest, TypeScript, lint, build and browser acceptance have not been run.
+- Concurrent transaction behavior and rollback under forced event-write failure still require isolated database acceptance.
+- Signup rollback observability, orphan-Auth reconciliation and shared rate limiting remain open.
+- Draft legal terms/privacy versions still block public signup.
+
+This is source preparation only. No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
