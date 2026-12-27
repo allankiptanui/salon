@@ -8,7 +8,7 @@
 - Phase 3 reconciled / operations snapshot: `integration/phase3-notifications-reconciled` — `d18bef9ff6c7ce64d9845231fd6453d8c996b227`
 - Resend legacy feature: `feat/resend-email-notifications` — `dd145cba59dc098cbc665c869ff38b1668ebf9f0`
 
-**Audit type:** read-only source comparison. No code was merged and no tests or live database checks were run.
+**Audit type:** read-only source comparison plus live Supabase catalog/ledger inspection on 2026-12-27. No code was merged, no live data was changed, and no tests or provider sends were run.
 
 ## Executive result
 
@@ -90,6 +90,65 @@ They may share provider adapters and a dispatch process, but callback routing, r
 6. **Scheduler:** retain the disabled-by-default posture until authenticated delivery, callback and reminder acceptance passes and activation is separately approved.
 7. **Migrations:** reconcile Phase 3 atomic Resend migrations, independent outbox/reliability migrations, duplicate retry-migration aliases and the live ledger before creating any new forward migration.
 
+## Live Supabase reconciliation addendum — 2026-12-27
+
+Target project: `lilland-salon` (`tqcrorcnawcdlvscztfr`). All queries in this addendum were read-only.
+
+### P1 — required Phase 3 email claimers and atomic Resend processor are absent from the live database
+
+The live migration ledger contains the independent notification migrations and the earlier guest-notification foundations, including:
+- `20261213184243 guest_booking_claim_foundation`
+- `20261218195241 independent_booking_notification_outbox_v1`
+- `20261218195338 independent_booking_notification_event_fk_fix_v1`
+- `20261218195545 enable_pg_net_for_scheduled_notification_dispatch`
+- `20261218200537 independent_notification_preferences_and_channel_consent_v1`
+- `20261218232220 independent_booking_reminders_v1`
+- `20261219210907 independent_notification_worker_reliability_v1`
+- `20261220112614 independent_notification_retry_authorization_v1`
+
+The following Phase 3 source migration versions are not present in the inspected live ledger:
+- `20261214121000_resend_webhook_idempotency.sql`
+- `20261214121500_process_resend_webhooks_atomically.sql`
+- `20261214122000_email_first_delivery_pipeline.sql`
+- `20261214133000_appointment_transactional_email_reliability.sql`
+
+Live function catalog checks confirmed these exact functions are absent:
+- `public.process_resend_webhook_event(text,text,text,text,text)`
+- `public.claim_email_notification_delivery_jobs(integer)`
+- `public.claim_guest_email_notification_jobs(integer)`
+- `public.get_guest_booking_claim_for_signup(text)`
+
+Live counterparts that do exist:
+- `public.claim_notification_delivery_jobs(integer)`
+- `public.claim_guest_notification_jobs(integer)`
+- `public.claim_independent_notification_delivery_jobs(integer)`
+- `private.enqueue_independent_booking_notifications()`
+- `private.enqueue_independent_booking_reminders()`
+
+The three live claim functions inspected have EXECUTE grants only to `postgres` and `service_role`; no PUBLIC, anon or authenticated execute grant was found. The existing guest claimer is not a drop-in replacement for the email-only guest claimer because its contract is the earlier multi-channel queue. The independent claimer is scoped to the independent queue and does not replace the missing Salon/guest email claimers.
+
+The live database does contain `resend_webhook_events`, `email_suppressions`, `email_soft_bounces`, `notification_delivery_jobs`, `guest_notification_delivery_jobs`, and the independent notification tables. Table presence does not substitute for the missing transactional processor or email-only claim functions.
+
+### P1 — dispatch and reminder schedules are not configured in live pg_cron
+
+The live database has both `pg_cron` and `pg_net installed. Four active cron jobs were returned, but they are limited to:
+- scheduled-shift auto clock-out;
+- approved early-start transition;
+- provider trial expiry/downgrade;
+- provider Free-period rollover.
+
+No active cron job invokes notification dispatch, guest email delivery, independent notification dispatch, or independent booking reminders. The reminder enqueue function exists, but the corresponding scheduled invocation does not. The earlier migration enabling `pg_net` only enables the extension; it does not schedule dispatch.
+
+This is a confirmed live scheduling gap, not merely an absence of scheduler configuration in the checked-in source. Do not create or activate a schedule during reconciliation. A scheduler requires separate operational approval after delivery acceptance, secret management, monitoring and failure-recovery procedures are in place.
+
+### Integration decision
+
+1. Recover and review the source definitions for the missing guest signup lookup, atomic Resend processor and email-only claimers; do not infer or recreate them from names.
+2. Reconcile the missing migration versions against the live object definitions and migration ledger before any migration proposal. Do not replay the appointment transactional-email migration; it remains isolated for disposable-database acceptance only.
+3. Preserve Phase 3 suppression checks for Salon and guest jobs while integrating the independent queue.
+4. Keep provider callback handling queue-aware and transactional. Do not use the legacy `feat/resend-email-notifications` route as the integration base.
+5. Leave all notification/reminder cron schedules disabled until a separately approved acceptance and operations plan is complete.
+
 ## Verification status
 
 | Check | Result |
@@ -98,8 +157,8 @@ They may share provider adapters and a dispatch process, but callback routing, r
 | Phase 3 dispatch/webhook differences | Confirmed by source comparison |
 | Phase 3 atomic Resend RPC source | Present on Phase 3 hardening snapshot |
 | Phase 3 atomic RPC migration presence on other snapshots | Absent from inspected Marketplace, security and Phase 3 reconciled snapshots |
-| Live migration ledger/schema | Not checked |
-| Runtime tests / provider delivery | Not executed |
+| Live migration ledger/schema | Read-only inspected; four Phase 3 email migrations and four required functions absent, while independent notification schema/functions exist |
+| Live pg_cron schedules | Four active non-notification jobs; no dispatch/reminder schedule |\n| Runtime tests / provider delivery | Not executed |
 | Functional integration | None |
 
 **Decision:** no wholesale notification merge. The integration should be a deliberate combination of Phase 3's hardened Salon/guest behavior and Marketplace's independent queue reliability, with the P1 fixes in `MARKETPLACE_NOTIFICATION_DELIVERY_AUDIT.md` completed before activation.
