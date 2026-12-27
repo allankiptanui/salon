@@ -6,7 +6,9 @@ const mocks = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   from: vi.fn(),
   insert: vi.fn(),
-  rpc: vi.fn()
+  upsert: vi.fn(),
+  rpc: vi.fn(),
+  error: vi.fn()
 }));
 
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: mocks.rateLimit }));
@@ -45,13 +47,16 @@ describe('professional signup route protections', () => {
     vi.clearAllMocks();
     mocks.rateLimit.mockResolvedValue(true);
     mocks.insert.mockResolvedValue({ error: null });
-    mocks.from.mockReturnValue({ insert: mocks.insert });
+    mocks.upsert.mockResolvedValue({ error: null });
+    mocks.from.mockReturnValue({ insert: mocks.insert, upsert: mocks.upsert });
     mocks.createUser.mockResolvedValue({
       data: { user: { id: 'user-professional-1', email_confirmed_at: null } },
       error: null
     });
     mocks.rpc.mockResolvedValue({ data: 'application-1', error: null });
     mocks.deleteUser.mockResolvedValue({ data: { user: null }, error: null });
+    mocks.error.mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(mocks.error);
   });
 
   it('returns a generic response when the email is already registered', async () => {
@@ -104,6 +109,35 @@ describe('professional signup route protections', () => {
     expect(response.status).toBe(503);
     expect(mocks.deleteUser).toHaveBeenCalledWith('user-professional-1');
     expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it('queues a cleanup record when consent failure rollback cannot delete the Auth identity', async () => {
+    mocks.insert.mockResolvedValue({ error: { code: 'consent_write_failed' } });
+    mocks.deleteUser.mockResolvedValue({ error: { code: 'auth_delete_failed' } });
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(mocks.from).toHaveBeenNthCalledWith(2, 'professional_signup_auth_cleanup_queue');
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      auth_user_id: 'user-professional-1',
+      failure_stage: 'consent_persistence',
+      cleanup_error_code: 'auth_delete_failed',
+      status: 'pending'
+    }), { onConflict: 'auth_user_id' });
+  });
+
+  it('logs only correlation and stable error codes if cleanup enqueue also fails', async () => {
+    mocks.insert.mockResolvedValue({ error: { code: 'consent_write_failed' } });
+    mocks.deleteUser.mockResolvedValue({ error: { code: 'auth_delete_failed' } });
+    mocks.upsert.mockResolvedValue({ error: { code: 'queue_unavailable' } });
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    const logged = JSON.stringify(mocks.error.mock.calls);
+    expect(logged).toContain('auth_delete_failed');
+    expect(logged).toContain('queue_unavailable');
+    expect(logged).not.toContain(payload.email);
+    expect(logged).not.toContain(payload.phone);
+    expect(logged).not.toContain(payload.password);
   });
 
   it('deletes the newly-created auth user if application initialization fails', async () => {
@@ -111,5 +145,16 @@ describe('professional signup route protections', () => {
     const response = await POST(request());
     expect(response.status).toBe(503);
     expect(mocks.deleteUser).toHaveBeenCalledWith('user-professional-1');
+  });
+
+  it('queues application initialization cleanup when Auth deletion fails', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: 'migration_missing' } });
+    mocks.deleteUser.mockResolvedValue({ error: { code: 'auth_delete_failed' } });
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      failure_stage: 'application_initialization',
+      status: 'pending'
+    }), { onConflict: 'auth_user_id' });
   });
 });
