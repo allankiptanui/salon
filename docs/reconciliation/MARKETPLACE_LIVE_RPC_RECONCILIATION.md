@@ -72,3 +72,54 @@ As a result, reputation data can remain publicly retrievable for a provider acco
 - Tests, browser acceptance, and end-to-end booking flow: not run.
 - Exact source migration responsible for these live corrections: not recovered in this review.
 - Production deployment: none.
+
+
+## API and moderation revalidation addendum — 2026-12-27
+
+### M1 — P1: verification-document signed-URL route omits the marketplace moderator capability check
+
+Reviewed source: `feature/independent-marketplace-booking`, file `app/api/admin/marketplace/verification/[verificationId]/route.ts`, blob `9283c56861ef855b1a72fc35a828fea5238fbbf2`.
+
+The GET handler:
+1. calls `getSession()` and requires `session.role === 'admin'`;
+2. uses the service-role client to confirm the actor's profile has role `admin` and is not suspended/deleted;
+3. reads the verification and document metadata with service_role;
+4. creates signed URLs from the private verification bucket using service_role.
+
+It does not call `private.has_platform_capability('marketplace_moderator')` or an equivalent request-bound capability check. The live `private.has_platform_capability` implementation requires AAL2, an active/non-deleted profile, and either platform-owner status or an active `marketplace_moderator` grant. Live RLS on `professional_verifications` also grants document metadata reads to the provider-account manager, profile owner, or marketplace moderator. But the route's service-role reads and signed URL generation bypass those RLS predicates.
+
+Impact: any active application admin who can reach this route may obtain signed URLs for private identity/qualification documents even if they do not hold the dedicated marketplace-moderator capability. This violates the platform capability boundary and exposes highly sensitive verification documents.
+
+Required correction: require a request-bound AAL2 marketplace-moderator capability before any service-role document lookup or signed URL creation. Prefer a shared authorization helper that verifies `auth.getClaims()` and `aal2`, then checks `private.has_platform_capability` using the same request-bound client. Add negative tests for ordinary admin without capability, moderator without AAL2, suspended/deleted moderator, wrong verification ID, and positive test for active AAL2 moderator. Keep response `Cache-Control: private, no-store` and short URL expiry.
+
+### M2 — P2: portfolio media endpoint does not independently validate the stored object path before signing
+
+Reviewed source: `app/api/marketplace/portfolio/[id]/route.ts`, blob `e5154e812be7108781917c0c300901d919e087f5`.
+
+The route checks public visibility, approved moderation, consent, matching profile/provider, active independent account, published/discoverable profile and active published service. It then signs `item.media_path` without checking that the path is under `{provider_account_id}/{professional_profile_id}/` or that the file extension matches the expected media kind.
+
+Live database positive control: `private.guard_independent_professional_record()` enforces the provider/profile prefix for portfolio rows on insert/update, and a trigger invokes it. The storage bucket is private and upload policy also scopes the object path to the provider/profile. This reduces exploitability for normal authenticated writes. However, the service-role signer bypasses Storage RLS and depends on those persisted metadata invariants remaining intact (including historical/imported/service-role-created rows).
+
+Recommended defence in depth: validate the exact provider/profile prefix and media kind/extension before signing, as the separate avatar/cover endpoint already does. Add tests for cross-provider path, wrong profile path, unsupported extension and image/video kind mismatch. Treat as hardening rather than a confirmed live data exposure.
+
+### M3 — Positive moderation controls confirmed
+
+Live catalog inspection confirms:
+- `review_professional_application(uuid,text,text)` is SECURITY DEFINER with empty search_path; derives actor from `auth.uid()`; requires `marketplace_moderator`; validates decision and required reviewer note; locks the application and matching profile; performs profile publication + application state update + append-only application event in one transaction.
+- `professional_application_events` is service-role write-only and has a trigger rejecting direct UPDATE/DELETE (while allowing FK cascade deletion).
+- Verification workflow trigger requires moderator capability for review transitions, enforces allowed state transitions, derives reviewer identity/timestamp from `auth.uid()`, and requires documents before submission. Verification status changes are written to `professional_moderation_events` by trigger.
+- Portfolio moderation trigger requires moderator capability for pending→approved/rejected and approved→rejected transitions, derives reviewer identity/timestamp, requires rejection note, and controls public/hidden visibility. Moderation transitions are recorded in `professional_moderation_events`.
+- Approved portfolio content (title, description, media path, media kind) is immutable to ordinary database roles; a separate trigger enforces provider/profile identity and path prefix.
+- Both Storage buckets are private. The portfolio bucket allows image/jpeg, image/png, image/webp and video/mp4 up to 50 MiB; verification bucket allows jpeg/png/webp/PDF up to 15 MiB. Storage upload policies bind paths to the provider/profile and verification IDs.
+
+### M4 — Application review API is capability-enforced at the database boundary
+
+Reviewed source: `app/api/admin/marketplace/applications/[applicationId]/route.ts`, blob `d67142ce20696f227efbb7449c05ffa4003ce7c3`.
+
+The route checks the authenticated user and active platform-admin profile, then calls `review_professional_application` using the request-bound client. Although the route itself checks role=admin rather than the dedicated capability, the RPC independently checks `marketplace_moderator` and derives the actor from `auth.uid()`. The database boundary therefore prevents an ordinary admin without the capability (or without AAL2) from completing the review. The route should still use a consistent capability helper to fail early and make the contract explicit, but this is not equivalent to the verification GET leak above.
+
+### Integration status and limits
+
+The reviewed marketplace API source files were fetched from `feature/independent-marketplace-booking`; they are source-donor findings and are not proof those routes exist on `integration/full-reconciliation`. The live database inspection is read-only. No source files, database rows, functions, migrations or deployments were changed. No tests, typecheck, build, authenticated browser acceptance or signed-URL negative tests were run.
+
+Priority: fix M1 before exposing verification documents to any moderator UI; add M2 path validation as defence in depth; retain the live database moderation guards and append-only event model.
