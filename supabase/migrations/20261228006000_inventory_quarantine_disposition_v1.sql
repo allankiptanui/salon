@@ -22,6 +22,8 @@ declare
   v_disposition text;
   v_quantity numeric(18,6);
   v_available numeric(18,6);
+  v_available_count integer;
+  v_prior_quantity numeric(18,6);
   v_payload jsonb;
   v_digest bytea;
   v_existing public.inventory_idempotency%rowtype;
@@ -69,7 +71,7 @@ begin
        or (v_item->>'quantity')::numeric<=0
        or coalesce(v_item->>'disposition','') not in ('release','dispose')
        or length(btrim(coalesce(v_item->>'inspection_outcome',''))) not between 3 and 1000
-       or (v_item->>'inspection_result') not in ('pass','fail') then
+       or coalesce(v_item->>'inspection_result','') not in ('pass','fail') then
       raise exception using errcode='22023',message='inventory_quarantine_line_invalid';
     end if;
     v_quantity:=(v_item->>'quantity')::numeric;
@@ -91,14 +93,37 @@ begin
       when 'recall' then 'recalled'
       else 'quarantined' end;
 
-    select coalesce(sum(b.quantity_on_hand),0) into v_available
+    select count(*) into v_available_count
     from public.inventory_stock_balances b
     where b.salon_id=p_salon_id and b.branch_id=p_branch_id
       and b.location_id=v_quality.location_id and b.variant_id=v_quality.variant_id
       and b.batch_id is not distinct from v_quality.batch_id
-      and b.stock_condition=v_condition;
-    if v_quantity>v_available then
-      raise exception using errcode='23514',message='inventory_quarantine_quantity_exceeds_balance';
+      and b.stock_condition=v_condition and b.quantity_on_hand>=v_quantity;
+    if v_available_count=0 then
+      raise exception using errcode='23514',message='inventory_quarantine_quantity_exceeds_single_custody_balance';
+    end if;
+
+    -- Reserve the source quality-event quantity across already posted and still
+    -- pending requests. The row lock above serializes competing submissions.
+    select coalesce(sum(q.quantity),0) into v_prior_quantity
+    from public.inventory_quality_events q
+    where q.salon_id=p_salon_id and q.metadata->>'source_quality_event_id'=v_quality.id::text
+      and q.event_type in ('release','disposal');
+    select v_prior_quantity + coalesce(sum((x.value->>'quantity')::numeric),0)
+      into v_prior_quantity
+    from public.inventory_control_events e
+    cross join lateral jsonb_array_elements(e.metadata->'lines') x(value)
+    where e.salon_id=p_salon_id and e.event_type='quarantine.disposition_submitted'
+      and x.value->>'quality_event_id'=v_quality.id::text
+      and not exists(
+        select 1 from public.inventory_control_events reviewed
+        where reviewed.salon_id=e.salon_id
+          and reviewed.entity_type='quarantine_disposition'
+          and reviewed.entity_id=e.entity_id
+          and reviewed.event_type in ('quarantine.disposition_approved','quarantine.disposition_rejected')
+      );
+    if v_quality.quantity is null or v_prior_quantity+v_quantity>v_quality.quantity then
+      raise exception using errcode='23514',message='inventory_quarantine_quality_event_quantity_exceeded';
     end if;
 
     if v_disposition='release' then
