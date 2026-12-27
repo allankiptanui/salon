@@ -74,6 +74,8 @@ begin
   from public.professional_profiles profile
   where profile.provider_account_id = p_provider_account_id
     and profile.user_id = v_actor_id
+    and (v_application.professional_profile_id is null
+      or profile.id = v_application.professional_profile_id)
   order by profile.created_at
   limit 1
   for update;
