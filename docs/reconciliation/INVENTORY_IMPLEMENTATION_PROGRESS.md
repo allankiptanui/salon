@@ -204,3 +204,26 @@ Remaining:
 Verification:
 - Source committed only. Migration and structural acceptance SQL have not been executed or parsed by PostgreSQL; no automated tests, typecheck, build, browser acceptance, live DB writes or deployment occurred.
 - Live lilland-salon remains unchanged. pgcrypto was confirmed installed in schema extensions using a read-only query.
+
+
+## Inventory sequence: controlled adjustment posting — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228001000_inventory_adjustment_posting_v1.sql`
+- `supabase/tests/inventory_adjustment_posting_acceptance.sql`
+
+Implemented:
+- Only an approved `adjustment` movement can be posted; requests, rejected adjustments and other movement types are not eligible.
+- The posting transaction locks the movement header with `FOR UPDATE`, serializing concurrent attempts for the same adjustment.
+- A committed `posted_at` marker makes retries read-only successes. The same transaction applies balance changes, marks the header completed and appends the `adjustment.posted` control event. Any failure rolls the entire transaction back.
+- Increase lines add to the exact branch/location/custody/variant/batch identity in the usable stock projection. Decrease lines require a matching usable balance with sufficient quantity; missing or insufficient stock fails closed and cannot produce a negative balance.
+- Posting revalidates active variants, locations and custody accounts and rejects recalled/expired batches on receipt into usable stock.
+- Stable line ordering reduces deadlock risk when separate adjustments touch overlapping balance identities.
+- Branch weighted-average costing is updated for increases; costed quantity is reduced for decreases while the weighted-average unit cost is retained.
+- The RPC requires the branch-scoped `approve_adjustment` capability. Direct browser writes to stock balances remain revoked.
+- The immutable movement lines are the transaction facts; the movement header's `posted_at` is the exactly-once posting marker. The current 17-table model has no separate stock-ledger table.
+
+Scope and limits:
+- This sequence handles adjustment posting only. Receipts, sales, consumption, transfers, reservations, quarantine, recall and stocktake still require their own movement-specific state machines and authorization checks.
+- No API route or UI was added; direct table writes remain unavailable.
+- This is source-only. The migration and acceptance SQL have not been parsed or executed by PostgreSQL. No automated tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
