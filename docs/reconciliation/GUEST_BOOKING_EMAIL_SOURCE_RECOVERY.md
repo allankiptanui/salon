@@ -94,3 +94,68 @@ The source migration adds `appointment_id`, `event_key`, `email_required` to not
 ## Recommended next sequence
 
 Inspect the current guest signup and Resend webhook/dispatch callsites on the strongest application source branch, then map each RPC to its actual worker/route caller. Only after that should a forward-only migration proposal be prepared for genuinely missing behavior. Keep the review-only appointment transactional email migration isolated pending its own acceptance review.
+
+
+## Application route and worker callsite reconciliation (2026-12-27)
+
+The application callsites were fetched from the exact source branch `phase-3-notifications-hardening` at commit `4ef87b1706e14958004b2632203fd312285cc4c8`. These files are donor-branch evidence, not proof that the routes exist in `integration/full-reconciliation`.
+
+### Guest account completion
+
+| Callsite | Database/provider dependency | Result |
+|---|---|---|
+| `app/api/v1/auth/signup/route.ts` | Calls `get_guest_booking_claim_for_signup` when the HTTP-only guest-claim cookie is present; uses Supabase Auth Admin `generateLink`; sends the invitation directly through Resend | Hard dependency on the missing live claim lookup. The email is sent synchronously, outside the durable notification queue. |
+| `app/api/v1/auth/guest-booking/resend/route.ts` | Calls the same lookup; checks customer profile and Auth confirmation; generates a fresh invite link; sends directly through Resend | Same missing lookup dependency. Direct delivery path is separate from queued notification delivery. |
+| `app/api/v1/public/guest-booking/restore/route.ts` | Calls `get_guest_booking_claim_for_signup` before restoring the HTTP-only cookie | Hard dependency on the missing live claim lookup. |
+| `app/api/v1/public/guest-booking/claim/route.ts` | Uses request-bound `auth.getClaims()`, checks active customer profile and confirmed Auth email, then calls `claim_guest_booking_for_customer` | The final claim RPC exists live. Route performs prechecks and SQL repeats critical claim constraints. |
+
+The signup route rate-limits by email hash and IP hash; the resend route rate-limits by email hash. Both avoid returning the full email address in the resend success response. The signup/resend mail helper uses a fresh random Resend idempotency key per send, so application-level retries are not deduplicated by a stable guest-invitation event key. This is a reliability consideration, not evidence of an authorization bypass. The direct-send flow also has no durable outbox/retry record if the provider call fails after link generation.
+
+### Resend webhook
+
+`app/api/v1/notifications/resend/status/route.ts`:
+- Reads a bounded request body (256 KiB maximum).
+- Requires `RESEND_WEBHOOK_SECRET`.
+- Verifies Svix ID/timestamp/signature, including a five-minute timestamp window and constant-time signature comparison.
+- Validates event type and provider email ID, normalizes a recipient address, then calls `process_resend_webhook_event`.
+- Returns HTTP 500 when the atomic processor fails, allowing provider retry; reports duplicate status when the RPC returns false.
+
+The route does not directly update delivery tables. It depends entirely on the missing live `process_resend_webhook_event` function. The recovered SQL processor is therefore the intended atomic boundary for webhook deduplication, delivery-state updates, bounce/suppression changes and preference updates. Do not replace this with a sequence of application-level service-role table writes.
+
+### Email dispatch worker
+
+`app/api/v1/notifications/dispatch/route.ts`:
+- Requires exact bearer match against `NOTIFICATION_DISPATCH_SECRET`.
+- Claims normal email jobs through `claim_email_notification_delivery_jobs(25)`.
+- Claims guest email jobs through `claim_guest_email_notification_jobs(25)`.
+- Sends email through `sendResendEmail` using the job ID as the stable Resend idempotency key.
+- Checks global suppression before sending and fails closed/requeues if the suppression lookup fails.
+- Handles provider-not-configured separately from delivery failure, retries with bounded backoff, and marks guest payload decryption failures failed.
+- Uses service-role updates to transition already-claimed job rows; the claim RPC is the atomic concurrency boundary.
+
+Both claim RPCs are absent from the inspected live function catalog. The dispatcher cannot claim jobs using its intended email-first path until those functions (or an explicitly reviewed equivalent) exist. The older live `claim_guest_notification_jobs(integer)` is not a drop-in replacement: it is a multi-channel guest claimer with a different result/lease contract. The dispatcher source also sends normal and guest email queues separately, so this is not simply a missing guest-only routine.
+
+### Scheduling and deployment wiring
+
+The reviewed Phase 3 source tree contains the protected dispatch route and a manual, disposable-project-only GitHub Actions workflow for real guest E2E. It contains no `vercel.json`, Render service/cron manifest, scheduled GitHub workflow or other checked-in scheduler definition matching the notification dispatch route. The route therefore has no scheduler binding established by this source snapshot. A runtime platform may configure an external cron, but that cannot be inferred from repository source; inspect the actual Render/Vercel service configuration before asserting that dispatch runs periodically.
+
+### Branch reconciliation boundary
+
+The current `integration/full-reconciliation` tree at commit `1a664ab4b6956800ace813816a0af88ce69ccdeb` contains the signup page and basic notification read/list routes, but not the Phase 3 guest signup API, guest claim/restore/resend routes, Resend webhook route, or dispatch route. The findings above are thus a donor-branch callsite contract to reconcile before those files are ported. Do not cherry-pick the whole Phase 3 notification subsystem blindly.
+
+### Prioritized conclusions
+
+1. **P1 — guest signup/restore/resend DB dependency gap:** three route paths call the absent `get_guest_booking_claim_for_signup`. Either recover the exact migration lineage and validate an equivalent live function, or prepare a forward-only function after confirming the intended token/appointment/payment-hold semantics. Keep EXECUTE service_role-only.
+2. **P1 — webhook processor gap:** webhook route depends on absent `process_resend_webhook_event`. Recover and validate the exact source/lineage, ACL, idempotency key, transaction rollback and all supported Resend event mappings. Preserve provider retry on processor failure.
+3. **P1 — dispatch queue claim gap:** dispatcher depends on two absent email-first claim functions. Do not substitute the older multi-channel claimer without a compatibility design. Validate expired lease recovery, `SKIP LOCKED` concurrency, suppression and expired guest hold behavior.
+4. **P2 — invitation delivery reliability:** signup/resend emails are direct provider sends with fresh random idempotency keys and no durable outbox. Consider a separate durable invitation event/outbox with stable idempotency only after preserving Supabase Auth action-link semantics and avoiding persistence of raw tokens.
+5. **P2 — scheduler not established in source:** inspect live hosting configuration and verify authenticated periodic dispatch. Do not expose the dispatch endpoint or create a schedule until secret handling, cadence, timeout and overlap behavior are accepted.
+6. **Keep isolated:** `20261214133000_appointment_transactional_email_reliability.sql` remains explicitly review/isolated-test only. The donor E2E test exercises it, but that is not production authorization and the workflow requires a disposable Supabase project acknowledgement.
+
+### Additional verification boundary
+
+- Application source: exact Phase 3 branch/commit fetched; file blobs reviewed.
+- Integration branch: tree checked at the commit above; donor routes are not present there.
+- Live DB: no writes; earlier read-only function catalog findings remain the basis for missing-function statements.
+- Scheduler: repository source checked only; hosting control plane not inspected in this sequence.
+- No tests, typecheck, build, browser acceptance, provider webhook delivery, queue dispatch or production deployment were run.
