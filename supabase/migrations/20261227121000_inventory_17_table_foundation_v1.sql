@@ -373,7 +373,9 @@ create table public.inventory_stock_balances (
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
   constraint inventory_stock_balances_batch_variant_fk
     foreign key (salon_id, variant_id, batch_id)
-    references public.inventory_batches(salon_id, variant_id, id)
+    references public.inventory_batches(salon_id, variant_id, id),
+  constraint inventory_stock_balances_batch_sentinel_chk
+    check (batch_id is null or batch_id <> '00000000-0000-0000-0000-000000000000'::uuid)
 );
 create unique index inventory_stock_balances_identity_uq
   on public.inventory_stock_balances(
@@ -390,6 +392,12 @@ create view public.inventory_usable_stock_v1 as
 select b.salon_id, b.branch_id, b.location_id, b.variant_id,
        sum(b.quantity_on_hand) as quantity_usable
 from public.inventory_stock_balances b
+join public.inventory_variants v
+  on v.salon_id = b.salon_id and v.id = b.variant_id and v.active
+join public.inventory_products p
+  on p.salon_id = v.salon_id and p.id = v.product_id and p.active
+join public.inventory_locations l
+  on l.salon_id = b.salon_id and l.branch_id = b.branch_id and l.id = b.location_id and l.active
 join public.inventory_custody_accounts ca
   on ca.salon_id = b.salon_id
  and ca.branch_id = b.branch_id
