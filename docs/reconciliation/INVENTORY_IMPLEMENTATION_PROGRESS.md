@@ -1,0 +1,77 @@
+# Inventory Implementation Progress — Initial Foundation
+
+**Target branch:** `integration/full-reconciliation`  
+**Current reviewed head:** `e2eb69c3a220ae05b73a644383e58cb5f27bf00a`  
+**Implementation status:** schema and domain foundation committed; operational workflows are not yet enabled.  
+**Safety:** no migration was applied to Supabase, no stock data was created, and no production deployment was performed.
+
+## Implemented files
+
+1. `supabase/migrations/20261227120000_inventory_tenant_dependencies_v1.sql`
+   - Creates the tenant, branch, membership, customer-association and branch-assignment structures needed by Inventory.
+   - Backfills the existing standalone installation into one default salon and primary branch.
+   - Backfills current admin profiles as salon owners, and current managers/staff as membership records.
+   - Seeds manager/staff access to the existing primary branch only when an active owner/admin membership is available.
+   - Does not rewrite appointments, services, settings, audit logs, notifications or other legacy application tables.
+   - Enables RLS and revokes browser access.
+
+2. `supabase/migrations/20261227121000_inventory_17_table_foundation_v1.sql`
+   - Creates exactly the approved 17 Inventory tables:
+     `inventory_units`, `inventory_categories`, `inventory_products`, `inventory_variants`, `inventory_packaging`, `inventory_barcodes`, `inventory_price_history`, `inventory_locations`, `inventory_custody_accounts`, `inventory_batches`, `inventory_quality_events`, `inventory_movement_headers`, `inventory_movement_lines`, `inventory_stock_balances`, `inventory_idempotency`, `inventory_branch_costing`, and `inventory_control_events`.
+   - Uses composite tenant/branch foreign keys, including variant-to-batch and variant-to-packaging integrity.
+   - Stores stock by variant, branch, location, custody account, optional batch and stock condition.
+   - Stores request SHA-256 digests as 32-byte values scoped by salon, actor, operation and idempotency key.
+   - Adds append-only protections for movement lines, price history, quality events and control events.
+   - Adds posted-header immutability and a guard against adding movement lines to closed/posted headers.
+   - Validates packaging-to-base-unit quantity conversions at the database boundary.
+   - Adds `inventory_usable_stock_v1`, excluding reserved, quarantined, damaged, expired, recalled and in-transit stock and inactive catalogue/location records.
+   - Enables RLS on all 17 tables. Browser access is revoked; service role has explicit read-only table access. Direct service-role writes to ledgers and stock projections remain revoked.
+
+3. Domain and request validation:
+   - `lib/salon/inventory-domain.ts`: fixed-precision decimal conversion, weighted-average costing, usable-stock calculations and canonical request serialization.
+   - `lib/salon/inventory-idempotency.ts`: SHA-256 request hashing bound to actor and operation.
+   - `lib/salon/inventory-schemas.ts`: Zod request schemas for units, categories, products, variants, packaging, barcodes, locations, batches, stock changes, transfers and quality events.
+   - `lib/salon/inventory-context.ts`: resolves verified-session tenant memberships and branch assignments. It is context resolution only, not an authorization decision.
+
+4. Verification/test sources:
+   - `supabase/verification/inventory_17_table_foundation_v1.sql`
+   - `tests/inventory-domain.test.ts`
+   - `tests/inventory-schemas.test.ts`
+
+## Deliberate holds
+
+- No inventory role permissions have been assigned. The role matrix remains unapproved; no existing global role was added.
+- No stock-posting, reservation, transfer-approval, dispatch, receipt, discrepancy, procurement, refund, or service-consumption RPC has been exposed yet.
+- No API route or UI has been enabled. The existing legacy inventory UI is not compatible with the variant/batch/custody model without redesign.
+- The staged transfer workflow remains a required next implementation step. Source and destination authorization must be checked independently in the database.
+- The current branch's base contains only the original seven migrations. The new dependency migration is intentionally narrow, but its assumptions still require comparison with the actual live schema and migration ledger before any application.
+- The branch assignment backfill fails closed: if no active owner/admin membership exists, manager/staff assignment rows are not fabricated.
+
+## Verification state
+
+| Check | State |
+|---|---|
+| 17 table definitions present in migration source | Confirmed by source inspection |
+| RLS statements for all 17 tables | Confirmed by source inspection |
+| Direct browser table grants revoked | Confirmed by source inspection |
+| Direct service-role ledger/projection writes revoked | Confirmed by source inspection |
+| TypeScript helper and schema test files added | Confirmed |
+| Vitest execution | Not run |
+| TypeScript typecheck/build | Not run |
+| SQL parser/database execution | Not run |
+| Verification SQL execution | Not run |
+| Live `lilland-salon` migration ledger/schema comparison | Not run |
+| Migration application | Not performed |
+| Browser acceptance | Not run |
+| Production deployment | Not performed |
+
+## Next implementation gates
+
+1. Reconcile both new migrations against the live `lilland-salon` schema and ledger in read-only mode. Do not replay or repair historical ledger entries.
+2. Run TypeScript/Vitest checks and execute the SQL verification script in an isolated database.
+3. Confirm the inventory permission matrix for the existing owner/admin, manager, receptionist, stylist/staff and customer roles.
+4. Implement database-side capability checks and audited catalogue/stock RPCs only after that permission decision.
+5. Implement transfer request → approval → dispatch → partial/full receipt → discrepancy reconciliation → completion, with independent source/destination authorization and idempotency.
+6. Add concurrency, rollback, FEFO, reservation, quarantine, recall, procurement matching and audit-failure acceptance coverage before enabling API/UI writes.
+
+**Decision:** retain this as the new Inventory foundation on the integration branch. It is not yet a releasable Inventory feature and must not be applied to the live database until the separate database approval and verification gates are satisfied.
