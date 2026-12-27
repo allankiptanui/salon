@@ -56,7 +56,9 @@ begin
      or position('writeoff' in v_review_def)=0
      or position('inventory_movement_lines' in v_review_def)=0
      or position('inventory_quality_events' in v_review_def)=0
-     or position('quarantine.disposition_posted' in v_review_def)=0 then
+     or position('quarantine.disposition_posted' in v_review_def)=0
+     or position('inventory_branch_costing' in v_review_def)=0
+     or position('quantity_costed-v_quantity' in v_review_def)=0 then
     raise exception 'inventory_quarantine_atomic_posting_or_audit_missing';
   end if;
 
