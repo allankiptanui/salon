@@ -38,7 +38,7 @@ begin
     select p.prosecdef,
            exists (
              select 1 from unnest(coalesce(p.proconfig, array[]::text[])) cfg
-             where cfg like 'search_path=%'
+             where cfg = 'search_path=""'
            ),
            pg_catalog.pg_get_functiondef(p.oid)
       into v_security_definer, v_search_path_pinned, v_definition
@@ -55,7 +55,9 @@ begin
       raise exception 'cleanup_worker_rpc_grants_invalid:%', v_name;
     end if;
 
-    if v_name like 'claim_%' and v_definition not like '%SKIP LOCKED%' then
+    if v_name like 'claim_%' and (v_definition not like '%SKIP LOCKED%'
+       or v_definition not like '%attempt_count = q.attempt_count + 1%'
+       or v_definition not like '%worker_lease_expired%') then
       raise exception 'cleanup_claim_not_concurrency_safe';
     end if;
 
