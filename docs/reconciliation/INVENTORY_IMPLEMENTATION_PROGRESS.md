@@ -105,3 +105,13 @@ Additional source-scan observations:
 - The movement-line insert trigger checks header closure, packaging conversion and custody/location consistency. It does not yet implement the full transfer state machine or independently authorize source and destination branches; those checks belong in the future transactional RPCs and remain release blockers.
 
 Static source inspection only. No PostgreSQL parse/execution, disposable database test, live write or application deployment occurred.
+
+
+## Follow-up static TypeScript review: decimal and date validation
+
+The domain helpers and Zod request schemas were reviewed against the SQL constraints. Two inconsistencies were corrected:
+
+1. **Zero-cost stock entries:** SQL permits `unit_cost_minor = 0`, but the stock-change request schema reused a strictly-positive quantity validator for optional cost. This incorrectly rejected donated/promotional/opening stock with zero acquisition cost. A separate non-negative decimal validator now handles `unitCostMinor`; stock quantity remains strictly positive. A regression test covers zero-cost input.
+2. **Calendar-valid as-of dates:** the usable-stock helper originally checked only the `YYYY-MM-DD` string shape, allowing impossible dates such as `2026-02-30`. It now verifies that the parsed UTC date round-trips to the exact input. A regression test covers the invalid calendar date.
+
+The source changes are committed on the integration branch. The tests were added but **not executed**; no typecheck or build was run. These corrections do not enable inventory writes or change the live database.
