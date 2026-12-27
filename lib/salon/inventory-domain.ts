@@ -113,6 +113,8 @@ export function canonicalInventoryRequest(value: unknown): string {
     }
     if (Array.isArray(input)) return input.map(normalize);
     if (typeof input === 'object') {
+      const prototype = Object.getPrototypeOf(input);
+      if (prototype !== Object.prototype && prototype !== null) throw new Error('invalid_request_object');
       const object = input as Record<string, unknown>;
       const output: Record<string, unknown> = {};
       for (const key of Object.keys(object).sort()) {
