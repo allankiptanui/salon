@@ -312,3 +312,25 @@ Implemented destination receipt:
 
 Verification:
 - Source-only. No migration was applied or parsed/executed by PostgreSQL. The structural acceptance SQL has not been executed. No runtime/concurrency tests, typecheck, build, live DB writes, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
+
+
+## Inventory sequence: independent dual-branch transfer reconciliation — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228005000_inventory_transfer_dual_reconciliation_v1.sql`
+- `supabase/tests/inventory_transfer_dual_reconciliation_acceptance.sql`
+
+Implemented:
+- A branch-authorized reconciliation submission records proposed shortage write-offs against the original dispatched line identities.
+- Submission is idempotent per salon, actor, operation and key; changed-payload reuse is rejected.
+- The submitter cannot approve the same reconciliation. Requester, dispatcher, any destination receipt actor and reconciliation submitter are excluded from final approval.
+- Source and destination branches must each approve independently, using branch-scoped `approve_transfer` capability.
+- The two branch approvals must be made by different authenticated users. Either branch can reject; a rejected reconciliation cannot be approved afterward.
+- The submitted write-off must equal the complete outstanding shortage for each affected line. Every line with an outstanding shortage must be included; partial or omitted shortages cannot be silently closed.
+- Only after both approvals does the RPC decrement the transfer-specific in-transit stock balance, append immutable `writeoff` movement facts and quality audit events, append a reconciliation-posted control event, and complete the parent transfer.
+- The write-off is transactionally atomic with the dual-approval closure. Insufficient transit stock or any failed validation rolls the operation back.
+- Damaged, expired and recalled goods remain in quarantine; this sequence does not release or dispose of them. Wrong-item observations remain audit-only and are not silently accepted as expected stock.
+
+Important boundary:
+- This stage reconciles missing quantities only. A separate quarantine inspection/release/disposal workflow and wrong-item return/intake workflow are still required before those cases can be operationally resolved.
+- The migration and acceptance test are source-only. They have not been parsed or executed by PostgreSQL; no runtime or concurrency tests, typecheck, build, live DB writes, browser acceptance or deployment occurred. The existing live `lilland-salon` database remains unchanged.
