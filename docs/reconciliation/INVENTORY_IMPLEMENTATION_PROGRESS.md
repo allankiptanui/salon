@@ -84,3 +84,24 @@ A source-level review found that the migration comment promised immutable idempo
 The migration now adds `inventory_idempotency_identity_guard()` and a `BEFORE UPDATE OR DELETE` trigger. It blocks deletion and changes to row ID, salon, actor, operation, idempotency key, SHA-256 digest and creation timestamp, while leaving lifecycle fields (`state`, `result`, `completed_at`) available for a future controlled completion transition. A separate truncate guard reuses the immutable-mutation trigger. The read-only verification SQL now asserts that the identity trigger exists.
 
 This is a source correction only. It has not been parsed or executed by PostgreSQL, and no migration was applied to Supabase. The trigger's allowed lifecycle transitions still need to be defined and tested in the future idempotency RPC implementation.
+
+
+## Follow-up static SQL review: custody-to-balance location invariant
+
+A deeper review of the 17-table DDL identified a schema-level representability gap:
+
+- `inventory_custody_accounts` permits `staff` and `reservation` accounts with a custodian but a NULL `location_id`.
+- `inventory_stock_balances` requires a non-NULL `location_id` and enforces a composite FK to `inventory_custody_accounts(salon_id, branch_id, location_id, id)`.
+- Therefore, a staff or reservation custody account with no physical location cannot own a stock-balance row. Such stock cannot be represented in the projection, despite the model intending to track staff custody and reserved stock.
+
+**Candidate correction requiring product confirmation:** require a physical location for `staff` and `reservation` custody accounts while also requiring their `custodian_user_id`. This preserves physical location traceability while distinguishing the person/reservation holding the stock. If the intended business rule permits stock to be held outside a defined location, the balance key and FK design need a different representation instead; do not weaken the FK casually.
+
+This is a schema design blocker for staff custody, reservation and transfer workflows. No SQL change has been made for it. It must be resolved before implementing balance-posting RPCs.
+
+Additional source-scan observations:
+- The stock-balance unique index correctly normalizes NULL batch identity with a prohibited all-zero UUID sentinel.
+- The usable-stock view filters inactive product/variant/location, non-usable conditions, reservation/in-transit/supplier/customer/quarantine custody types, and expired/recalled batches.
+- The migration currently has no write RPCs or RLS policies; it enables RLS and revokes all direct table access, granting service-role SELECT only. This is consistent with the intentional foundation-only stage, but the future RPCs must be the sole controlled write path.
+- The movement-line insert trigger checks header closure, packaging conversion and custody/location consistency. It does not yet implement the full transfer state machine or independently authorize source and destination branches; those checks belong in the future transactional RPCs and remain release blockers.
+
+Static source inspection only. No PostgreSQL parse/execution, disposable database test, live write or application deployment occurred.
