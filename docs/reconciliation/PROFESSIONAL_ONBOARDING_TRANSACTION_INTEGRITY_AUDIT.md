@@ -180,3 +180,6 @@ A guarded, source-only Supabase Edge Function and its database control plane hav
 - No cleanup queue records were claimed or modified; no Auth users were read or deleted by the worker.
 - The Deno tests and SQL acceptance script have not been run. No typecheck, lint, build or browser acceptance has been run.
 - No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
+
+
+Worker hardening refinement: the retry budget is consumed when a claim is acquired, not only when an error response is recorded. Repeated Edge Function crashes therefore cannot cause infinite retries; stale leases are reclaimed with `SKIP LOCKED`, and a record with eight claimed attempts is abandoned on lease expiry. The acceptance script now checks this crash-recovery bound and the exact empty search path.
