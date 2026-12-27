@@ -30,6 +30,7 @@ begin
   end if;
 
   if not has_function_privilege('service_role', v_function_oid, 'EXECUTE')
+     or not has_function_privilege('postgres', v_function_oid, 'EXECUTE')
      or has_function_privilege('authenticated', v_function_oid, 'EXECUTE')
      or has_function_privilege('anon', v_function_oid, 'EXECUTE') then
     raise exception 'cleanup_function_execute_grants_invalid';
