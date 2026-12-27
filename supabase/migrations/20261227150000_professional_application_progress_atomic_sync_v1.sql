@@ -250,6 +250,7 @@ begin
         updated_at = now();
 
   v_next_section := case
+    when v_application.application_status in ('submitted','under_review','approved','rejected','withdrawn') then 'review'
     when v_calculated->>'professional_profile' <> 'completed' then 'professional_profile'
     when v_calculated->>'services' <> 'completed' then 'services'
     when v_calculated->>'locations' <> 'completed' then 'locations'
