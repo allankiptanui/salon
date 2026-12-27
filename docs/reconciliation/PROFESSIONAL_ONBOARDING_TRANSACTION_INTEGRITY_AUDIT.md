@@ -133,3 +133,50 @@ The live `lilland-salon` database already contains a shared atomic rate limiter,
 - The professional Auth cleanup queue still needs a separate worker design. Any worker must act only on explicit queue records and must verify that the Auth identity is still an incomplete rollback artifact; it must never sweep or delete ordinary customer accounts.
 - Draft terms/privacy versions remain a public-signup release blocker.
 - No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
+
+
+## Implementation progress — professional signup Auth cleanup worker source
+
+A guarded, source-only Supabase Edge Function and its database control plane have been added to `integration/full-reconciliation`.
+
+### Live-schema discoveries that shaped the guard
+
+- Supabase Auth user creation fires `public.handle_new_user()`, which creates the base `public.profiles` row. A profile row alone therefore cannot be treated as evidence of completed onboarding.
+- The signup route's rollback queue is created only after a compensating Auth deletion fails.
+- Consent and application records do not both have guaranteed foreign-key coverage to `profiles`; the preflight therefore checks them explicitly rather than relying only on catalog-discovered foreign keys.
+- Application-initialization failure happens after consent persistence. Those records are intentionally excluded from automatic deletion and require manual review, preserving consent evidence.
+
+### Source implementation
+
+1. Added `supabase/migrations/20261227180000_professional_signup_auth_cleanup_worker_v1.sql`.
+   - Extends queue state with `processing`, claim timestamp and lease token.
+   - Adds a bounded claim RPC using `FOR UPDATE SKIP LOCKED`, with a 15-minute stale-lease recovery window.
+   - Adds a pre-delete gate that requires a valid queue lease, a minimum 15-minute safety delay, a matching active customer-role profile/email, no consent record, no professional application/profile/provider account, and no other public-table FK references to the profile or Auth identity.
+   - Automatic deletion is explicitly restricted to `email_verification_configuration` and `consent_persistence` failure stages. `application_initialization` is held for manual review.
+   - Adds a lease-checked completion/retry RPC. Transient failures retry with exponential backoff; after eight failed attempts the record becomes `abandoned`.
+   - All three RPCs use SECURITY DEFINER with an empty pinned search path and are executable only by `service_role`.
+2. Added `supabase/functions/professional-signup-auth-cleanup/index.ts`.
+   - Processes a maximum of ten claimed queue records per invocation.
+   - Uses Supabase Auth Admin `getUserById` and `deleteUser`; missing Auth identities resolve idempotently.
+   - Performs the database preflight before any deletion.
+   - Rejects requests without the service-role bearer while leaving the platform JWT gate enabled.
+   - Logs only correlation ID, queue ID and sanitized error codes/reasons; no email, phone, Auth UUID, token or raw request data is logged.
+   - Requires lease ownership when completing, abandoning or retrying a queue item.
+3. Added `supabase/functions/_shared/retry-policy.ts` and Deno tests for sanitized error codes and missing-user classification.
+4. Added `supabase/tests/professional_signup_auth_cleanup_worker_acceptance.sql` for RPC security/grants, claim concurrency, preflight guards and retry-state structure.
+
+### Deliberate safety behavior
+
+- The worker never enumerates Auth users. It only processes identities explicitly present in the professional signup cleanup queue.
+- It does not automatically delete records from the `application_initialization` failure stage, even if a later check appears clear; these cases retain accepted-consent evidence and are left for manual reconciliation.
+- Any profile/business reference, identity mismatch, missing profile, missing email, unsupported stage or too-recent queue record causes the item to be abandoned for review rather than deleted.
+- A missing Auth user is treated as already resolved.
+- The worker has **not** been scheduled. Scheduling requires a separate source migration and a secure secret-delivery design; no Vault secrets or cron jobs were created.
+
+### Verification and approval boundary
+
+- The queue migration `20261227160000` and worker migration `20261227180000` are both source-only and have not been applied to live Supabase.
+- No Edge Function was deployed; live Supabase still reports zero deployed Edge Functions.
+- No cleanup queue records were claimed or modified; no Auth users were read or deleted by the worker.
+- The Deno tests and SQL acceptance script have not been run. No typecheck, lint, build or browser acceptance has been run.
+- No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
