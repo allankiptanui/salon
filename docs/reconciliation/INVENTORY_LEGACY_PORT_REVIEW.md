@@ -142,3 +142,12 @@ These changes correct the source-level incompatibilities identified in this revi
 A read-only SQL query evaluated the same dependency predicates used by the revised tenant preflight against the live catalog. All nine checks returned `true`: the five dependency tables, the composite branch key, both branch-assignment foreign keys, and the membership check containing all five existing roles.
 
 This validates the inspected prerequisites only. It does not execute the migration, prove the 17-table migration is safe to apply, or replace the required full source-vs-live migration reconciliation.
+
+
+## Source migration inventory versus live ledger
+
+A directory listing of `supabase/migrations` on `integration/full-reconciliation` returned exactly **9 source files**: the seven original numbered baseline files and the two new inventory migrations. The selected live Supabase project has **249 ledger records**.
+
+The live ledger begins with versioned `0015`–`0028` entries and extends through the platform-owner, marketplace and subscription migrations dated 2026-12-24. The integration branch does not currently contain the complete migration source history corresponding to that live ledger.
+
+This is a separate P0 reconciliation gap. The 249 live migrations must not be replayed, and the seven baseline files must not be reapplied to the populated project. The reconciliation must recover/compare the relevant historical source from the existing branches and produce a forward-only migration plan based on actual schema state. The absence of inventory migrations in the live ledger is confirmed; it does not mean the existing database can safely run the entire current integration migration directory from scratch.
