@@ -253,3 +253,28 @@ Business boundary:
 
 Verification:
 - Source-only. Migration and acceptance SQL have not been parsed or executed by PostgreSQL. No automated tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
+
+
+## Inventory sequence: inter-branch transfer request, dual approval and dispatch — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228003000_inventory_transfer_request_approval_dispatch_v1.sql`
+- `supabase/tests/inventory_transfer_request_approval_dispatch_acceptance.sql`
+
+Implemented:
+- Transfer requests independently require source-branch `request_transfer` and destination-branch `receive_transfer` capabilities.
+- Each request captures source and destination locations/custody accounts, optional batch identity, exact base quantity, transit location and named in-transit custody. Request facts are stored in an append-only control event; no stock changes occur at request time.
+- Source and destination branches approve separately. Each approval checks branch-scoped `approve_transfer`, prohibits requester self-approval, and invokes the owner-configured monetary approval gate.
+- The transfer enters `approved` only after both branch-side approvals exist. Rejection by either side closes the request.
+- Dispatch requires source `dispatch_transfer` capability and both approval events. It locks the transfer header, checks batch usability and sufficient usable source stock, then atomically decreases source balances and increases in-transit balances.
+- Dispatch creates immutable `transfer_out` movement lines and a `transfer.dispatched` control event. A transaction failure rolls back all changes; retry after dispatch returns an already-dispatched result.
+- Serial-tracked variants remain rejected because the current schema does not model serial-unit identities.
+
+Not yet implemented:
+- Destination receipt, including partial receipt.
+- Shortage/damage/wrong-item discrepancy workflow and independent reconciliation.
+- Transfer completion, transit aging/escalation and costing reconciliation at destination.
+- API routes, read RPCs and UI.
+
+Verification:
+- Source-only. SQL acceptance is structural and has not been executed. PostgreSQL parse/execution, runtime RPC tests, concurrency tests, typecheck, build, live database writes, browser acceptance and deployment have not been performed. The live `lilland-salon` database remains unchanged.
