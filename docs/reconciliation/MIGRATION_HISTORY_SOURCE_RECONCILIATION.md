@@ -94,3 +94,22 @@ No migration should be selected for application based on a filename-only diff.
 - Tests, typecheck, build or browser acceptance executed: no.
 
 **Do not replay historical migrations. Do not modify the live migration ledger to make source history appear complete.**
+
+
+## Follow-up: exact-path source-history recovery attempt
+
+For each of the ten subscription migration names listed above, the GitHub commit-history endpoint was queried using its exact expected path under `supabase/migrations`. All ten queries returned **zero commits**. This confirms that the exact named files are not recoverable through the repository's path history under those paths. It does not prove that equivalent SQL never existed under another filename, in a private backup, or in an unreviewed commit/tree.
+
+No replacement SQL has been authored. The next recovery path is to inspect the Git objects/trees and the original pull-request/commit artifacts around the live migration timestamps, then compare any candidate SQL with the live function/table/policy definitions.
+
+## Inventory migration external dependency preflight
+
+The new 17-table inventory migration was source-scanned for external foreign-key dependencies. Its external references are limited to:
+
+- `public.salons(id)`
+- `public.profiles(id)`
+- `public.salon_branches(salon_id,id)`
+
+Read-only live catalog inspection confirms that these referenced key columns are UUID and non-null, and the required `salon_branches(salon_id,id)` unique constraint exists. The tenant preflight additionally confirms the branch-assignment composite FKs and existing five-role membership constraint.
+
+This is a positive dependency check, not a full migration approval. Remaining checks include exact RLS policy/grant interaction, extension/function availability, trigger and index semantics, SQL execution in a disposable database, and acceptance tests.
