@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 const uuid = z.string().uuid();
+const nonNegativeDecimal6 = z.string()
+  .trim()
+  .regex(/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/, 'Use a non-negative decimal with up to 6 places.');
 const decimal6 = z.string()
   .trim()
   .regex(/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/, 'Use a non-negative decimal with up to 6 places.')
@@ -81,7 +84,7 @@ export const inventoryStockChangeBody = z.object({
   batchId: uuid.nullable().optional(),
   custodyAccountId: uuid,
   quantity: decimal6,
-  unitCostMinor: decimal6.optional(),
+  unitCostMinor: nonNegativeDecimal6.optional(),
   reason: z.string().trim().min(3).max(1000),
   idempotencyKey: z.string().min(16).max(128)
 });
