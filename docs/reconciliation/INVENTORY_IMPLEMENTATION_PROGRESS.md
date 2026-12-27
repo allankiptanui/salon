@@ -227,3 +227,29 @@ Scope and limits:
 - This sequence handles adjustment posting only. Receipts, sales, consumption, transfers, reservations, quarantine, recall and stocktake still require their own movement-specific state machines and authorization checks.
 - No API route or UI was added; direct table writes remain unavailable.
 - This is source-only. The migration and acceptance SQL have not been parsed or executed by PostgreSQL. No automated tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
+
+
+## Inventory sequence: controlled supplier goods receipt — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228002000_inventory_goods_receipt_v1.sql`
+- `supabase/tests/inventory_goods_receipt_acceptance.sql`
+
+Implemented:
+- A branch-scoped `receive_delivery` capability is required. The receiving endpoint must be an active receiving/stockroom location with an active location custody account.
+- A supplier delivery reference, reason and 1–100 receipt lines are required.
+- Each line validates an active variant, positive quantity, non-negative unit cost, and optional active packaging conversion.
+- Batch-tracked variants require a batch code. Matching existing batch identities are reused only when supplier reference and expiry agree; recalled or conflicting batch identities fail closed.
+- Serial-tracked variants are explicitly rejected because the current 17-table model has no serial-unit identity table.
+- The RPC creates a receipt movement header and immutable receipt lines, then atomically updates stock balances, branch weighted-average costing and immutable purchase-price history.
+- Supplier reference, receiving location, quantities and total cost are recorded in an append-only control event.
+- Actor/operation-scoped SHA-256 idempotency makes an identical retry return the prior result and rejects reuse of a key with a changed payload.
+- The receipt is completed and posted within the same database transaction. A failure rolls back the receipt, batch/stock/cost changes, price history and idempotency completion together.
+
+Business boundary:
+- This records physical goods received; it does not approve or settle supplier invoices, authorize payment, or implement procurement three-way matching. Those remain separate controls.
+- Serial-level tracking remains unavailable until a dedicated schema is designed.
+- The receipt path currently posts the quantity accepted at receiving. A partial delivery is represented by the quantity physically received; outstanding purchase-order balance tracking is not implemented here.
+
+Verification:
+- Source-only. Migration and acceptance SQL have not been parsed or executed by PostgreSQL. No automated tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
