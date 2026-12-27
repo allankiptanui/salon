@@ -20,9 +20,6 @@ alter table public.professional_signup_auth_cleanup_queue
   add column if not exists claimed_at timestamptz,
   add column if not exists lease_token uuid;
 
-create index if not exists professional_signup_auth_cleanup_claim_idx
-  on public.professional_signup_auth_cleanup_queue (next_attempt_at, created_at)
-  where status = 'pending';
 
 create or replace function public.claim_professional_signup_auth_cleanup(
   p_batch_size integer default 10
