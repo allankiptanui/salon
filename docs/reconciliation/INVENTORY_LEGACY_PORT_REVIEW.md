@@ -84,3 +84,32 @@ The existing `inventory-domain.ts`, `inventory-idempotency.ts`, and `inventory-s
 - Live Supabase schema or migration ledger checked: no.
 - Browser acceptance: no.
 - Any migration applied: no.
+
+
+## Live Supabase reconciliation update (read-only, 2026-12-27)
+
+The existing project `lilland-salon` (`tqcrorcnawcdlvscztfr`) was reachable and reported `ACTIVE_HEALTHY`.
+
+- The live migration ledger contains **249** records.
+- No recorded migration name/version contains `inventory`.
+- The live public schema contains **zero** `inventory_*` tables.
+- The live database already contains all five tenant/branch dependency tables used by the new inventory foundation: `salons`, `salon_branches`, `salon_memberships`, `salon_customers`, and `salon_branch_assignments`.
+- Read-only column inspection confirms these are populated, existing application tables, not absent dependencies. The live schema includes additional/current columns and constraints such as `salon_branches.code`, `salon_memberships.role`, and the existing branch assignment identity.
+
+### Newly identified migration blocker
+
+`20261227120000_inventory_tenant_dependencies_v1.sql` currently issues unconditional `CREATE TABLE` statements for all five existing dependency tables. It is therefore **not compatible with the inspected live schema as written**: its first `CREATE TABLE public.salons` will fail because that relation already exists. The migration must not be applied.
+
+The migration also attempts a standalone one-salon/one-primary-branch backfill, while the live database already has a salon and two branches. That backfill is not a safe substitute for reconciling existing tenant memberships, branch assignments, and primary-branch state. The migration should be replaced with a dependency-validation/no-op or carefully additive migration that targets only verified missing constraints/indexes, if any. It must not recreate or reseed existing tenancy data.
+
+### Updated release gate
+
+Before any inventory migration is proposed for application:
+
+1. Compare the full source migration directory against the 249 live ledger entries; do not infer that the integration branch's source history is complete.
+2. Validate exact live columns, constraints, indexes, RLS policies and grants for all five dependency tables.
+3. Remove the duplicate tenant table creation/backfill from the proposed inventory migration chain.
+4. Reconcile the 17-table inventory foundation against the actual live Postgres catalog and privilege state.
+5. Keep the live database unchanged until a separately approved migration plan is ready.
+
+This inspection was read-only. No SQL migration or data write was executed.
