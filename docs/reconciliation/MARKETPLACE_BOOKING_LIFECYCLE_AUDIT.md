@@ -257,3 +257,17 @@ Do not treat a SQL outbox row as proof of successful SMS, email or WhatsApp deli
 This report is based on source files, migration definitions, tests and existing audit documents in the Marketplace branch snapshot. It is not evidence that the current live Supabase schema matches those files. No migration was applied, no live database was queried, no test suite was executed, no authenticated browser workflow was run, and no deployment or merge was performed during this audit.
 
 The historical onboarding audit document in the Marketplace branch records that onboarding migrations and structural checks were applied/executed on the live project on 2026-12-19, while also stating that authenticated lifecycle acceptance remained outstanding. That historical statement was not independently revalidated here. Treat the live migration ledger and schema as unresolved until a fresh read-only comparison is authorized and performed.
+
+
+
+## Follow-up reconciliation — booking policy and suspension guards (2026-12-27)
+
+The migration-source reconciliation now confirms that the earlier suspension gaps are closed in the forward migration sequence:
+
+- `20261223108000_marketplace_global_suspension_provider_guard_v1.sql` replaces both private booking-confirmation implementations and joins the professional owner profile with `suspended_at IS NULL` and `deleted_at IS NULL`. It also applies owner-state checks in public profile and slot-computation paths.
+- `20261223109000_marketplace_legacy_discovery_suspension_guard_v1.sql` applies the owner-state guard to legacy booking-options, search and reputation RPCs.
+- `20261227140000_independent_reputation_provider_eligibility_v1.sql` further requires an active independent provider account and at least one active published service before public reputation is returned.
+
+The remaining booking-policy gap is now addressed in source by `20261227200000_independent_booking_policy_window_enforcement_v1.sql`. The shared slot core reads the professional's configured `minimum_notice_hours` and `advance_booking_days`; when no policy row exists it preserves the public booking-options defaults of 2 hours and 60 days. Because slot holds delegate to this core, the same boundary applies to direct hold creation as well as slot previews. The correction preserves the existing slot-core signature and its owner suspension checks.
+
+A structural acceptance script was added at `supabase/tests/marketplace_booking_policy_window_acceptance.sql`. It has not been executed. No authenticated fixture, concurrent booking, hold-expiry, policy-change, or browser acceptance test has been run in this sequence. No migration was applied to live Supabase.
