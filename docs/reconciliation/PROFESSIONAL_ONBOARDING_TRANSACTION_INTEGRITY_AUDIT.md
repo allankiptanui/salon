@@ -107,3 +107,22 @@ A source-only forward migration and route hardening have been added on `integrat
 - The in-memory rate limiter remains instance-local and must be replaced with shared atomic enforcement before public signup.
 - Draft terms/privacy versions remain a public-signup release blocker. Do not enable public signup.
 - No live DB writes, Auth-user changes, deployment or merge to `main` occurred.
+
+
+## Implementation progress — shared signup rate limiting
+
+The live `lilland-salon` database already contains a shared atomic rate limiter, so no new table or RPC was introduced.
+
+- Reused `public.consume_rate_limit(text, integer, integer)`, which atomically upserts one counter per key and time bucket in `public.api_rate_limits`.
+- Live inspection confirmed the RPC is `SECURITY DEFINER`, pins `search_path=public`, and is executable by `service_role` only. `anon` and `authenticated` cannot execute it or directly read the rate-limit table.
+- Replaced the process-local `Map` implementation in `lib/rate-limit.ts` with a service-role RPC call. Keys are SHA-256 hashed before being sent to the database.
+- The wrapper fails closed on RPC errors, thrown database errors, invalid limits or invalid windows.
+- Professional signup already awaits both email and IP checks, so both now use shared database enforcement across app instances.
+- Added `tests/rate-limit.test.ts` and `supabase/tests/shared_rate_limit_acceptance.sql`.
+
+### Rate-limiter semantics and remaining operational work
+
+- The existing RPC uses **fixed time buckets**, not a true sliding window. Requests can therefore cluster around a bucket boundary. The existing signup limits are still enforced atomically per bucket; a future change to sliding-window semantics should be a separately reviewed migration.
+- A database cleanup function exists, but live inspection found no scheduled cron job invoking it. Expired key rows can accumulate; schedule/monitor cleanup before public signup.
+- The existing RPC and table are already live; this source change introduces no schema change and requires no migration.
+- Unit tests and the SQL acceptance script have not been run. No live writes, deployment, Auth-user changes or merge to `main` occurred.
