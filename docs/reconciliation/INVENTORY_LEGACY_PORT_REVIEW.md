@@ -135,3 +135,10 @@ Following the live-schema evidence, two source corrections were committed to `in
 2. `lib/salon/inventory-context.ts` now recognizes the existing `receptionist` membership role when resolving tenant/branch context. This is context resolution only; it does not grant inventory permissions or expose inventory routes.
 
 These changes correct the source-level incompatibilities identified in this review. The SQL preflight has **not** been executed against Supabase, and the TypeScript changes have **not** been typechecked or tested.
+
+
+### Validation-only preflight predicate check
+
+A read-only SQL query evaluated the same dependency predicates used by the revised tenant preflight against the live catalog. All nine checks returned `true`: the five dependency tables, the composite branch key, both branch-assignment foreign keys, and the membership check containing all five existing roles.
+
+This validates the inspected prerequisites only. It does not execute the migration, prove the 17-table migration is safe to apply, or replace the required full source-vs-live migration reconciliation.
