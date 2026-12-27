@@ -108,8 +108,8 @@ begin
     where e.salon_id=p_salon_id and e.entity_type='movement_header'
       and e.entity_id=p_movement_id::text and e.event_type='transfer.receipt_recorded'
       and x.value->>'line_number'=v_line_number::text;
-    if v_writeoff>v_dispatched-v_received then
-      raise exception using errcode='23514',message='inventory_transfer_writeoff_exceeds_shortage';
+    if v_writeoff<>v_dispatched-v_received then
+      raise exception using errcode='23514',message='inventory_transfer_writeoff_must_match_full_shortage';
     end if;
     if v_writeoff=0 then
       raise exception using errcode='22023',message='inventory_transfer_writeoff_must_be_positive';
@@ -125,6 +125,21 @@ begin
   if exists(select 1 from jsonb_array_elements(p_lines) x(value)
     group by x.value->>'line_number' having count(*)>1) then
     raise exception using errcode='22023',message='inventory_transfer_duplicate_reconciliation_line';
+  end if;
+  if (select count(*) from public.inventory_movement_lines ml
+      where ml.salon_id=p_salon_id and ml.header_id=p_movement_id and ml.line_action='transfer_out'
+        and ml.quantity_base > coalesce((
+          select sum(coalesce(nullif(rx.value->>'accepted_quantity','')::numeric,0)
+            +coalesce(nullif(rx.value->>'damaged_quantity','')::numeric,0)
+            +coalesce(nullif(rx.value->>'expired_quantity','')::numeric,0)
+            +coalesce(nullif(rx.value->>'recalled_quantity','')::numeric,0))
+          from public.inventory_control_events re
+          cross join lateral jsonb_array_elements(re.metadata->'lines') rx(value)
+          where re.salon_id=p_salon_id and re.entity_type='movement_header'
+            and re.entity_id=p_movement_id::text and re.event_type='transfer.receipt_recorded'
+            and rx.value->>'line_number'=ml.line_number::text
+        ),0)) <> jsonb_array_length(p_lines) then
+    raise exception using errcode='23514',message='inventory_transfer_all_shortages_must_be_reconciled';
   end if;
 
   insert into public.inventory_control_events(
@@ -203,9 +218,23 @@ begin
   if exists(select 1 from public.inventory_control_events e
     where e.salon_id=p_salon_id and e.entity_type='movement_header'
       and e.entity_id=p_movement_id::text
+      and e.event_type in ('transfer.reconciliation_source_rejected','transfer.reconciliation_destination_rejected')) then
+    raise exception using errcode='55000',message='inventory_transfer_reconciliation_previously_rejected';
+  end if;
+  if exists(select 1 from public.inventory_control_events e
+    where e.salon_id=p_salon_id and e.entity_type='movement_header'
+      and e.entity_id=p_movement_id::text
       and e.event_type=case when p_branch_side='source'
         then 'transfer.reconciliation_source_approved' else 'transfer.reconciliation_destination_approved' end) then
     raise exception using errcode='55000',message='inventory_transfer_reconciliation_side_already_reviewed';
+  end if;
+
+  if exists(select 1 from public.inventory_control_events e
+    where e.salon_id=p_salon_id and e.entity_type='movement_header'
+      and e.entity_id=p_movement_id::text and e.actor_id=v_actor
+      and e.event_type=case when p_branch_side='source'
+        then 'transfer.reconciliation_destination_approved' else 'transfer.reconciliation_source_approved' end) then
+    raise exception using errcode='42501',message='inventory_transfer_dual_reviewers_must_be_distinct';
   end if;
 
   insert into public.inventory_control_events(
