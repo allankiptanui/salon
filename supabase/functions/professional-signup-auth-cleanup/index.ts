@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
-import { isMissingAuthUser, safeErrorCode } from '../_shared/retry-policy.ts';
+import { isMissingAuthUser, matchesSecret, safeErrorCode } from '../_shared/retry-policy.ts';
 
 type CleanupClaim = {
   id: string;
@@ -20,15 +20,17 @@ Deno.serve(async (request) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!supabaseUrl || !serviceRoleKey) {
+  const workerToken = Deno.env.get('LILLAND_CLEANUP_WORKER_TOKEN');
+  if (!supabaseUrl || !serviceRoleKey || !workerToken || workerToken.length < 32) {
     console.error('[professional-auth-cleanup] required_environment_missing');
     return json(503, { error: 'worker_unavailable' });
   }
 
-  // Keep the platform JWT gate enabled. Only a trusted scheduler/operator with
-  // the service-role bearer can invoke this privileged worker.
-  const authorization = request.headers.get('authorization') ?? '';
-  if (authorization !== `Bearer ${serviceRoleKey}`) {
+  // The function is deployed with verify_jwt=false because cron uses a
+  // dedicated service-to-service token, not a user session. The publishable
+  // apikey only passes the project gateway; this header authorizes the worker.
+  const suppliedToken = request.headers.get('x-lilland-worker-token') ?? '';
+  if (!(await matchesSecret(suppliedToken, workerToken))) {
     return json(401, { error: 'unauthorized' });
   }
 
