@@ -270,10 +270,10 @@ Implemented:
 - Dispatch creates immutable `transfer_out` movement lines and a `transfer.dispatched` control event. A transaction failure rolls back all changes; retry after dispatch returns an already-dispatched result.
 - Serial-tracked variants remain rejected because the current schema does not model serial-unit identities.
 
-Not yet implemented:
-- Destination receipt, including partial receipt.
-- Shortage/damage/wrong-item discrepancy workflow and independent reconciliation.
-- Transfer completion, transit aging/escalation and costing reconciliation at destination.
+Not yet implemented at the dispatch stage:
+- Destination receipt, including partial receipt (implemented in the following sequence below).
+- Independent shortage/discrepancy reconciliation and final transfer completion.
+- Transit aging/escalation.
 - API routes, read RPCs and UI.
 
 Verification:
@@ -286,3 +286,29 @@ A pre-receipt source audit found that dispatch sorted request lines by variant a
 Corrected dispatch to iterate the immutable request-event array with WITH ORDINALITY and write movement-line line_number in that same order. The ordinal now provides a stable correlation between each original request line and its dispatch movement line. The structural acceptance SQL now asserts this invariant.
 
 This is a source correction only. The migration has not been applied or parsed by PostgreSQL, and the acceptance SQL has not been executed. This correction is required before implementing partial destination receipt; it does not itself receive stock or alter the live database.
+
+## Inventory sequence: destination-side partial transfer receipt — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228004000_inventory_transfer_destination_receipt_v1.sql`
+- `supabase/tests/inventory_transfer_destination_receipt_acceptance.sql`
+
+Hardened the preceding transfer request migration:
+- Each transfer now receives its own source-branch in-transit custody account, tied to the named transporter and the physical transit location. A dedicated account prevents separate transfers from sharing one pooled in-transit balance.
+- The request event and idempotent request result retain the dedicated custody account identity.
+- Dispatch continues to use the custody account recorded in the immutable request event.
+
+Implemented destination receipt:
+- Destination-side `receive_transfer` capability is required. The parent transfer is locked `FOR UPDATE`, serializing receipt sessions and preventing concurrent over-receipt.
+- Each receipt session creates a separate child `receipt` movement linked to the transfer. Receipt movement lines are immutable and preserve the original dispatch line identity through their source reference.
+- Each line accepts explicit accepted, damaged, expired and recalled quantities. Cumulative accepted plus exception quantities cannot exceed the dispatched quantity for that original line.
+- Accepted quantities enter the destination receiving/stockroom location as usable stock.
+- Damaged, expired and recalled quantities enter destination quarantine custody with the corresponding restricted stock condition and immutable quality event.
+- A wrong-item observation requires a quantity, description and discrepancy reason. It is recorded in the transfer control event but is not silently booked as the requested variant or deducted from the expected transfer quantity.
+- Receipt posting atomically decreases the dedicated source in-transit balance, increases destination stock balances, inserts transfer-in movement lines and updates destination weighted-average costing using the dispatched source unit cost.
+- SHA-256 actor/operation-scoped idempotency prevents duplicate receipt posting and rejects changed-payload reuse of a key.
+- The transfer remains `partially_received` while any requested quantity remains outstanding. When all expected quantities are accounted for without exceptions it enters `received`; when damaged, expired, recalled or wrong-item exceptions exist it enters `reconciling`.
+- Shortages are not written off by receipt. Remaining transit quantities are preserved for a separate authorized reconciliation step.
+
+Verification:
+- Source-only. No migration was applied or parsed/executed by PostgreSQL. The structural acceptance SQL has not been executed. No runtime/concurrency tests, typecheck, build, live DB writes, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
