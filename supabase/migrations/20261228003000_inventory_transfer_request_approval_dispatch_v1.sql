@@ -101,9 +101,9 @@ begin
        ]) then
       raise exception using errcode='22023',message='inventory_transfer_line_invalid';
     end if;
-    v_variant := (v_x.line->>'variant_id')::uuid;
+    v_variant := (v_line->>'variant_id')::uuid;
     v_batch := nullif(v_line->>'batch_id','')::uuid;
-    v_quantity := (v_x.line->>'quantity_base')::numeric;
+    v_quantity := (v_line->>'quantity_base')::numeric;
     v_source_location := (v_line->>'source_location_id')::uuid;
     v_source_custody := (v_line->>'source_custody_account_id')::uuid;
     v_destination_location := (v_line->>'destination_location_id')::uuid;
