@@ -379,3 +379,24 @@ Business boundary / next work:
 - The next sequence must implement independent disposition: return to the source branch or supplier, or accept into destination inventory after documented authority/ownership evidence and approval. The acceptance path must revalidate batch recall/expiry, apply the correct costing basis and prevent self-approval.
 - Unknown products that do not yet exist in the salon catalogue remain description-only exceptions until an authorized catalogue variant is created; this RPC does not invent a product identity.
 - The acceptance SQL is structural only and has not been executed. This migration has not been parsed or executed by PostgreSQL. No automated tests, concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
+
+
+## Inventory sequence: invoice-backed wrong-item ownership acceptance — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228008000_inventory_transfer_wrong_item_acceptance_v1.sql`
+- `supabase/tests/inventory_transfer_wrong_item_acceptance_acceptance.sql`
+
+Implemented:
+- A destination-side staff member can submit an ownership-acceptance request against the immutable wrong-item identification event, with supplier invoice reference/date, unit cost in minor currency units and supporting evidence note. Submission does not alter stock.
+- The approval capability is explicitly owner/admin only by default. A reviewer must be different from the submitter; the owner-configurable approval gate is also enforced. No manager delegation is granted by this migration.
+- Review re-locks the identification and quality events, derives quantity from the immutable identified record, validates the exact quarantined balance, and rechecks active variant and batch recall/expiry status.
+- On approval, the exact quarantined quantity moves to an authorized usable-stock location. Branch weighted-average costing is updated using the submitted invoice unit cost, and immutable purchase-price history plus movement, release-quality and control events preserve the evidence trail.
+- Recalled or expired batches, serial-tracked variants, missing batch identity, changed quantity, self-approval and repeat review fail closed.
+
+Boundary requiring the next sequence:
+- This migration implements invoice-backed acceptance into destination stock. It does not yet dispatch wrong items back to the source branch or supplier, nor confirm their physical receipt. Those returns must use a distinct reverse-custody workflow; the existing transfer receipt path must not be repurposed to silently close a return.
+- The invoice is captured as evidence and independently reviewed; this is not supplier invoice settlement or procurement three-way matching.
+
+Verification:
+- Source-only. The migration and structural acceptance SQL have not been parsed or executed by PostgreSQL. No runtime/concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. Live `lilland-salon` remains unchanged.
