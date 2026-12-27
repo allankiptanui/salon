@@ -81,6 +81,7 @@ describe('usable stock projection rules', () => {
 
   it('rejects invalid dates and negative stock', () => {
     expect(() => calculateUsableQuantity([], '27-12-2026')).toThrow('invalid_as_of_date');
+    expect(() => calculateUsableQuantity([], '2026-02-30')).toThrow('invalid_as_of_date');
     expect(() => calculateUsableQuantity([
       { ...base, quantity: '-1' }
     ], '2026-12-27')).toThrow('negative_stock_quantity');
