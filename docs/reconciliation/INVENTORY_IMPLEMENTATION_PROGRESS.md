@@ -400,3 +400,26 @@ Boundary requiring the next sequence:
 
 Verification:
 - Source-only. The migration and structural acceptance SQL have not been parsed or executed by PostgreSQL. No runtime/concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. Live `lilland-salon` remains unchanged.
+
+
+## Inventory sequence: controlled wrong-item return to source branch or supplier — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228009000_inventory_transfer_wrong_item_return_v1.sql`
+- `supabase/tests/inventory_transfer_wrong_item_return_acceptance.sql`
+
+Implemented:
+- A branch-authorized staff member can request a return against the immutable wrong-item identification and quarantine events. The request captures the destination (original source branch or named supplier reference), reason and exact recorded quantity; it does not move stock.
+- Review and dispatch are restricted to the owner/admin-only `approve_wrong_item_return` capability by default. The requester cannot approve their own return. Dispatch records a named transporter and dedicated in-transit custody account.
+- Dispatch moves the exact quarantined balance into in-transit custody and records a return movement. The item is not released into usable stock and no branch costing is changed.
+- Source-branch receipt requires destination-side `receive_transfer` and `report_quality_issue` capabilities. Receipt creates a new quarantine balance and pending quality event at the source branch; source staff must inspect and resolve it separately.
+- Supplier receipt requires owner/admin authority and a supplier receipt reference. It removes the item from in-transit custody only when the receipt is confirmed, recording the external evidence in the return control event.
+- Return receipt is serialized against the dispatch event and transit balance; duplicate receipt closure is rejected.
+
+Boundaries:
+- Supplier receipt is an internally recorded confirmation supported by a supplier receipt reference; this does not obtain a live acknowledgement from the supplier or settle a credit/refund.
+- Return transport tracking, carrier integrations, supplier credit notes, refunds and procurement reconciliation remain separate workflows.
+- This migration does not alter the 17-table inventory foundation.
+
+Verification:
+- Source-only. Migration and structural acceptance SQL have not been parsed or executed by PostgreSQL. No automated/runtime/concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
