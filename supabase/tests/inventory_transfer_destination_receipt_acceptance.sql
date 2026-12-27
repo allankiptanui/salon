@@ -32,7 +32,8 @@ begin
      or position('wrong_item_description' in v_def)=0
      or position('damaged' in v_def)=0
      or position('expired' in v_def)=0
-     or position('recalled' in v_def)=0 then
+     or position('recalled' in v_def)=0
+     or position('inventory_transfer_receipt_requires_expected_goods' in v_def)>0 then
     raise exception 'inventory_transfer_discrepancy_handling_missing';
   end if;
 
