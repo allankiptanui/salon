@@ -50,3 +50,17 @@ Then verify:
 - discovery, profile, booking options, reputation, media, portfolio, slot preview and booking confirmation all agree on the same suspension/publication state.
 
 Do not apply the correction to live Supabase. It is a proposed follow-up for the integration branch after full dependency and test review.
+
+
+
+## Follow-up resolution (2026-12-27)
+
+The source sequence closes the previously documented owner-state gaps:
+
+- `20261223108000_marketplace_global_suspension_provider_guard_v1.sql` guards the public profile RPC and shared slot computation.
+- `20261223109000_marketplace_legacy_discovery_suspension_guard_v1.sql` guards booking-options, legacy search and reputation against suspended/deleted owners.
+- `20261227140000_independent_reputation_provider_eligibility_v1.sql` additionally requires the provider account to be active and independent and at least one active published service for reputation.
+
+The live migration ledger includes the 2026-12-23 suspension migrations and the 2026-12-27 reputation eligibility migration. Their source files were restored to `integration/full-reconciliation` from the security remediation branch; this was a Git source reconciliation only and did not replay or apply migrations.
+
+The prior statement that the 2026-12-23-09000 migration was not applied is stale relative to the live ledger and should not be used as current deployment guidance. Runtime authenticated and public-response privacy acceptance remains outstanding.
