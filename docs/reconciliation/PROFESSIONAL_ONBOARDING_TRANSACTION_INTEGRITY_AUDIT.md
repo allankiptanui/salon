@@ -85,3 +85,25 @@ This is source preparation only. No live database writes, Auth-user changes, pro
 
 
 Implementation refinement: the RPC now locks and binds the exact profile already linked to the application, rather than selecting an unrelated profile if multiple profiles exist for the same provider owner. The final migration source revision is recorded on the integration branch; it remains unapplied to the live database.
+
+
+## Implementation progress — signup rollback reconciliation source
+
+A source-only forward migration and route hardening have been added on `integration/full-reconciliation`:
+
+- Added `supabase/migrations/20261227160000_professional_signup_auth_cleanup_queue_v1.sql`.
+- The new `professional_signup_auth_cleanup_queue` stores only the Auth user UUID, correlation UUID, a constrained failure stage, a sanitized Auth deletion error code, retry state and timestamps.
+- The queue has no foreign key to `auth.users`, so a reconciliation record is not erased by a later Auth deletion.
+- RLS is enabled, there are no client policies, and direct table privileges are revoked from `public`, `anon` and `authenticated`; the service role is the only application writer.
+- Signup now checks the result of every compensating Auth deletion. If deletion fails, it upserts a durable pending record. If queue persistence also fails, it logs only the correlation ID, stage and sanitized error codes.
+- The route does not log email, phone, password, tokens, raw request data or the Auth user UUID.
+- Added route tests for failed cleanup enqueue, queue-write failure and application-initialization rollback.
+- Added `supabase/tests/professional_signup_auth_cleanup_queue_acceptance.sql` for RLS, privilege, policy and data-minimization checks.
+
+### Important limits
+
+- This is a durable queue record, **not an automatic retry worker**. No worker, cron schedule or operator retry endpoint has been added. Pending records require a separately designed and authorized reconciliation worker/process.
+- The migration has not been applied to the live Supabase project. The acceptance SQL and Vitest tests have not been run.
+- The in-memory rate limiter remains instance-local and must be replaced with shared atomic enforcement before public signup.
+- Draft terms/privacy versions remain a public-signup release blocker. Do not enable public signup.
+- No live DB writes, Auth-user changes, deployment or merge to `main` occurred.
