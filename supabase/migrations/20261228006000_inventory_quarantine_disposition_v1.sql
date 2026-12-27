@@ -114,7 +114,7 @@ begin
     from public.inventory_control_events e
     cross join lateral jsonb_array_elements(e.metadata->'lines') x(value)
     where e.salon_id=p_salon_id and e.event_type='quarantine.disposition_submitted'
-      and x.value->>'quality_event_id'=v_quality.id::text
+      and lower(x.value->>'quality_event_id')=v_quality.id::text
       and not exists(
         select 1 from public.inventory_control_events reviewed
         where reviewed.salon_id=e.salon_id
@@ -154,7 +154,7 @@ begin
     end if;
 
     if exists(select 1 from jsonb_array_elements(p_lines) x(value)
-      where x.value->>'quality_event_id'=v_quality.id::text
+      where lower(x.value->>'quality_event_id')=v_quality.id::text
       group by lower(x.value->>'quality_event_id') having count(*)>1) then
       raise exception using errcode='22023',message='inventory_quarantine_duplicate_quality_event';
     end if;
