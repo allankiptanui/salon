@@ -389,9 +389,13 @@ begin
   v_transit_location := (v_request_event.metadata->>'transit_location_id')::uuid;
   v_transit_custody := (v_request_event.metadata->>'transit_custody_account_id')::uuid;
 
+  -- Preserve request-array ordinality: line_number is the stable identity
+  -- used by destination receipt to reconcile each requested line independently.
   for v_line in
-    select x.value from jsonb_array_elements(v_request_event.metadata->'lines') as x(value)
-    order by x.value->>'variant_id',x.value->>'batch_id'
+    select x.value
+    from jsonb_array_elements(v_request_event.metadata->'lines')
+      with ordinality as x(value, ordinal)
+    order by x.ordinal
   loop
     v_count := v_count + 1;
     v_variant := (v_line->>'variant_id')::uuid;
