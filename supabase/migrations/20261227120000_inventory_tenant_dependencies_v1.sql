@@ -76,7 +76,7 @@ create index salon_branch_assignments_user_active_idx
 -- primary branch. Existing application tables and rows are not modified.
 insert into public.salons(name, slug, currency, timezone)
 values (
-  coalesce((select value from public.salon_settings where key = 'salon_name' limit 1), 'Lilland Salon'),
+  coalesce(nullif(btrim((select value from public.salon_settings where key = 'salon_name' limit 1)), ''), 'Lilland Salon'),
   'lilland-salon',
   'KES',
   'Africa/Nairobi'
