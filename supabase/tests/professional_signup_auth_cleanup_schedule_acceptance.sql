@@ -80,7 +80,8 @@ begin
      or v_command not like '%lilland_worker_apikey%'
      or v_command not like '%lilland_professional_signup_cleanup_worker_token%'
      or v_command like '%Bearer %'
-     or v_command like '%sb_secret_%' then
+     or v_command like '%sb_secret_%'
+     or v_command like '%tqcrorcnawcdlvscztfr.supabase.co%' then
     raise exception 'professional_signup_cleanup_cron_contract_failed';
   end if;
 
