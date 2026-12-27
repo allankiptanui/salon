@@ -45,6 +45,7 @@ begin
      or position('for update' in v_review_def)=0
      or position('v_actor=v_request.actor_id' in v_review_def)=0
      or position('inventory_can_approve_v1' in v_review_def)=0
+     or position('p_decision is null' in v_review_def)=0
      or position('release_quarantine' in v_review_def)=0
      or position('writeoff_stock' in v_review_def)=0 then
     raise exception 'inventory_quarantine_independent_approval_missing';
