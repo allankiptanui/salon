@@ -75,3 +75,12 @@
 6. Add concurrency, rollback, FEFO, reservation, quarantine, recall, procurement matching and audit-failure acceptance coverage before enabling API/UI writes.
 
 **Decision:** retain this as the new Inventory foundation on the integration branch. It is not yet a releasable Inventory feature and must not be applied to the live database until the separate database approval and verification gates are satisfied.
+
+
+## Follow-up static SQL review: idempotency identity protection
+
+A source-level review found that the migration comment promised immutable idempotency identity/digest fields, but the first draft had no trigger enforcing that promise. Direct writes are currently revoked, but a future privileged transactional RPC could otherwise accidentally change the actor, operation, key or request digest after insertion.
+
+The migration now adds `inventory_idempotency_identity_guard()` and a `BEFORE UPDATE OR DELETE` trigger. It blocks deletion and changes to row ID, salon, actor, operation, idempotency key, SHA-256 digest and creation timestamp, while leaving lifecycle fields (`state`, `result`, `completed_at`) available for a future controlled completion transition. A separate truncate guard reuses the immutable-mutation trigger. The read-only verification SQL now asserts that the identity trigger exists.
+
+This is a source correction only. It has not been parsed or executed by PostgreSQL, and no migration was applied to Supabase. The trigger's allowed lifecycle transitions still need to be defined and tested in the future idempotency RPC implementation.
