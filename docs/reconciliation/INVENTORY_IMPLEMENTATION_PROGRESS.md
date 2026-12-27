@@ -349,7 +349,7 @@ Implemented:
 - Expired and recalled conditions are never releasable. The approval/posting transaction rechecks the batch's recall flag and expiry date, so an old passing inspection cannot override a later recall or expiry.
 - Disposal requires a failed inspection and the branch-scoped `writeoff_stock` capability. Release uses the branch-scoped `release_quarantine` capability.
 - The original submitter cannot review their own request. The independent reviewer is checked through the owner-configurable approval threshold helper; manager authority remains fail-closed under the existing policy. Batch rows are locked during final release validation so recall/expiry checks are serialized with posting.
-- Approval and posting occur atomically: the workflow locks the request and source balance, decrements the exact quarantined/damaged/expired/recalled condition balance, appends immutable movement lines and quality events, and records a posted control event. Release adds the quantity to usable stock at the approved destination; disposal records a write-off.
+- Approval and posting occur atomically: the workflow locks the request and source balance, decrements the exact quarantined/damaged/expired/recalled condition balance, appends immutable movement lines and quality events, and records a posted control event. Release adds the quantity to usable stock at the approved destination without changing branch-wide costing. Disposal records a write-off, captures the current weighted-average unit cost on the movement fact, and reduces the branch's costed quantity while retaining the average unit cost.
 - Actor/operation-scoped SHA-256 idempotency protects submission; changed-payload reuse is rejected. A request can be reviewed only once.
 
 Business boundary:
