@@ -125,9 +125,9 @@ begin
     return 'profile_missing_or_inactive';
   end if;
 
-  if v_profile_role <> 'customer'
+  if v_profile_role is distinct from 'customer'
      or p_expected_email is null
-     or pg_catalog.lower(v_profile_email) <> pg_catalog.lower(p_expected_email) then
+     or pg_catalog.lower(v_profile_email) is distinct from pg_catalog.lower(p_expected_email) then
     return 'profile_identity_mismatch';
   end if;
 
