@@ -138,3 +138,18 @@ The source application routes `app/api/v1/public/guest-booking/restore/route.ts`
 - Live schema modified: no.
 - Migration ledger modified: no.
 - Remediation migration created or applied: no.
+
+
+## Follow-up source recovery — 2026-12-27
+
+The following five migration files were restored to `integration/full-reconciliation` from the security remediation branch because their versions are present in the live ledger but their files were absent from the integration tree:
+
+- `20261223101000_platform_security_audit_foundation_v1.sql`
+- `20261223106000_platform_global_suspension_v1.sql`
+- `20261223107000_marketplace_global_suspension_booking_guard_v1.sql`
+- `20261223108000_marketplace_global_suspension_provider_guard_v1.sql`
+- `20261223109000_marketplace_legacy_discovery_suspension_guard_v1.sql`
+
+This is exact source-file recovery only. None of these migrations was replayed or applied. The stale statement above that the integration branch contains only nine migration files is historical; the five recovered files and the new inventory/forward-only source migrations increase the current count. The ten subscription migration source gaps and the guest booking claim lookup RPC gap remain unresolved.
+
+The Marketplace UI and provider-facing route tree also remains incomplete in the integration branch. The donor Marketplace branch contains public discovery/profile pages, provider signup, provider setup/booking screens, and moderation/review/notification operations pages and components not yet ported. These require selective dependency and authorization review; do not wholesale merge the donor branch.
