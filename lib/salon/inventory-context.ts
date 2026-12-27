@@ -1,7 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { getSession } from '@/lib/session';
 
-export type InventoryMembershipRole = 'owner' | 'admin' | 'manager' | 'staff';
+export type InventoryMembershipRole = 'owner' | 'admin' | 'manager' | 'receptionist' | 'staff';
 
 export type InventoryTenantContext = {
   salonId: string;
@@ -9,7 +9,7 @@ export type InventoryTenantContext = {
   branchIds: string[];
 };
 
-const MEMBERSHIP_ROLES: InventoryMembershipRole[] = ['owner', 'admin', 'manager', 'staff'];
+const MEMBERSHIP_ROLES: InventoryMembershipRole[] = ['owner', 'admin', 'manager', 'receptionist', 'staff'];
 
 /**
  * Resolve tenant and branch scope from the verified application session and
