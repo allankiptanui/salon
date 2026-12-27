@@ -152,3 +152,28 @@ The product decision is now confirmed: **every stock balance must have a physica
 Added `supabase/tests/inventory_custody_location_accountability_acceptance.sql` for structural acceptance after applying the migration in an isolated database.
 
 **Scope and verification:** source changes only. The migration has not been applied to the live `lilland-salon` database. The SQL acceptance file has not been executed; no PostgreSQL parse, typecheck, build, or browser test is claimed. Existing stock data was not modified. The inventory role permission matrix remains unapproved, and stock-writing RPCs/API/UI remain disabled. The next inventory gate is the role permission matrix; transfer and stock-posting workflows still require transactional authorization and acceptance tests.
+
+
+## Approved inventory authorization baseline — 2026-12-27
+
+The user approved the proposed role matrix and its three governing rules:
+
+- Salon owner has final authority. Admin has broad operational/administrative authority but does not own policy. Manager authority is delegated; receptionist and stylist/staff access is limited. Customer role has no inventory capability.
+- Manager monetary approval is fail-closed at zero until the salon owner configures a limit. Self-approval is rejected. Owner/admin approval is permitted for valid requests; owner-only approval remains required unless the owner explicitly changes the policy.
+- Manager, receptionist and stylist/staff access is restricted to actively assigned branches. Owner/admin access is limited to branches belonging to their salon. Cross-branch transfers must check source and destination authorization independently in the future transfer RPC; a single branch check is not sufficient.
+- Lilland platform-owner status does not grant access to a salon's stock. A platform owner must separately hold an active salon membership and satisfy the same tenant checks.
+
+Source-only migration added:
+- `supabase/migrations/20261227220000_inventory_authorization_baseline_v1.sql`
+  - Stores salon-specific role grants and configurable approval limits.
+  - Seeds only authorization policy defaults for existing salons; it does not seed products, stock, plans or test fixtures.
+  - Adds branch-scoped capability checks, non-self-approval checks, and an owner-only policy update function with an append-only inventory audit event.
+  - No direct browser table access is granted; policy changes occur through the audited function.
+- Structural acceptance source:
+  `supabase/tests/inventory_authorization_baseline_acceptance.sql`
+
+Limits and remaining work:
+- The approval helper is a reusable gate, not a complete movement/transfer RPC. Each future transaction must call it for the correct capability and check both ends of a transfer.
+- Receptionist/staff “own custody” audit filtering must be enforced by future read RPCs; this baseline grants only the own-audit capability label and does not expose table reads.
+- The current inventory schema uses the tenant role `staff` for stylists; stylist-specific job titles do not elevate permissions.
+- This is source-only. No migration was applied, no policy defaults were inserted into live Supabase, no tests or SQL execution were performed, and no API/UI or stock-writing operation was enabled.
