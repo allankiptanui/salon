@@ -40,6 +40,17 @@ begin
     raise exception 'invalid_cleanup_batch_size';
   end if;
 
+  -- A worker that repeatedly crashes must still consume the bounded retry budget.
+  update public.professional_signup_auth_cleanup_queue q
+  set status = 'abandoned',
+      cleanup_error_code = 'worker_lease_expired',
+      claimed_at = null,
+      lease_token = null,
+      updated_at = pg_catalog.clock_timestamp()
+  where q.status = 'processing'
+    and q.claimed_at < pg_catalog.clock_timestamp() - interval '15 minutes'
+    and q.attempt_count >= 8;
+
   return query
   with candidates as (
     select q.id
@@ -47,7 +58,7 @@ begin
     where (
       (q.status = 'pending' and q.next_attempt_at <= pg_catalog.clock_timestamp())
       or
-      (q.status = 'processing' and q.claimed_at < pg_catalog.clock_timestamp() - interval '15 minutes')
+      (q.status = 'processing' and q.claimed_at < pg_catalog.clock_timestamp() - interval '15 minutes' and q.attempt_count < 8)
     )
     order by q.next_attempt_at, q.created_at
     for update skip locked
@@ -59,6 +70,7 @@ begin
         claimed_at = pg_catalog.clock_timestamp(),
         lease_token = pg_catalog.gen_random_uuid(),
         last_attempt_at = pg_catalog.clock_timestamp(),
+        attempt_count = q.attempt_count + 1,
         updated_at = pg_catalog.clock_timestamp()
     from candidates c
     where q.id = c.id
@@ -266,7 +278,6 @@ begin
     return true;
   end if;
 
-  v_attempt_count := v_attempt_count + 1;
   if v_attempt_count >= 8 then
     v_status := 'abandoned';
     v_next_attempt := pg_catalog.clock_timestamp();
