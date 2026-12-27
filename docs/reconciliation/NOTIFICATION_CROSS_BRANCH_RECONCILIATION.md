@@ -158,7 +158,7 @@ This is a confirmed live scheduling gap, not merely an absence of scheduler conf
 | Phase 3 atomic Resend RPC source | Present on Phase 3 hardening snapshot |
 | Phase 3 atomic RPC migration presence on other snapshots | Absent from inspected Marketplace, security and Phase 3 reconciled snapshots |
 | Live migration ledger/schema | Read-only inspected; four Phase 3 email migrations and four required functions absent, while independent notification schema/functions exist |
-| Live pg_cron schedules | Four active non-notification jobs; no dispatch/reminder schedule 
+| Live pg_cron schedules | Four active non-notification jobs; no dispatch/reminder schedule |
 | Runtime tests / provider delivery | Not executed |
 | Functional integration | None |
 
