@@ -38,12 +38,12 @@ begin
  returning id into v_header_id;
  for v_item in select value from jsonb_array_elements(p_lines) loop
   v_line:=v_line+1;
-  if jsonb_typeof(v_item)<>'object' or not(v_item ?& array['variant_id','location_id','custody_account_id','quantity_base','direction']) then
+  if jsonb_typeof(v_item) is distinct from 'object' or not(v_item ?& array['variant_id','location_id','custody_account_id','quantity_base','direction']) then
    raise exception using errcode='22023',message='inventory_adjustment_line_invalid'; end if;
   v_variant:=(v_item->>'variant_id')::uuid; v_location:=(v_item->>'location_id')::uuid;
   v_custody:=(v_item->>'custody_account_id')::uuid; v_quantity:=(v_item->>'quantity_base')::numeric;
   v_direction:=v_item->>'direction';
-  if v_quantity<=0 or v_direction not in('increase','decrease') then
+  if v_quantity is null or v_quantity<=0 or v_direction is null or v_direction not in('increase','decrease') then
    raise exception using errcode='22023',message='inventory_adjustment_line_quantity_or_direction_invalid'; end if;
   if not exists(select 1 from public.inventory_variants v where v.salon_id=p_salon_id and v.id=v_variant and v.active) then
    raise exception using errcode='23503',message='inventory_adjustment_variant_unavailable'; end if;
