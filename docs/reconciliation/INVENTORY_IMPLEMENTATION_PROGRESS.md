@@ -304,7 +304,7 @@ Implemented destination receipt:
 - Each line accepts explicit accepted, damaged, expired and recalled quantities. Cumulative accepted plus exception quantities cannot exceed the dispatched quantity for that original line.
 - Accepted quantities enter the destination receiving/stockroom location as usable stock.
 - Damaged, expired and recalled quantities enter destination quarantine custody with the corresponding restricted stock condition and immutable quality event.
-- A wrong-item observation requires a quantity, description and discrepancy reason. It is recorded in the transfer control event but is not silently booked as the requested variant or deducted from the expected transfer quantity.
+- A wrong-item observation requires a quantity, description and discrepancy reason. It can be recorded even when none of the requested items arrived. It is recorded in the transfer control event but is not silently booked as the requested variant or deducted from the expected transfer quantity.
 - Receipt posting atomically decreases the dedicated source in-transit balance, increases destination stock balances, inserts transfer-in movement lines and updates destination weighted-average costing using the dispatched source unit cost.
 - SHA-256 actor/operation-scoped idempotency prevents duplicate receipt posting and rejects changed-payload reuse of a key.
 - The transfer remains `partially_received` while any requested quantity remains outstanding. When all expected quantities are accounted for without exceptions it enters `received`; when damaged, expired, recalled or wrong-item exceptions exist it enters `reconciling`.
