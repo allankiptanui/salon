@@ -151,3 +151,36 @@ A directory listing of `supabase/migrations` on `integration/full-reconciliation
 The live ledger begins with versioned `0015`–`0028` entries and extends through the platform-owner, marketplace and subscription migrations dated 2026-12-24. The integration branch does not currently contain the complete migration source history corresponding to that live ledger.
 
 This is a separate P0 reconciliation gap. The 249 live migrations must not be replayed, and the seven baseline files must not be reapplied to the populated project. The reconciliation must recover/compare the relevant historical source from the existing branches and produce a forward-only migration plan based on actual schema state. The absence of inventory migrations in the live ledger is confirmed; it does not mean the existing database can safely run the entire current integration migration directory from scratch.
+
+
+## Expanded source-to-ledger comparison across the branch set
+
+I compared the live 249-entry ledger against the migration source directories available on the reviewed branches (security, operations/workforce, Phase 3, independent marketplace and P0 audit).
+
+- **239 ledger entries** match a source file by exact timestamp version or normalized migration name.
+- **10 live ledger entries have no matching SQL source file in the reviewed branch set.** These are subscription-catalogue/usage-rollout migrations:
+  - `20261220093856` — `platform_owner_subscription_catalog_publication_authority_v1`
+  - `20261220095215` — `platform_owner_catalogue_draft_defaults_v1`
+  - `20261220100904` — `atomic_subscription_usage_metering_v1`
+  - `20261220101452` — `subscription_usage_atomic_idempotency_foundation_v1`
+  - `20261220101531` — `subscription_usage_duplicate_rpc_cleanup_v1`
+  - `20261220101629` — `platform_owner_feature_classification_drafts_v1`
+  - `20261220101636` — `platform_owner_feature_classification_null_guard_v1`
+  - `20261220102545` — `platform_owner_subscription_rollout_draft_foundation_v1`
+  - `20261220102600` — `platform_owner_subscription_rollout_draft_alias_fix_v1`
+  - `20261220102632` — `platform_owner_subscription_rollout_draft_read_model_v1`
+
+The 10 entries above are recorded as applied in Supabase, but their SQL definitions were not found in the reviewed branch source. Do not recreate or reverse-engineer and replay them. Recover their exact source from the original commit/PR/backup before any future schema change that depends on their behavior.
+
+The source tree also contains **20 migration files with no matching live ledger record**:
+- `0001_profiles.sql` through `0014_phase2_payment_hardening.sql` (14 original baseline files);
+- `20261214100000_inventory_foundation.sql` (the legacy eight-table inventory migration);
+- `20261214120000_guest_booking_compulsory_account_completion.sql`;
+- `20261214121000_resend_webhook_idempotency.sql`;
+- `20261214121500_process_resend_webhooks_atomically.sql`;
+- `20261214122000_email_first_delivery_pipeline.sql`;
+- `20261214133000_appointment_transactional_email_reliability.sql`.
+
+The inventory legacy migration is **not** recorded as applied and must not be applied: it conflicts with the new 17-table schema contract. The other five timestamped files are also not to be applied merely because they are absent from the ledger; first compare their effects with live schema and application behavior. The 14 baseline files likewise require schema-state reconciliation, not replay.
+
+This is a source/ledger metadata comparison, not proof that all 239 matching migrations produced the expected live objects. Catalog-level validation is still required for each subsystem.
