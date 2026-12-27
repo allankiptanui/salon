@@ -125,3 +125,13 @@ Read-only catalog inspection also confirmed:
 - The proposed dependency migration's `CREATE TABLE salon_memberships` check constraint permits only `owner`, `admin`, `manager`, and `staff`, omitting the existing `receptionist` membership role.
 
 This further confirms that the proposed dependency migration is not an accurate representation of the existing tenant model. The inventory integration should consume the existing membership and branch-assignment tables, preserve the receptionist role, and avoid replacing or narrowing existing constraints.
+
+
+## Reconciliation corrections committed
+
+Following the live-schema evidence, two source corrections were committed to `integration/full-reconciliation`:
+
+1. `20261227120000_inventory_tenant_dependencies_v1.sql` is now a validation-only preflight. It no longer creates, reseeds, revokes grants on, or changes the five existing tenant tables. It fails closed if the required tenant tables, composite branch key, branch-assignment foreign keys, or existing five-role membership constraint are absent.
+2. `lib/salon/inventory-context.ts` now recognizes the existing `receptionist` membership role when resolving tenant/branch context. This is context resolution only; it does not grant inventory permissions or expose inventory routes.
+
+These changes correct the source-level incompatibilities identified in this review. The SQL preflight has **not** been executed against Supabase, and the TypeScript changes have **not** been typechecked or tested.
