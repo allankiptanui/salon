@@ -84,13 +84,14 @@ declare
   v_profile_email text;
   v_profile_role text;
   v_created_at timestamptz;
+  v_failure_stage text;
   v_schema text;
   v_table text;
   v_column text;
   v_exists boolean;
 begin
-  select q.created_at
-    into v_created_at
+  select q.created_at, q.failure_stage
+    into v_created_at, v_failure_stage
   from public.professional_signup_auth_cleanup_queue q
   where q.id = p_queue_id
     and q.auth_user_id = p_user_id
@@ -104,6 +105,13 @@ begin
 
   if v_created_at > pg_catalog.clock_timestamp() - interval '15 minutes' then
     return 'safety_delay_not_elapsed';
+  end if;
+
+  if v_failure_stage not in (
+    'email_verification_configuration',
+    'consent_persistence'
+  ) then
+    return 'failure_stage_requires_manual_review';
   end if;
 
   select p.email, p.role
