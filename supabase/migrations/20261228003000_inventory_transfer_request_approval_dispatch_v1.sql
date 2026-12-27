@@ -20,6 +20,8 @@ declare
   v_digest bytea;
   v_existing public.inventory_idempotency%rowtype;
   v_header_id uuid;
+  v_transit_custody_id uuid;
+  v_transit_custodian_id uuid;
   v_line jsonb;
   v_variant uuid;
   v_batch uuid;
@@ -163,6 +165,25 @@ begin
     p_source_branch_id,p_destination_branch_id,btrim(p_reason),v_actor,clock_timestamp()
   ) returning id into v_header_id;
 
+  -- A shared in-transit account would pool quantities from unrelated
+  -- transfers. Create a dedicated custody identity for this transfer while
+  -- retaining the named transporter from the validated source account.
+  select ca.custodian_user_id into v_transit_custodian_id
+  from public.inventory_custody_accounts ca
+  where ca.salon_id=p_salon_id and ca.branch_id=p_source_branch_id
+    and ca.id=p_transit_custody_account_id and ca.active
+    and ca.account_type='in_transit';
+  if v_transit_custodian_id is null then
+    raise exception using errcode='23503',message='inventory_transfer_transit_custodian_missing';
+  end if;
+
+  insert into public.inventory_custody_accounts(
+    salon_id,branch_id,location_id,account_type,custodian_user_id,external_reference,active
+  ) values(
+    p_salon_id,p_source_branch_id,p_transit_location_id,'in_transit',
+    v_transit_custodian_id,'transfer:'||v_header_id::text,true
+  ) returning id into v_transit_custody_id;
+
   insert into public.inventory_control_events(
     salon_id,branch_id,actor_id,event_type,entity_type,entity_id,
     correlation_id,reason,metadata
@@ -173,7 +194,9 @@ begin
       'source_branch_id',p_source_branch_id,
       'destination_branch_id',p_destination_branch_id,
       'transit_location_id',p_transit_location_id,
-      'transit_custody_account_id',p_transit_custody_account_id,
+      'transit_custody_account_id',v_transit_custody_id,
+      'transit_custodian_user_id',v_transit_custodian_id,
+      'transit_reference','transfer:'||v_header_id::text,
       'lines',p_lines
     )
   );
@@ -182,6 +205,7 @@ begin
     'movement_id',v_header_id,'state','requested',
     'source_branch_id',p_source_branch_id,
     'destination_branch_id',p_destination_branch_id,
+    'transit_custody_account_id',v_transit_custody_id,
     'line_count',v_line_count
   );
   update public.inventory_idempotency
