@@ -123,6 +123,37 @@ begin
     return 'profile_identity_mismatch';
   end if;
 
+  -- These two records are not guaranteed to carry a foreign key to profiles.
+  -- Their presence means the signup progressed far enough to require manual
+  -- review; in particular, retain any accepted-consent evidence.
+  if exists (
+    select 1 from public.professional_signup_consents c
+    where c.user_id = p_user_id
+  ) then
+    return 'signup_consent_record_exists';
+  end if;
+
+  if exists (
+    select 1 from public.professional_applications a
+    where a.user_id = p_user_id
+  ) then
+    return 'professional_application_exists';
+  end if;
+
+  if exists (
+    select 1 from public.professional_profiles p
+    where p.user_id = p_user_id
+  ) then
+    return 'professional_profile_exists';
+  end if;
+
+  if exists (
+    select 1 from public.provider_accounts a
+    where a.created_by = p_user_id
+  ) then
+    return 'provider_account_exists';
+  end if;
+
   -- Any durable business reference to this profile means this is no longer
   -- an unused rollback artifact. Stop rather than trying to cascade-delete it.
   for v_schema, v_table, v_column in
