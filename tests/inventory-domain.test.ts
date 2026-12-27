@@ -1,3 +1,4 @@
+import { createInventoryRequestSha256 } from '../lib/salon/inventory-idempotency';
 import { describe, expect, it } from 'vitest';
 import {
   calculateUsableQuantity,
@@ -97,5 +98,39 @@ describe('inventory request canonicalization', () => {
       .not.toBe(canonicalInventoryRequest({ items: ['b', 'a'] }));
     expect(() => canonicalInventoryRequest({ value: Number.NaN })).toThrow('invalid_request_number');
     expect(() => canonicalInventoryRequest({ value: undefined })).toThrow('undefined_request_value');
+  });
+});
+
+describe('inventory idempotency SHA-256', () => {
+  const actorId = '3f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f60';
+
+  it('binds the digest to actor, operation and canonical payload', () => {
+    const first = createInventoryRequestSha256({
+      actorId, operation: 'stock.adjust', payload: { quantity: '2.5', variantId: 'v1' }
+    });
+    const reordered = createInventoryRequestSha256({
+      actorId, operation: 'stock.adjust', payload: { variantId: 'v1', quantity: '2.5' }
+    });
+    const otherActor = createInventoryRequestSha256({
+      actorId: '4f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f61',
+      operation: 'stock.adjust', payload: { quantity: '2.5', variantId: 'v1' }
+    });
+    const otherOperation = createInventoryRequestSha256({
+      actorId, operation: 'stock.transfer', payload: { quantity: '2.5', variantId: 'v1' }
+    });
+
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(reordered).toBe(first);
+    expect(otherActor).not.toBe(first);
+    expect(otherOperation).not.toBe(first);
+  });
+
+  it('rejects invalid actor and operation identifiers', () => {
+    expect(() => createInventoryRequestSha256({
+      actorId: 'not-a-uuid', operation: 'stock.adjust', payload: {}
+    })).toThrow('invalid_inventory_actor');
+    expect(() => createInventoryRequestSha256({
+      actorId, operation: 'Upper Case', payload: {}
+    })).toThrow('invalid_inventory_operation');
   });
 });
