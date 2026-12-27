@@ -1,87 +1,93 @@
-# Marketplace API and Moderation Reconciliation — Progress
+# Marketplace API, Moderation and Onboarding Reconciliation — Progress
 
 Date: 2026-12-27  
 Target branch: `integration/full-reconciliation`  
-Database: existing `lilland-salon` project, ref `tqcrorcnawcdlvscztfr`  
-Scope: source comparison, route hardening, read-only inspection and one explicitly approved forward migration.
+Database: existing `lilland-salon` project, ref `tqcrorcnawcdlvscztfr`
 
 ## Executive result
 
-Two high-risk Marketplace moderation routes have been restored to the integration branch with capability-based authorization. The application-review endpoint now uses the request-bound `requirePlatformCapability('marketplace_moderator')` gate rather than a legacy platform-admin role check. Verification-document signing now requires the same MFA-backed moderator gate before service-role signing and validates each document's provider/profile/verification storage prefix.
+The moderation routes have been hardened and the public reputation eligibility correction has been applied to the existing database after explicit approval. This sequence has now restored the missing Marketplace public media and independent-professional onboarding API source to the integration branch.
 
-The public reputation eligibility correction has now been applied to the existing `lilland-salon` database after explicit user approval. The function requires an active independent provider account and at least one active published service associated with the profile, in addition to the existing published/discoverable profile, active owner, completed appointment and published review predicates.
+The public media endpoints now verify publication/discoverability, active independent provider status, active owner profile, active published services, consent/moderation state where relevant, and exact storage-object path boundaries before signing. Profile image uploads are request-bound, require a confirmed-email active owner, use non-overwriting random object keys, compare-and-swap profile path updates and clean up losing uploads.
 
-## Existing database state
+The onboarding routes are restored with an additional active actor-profile check before any service-role progress synchronization. The signup route has an 8 KiB request-body limit.
 
-Before migration, read-only inspection found:
+## Live database verification
 
-- 11 Auth users and 11 profiles.
-- 7 provider accounts.
+Read-only inspection confirmed:
+
+- 11 Auth users, 11 profiles and 7 provider accounts.
 - Zero professional profiles, independent services, independent appointments and independent appointment reviews.
-- The existing database was not reset. Existing Auth users and their data were preserved.
+- The six onboarding foundation migrations with versions `20261219181043`, `20261219181048`, `20261219181052`, `20261219181057` and `20261219181102` are present in the live migration ledger. (The listed five version rows cover the five onboarding migrations restored here.)
+- Live `create_independent_provider_account` is SECURITY DEFINER, derives actor from `auth.uid()`, requires an active profile and creates the independent provider account/membership/application link transactionally.
+- Live `submit_professional_application` is SECURITY DEFINER, derives actor from `auth.uid()`, requires confirmed email, matching application/profile links, active independent owner membership and active provider account, and validates services, delivery modes, locations, availability and verification before submission.
+- Live `review_professional_application` is SECURITY DEFINER with empty search path and requires `private.has_platform_capability('marketplace_moderator')`; the old admin-only body in the historical 20261219181057 source is superseded by later capability migrations.
+- Signup consent records are service-role-only; no direct anon/authenticated table grants.
 
-After migration, the counts remain unchanged: 11 Auth users, 11 profiles, 7 provider accounts, and zero professional profiles, independent services, independent appointments and independent reviews.
+No test fixtures or new Auth users were created. Existing data remains unchanged.
 
-## Source changes on integration
+## Source restored to integration
 
-### Moderation application review route
+### Applied migration source restored (not replayed)
 
-`app/api/admin/marketplace/applications/[applicationId]/route.ts`
+The following applied source migrations were restored from the donor branch and their integration blob SHAs recorded:
 
-- Requires active `marketplace_moderator` capability through the request-bound server helper (which requires AAL2).
-- Uses the request-bound Supabase client for `review_professional_application`.
-- Preserves input validation and maps authorization/state errors to non-sensitive responses.
-- Removes the legacy `profiles.role = 'admin'` gate.
+- `20261219181043_professional_signup_legal_consent_v1.sql`
+- `20261219181048_professional_application_workflow_v1.sql`
+- `20261219181052_professional_application_progress_linking_v1.sql`
+- `20261219181057_professional_application_submission_review_v1.sql`
+- `20261219181102_professional_application_submission_authorization_hardening_v1.sql`
 
-### Verification document route
+Also restored:
 
-`app/api/admin/marketplace/verification/[verificationId]/route.ts`
+- `lib/salon/professional-signup.ts`
+- `tests/professional-setup-route.test.ts`
+- `tests/professional-signup-route.test.ts`
+- `tests/professional-profile-media-upload-route.test.ts`
+- `tests/professional-public-profile-media-route.test.ts`
 
-- Requires AAL2 and `marketplace_moderator` before accessing private verification documents.
-- Uses service-role signing only after the authorization gate because the private bucket has no authenticated SELECT policy.
-- Restricts records to submitted/under-review verifications.
-- Validates the exact provider/profile/verification storage prefix before signing.
-- Uses a 180-second signed URL and private/no-store, no-referrer response headers.
+These migration files are source-history recovery only. They must not be replayed against the live database.
 
-## Live database findings
+### API routes added/hardened
 
-### Positive controls
+- `app/api/marketplace/portfolio/[id]/route.ts`
+  - Requires public visibility, approved moderation and recorded consent.
+  - Requires published/discoverable profile, active independent account, active owner profile and active published service.
+  - Validates exact provider/profile prefix, one filename only, and media-kind-specific extensions before creating a 5-minute signed URL.
+- `app/api/marketplace/professionals/[id]/media/[kind]/route.ts`
+  - Restricts kind to avatar/cover.
+  - Requires published/discoverable profile, active independent provider, active owner profile and active published service.
+  - Validates exact provider/profile prefix and image extension before signing.
+- `app/api/v1/professionals/profile-media/route.ts`
+  - Requires authenticated, email-confirmed, non-suspended/non-deleted actor; active owner membership; active independent account; and exact profile ownership.
+  - Restricts upload to JPEG/PNG/WebP up to 8 MiB, uses random non-overwriting paths, compare-and-swap update, and cleanup of losing/replaced objects.
+- `app/api/v1/professionals/setup/route.ts`
+  - Restored setup/profile/service/application workflow.
+  - Hardened `requireOwner` to check the actor's active profile before the service-role progress synchronizer can read or write.
+- `app/api/v1/professionals/signup/route.ts`
+  - Restored signup with email/IP rate limiting, email-unconfirmed Auth creation, server-written consent and application initialization.
+  - Added an 8 KiB request-body limit.
+  - Compensating Auth deletion remains the rollback mechanism if consent or application initialization fails.
 
-- `public.review_professional_application` is SECURITY DEFINER with an empty search path, derives the actor from `auth.uid()`, checks `private.has_platform_capability('marketplace_moderator')`, locks the application and profile, applies valid decision transitions, and inserts the application event in the same transaction.
-- Private review queue and moderation RPCs enforce the moderator capability helper. The helper checks AAL2, active profile state, and owner or active-grant authority.
-- Verification storage policies restrict uploads to matching provider/profile/verification folders.
-- Portfolio storage policies scope reads and writes to matching provider/profile paths and provider membership.
+### Tests added/restored
 
-### Applied reputation migration
+- `tests/professional-portfolio-media-route.test.ts` covers eligibility, moderation, consent, provider/profile prefix, traversal and media-kind extension checks.
+- Donor route tests for avatar/cover, profile upload, setup and signup were restored for integration.
 
-Source file on integration:
-`supabase/migrations/20261227140000_independent_reputation_provider_eligibility_v1.sql`
+## Provenance and release blockers
 
-Source SHA: `ab1e7a4e16aa7fba3bdf2a2651a60e45ceea9b9b`
-
-The migration was applied through the Supabase migration tool. The live migration ledger records it as:
-
-- Version: `20261227182228`
-- Name: `independent_reputation_provider_eligibility_v1`
-
-The live function definition was re-read after application and contains the provider-account and service eligibility joins/predicates. The structural verification DO block completed without raising an exception, including checks for the required eligibility predicates and anon/authenticated EXECUTE privileges. A direct call for a non-existent profile returned zero reviews, empty distribution and an empty review array.
-
-No fixture rows were created. The live Marketplace review/service/profile tables were empty, and a positive-path fixture would require passing the database's publication/moderator workflow and related location requirements. I did not bypass those controls or create partially representative test data in the shared database. Therefore, the structural checks and empty-result smoke test are verified; full positive/negative behavior with authenticated fixtures remains pending in an isolated test environment.
-
-## Remaining findings
-
-| Priority | Finding | Status |
-|---|---|---|
-| P1 | Application-review route must be tested for moderator/non-moderator and AAL1/AAL2 behavior. | Source hardened; authenticated runtime acceptance pending |
-| P1 | Verification-document signing must be tested for moderator/non-moderator and AAL1/AAL2 behavior. | Source hardened; authenticated runtime acceptance pending |
-| P2 | Integration lacks donor public portfolio media, professional avatar/cover media, profile-media upload, professional setup and signup routes. | Open — bounded source reconciliation required |
-| P2 | Donor portfolio media route lacks route-level `media_path` prefix validation. | Open — validate before porting |
-| P2 | Actual authenticated API tests are still needed for revoked moderator, suspended/deleted actor and invalid state transitions. | Open — isolated test fixtures required |
+1. The live ledger contains migration version `20261219182853` named `independent_professional_public_profile_media_qualifications_policies_v1`, but the donor branch only contains a differently timestamped file `20261219210000_...` with that name. The donor file is not the exact ledger source and was not added or applied. Exact historical migration-source recovery remains open.
+2. The signup schema still references draft terms/privacy version `2026-12-19-draft-1`. Professional signup must remain unavailable to public users until final approved legal text/versioning is supplied.
+3. Setup progress synchronization performs multiple service-role writes and the donor implementation logs (rather than fails the request) when a progress-event insert fails. This is not an atomic progress/audit transaction; it needs a transactional RPC or an explicit failure/repair strategy before production release.
+4. The signup rate limiter is in-memory per server instance. It is not a horizontally shared abuse-control mechanism; replace it with a shared limiter before production scale.
+5. Auth-user cleanup on partial signup failure is compensating, not a single transaction across Auth and Postgres. Cleanup failures must be observable and reconciled.
+6. Authenticated behavioral tests for moderator AAL2, ordinary users, suspended/deleted actors, owner membership revocation, and storage upload policies remain outstanding.
 
 ## Execution boundary
 
-- One forward migration applied after explicit approval; no historical migrations replayed.
-- No existing Auth user/profile/provider records changed or deleted.
-- No disposable fixture rows were inserted; no cleanup was needed.
-- No database reset, deployment or merge to `main`.
+- One earlier reputation forward migration was applied with explicit approval and structurally verified.
+- No onboarding/media migration was applied in this sequence.
+- No historical migration was replayed.
+- No Auth users, profiles, provider accounts or test fixtures were created/deleted.
 - No Vitest, typecheck, build or browser acceptance was run.
+- No deployment or merge to `main` was performed.
