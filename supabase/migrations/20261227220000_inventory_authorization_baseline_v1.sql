@@ -14,7 +14,8 @@ create table public.inventory_authorization_policies (
     'writeoff_stock','view_audit_all','view_audit_own'
   )),
   allowed_roles text[] not null check (cardinality(allowed_roles) > 0
-    and allowed_roles <@ array['owner','admin','manager','receptionist','staff']::text[]),
+    and allowed_roles <@ array['owner','admin','manager','receptionist','staff']::text[]
+    and 'owner' = any(allowed_roles)),
   manager_approval_limit_minor bigint not null default 0 check (manager_approval_limit_minor >= 0),
   owner_approval_required boolean not null default true,
   updated_by uuid references public.profiles(id),
@@ -207,6 +208,7 @@ begin
   end if;
   if p_allowed_roles is null or cardinality(p_allowed_roles)=0
      or not (p_allowed_roles <@ array['owner','admin','manager','receptionist','staff']::text[])
+     or not ('owner' = any(p_allowed_roles))
      or p_manager_limit_minor is null or p_manager_limit_minor < 0
      or p_owner_approval_required is null then
     raise exception using errcode='22023',message='inventory_authorization_policy_invalid';
