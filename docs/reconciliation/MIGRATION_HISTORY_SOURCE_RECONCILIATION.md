@@ -113,3 +113,28 @@ The new 17-table inventory migration was source-scanned for external foreign-key
 Read-only live catalog inspection confirms that these referenced key columns are UUID and non-null, and the required `salon_branches(salon_id,id)` unique constraint exists. The tenant preflight additionally confirms the branch-assignment composite FKs and existing five-role membership constraint.
 
 This is a positive dependency check, not a full migration approval. Remaining checks include exact RLS policy/grant interaction, extension/function availability, trigger and index semantics, SQL execution in a disposable database, and acceptance tests.
+
+
+## Follow-up: guest account-completion function verification
+
+The source migration `20261214120000_guest_booking_compulsory_account_completion.sql` was recovered from both the operations and Phase 3 branch trees. It adds one object: the server-only RPC `public.get_guest_booking_claim_for_signup(text)`. The function returns the guest email, claim expiry and appointment ID only for an unclaimed, pending guest appointment whose claim and payment hold remain valid. Its execute privilege is revoked from `PUBLIC`, `anon` and `authenticated`, and granted to `service_role`.
+
+The live schema was checked read-only:
+- `public.guest_booking_claims` exists and has eight columns.
+- The three guest-related appointment columns checked (`guest_email`, `customer_id`, `payment_hold_expires_at`) exist.
+- `to_regprocedure('public.get_guest_booking_claim_for_signup(text)')` returns NULL: the exact lookup RPC is absent.
+- Other guest-booking RPCs, including `claim_guest_booking_for_customer(text,uuid)`, are present.
+- No user-defined trigger is attached to `guest_booking_claims` in the live schema.
+
+The source application routes `app/api/v1/public/guest-booking/restore/route.ts` and `app/api/v1/auth/guest-booking/resend/route.ts` both call this missing RPC. Therefore, if these routes are deployed against the current live database, restore/resend validation will return a 503 rather than completing. This is a confirmed schema-to-application integration gap, not a reason to replay the full historical migration.
+
+**Forward-only remediation candidate:** prepare a narrowly scoped migration that creates only this exact RPC and its explicit ACL after confirming the deployed route versions and function dependencies. Before any live application, run it in a disposable database, verify the no-row behavior for invalid/expired/claimed tokens, verify service-role execution and denial for browser roles, and run the restore/resend route tests. Do not create or change the live object now.
+
+## Updated verification status
+
+- Guest-account base tables/appointment fields: present.
+- Guest account-completion lookup RPC: absent.
+- Dependent source routes identified: yes.
+- Live schema modified: no.
+- Migration ledger modified: no.
+- Remediation migration created or applied: no.
