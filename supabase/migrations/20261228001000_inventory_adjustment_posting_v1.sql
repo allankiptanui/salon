@@ -141,6 +141,27 @@ begin
       set quantity_on_hand = public.inventory_stock_balances.quantity_on_hand + excluded.quantity_on_hand,
           updated_at = clock_timestamp();
 
+      -- Keep the branch weighted-average costing projection aligned with
+      -- quantity added by this adjustment.
+      insert into public.inventory_branch_costing as current_cost(
+        salon_id, branch_id, variant_id, average_unit_cost_minor,
+        quantity_costed, updated_at
+      ) values (
+        p_salon_id, v_line.destination_branch_id, v_line.variant_id,
+        coalesce(v_line.unit_cost_minor, 0), v_line.quantity_base, clock_timestamp()
+      )
+      on conflict (salon_id, branch_id, variant_id) do update
+      set average_unit_cost_minor = case
+            when current_cost.quantity_costed + excluded.quantity_costed > 0
+            then (
+              current_cost.average_unit_cost_minor * current_cost.quantity_costed
+              + excluded.average_unit_cost_minor * excluded.quantity_costed
+            ) / (current_cost.quantity_costed + excluded.quantity_costed)
+            else current_cost.average_unit_cost_minor
+          end,
+          quantity_costed = current_cost.quantity_costed + excluded.quantity_costed,
+          updated_at = clock_timestamp();
+
       v_total_increased := v_total_increased + v_line.quantity_base;
     else
       if v_line.source_branch_id <> v_header.branch_id
@@ -177,6 +198,13 @@ begin
       if v_rows <> 1 then
         raise exception using errcode = '23514', message = 'inventory_adjustment_insufficient_stock';
       end if;
+
+      update public.inventory_branch_costing
+      set quantity_costed = greatest(0, quantity_costed - v_line.quantity_base),
+          updated_at = clock_timestamp()
+      where salon_id = p_salon_id
+        and branch_id = v_line.source_branch_id
+        and variant_id = v_line.variant_id;
 
       v_total_decreased := v_total_decreased + v_line.quantity_base;
     end if;
