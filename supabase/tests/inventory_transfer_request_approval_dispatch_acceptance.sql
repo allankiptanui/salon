@@ -23,7 +23,9 @@ begin
   select pg_get_functiondef('private.inventory_dispatch_transfer_v1(uuid,uuid)'::regprocedure) into v_def;
   if position('FOR UPDATE' in upper(v_def))=0 or position('transfer_out' in v_def)=0
      or position('in_transit' in v_def)=0
-     or position('inventory_transfer_insufficient_source_stock' in v_def)=0 then
-    raise exception 'inventory_transfer_dispatch_guards_missing';
+     or position('inventory_transfer_insufficient_source_stock' in v_def)=0
+     or position('WITH ORDINALITY' in upper(v_def))=0
+     or position('ORDER BY X.ORDINAL' in upper(v_def))=0 then
+    raise exception 'inventory_transfer_dispatch_guards_or_line_identity_missing';
   end if;
 end $$;
