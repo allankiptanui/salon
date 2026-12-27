@@ -381,10 +381,6 @@ begin
     ));
   end loop;
 
-  if v_total_received=0 then
-    raise exception using errcode='22023',message='inventory_transfer_receipt_requires_expected_goods';
-  end if;
-
   update public.inventory_movement_headers
   set lifecycle_state='completed',completed_by=v_actor,
       completed_at=clock_timestamp(),posted_at=clock_timestamp()
