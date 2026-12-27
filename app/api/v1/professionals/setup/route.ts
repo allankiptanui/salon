@@ -153,7 +153,11 @@ export async function POST(request: Request) {
       console.error('[professional-setup] profile save failed:', result.error?.code ?? 'ownership_or_conflict');
       return fail(409, 'professional_profile_save_failed', 'The profile could not be saved. Refresh and confirm your provider access.');
     }
-    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] profile progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) {
+      const code = progressError instanceof Error ? progressError.message : 'professional_application_progress_unavailable';
+      console.error('[professional-setup] profile progress sync failed:', code);
+      return fail(code === 'provider_access_denied' ? 403 : 503, code, 'The profile was saved, but setup progress could not be refreshed. Retry the progress refresh.');
+    }
     return ok({ profile_id: result.data.id });
   }
 
@@ -180,7 +184,11 @@ export async function POST(request: Request) {
       console.error('[professional-setup] service insert failed:', error?.code ?? 'unknown');
       return fail(409, 'professional_service_save_failed', 'The service could not be saved. Check its details and provider configuration.');
     }
-    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] service progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) {
+      const code = progressError instanceof Error ? progressError.message : 'professional_application_progress_unavailable';
+      console.error('[professional-setup] service progress sync failed:', code);
+      return fail(code === 'provider_access_denied' ? 403 : 503, code, 'The service was saved, but setup progress could not be refreshed. Retry the progress refresh.');
+    }
     return ok({ service_id: data.id }, 201);
   }
 
@@ -212,7 +220,11 @@ export async function POST(request: Request) {
       return fail(409, code ?? 'professional_application_submit_failed',
         code ? requirements[code] : 'The application was not submitted. Refresh and check its current status.');
     }
-    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] submission progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) {
+      const code = progressError instanceof Error ? progressError.message : 'professional_application_progress_unavailable';
+      console.error('[professional-setup] submission progress sync failed:', code);
+      return fail(code === 'provider_access_denied' ? 403 : 503, code, 'The application was submitted, but setup progress could not be refreshed. Retry the progress refresh.');
+    }
     return ok({ submitted: true, application: data });
   }
 
@@ -231,7 +243,11 @@ export async function POST(request: Request) {
       .eq('provider_account_id', input.provider_account_id).eq('publication_status', 'draft')
       .select('id').maybeSingle();
     if (error || !data) return fail(409, 'professional_service_publish_failed', 'The service could not be published. Check its delivery configuration and current status.');
-    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] publication progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) {
+      const code = progressError instanceof Error ? progressError.message : 'professional_application_progress_unavailable';
+      console.error('[professional-setup] publication progress sync failed:', code);
+      return fail(code === 'provider_access_denied' ? 403 : 503, code, 'The service was published, but setup progress could not be refreshed. Retry the progress refresh.');
+    }
     return ok({ published: true });
   }
 
