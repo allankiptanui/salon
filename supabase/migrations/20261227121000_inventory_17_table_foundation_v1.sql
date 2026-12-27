@@ -209,6 +209,7 @@ create table public.inventory_batches (
   recall_reason text,
   created_at timestamptz not null default now(),
   constraint inventory_batches_salon_id_uq unique (salon_id, id),
+  constraint inventory_batches_salon_variant_id_uq unique (salon_id, variant_id, id),
   constraint inventory_batches_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
   constraint inventory_batches_code_uq unique (salon_id, variant_id, batch_code),
@@ -236,8 +237,9 @@ create table public.inventory_quality_events (
   metadata jsonb not null default '{}'::jsonb,
   constraint inventory_quality_events_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
-  constraint inventory_quality_events_batch_fk
-    foreign key (salon_id, batch_id) references public.inventory_batches(salon_id, id),
+  constraint inventory_quality_events_batch_variant_fk
+    foreign key (salon_id, variant_id, batch_id)
+    references public.inventory_batches(salon_id, variant_id, id),
   constraint inventory_quality_events_location_fk
     foreign key (salon_id, branch_id, location_id)
     references public.inventory_locations(salon_id, branch_id, id),
@@ -317,8 +319,9 @@ create table public.inventory_movement_lines (
     foreign key (salon_id, header_id) references public.inventory_movement_headers(salon_id, id),
   constraint inventory_movement_lines_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
-  constraint inventory_movement_lines_batch_fk
-    foreign key (salon_id, batch_id) references public.inventory_batches(salon_id, id),
+  constraint inventory_movement_lines_batch_variant_fk
+    foreign key (salon_id, variant_id, batch_id)
+    references public.inventory_batches(salon_id, variant_id, id),
   constraint inventory_movement_lines_packaging_variant_fk
     foreign key (salon_id, variant_id, packaging_id)
     references public.inventory_packaging(salon_id, variant_id, id),
@@ -368,8 +371,9 @@ create table public.inventory_stock_balances (
     references public.inventory_custody_accounts(salon_id, branch_id, location_id, id),
   constraint inventory_stock_balances_variant_fk
     foreign key (salon_id, variant_id) references public.inventory_variants(salon_id, id),
-  constraint inventory_stock_balances_batch_fk
-    foreign key (salon_id, batch_id) references public.inventory_batches(salon_id, id)
+  constraint inventory_stock_balances_batch_variant_fk
+    foreign key (salon_id, variant_id, batch_id)
+    references public.inventory_batches(salon_id, variant_id, id)
 );
 create unique index inventory_stock_balances_identity_uq
   on public.inventory_stock_balances(
@@ -477,6 +481,9 @@ as $fn$
 declare
   v_posted_at timestamptz;
   v_state text;
+  v_factor numeric(18,6);
+  v_source_custody_location uuid;
+  v_destination_custody_location uuid;
 begin
   select h.posted_at, h.lifecycle_state
     into v_posted_at, v_state
@@ -487,6 +494,45 @@ begin
      or v_state in ('completed','rejected','cancelled') then
     raise exception using errcode = '55000', message = 'inventory_movement_header_closed';
   end if;
+
+  if new.packaging_id is null then
+    if new.quantity_base is distinct from new.quantity then
+      raise exception using errcode = '23514', message = 'inventory_base_quantity_mismatch';
+    end if;
+  else
+    select p.base_quantity into v_factor
+    from public.inventory_packaging p
+    where p.salon_id = new.salon_id
+      and p.variant_id = new.variant_id
+      and p.id = new.packaging_id
+      and p.active;
+    if not found or new.quantity_base is distinct from (new.quantity * v_factor) then
+      raise exception using errcode = '23514', message = 'inventory_packaging_conversion_mismatch';
+    end if;
+  end if;
+
+  if new.source_custody_account_id is not null then
+    select ca.location_id into v_source_custody_location
+    from public.inventory_custody_accounts ca
+    where ca.salon_id = new.salon_id and ca.branch_id = new.source_branch_id
+      and ca.id = new.source_custody_account_id;
+    if v_source_custody_location is not null
+       and v_source_custody_location is distinct from new.source_location_id then
+      raise exception using errcode = '23514', message = 'inventory_source_custody_location_mismatch';
+    end if;
+  end if;
+
+  if new.destination_custody_account_id is not null then
+    select ca.location_id into v_destination_custody_location
+    from public.inventory_custody_accounts ca
+    where ca.salon_id = new.salon_id and ca.branch_id = new.destination_branch_id
+      and ca.id = new.destination_custody_account_id;
+    if v_destination_custody_location is not null
+       and v_destination_custody_location is distinct from new.destination_location_id then
+      raise exception using errcode = '23514', message = 'inventory_destination_custody_location_mismatch';
+    end if;
+  end if;
+
   return new;
 end;
 $fn$;
