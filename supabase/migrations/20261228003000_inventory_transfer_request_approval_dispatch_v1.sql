@@ -101,9 +101,9 @@ begin
        ]) then
       raise exception using errcode='22023',message='inventory_transfer_line_invalid';
     end if;
-    v_variant := (v_line->>'variant_id')::uuid;
+    v_variant := (v_x.line->>'variant_id')::uuid;
     v_batch := nullif(v_line->>'batch_id','')::uuid;
-    v_quantity := (v_line->>'quantity_base')::numeric;
+    v_quantity := (v_x.line->>'quantity_base')::numeric;
     v_source_location := (v_line->>'source_location_id')::uuid;
     v_source_custody := (v_line->>'source_custody_account_id')::uuid;
     v_destination_location := (v_line->>'destination_location_id')::uuid;
@@ -208,8 +208,8 @@ declare
   v_destination_approved boolean;
 begin
   if v_actor is null or p_salon_id is null or p_movement_id is null
-     or p_branch_side not in ('source','destination')
-     or p_decision not in ('approve','reject')
+     or p_branch_side is null or p_branch_side not in ('source','destination')
+     or p_decision is null or p_decision not in ('approve','reject')
      or (p_decision='reject' and length(btrim(coalesce(p_reason,'')))<3)
      or (p_reason is not null and length(p_reason)>1000) then
     raise exception using errcode='22023',message='inventory_transfer_approval_invalid';
@@ -251,7 +251,7 @@ begin
         and c.variant_id=(line->>'variant_id')::uuid
     ),0)
   ),0) into v_amount
-  from jsonb_array_elements(v_request_event.metadata->'lines') line;
+  from jsonb_array_elements(v_request_event.metadata->'lines') as x(line);
   v_amount_minor := ceil(v_amount)::bigint;
 
   if p_decision='approve' and not private.inventory_can_approve_v1(
@@ -390,8 +390,8 @@ begin
   v_transit_custody := (v_request_event.metadata->>'transit_custody_account_id')::uuid;
 
   for v_line in
-    select value from jsonb_array_elements(v_request_event.metadata->'lines') value
-    order by value->>'variant_id',value->>'batch_id'
+    select x.value from jsonb_array_elements(v_request_event.metadata->'lines') as x(value)
+    order by x.value->>'variant_id',x.value->>'batch_id'
   loop
     v_count := v_count + 1;
     v_variant := (v_line->>'variant_id')::uuid;
@@ -419,10 +419,12 @@ begin
       raise exception using errcode='23514',message='inventory_transfer_insufficient_source_stock';
     end if;
 
-    select coalesce(c.average_unit_cost_minor,0) into v_unit_cost
-    from public.inventory_branch_costing c
-    where c.salon_id=p_salon_id and c.branch_id=v_header.source_branch_id
-      and c.variant_id=v_variant;
+    select coalesce((
+      select c.average_unit_cost_minor
+      from public.inventory_branch_costing c
+      where c.salon_id=p_salon_id and c.branch_id=v_header.source_branch_id
+        and c.variant_id=v_variant
+    ),0) into v_unit_cost;
 
     insert into public.inventory_stock_balances(
       salon_id,branch_id,location_id,custody_account_id,variant_id,batch_id,
