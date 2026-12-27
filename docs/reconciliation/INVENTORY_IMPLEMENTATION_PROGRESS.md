@@ -177,3 +177,30 @@ Limits and remaining work:
 - Receptionist/staff “own custody” audit filtering must be enforced by future read RPCs; this baseline grants only the own-audit capability label and does not expose table reads.
 - The current inventory schema uses the tenant role `staff` for stylists; stylist-specific job titles do not elevate permissions.
 - This is source-only. No migration was applied, no policy defaults were inserted into live Supabase, no tests or SQL execution were performed, and no API/UI or stock-writing operation was enabled.
+
+
+## Inventory sequence: adjustment request and review — 2026-12-27
+
+Added source-only migration:
+- supabase/migrations/20261227230000_inventory_adjustment_request_review_v1.sql
+- supabase/tests/inventory_adjustment_request_review_acceptance.sql
+
+Implemented:
+- Authenticated users with branch-scoped request_adjustment capability can submit reasoned adjustment requests with 1–100 lines.
+- Every line identifies an active variant, physical location and active custody account at the same branch. This initial workflow limits adjustment custody to location/staff accounts.
+- Direction is explicit: increase uses the destination endpoint; decrease uses the source endpoint.
+- Latest effective purchase-price history supplies the estimated value used for approval thresholds; clients cannot submit an approval amount.
+- Requests are idempotent per salon, actor, operation and key; reusing a key with a different SHA-256 payload is rejected.
+- Only an authorized approver can approve/reject; the requester cannot approve their own request.
+- Manager approval is checked against the salon-owner-configured threshold; zero/owner-only defaults fail closed.
+- Request, approval and rejection emit append-only control events.
+- Approval changes workflow state only. It does not alter stock balances or post movement quantities.
+
+Remaining:
+- Dedicated replenishment request workflow (distinct from discrepancy adjustment).
+- Controlled balance-posting RPC for approved adjustments, with row locks, non-negative balance checks and replay protection.
+- API routes/UI and behavior tests.
+
+Verification:
+- Source committed only. Migration and structural acceptance SQL have not been executed or parsed by PostgreSQL; no automated tests, typecheck, build, browser acceptance, live DB writes or deployment occurred.
+- Live lilland-salon remains unchanged. pgcrypto was confirmed installed in schema extensions using a read-only query.
