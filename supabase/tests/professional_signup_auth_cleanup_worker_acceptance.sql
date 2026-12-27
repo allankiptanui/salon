@@ -65,7 +65,8 @@ begin
          or v_definition not like '%safety_delay_not_elapsed%'
          or v_definition not like '%signup_consent_record_exists%'
          or v_definition not like '%professional_application_exists%'
-         or v_definition not like '%professional_profile_exists%') then
+         or v_definition not like '%professional_profile_exists%'
+         or v_definition not like '%failure_stage_requires_manual_review%') then
       raise exception 'cleanup_preflight_guard_missing';
     end if;
 
