@@ -15,7 +15,7 @@ This runbook describes the prerequisites for safely scheduling the professional-
 - Supabase Vault is installed (0.3.2), but it currently contains no secrets.
 - There are four existing active cron jobs.
 - No Edge Functions are currently deployed in this project.
-- The `net` schema and request/response tables currently inherit PUBLIC grants. The ACL grantor is `supabase_admin`, so a revoke issued by `postgres` may not take effect until the project receives the relevant Postgres upgrade. The scheduler migration verifies the result and aborts if access remains broad.
+- The `net` schema and request/response tables currently inherit PUBLIC grants. The ACL grantor is `supabase_admin`. The scheduler migration checks grant ownership first and exits before attempting any permission changes until the managed Postgres upgrade has transferred the relevant grants to `postgres`. It then verifies the revoke result and aborts if access remains broad.
 - The existing API rate-limit cleanup function is owned by `postgres` and can be executed by the cron owner.
 
 ## Security model
@@ -65,7 +65,7 @@ The scheduled request does **not** carry the Supabase service-role key.
 
 ## Deployment and migration order
 
-1. Confirm the project's Postgres upgrade/revoke behavior is ready. The live ACL currently shows `supabase_admin` as grantor for PUBLIC pg_net grants; the migration must not be forced through if revocation cannot be made effective.
+1. Confirm the project's Postgres upgrade/revoke behavior is ready. The live ACL currently shows `supabase_admin` as grantor for PUBLIC pg_net grants; the scheduler migration intentionally fails before permission changes until the managed upgrade makes those grants revocable by `postgres`.
 2. Deploy `professional-signup-auth-cleanup` with `verify_jwt=false` and the function secret configured. This is a separate privileged action and is not performed by this source commit.
 3. Apply the prerequisite queue migration `20261227160000_professional_signup_auth_cleanup_queue_v1.sql` and worker migration `20261227180000_professional_signup_auth_cleanup_worker_v1.sql` only after separately approved migration reconciliation.
 4. Apply `20261227190000_professional_signup_auth_cleanup_schedule_v1.sql` only after the three Vault secret names exist and the worker endpoint is deployed.
