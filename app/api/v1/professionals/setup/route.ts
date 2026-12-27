@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api';
 import { createClient } from '@/lib/supabase/server';
-import { admin } from '@/lib/supabase/admin';
 
 const accountNameSchema = z.string().trim().min(2).max(120);
 const profileSchema = z.object({
@@ -61,150 +60,28 @@ type ApplicationProgress = {
   application_status: string;
   current_section: string;
   sections: Array<{ section_key: string; section_status: string; completed_at: string | null }>;
+  changed_sections?: number;
 };
 
 async function syncApplicationProgress(
   db: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
   providerAccountId: string
 ): Promise<ApplicationProgress | null> {
-  if (!(await requireOwner(db, userId, providerAccountId))) {
-    throw new Error('provider_access_denied');
+  const { data, error } = await db.rpc('sync_professional_application_progress', {
+    p_provider_account_id: providerAccountId
+  });
+  if (error) {
+    const message = error.message ?? '';
+    const code = message.includes('provider_access_denied')
+      ? 'provider_access_denied'
+      : message.includes('professional_application_provider_conflict')
+        ? 'professional_application_provider_conflict'
+        : message.includes('professional_application_profile_conflict')
+          ? 'professional_application_profile_conflict'
+          : 'professional_application_progress_unavailable';
+    throw new Error(code);
   }
-
-  const serviceDb = admin();
-  const { data: application, error: applicationError } = await serviceDb
-    .from('professional_applications')
-    .select('id,user_id,provider_account_id,professional_profile_id,delivery_modes,application_status')
-    .eq('user_id', userId).maybeSingle();
-  if (applicationError) throw new Error('professional_application_unavailable');
-  if (!application) return null;
-  if (application.provider_account_id && application.provider_account_id !== providerAccountId) {
-    throw new Error('professional_application_provider_conflict');
-  }
-  if (!application.provider_account_id) {
-    const { error } = await serviceDb.from('professional_applications')
-      .update({ provider_account_id: providerAccountId, updated_at: new Date().toISOString() })
-      .eq('id', application.id).is('provider_account_id', null);
-    if (error) throw new Error('professional_application_link_failed');
-  }
-
-  const { data: profile, error: profileError } = await serviceDb.from('professional_profiles')
-    .select('id,display_name').eq('provider_account_id', providerAccountId).eq('user_id', userId).maybeSingle();
-  if (profileError) throw new Error('professional_profile_progress_unavailable');
-
-  if (profile) {
-    if (application.professional_profile_id && application.professional_profile_id !== profile.id) {
-      throw new Error('professional_application_profile_conflict');
-    }
-    if (!application.professional_profile_id) {
-      const { error } = await serviceDb.from('professional_applications')
-        .update({ professional_profile_id: profile.id, updated_at: new Date().toISOString() })
-        .eq('id', application.id).is('professional_profile_id', null);
-      if (error) throw new Error('professional_application_profile_link_failed');
-    }
-    const [{ error: policyError }, { error: payoutError }] = await Promise.all([
-      serviceDb.from('professional_booking_policies').upsert(
-        { professional_profile_id: profile.id }, { onConflict: 'professional_profile_id', ignoreDuplicates: true }
-      ),
-      serviceDb.from('professional_payout_readiness').upsert(
-        { professional_profile_id: profile.id }, { onConflict: 'professional_profile_id', ignoreDuplicates: true }
-      )
-    ]);
-    if (policyError || payoutError) throw new Error('professional_setup_defaults_unavailable');
-  }
-
-  const [
-    { data: services, error: servicesError },
-    { data: locations, error: locationsError },
-    { data: serviceAreas, error: areasError },
-    { data: availability, error: availabilityError },
-    { data: verifications, error: verificationError },
-    { data: policy, error: policyError },
-    { data: payout, error: payoutError },
-    { data: oldSections, error: sectionsError }
-  ] = await Promise.all([
-    profile ? serviceDb.from('independent_services').select('id,delivery_modes').eq('professional_profile_id', profile.id).eq('active', true) : Promise.resolve({ data: [], error: null } as any),
-    serviceDb.from('provider_locations').select('id,location_type').eq('provider_account_id', providerAccountId).eq('active', true).is('salon_id', null).is('branch_id', null),
-    serviceDb.from('provider_service_areas').select('id').eq('provider_account_id', providerAccountId).eq('active', true),
-    profile ? serviceDb.from('professional_availability_rules').select('id').eq('professional_profile_id', profile.id).eq('active', true) : Promise.resolve({ data: [], error: null } as any),
-    profile ? serviceDb.from('professional_verifications').select('id,status').eq('professional_profile_id', profile.id) : Promise.resolve({ data: [], error: null } as any),
-    profile ? serviceDb.from('professional_booking_policies').select('id').eq('professional_profile_id', profile.id).maybeSingle() : Promise.resolve({ data: null, error: null } as any),
-    profile ? serviceDb.from('professional_payout_readiness').select('id,readiness_status').eq('professional_profile_id', profile.id).maybeSingle() : Promise.resolve({ data: null, error: null } as any),
-    serviceDb.from('professional_application_sections').select('section_key,section_status,completed_at').eq('application_id', application.id)
-  ]);
-  if (servicesError || locationsError || areasError || availabilityError || verificationError || policyError || payoutError || sectionsError) {
-    throw new Error('professional_application_progress_unavailable');
-  }
-
-  const serviceModes = [...new Set((services ?? []).flatMap((item: any) => item.delivery_modes ?? []))];
-  const modes = [...new Set([...(application.delivery_modes ?? []), ...serviceModes])];
-  if (modes.length && modes.some(mode => !['studio','mobile'].includes(mode))) {
-    throw new Error('professional_application_delivery_mode_invalid');
-  }
-  if (modes.length && modes.join('|') !== (application.delivery_modes ?? []).join('|')) {
-    const { error } = await serviceDb.from('professional_applications')
-      .update({ delivery_modes: modes, updated_at: new Date().toISOString() }).eq('id', application.id);
-    if (error) throw new Error('professional_application_delivery_mode_save_failed');
-  }
-
-  const hasStudioLocation = (locations ?? []).some((row: any) => ['independent_studio','meeting_point'].includes(row.location_type));
-  const hasMobileBase = (locations ?? []).some((row: any) => row.location_type === 'mobile_base');
-  const hasMobileArea = (serviceAreas ?? []).length > 0;
-  const locationReady = modes.length
-    ? (!modes.includes('studio') || hasStudioLocation) && (!modes.includes('mobile') || (hasMobileBase && hasMobileArea))
-    : hasStudioLocation || (hasMobileBase && hasMobileArea);
-  const verificationStatuses = (verifications ?? []).map((row: any) => row.status);
-  const verificationReady = verificationStatuses.some((status: string) => ['submitted','under_review','verified'].includes(status));
-  const verificationNeedsAttention = !verificationReady && verificationStatuses.some((status: string) => ['rejected','expired'].includes(status));
-  const payoutStatus = payout?.readiness_status ?? 'not_started';
-
-  const calculated: Record<string, 'not_started'|'in_progress'|'completed'|'needs_attention'> = {
-    professional_profile: profile?.display_name ? 'completed' : 'not_started',
-    services: (services ?? []).length ? 'completed' : 'not_started',
-    locations: locationReady ? 'completed' : ((locations ?? []).length || (serviceAreas ?? []).length ? 'in_progress' : 'not_started'),
-    availability: (availability ?? []).length ? 'completed' : 'not_started',
-    verification: verificationReady ? 'completed' : verificationNeedsAttention ? 'needs_attention' : verificationStatuses.length ? 'in_progress' : 'not_started',
-    booking_policy: policy ? 'completed' : 'not_started',
-    payout_readiness: ['pending','ready'].includes(payoutStatus) ? 'completed' : payoutStatus === 'blocked' ? 'needs_attention' : payout ? 'in_progress' : 'not_started'
-  };
-
-  const oldByKey = new Map((oldSections ?? []).map((row: any) => [row.section_key, row.section_status]));
-  const sectionRows = Object.entries(calculated).map(([section_key, section_status]) => ({
-    application_id: application.id,
-    section_key,
-    section_status,
-    completed_at: section_status === 'completed' ? new Date().toISOString() : null,
-    updated_at: new Date().toISOString()
-  }));
-  const { error: sectionWriteError } = await serviceDb.from('professional_application_sections')
-    .upsert(sectionRows, { onConflict: 'application_id,section_key' });
-  if (sectionWriteError) throw new Error('professional_application_progress_save_failed');
-
-  const changed = Object.entries(calculated).filter(([key, status]) => oldByKey.get(key) !== status);
-  if (changed.length) {
-    const { error } = await serviceDb.from('professional_application_events').insert(changed.map(([key, status]) => ({
-      application_id: application.id,
-      actor_user_id: userId,
-      event_type: 'section_progress_updated',
-      event_data: { section_key: key, section_status: status }
-    })));
-    if (error) console.error('[professional-setup] progress event insert failed:', error.code ?? 'unknown');
-  }
-
-  const sectionOrder = ['professional_profile','services','locations','availability','verification','booking_policy','payout_readiness'];
-  const nextSection = sectionOrder.find(key => calculated[key] !== 'completed') ?? 'review';
-  const { error: appUpdateError } = await serviceDb.from('professional_applications')
-    .update({ current_section: nextSection, updated_at: new Date().toISOString() })
-    .eq('id', application.id);
-  if (appUpdateError) throw new Error('professional_application_progress_cursor_failed');
-
-  return {
-    id: application.id,
-    application_status: application.application_status,
-    current_section: nextSection,
-    sections: sectionRows.map(({ section_key, section_status, completed_at }) => ({ section_key, section_status, completed_at }))
-  };
+  return data as ApplicationProgress | null;
 }
 
 export async function POST(request: Request) {
@@ -222,7 +99,7 @@ export async function POST(request: Request) {
     const parsed = z.object({ provider_account_id: z.string().uuid() }).safeParse(body);
     if (!parsed.success) return fail(400, 'invalid_provider_account', 'The provider account is invalid.');
     try {
-      const progress = await syncApplicationProgress(db, user.id, parsed.data.provider_account_id);
+      const progress = await syncApplicationProgress(db, parsed.data.provider_account_id);
       return ok({ application: progress });
     } catch (error) {
       const code = error instanceof Error ? error.message : 'professional_application_progress_unavailable';
@@ -240,7 +117,11 @@ export async function POST(request: Request) {
       console.error('[professional-setup] account creation failed:', error?.code ?? 'unknown');
       return fail(409, 'provider_account_unavailable', 'The provider account could not be created. Refresh and try again.');
     }
-    try { await syncApplicationProgress(db, user.id, data); } catch (progressError) { console.error('[professional-setup] initial application sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, data); } catch (progressError) {
+      const code = progressError instanceof Error ? progressError.message : 'professional_application_progress_unavailable';
+      console.error('[professional-setup] initial application sync failed:', code);
+      return fail(code === 'provider_access_denied' ? 403 : 503, code, 'Your provider account was created, but setup progress could not be initialized. Retry the progress refresh.');
+    }
     return ok({ provider_account_id: data }, 201);
   }
 
@@ -272,7 +153,7 @@ export async function POST(request: Request) {
       console.error('[professional-setup] profile save failed:', result.error?.code ?? 'ownership_or_conflict');
       return fail(409, 'professional_profile_save_failed', 'The profile could not be saved. Refresh and confirm your provider access.');
     }
-    try { await syncApplicationProgress(db, user.id, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] profile progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] profile progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
     return ok({ profile_id: result.data.id });
   }
 
@@ -299,7 +180,7 @@ export async function POST(request: Request) {
       console.error('[professional-setup] service insert failed:', error?.code ?? 'unknown');
       return fail(409, 'professional_service_save_failed', 'The service could not be saved. Check its details and provider configuration.');
     }
-    try { await syncApplicationProgress(db, user.id, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] service progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] service progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
     return ok({ service_id: data.id }, 201);
   }
 
@@ -331,7 +212,7 @@ export async function POST(request: Request) {
       return fail(409, code ?? 'professional_application_submit_failed',
         code ? requirements[code] : 'The application was not submitted. Refresh and check its current status.');
     }
-    try { await syncApplicationProgress(db, user.id, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] submission progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] submission progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
     return ok({ submitted: true, application: data });
   }
 
@@ -350,7 +231,7 @@ export async function POST(request: Request) {
       .eq('provider_account_id', input.provider_account_id).eq('publication_status', 'draft')
       .select('id').maybeSingle();
     if (error || !data) return fail(409, 'professional_service_publish_failed', 'The service could not be published. Check its delivery configuration and current status.');
-    try { await syncApplicationProgress(db, user.id, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] publication progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
+    try { await syncApplicationProgress(db, input.provider_account_id); } catch (progressError) { console.error('[professional-setup] publication progress sync failed:', progressError instanceof Error ? progressError.message : 'unknown'); }
     return ok({ published: true });
   }
 
