@@ -19,6 +19,12 @@ The reviewed route also:
 
 The M-Pesa callback route is still available to receive and process callbacks. It requires a configured callback token of at least 32 characters, compares it in constant time, enforces a 32 KiB request limit, parses the callback shape, and delegates state changes to database RPCs. It stores early callbacks for replay and preserves the first payload when duplicate callback identifiers arrive with mismatched payloads. Keeping callback processing available while initiation is disabled can be appropriate for reconciliation of already in-flight transactions; the release runbook must explicitly decide whether any historical/in-flight Daraja transactions exist before disabling callback processing.
 
+## Integration-branch divergence — 2026-12-27
+
+The guarded route described above is present on the security/Marketplace donor branches, but **it is not present on `integration/full-reconciliation`**. The integration branch still has a legacy `/api/v1/payments/mpesa/stk-push` route that calls Daraja directly and does not check `MPESA_ENABLED`. The integration branch also lacks the `lib/salon/payment-availability.ts` feature gate. This is a P1 release blocker; see [PAYMENT_CHECKOUT_RECONCILIATION.md](./PAYMENT_CHECKOUT_RECONCILIATION.md).
+
+Therefore, the release-boundary review in the earlier sections must not be interpreted as confirmation that the current integration branch keeps initiation disabled. Do not deploy that branch with Daraja credentials until the gate is ported and a negative test proves that no payment row or provider request can be created while disabled.
+
 ## Refund separation
 
 The reviewed Salon refund route distinguishes receptionist requests from execution:
