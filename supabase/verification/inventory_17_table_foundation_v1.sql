@@ -79,6 +79,12 @@ begin
       and tgname = 'inventory_control_events_immutable' and not tgisinternal
   ) then raise exception 'inventory_control_events_immutable_trigger_missing'; end if;
 
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.inventory_idempotency'::regclass
+      and tgname = 'inventory_idempotency_identity_immutable' and not tgisinternal
+  ) then raise exception 'inventory_idempotency_identity_trigger_missing'; end if;
+
   if to_regclass('public.inventory_stock_balances_identity_uq') is null then
     raise exception 'inventory_stock_balance_identity_index_missing';
   end if;
