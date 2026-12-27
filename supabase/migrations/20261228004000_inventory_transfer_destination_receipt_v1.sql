@@ -52,6 +52,7 @@ declare
   v_line_seq integer := 0;
   v_rows integer;
   v_all_received boolean := false;
+  v_has_discrepancy boolean := false;
   v_total_received numeric(30,6) := 0;
   v_total_accepted numeric(30,6) := 0;
   v_total_exception numeric(30,6) := 0;
@@ -426,14 +427,35 @@ begin
       ),0)
   ) into v_all_received;
 
+  select exists (
+    select 1
+    from public.inventory_control_events e
+    cross join lateral jsonb_array_elements(e.metadata->'lines') as received(value)
+    where e.salon_id=p_salon_id and e.entity_type='movement_header'
+      and e.entity_id=p_movement_id::text
+      and e.event_type='transfer.receipt_recorded'
+      and (
+        coalesce(nullif(received.value->>'damaged_quantity','')::numeric,0)
+        +coalesce(nullif(received.value->>'expired_quantity','')::numeric,0)
+        +coalesce(nullif(received.value->>'recalled_quantity','')::numeric,0)
+        +coalesce(nullif(received.value->>'wrong_item_quantity','')::numeric,0)
+      )>0
+  ) into v_has_discrepancy;
+
   update public.inventory_movement_headers
-  set lifecycle_state=case when v_all_received then 'received' else 'partially_received' end
+  set lifecycle_state=case
+    when not v_all_received then 'partially_received'
+    when v_has_discrepancy then 'reconciling'
+    else 'received' end
   where salon_id=p_salon_id and id=p_movement_id;
 
   v_result := jsonb_build_object(
     'movement_id',p_movement_id,
     'receipt_movement_id',v_receipt_header,
-    'state',case when v_all_received then 'received' else 'partially_received' end,
+    'state',case
+      when not v_all_received then 'partially_received'
+      when v_has_discrepancy then 'reconciling'
+      else 'received' end,
     'received_quantity',v_total_received,
     'accepted_quantity',v_total_accepted,
     'exception_quantity',v_total_exception,
