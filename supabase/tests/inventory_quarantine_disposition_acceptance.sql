@@ -35,6 +35,7 @@ begin
      or position('inventory_quarantine_release_blocked' in v_submit_def)=0
      or position('inventory_quarantine_quality_event_quantity_exceeded' in v_submit_def)=0
      or position('inventory_quarantine_duplicate_quality_event' in v_submit_def)=0
+     or position('group by lower' in v_submit_def)=0
      or position('inventory_quarantine_release_custody_invalid' in v_submit_def)=0 then
     raise exception 'inventory_quarantine_submission_validation_missing';
   end if;
@@ -61,7 +62,8 @@ begin
 
   if position('recalled_at is not null' in v_review_def)=0
      or position('expires_on < current_date' in v_review_def)=0
-     or position('inventory_quarantine_batch_not_releasable' in v_review_def)=0 then
+     or position('inventory_quarantine_batch_not_releasable' in v_review_def)=0
+     or position('for update' in v_review_def)=0 then
     raise exception 'inventory_quarantine_expiry_recall_release_guard_missing';
   end if;
 end $$;
