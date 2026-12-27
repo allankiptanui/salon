@@ -1,4 +1,4 @@
-import { isMissingAuthUser, safeErrorCode } from './retry-policy.ts';
+import { isMissingAuthUser, matchesSecret, safeErrorCode } from './retry-policy.ts';
 
 Deno.test('safeErrorCode retains constrained provider codes', () => {
   if (safeErrorCode({ code: 'user_not_found' }) !== 'user_not_found') {
@@ -24,5 +24,24 @@ Deno.test('missing Auth identity is recognized by not-found status', () => {
 Deno.test('other Auth failures remain retryable', () => {
   if (isMissingAuthUser({ status: 503, code: 'service_unavailable' })) {
     throw new Error('transient provider error was misclassified');
+  }
+});
+
+
+Deno.test('worker secret comparison accepts the configured secret', async () => {
+  if (!(await matchesSecret('a'.repeat(48), 'a'.repeat(48)))) {
+    throw new Error('expected matching worker secret');
+  }
+});
+
+Deno.test('worker secret comparison rejects mismatches and weak configuration', async () => {
+  if (await matchesSecret('a'.repeat(48), 'b'.repeat(48))) {
+    throw new Error('mismatched worker secret was accepted');
+  }
+  if (await matchesSecret('a'.repeat(48), 'short')) {
+    throw new Error('weak configured secret was accepted');
+  }
+  if (await matchesSecret('', 'a'.repeat(48))) {
+    throw new Error('empty supplied secret was accepted');
   }
 });
