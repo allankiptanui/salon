@@ -36,6 +36,24 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
+  const finishClaim = async (
+    claim: CleanupClaim,
+    outcome: 'resolved' | 'retry' | 'abandoned',
+    errorCode: string | null = null,
+  ) => {
+    const { data, error } = await supabase.rpc(
+      'finish_professional_signup_auth_cleanup',
+      {
+        p_queue_id: claim.id,
+        p_lease_token: claim.lease_token,
+        p_outcome: outcome,
+        p_error_code: errorCode,
+      },
+    );
+    if (error) throw error;
+    if (data !== true) throw new Error('cleanup_lease_lost');
+  };
+
   const { data: claims, error: claimError } = await supabase.rpc(
     'claim_professional_signup_auth_cleanup',
     { p_batch_size: 10 },
@@ -61,16 +79,7 @@ Deno.serve(async (request) => {
         await supabase.auth.admin.getUserById(claim.auth_user_id);
 
       if (lookupError && isMissingAuthUser(lookupError)) {
-        const { error: finishError } = await supabase.rpc(
-          'finish_professional_signup_auth_cleanup',
-          {
-            p_queue_id: claim.id,
-            p_lease_token: claim.lease_token,
-            p_outcome: 'resolved',
-            p_error_code: null,
-          },
-        );
-        if (finishError) throw finishError;
+        await finishClaim(claim, 'resolved');
         resolved += 1;
         continue;
       }
@@ -79,16 +88,7 @@ Deno.serve(async (request) => {
 
       const email = userResult.user?.email;
       if (!email) {
-        const { error: finishError } = await supabase.rpc(
-          'finish_professional_signup_auth_cleanup',
-          {
-            p_queue_id: claim.id,
-            p_lease_token: claim.lease_token,
-            p_outcome: 'abandoned',
-            p_error_code: 'auth_email_missing',
-          },
-        );
-        if (finishError) throw finishError;
+        await finishClaim(claim, 'abandoned', 'auth_email_missing');
         abandoned += 1;
         console.warn('[professional-auth-cleanup] identity_held_for_review', {
           ...context,
@@ -111,16 +111,7 @@ Deno.serve(async (request) => {
 
       if (preflight !== 'safe_to_delete') {
         const reason = typeof preflight === 'string' ? preflight : 'preflight_invalid';
-        const { error: finishError } = await supabase.rpc(
-          'finish_professional_signup_auth_cleanup',
-          {
-            p_queue_id: claim.id,
-            p_lease_token: claim.lease_token,
-            p_outcome: 'abandoned',
-            p_error_code: `preflight_${reason}`,
-          },
-        );
-        if (finishError) throw finishError;
+        await finishClaim(claim, 'abandoned', `preflight_${reason}`);
         abandoned += 1;
         console.warn('[professional-auth-cleanup] identity_held_for_review', {
           ...context,
@@ -135,37 +126,19 @@ Deno.serve(async (request) => {
 
       if (deleteError && !isMissingAuthUser(deleteError)) throw deleteError;
 
-      const { error: finishError } = await supabase.rpc(
-        'finish_professional_signup_auth_cleanup',
-        {
-          p_queue_id: claim.id,
-          p_lease_token: claim.lease_token,
-          p_outcome: 'resolved',
-          p_error_code: null,
-        },
-      );
-      if (finishError) throw finishError;
+      await finishClaim(claim, 'resolved');
 
       resolved += 1;
     } catch (error) {
       const code = safeErrorCode(error);
-      const { error: finishError } = await supabase.rpc(
-        'finish_professional_signup_auth_cleanup',
-        {
-          p_queue_id: claim.id,
-          p_lease_token: claim.lease_token,
-          p_outcome: 'retry',
-          p_error_code: code,
-        },
-      );
-
-      if (finishError) {
+      try {
+        await finishClaim(claim, 'retry', code);
+        retried += 1;
+      } catch (finishError) {
         console.error('[professional-auth-cleanup] retry_state_update_failed', {
           ...context,
           error_code: safeErrorCode(finishError),
         });
-      } else {
-        retried += 1;
       }
 
       console.error('[professional-auth-cleanup] item_failed', {
