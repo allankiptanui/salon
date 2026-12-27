@@ -53,6 +53,33 @@ begin
   if v_worker_token is null or length(v_worker_token) < 32 then
     raise exception 'lilland_cleanup_worker_token_vault_secret_missing_or_weak';
   end if;
+
+  -- Older projects can retain PUBLIC grants made by supabase_admin. Those
+  -- grants cannot be revoked by postgres until the managed Postgres upgrade
+  -- transfers grant ownership to postgres. Fail before attempting any change.
+  if exists (
+    select 1
+    from pg_catalog.pg_namespace n
+    cross join lateral pg_catalog.aclexplode(n.nspacl) acl
+    where n.nspname = 'net'
+      and acl.grantee = 0
+      and acl.privilege_type = 'USAGE'
+      and acl.grantor <> 'postgres'::regrole
+  ) then
+    raise exception 'pg_net_public_schema_grants_require_postgres_upgrade';
+  end if;
+
+  if exists (
+    select 1
+    from pg_catalog.pg_class c
+    cross join lateral pg_catalog.aclexplode(c.relacl) acl
+    where c.oid in ('net.http_request_queue'::regclass, 'net._http_response'::regclass)
+      and acl.grantee = 0
+      and acl.privilege_type = 'SELECT'
+      and acl.grantor <> 'postgres'::regrole
+  ) then
+    raise exception 'pg_net_public_table_grants_require_postgres_upgrade';
+  end if;
 end;
 $preflight$;
 
