@@ -82,3 +82,6 @@ Source implementation has now been prepared on `integration/full-reconciliation`
 - Draft legal terms/privacy versions still block public signup.
 
 This is source preparation only. No live database writes, Auth-user changes, production deployment or merge to `main` occurred.
+
+
+Implementation refinement: the RPC now locks and binds the exact profile already linked to the application, rather than selecting an unrelated profile if multiple profiles exist for the same provider owner. The final migration source revision is recorded on the integration branch; it remains unapplied to the live database.
