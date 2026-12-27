@@ -206,7 +206,7 @@ declare
   v_result jsonb;
 begin
   if v_actor is null or p_salon_id is null or p_request_id is null
-     or p_decision not in ('approve','reject')
+     or p_decision is null or p_decision not in ('approve','reject')
      or (p_decision='reject' and length(btrim(coalesce(p_reason,'')))<3)
      or (p_reason is not null and length(p_reason)>1000) then
     raise exception using errcode='22023',message='inventory_quarantine_review_invalid';
