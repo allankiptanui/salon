@@ -356,3 +356,26 @@ Business boundary:
 - This workflow handles inventory already recorded in quarantine or a restricted condition. It does not create a recall notice, perform a supplier return, reimburse a customer, or handle wrong-item return/intake.
 - A passing inspection can release eligible damaged/quarantined stock only. Expired or recalled batches remain blocked and must be disposed of or handled through a separate supplier/recall process.
 - The acceptance SQL is structural only and has not been executed. This migration has not been parsed or executed by PostgreSQL. No automated tests, concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
+
+## Inventory sequence: identify and quarantine wrong-item transfer receipts — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228007000_inventory_transfer_wrong_item_identification_v1.sql`
+- `supabase/tests/inventory_transfer_wrong_item_identification_acceptance.sql`
+
+Implemented:
+- Destination-side staff with both `receive_transfer` and `report_quality_issue` capabilities can identify the actual catalog variant for a previously recorded wrong-item observation.
+- Identification is tied to the exact immutable `transfer.receipt_recorded` event and original dispatch line. The recorded wrong-item quantity is reused; callers cannot change or inflate it.
+- The actual variant must be active and belong to the same salon. Batch-tracked variants require a valid batch belonging to that variant. Serial-tracked variants are rejected because the current inventory model has no serial-unit identity workflow.
+- An observation cannot be identified as the exact expected variant-and-batch identity. A same-variant but different batch can be identified as a wrong-batch discrepancy.
+- The actual item is recorded in the destination branch's active quarantine location and quarantine custody account. A quarantined stock balance, immutable movement line, pending quality event and transfer control event are created atomically.
+- Expired or recalled actual batches can still be identified and isolated; this RPC never releases them.
+- Ownership remains explicitly `unresolved`; costing remains `not_recognized`. No usable stock is created and branch weighted-average costing is not changed.
+- The transfer row is locked, the receipt event is locked, and an actor/operation-scoped SHA-256 idempotency key prevents duplicate posting and changed-payload reuse. A second identification of the same receipt event and line is rejected.
+- Identification remains available when shortage reconciliation has already closed the transfer header, provided the original wrong-item receipt observation exists.
+
+Business boundary / next work:
+- This sequence captures and physically accounts for the identified item in quarantine; it does not yet decide legal/economic ownership.
+- The next sequence must implement independent disposition: return to the source branch or supplier, or accept into destination inventory after documented authority/ownership evidence and approval. The acceptance path must revalidate batch recall/expiry, apply the correct costing basis and prevent self-approval.
+- Unknown products that do not yet exist in the salon catalogue remain description-only exceptions until an authorized catalogue variant is created; this RPC does not invent a product identity.
+- The acceptance SQL is structural only and has not been executed. This migration has not been parsed or executed by PostgreSQL. No automated tests, concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
