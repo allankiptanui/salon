@@ -334,3 +334,25 @@ Implemented:
 Important boundary:
 - This stage reconciles missing quantities only. A separate quarantine inspection/release/disposal workflow and wrong-item return/intake workflow are still required before those cases can be operationally resolved.
 - The migration and acceptance test are source-only. They have not been parsed or executed by PostgreSQL; no runtime or concurrency tests, typecheck, build, live DB writes, browser acceptance or deployment occurred. The existing live `lilland-salon` database remains unchanged.
+
+## Inventory sequence: controlled quarantine inspection, release and disposal — 2026-12-28
+
+Added source-only migration:
+- `supabase/migrations/20261228006000_inventory_quarantine_disposition_v1.sql`
+- `supabase/tests/inventory_quarantine_disposition_acceptance.sql`
+
+Implemented:
+- A branch-authorized staff member can submit a reasoned disposition request against an existing immutable quarantine/damage/expiry/recall quality event. Submission does not change stock.
+- Each line records the source quality event, exact quantity, inspection result and proposed disposition (`release` or `dispose`). Duplicate source events in one request are rejected.
+- The source quality event is locked during submission. Submitted quantities are reserved against the original event quantity, including already-posted dispositions and other still-pending requests, so concurrent or repeated requests cannot consume the same quarantined quantity twice.
+- Release requires a passing inspection, an active stock destination (stockroom, retail floor or backbar), and an active location custody account at that destination.
+- Expired and recalled conditions are never releasable. The approval/posting transaction rechecks the batch's recall flag and expiry date, so an old passing inspection cannot override a later recall or expiry.
+- Disposal requires a failed inspection and the branch-scoped `writeoff_stock` capability. Release uses the branch-scoped `release_quarantine` capability.
+- The original submitter cannot review their own request. The independent reviewer is checked through the owner-configurable approval threshold helper; manager authority remains fail-closed under the existing policy.
+- Approval and posting occur atomically: the workflow locks the request and source balance, decrements the exact quarantined/damaged/expired/recalled condition balance, appends immutable movement lines and quality events, and records a posted control event. Release adds the quantity to usable stock at the approved destination; disposal records a write-off.
+- Actor/operation-scoped SHA-256 idempotency protects submission; changed-payload reuse is rejected. A request can be reviewed only once.
+
+Business boundary:
+- This workflow handles inventory already recorded in quarantine or a restricted condition. It does not create a recall notice, perform a supplier return, reimburse a customer, or handle wrong-item return/intake.
+- A passing inspection can release eligible damaged/quarantined stock only. Expired or recalled batches remain blocked and must be disposed of or handled through a separate supplier/recall process.
+- The acceptance SQL is structural only and has not been executed. This migration has not been parsed or executed by PostgreSQL. No automated tests, concurrency tests, typecheck, build, live DB writes, fixtures, browser acceptance or deployment occurred. The live `lilland-salon` database remains unchanged.
