@@ -18,7 +18,7 @@ Read-only inspection confirmed:
 
 - 11 Auth users, 11 profiles and 7 provider accounts.
 - Zero professional profiles, independent services, independent appointments and independent appointment reviews.
-- The six onboarding foundation migrations with versions `20261219181043`, `20261219181048`, `20261219181052`, `20261219181057` and `20261219181102` are present in the live migration ledger. (The listed five version rows cover the five onboarding migrations restored here.)
+- The five onboarding foundation migrations with versions `20261219181043`, `20261219181048`, `20261219181052`, `20261219181057` and `20261219181102` are present in the live migration ledger. (All five restored onboarding migrations have matching live ledger entries.)
 - Live `create_independent_provider_account` is SECURITY DEFINER, derives actor from `auth.uid()`, requires an active profile and creates the independent provider account/membership/application link transactionally.
 - Live `submit_professional_application` is SECURITY DEFINER, derives actor from `auth.uid()`, requires confirmed email, matching application/profile links, active independent owner membership and active provider account, and validates services, delivery modes, locations, availability and verification before submission.
 - Live `review_professional_application` is SECURITY DEFINER with empty search path and requires `private.has_platform_capability('marketplace_moderator')`; the old admin-only body in the historical 20261219181057 source is superseded by later capability migrations.
