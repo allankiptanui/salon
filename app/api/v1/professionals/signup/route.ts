@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
@@ -7,6 +7,55 @@ import {
   PROFESSIONAL_TERMS_VERSION,
   professionalSignupSchema
 } from '@/lib/salon/professional-signup';
+
+type CleanupStage =
+  | 'email_verification_configuration'
+  | 'consent_persistence'
+  | 'application_initialization';
+
+function safeErrorCode(error: { code?: string | null } | null | undefined): string {
+  const code = error?.code ?? 'unknown';
+  return /^[a-zA-Z0-9_.:-]{1,80}$/.test(code) ? code : 'unclassified';
+}
+
+async function rollbackCreatedIdentity(
+  db: ReturnType<typeof admin>,
+  userId: string,
+  stage: CleanupStage,
+  correlationId: string
+): Promise<void> {
+  const { error: deleteError } = await db.auth.admin.deleteUser(userId);
+  if (!deleteError) return;
+
+  const deleteCode = safeErrorCode(deleteError);
+  const { error: queueError } = await db
+    .from('professional_signup_auth_cleanup_queue')
+    .upsert({
+      auth_user_id: userId,
+      correlation_id: correlationId,
+      failure_stage: stage,
+      cleanup_error_code: deleteCode,
+      status: 'pending',
+      next_attempt_at: new Date().toISOString(),
+      resolved_at: null
+    }, { onConflict: 'auth_user_id' });
+
+  if (queueError) {
+    console.error('[professional-signup] rollback reconciliation enqueue failed', {
+      correlation_id: correlationId,
+      stage,
+      delete_error_code: deleteCode,
+      queue_error_code: safeErrorCode(queueError)
+    });
+    return;
+  }
+
+  console.error('[professional-signup] Auth rollback requires reconciliation', {
+    correlation_id: correlationId,
+    stage,
+    delete_error_code: deleteCode
+  });
+}
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -52,16 +101,16 @@ export async function POST(request: Request) {
   });
 
   if (createError || !created.user) {
-    console.error('[professional-signup] identity creation failed:', createError?.code ?? 'unknown');
+    console.error('[professional-signup] identity creation failed:', safeErrorCode(createError));
     return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or use account recovery.');
   }
 
   if (created.user.email_confirmed_at) {
-    await db.auth.admin.deleteUser(created.user.id);
-    console.error('[professional-signup] auth configuration confirmed email without verification');
+    await rollbackCreatedIdentity(db, created.user.id, 'email_verification_configuration', randomUUID());
     return fail(503, 'email_verification_not_configured', 'Professional registration is paused because email verification could not be guaranteed. Please try again later.');
   }
 
+  const correlationId = randomUUID();
   const ipHash = clientIp ? createHash('sha256').update(clientIp).digest('hex') : null;
   const { error: consentError } = await db.from('professional_signup_consents').insert({
     user_id: created.user.id,
@@ -73,8 +122,11 @@ export async function POST(request: Request) {
   });
 
   if (consentError) {
-    await db.auth.admin.deleteUser(created.user.id);
-    console.error('[professional-signup] consent record failed:', consentError.code ?? 'unknown');
+    await rollbackCreatedIdentity(db, created.user.id, 'consent_persistence', correlationId);
+    console.error('[professional-signup] consent record failed', {
+      correlation_id: correlationId,
+      error_code: safeErrorCode(consentError)
+    });
     return fail(503, 'signup_unavailable', 'Registration could not be completed safely. Please try again later.');
   }
 
@@ -84,8 +136,11 @@ export async function POST(request: Request) {
   });
 
   if (applicationError || !applicationId) {
-    await db.auth.admin.deleteUser(created.user.id);
-    console.error('[professional-signup] application initialization failed:', applicationError?.code ?? 'unknown');
+    await rollbackCreatedIdentity(db, created.user.id, 'application_initialization', correlationId);
+    console.error('[professional-signup] application initialization failed', {
+      correlation_id: correlationId,
+      error_code: safeErrorCode(applicationError)
+    });
     return fail(503, 'signup_unavailable', 'Your account could not be initialized safely. Please try again later.');
   }
 
