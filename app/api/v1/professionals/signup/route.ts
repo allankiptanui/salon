@@ -24,28 +24,39 @@ async function rollbackCreatedIdentity(
   stage: CleanupStage,
   correlationId: string
 ): Promise<void> {
-  const { error: deleteError } = await db.auth.admin.deleteUser(userId);
-  if (!deleteError) return;
+  let deleteCode: string | null = null;
+  try {
+    const { error: deleteError } = await db.auth.admin.deleteUser(userId);
+    if (deleteError) deleteCode = safeErrorCode(deleteError);
+  } catch {
+    deleteCode = 'unclassified';
+  }
+  if (!deleteCode) return;
 
-  const deleteCode = safeErrorCode(deleteError);
-  const { error: queueError } = await db
-    .from('professional_signup_auth_cleanup_queue')
-    .upsert({
-      auth_user_id: userId,
-      correlation_id: correlationId,
-      failure_stage: stage,
-      cleanup_error_code: deleteCode,
-      status: 'pending',
-      next_attempt_at: new Date().toISOString(),
-      resolved_at: null
-    }, { onConflict: 'auth_user_id' });
+  let queueCode: string | null = null;
+  try {
+    const { error: queueError } = await db
+      .from('professional_signup_auth_cleanup_queue')
+      .upsert({
+        auth_user_id: userId,
+        correlation_id: correlationId,
+        failure_stage: stage,
+        cleanup_error_code: deleteCode,
+        status: 'pending',
+        next_attempt_at: new Date().toISOString(),
+        resolved_at: null
+      }, { onConflict: 'auth_user_id' });
+    if (queueError) queueCode = safeErrorCode(queueError);
+  } catch {
+    queueCode = 'unclassified';
+  }
 
-  if (queueError) {
+  if (queueCode) {
     console.error('[professional-signup] rollback reconciliation enqueue failed', {
       correlation_id: correlationId,
       stage,
       delete_error_code: deleteCode,
-      queue_error_code: safeErrorCode(queueError)
+      queue_error_code: queueCode
     });
     return;
   }
