@@ -31,11 +31,11 @@ declare
   a public.staff_commission_adjustments%rowtype;
   v_existing public.staff_commission_adjustments%rowtype;
 begin
-  v_key := pg_catalog.btrim(pg_catalog.coalesce(p_idempotency_key, ''));
-  v_note := pg_catalog.btrim(pg_catalog.coalesce(p_note, ''));
+  v_key := pg_catalog.btrim(coalesce(p_idempotency_key, ''));
+  v_note := pg_catalog.btrim(coalesce(p_note, ''));
 
   if p_actor is null or p_salon is null or p_adjustment is null
-    or p_decision not in ('approved', 'rejected')
+    or p_decision is null or p_decision not in ('approved', 'rejected')
     or pg_catalog.length(v_key) not between 8 and 100
     or pg_catalog.length(v_note) > 500
     or (p_decision = 'rejected' and pg_catalog.length(v_note) < 8) then
@@ -69,7 +69,7 @@ begin
     if v_existing.id is distinct from p_adjustment
       or v_existing.reviewed_by is distinct from p_actor
       or v_existing.status is distinct from p_decision
-      or pg_catalog.btrim(pg_catalog.coalesce(v_existing.review_note, '')) is distinct from v_note then
+      or pg_catalog.btrim(coalesce(v_existing.review_note, '')) is distinct from v_note then
       raise exception 'commission_adjustment_decision_idempotency_conflict';
     end if;
     return v_existing.status;
