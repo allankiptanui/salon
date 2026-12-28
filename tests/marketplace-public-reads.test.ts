@@ -54,7 +54,7 @@ describe('shared Marketplace public read boundary', () => {
     };
     const result = await readMarketplacePublic(db, 'discovery', args, key);
     expect(mocks.rateLimit).toHaveBeenCalledWith(
-      `${key}:marketplace:public-read:discovery`, 60, 60_000
+      `${key}:marketplace:public-read`, 120, 60_000
     );
     expect(mocks.rpc).toHaveBeenCalledWith('search_independent_marketplace_discovery', args);
     expect(result).toEqual({ ok: true, data: [] });
