@@ -5,8 +5,10 @@ on:
     paths:
       - "supabase/tests/fixtures/workforce_financial_atomicity_fixture.sql"
       - "supabase/tests/workforce_financial_atomicity.sql"
+      - "supabase/tests/workforce_tip_atomicity.sql"
       - "supabase/migrations/20261207050746_commission_payout_reconciliation_ledger.sql"
       - "supabase/migrations/20261207051217_commission_payout_idempotency.sql"
+      - "supabase/migrations/20261229110000_workforce_tip_atomic_writers_v1.sql"
       - ".github/workflows/workforce-financial-atomicity-fixture.yml"
   pull_request:
     branches: [integration/full-reconciliation]
@@ -43,3 +45,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/workforce_financial_atomicity.sql
+      - name: Verify atomic tip submission, reconciliation and settlement
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/workforce_tip_atomicity.sql
