@@ -44,7 +44,7 @@ do $$ begin
 end $$;
 
 -- Successful submission and same-payload retry return the same tip.
-do $ declare v_submitted uuid; v_retried uuid; begin
+do $replay$ declare v_submitted uuid; v_retried uuid; begin
  v_submitted:=public.submit_customer_tip_for_salon(
   '20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001',
   '60000000-0000-0000-0000-000000000001',500,'tip-submit-key-001');
@@ -53,9 +53,9 @@ do $ declare v_submitted uuid; v_retried uuid; begin
   '60000000-0000-0000-0000-000000000001',500,'tip-submit-key-001');
  if v_submitted<>v_retried then raise exception 'tip_submission_retry_returned_different_id'; end if;
  if (select count(*) from public.appointment_tips)<>1 then raise exception 'tip_submission_duplicate_row'; end if;
-end $;
+end $replay$;
 
-do $$ begin
+do $ begin
   perform public.submit_customer_tip_for_salon(
    '20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001',
    '60000000-0000-0000-0000-000000000001',600,'tip-submit-key-001');
