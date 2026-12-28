@@ -1,7 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
-import { can } from '@/lib/permissions';
+import { can, appointmentReadBranchScope } from '@/lib/permissions';
 
 // Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
 export async function POST(req: Request) {
@@ -33,9 +33,16 @@ export async function GET(req: Request) {
 
   let query = admin().from('appointments')
     .select('id,starts_at,ends_at,status,price,payment_status,notes,customer_id,staff_id,salon_services(name)', { count: 'exact' })
+    .eq('salon_id', s.salonId)
     .order('starts_at', { ascending: false }).range(from, from + q.pageSize - 1);
-  if (!can(s.role, 'appointment:read_all')) {
-    query = s.role === 'staff' ? query.eq('staff_id', s.userId) : query.eq('customer_id', s.userId);
+  const readableBranches = appointmentReadBranchScope(s.role, s.branchIds);
+  if (readableBranches) {
+    // Managers are limited to assigned branches; admins receive all active salon branches.
+    query = query.in('branch_id', readableBranches);
+  } else if (s.role === 'staff') {
+    query = query.eq('staff_id', s.userId);
+  } else {
+    query = query.eq('customer_id', s.userId);
   }
   const { data, count, error } = await query;
   if (error) return fail(500, 'server_error', 'Could not load appointments.');
