@@ -1,10 +1,12 @@
 import 'server-only';
+import { MPESA_ENABLED } from '@/lib/salon/payment-availability';
 
 const BASE_URL = process.env.MPESA_ENVIRONMENT === 'production'
   ? 'https://api.safaricom.co.ke'
   : 'https://sandbox.safaricom.co.ke';
 
 function config() {
+  if (!MPESA_ENABLED) throw new Error('mpesa_disabled');
   const consumerKey = process.env.MPESA_CONSUMER_KEY;
   const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
   const shortcode = process.env.MPESA_SHORTCODE;

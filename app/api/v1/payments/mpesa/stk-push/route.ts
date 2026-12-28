@@ -3,8 +3,13 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, guard, ok } from '@/lib/api';
 import { normalizeKePhone } from '@/lib/salon/phone';
 import { initiateStkPush } from '@/lib/mpesa/daraja';
+import { MPESA_ENABLED } from '@/lib/salon/payment-availability';
 
 export async function POST(req: Request) {
+  if (!MPESA_ENABLED) {
+    return fail(503, 'mpesa_disabled', 'M-Pesa payments are disabled pending payment acceptance and separate approval.');
+  }
+
   const g = await guard('appointment:book', { limit: 5 });
   if ('res' in g) return g.res;
 
