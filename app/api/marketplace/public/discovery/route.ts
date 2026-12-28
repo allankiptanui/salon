@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { marketplaceClientKey, readMarketplacePublic } from '@/lib/marketplace/public-reads';
 
 export const runtime = 'nodejs';
@@ -14,7 +13,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
-  const result = await readMarketplacePublic(await createClient(), 'discovery', body, marketplaceClientKey(request.headers));
+  const result = await readMarketplacePublic('discovery', body, marketplaceClientKey(request.headers));
   return NextResponse.json(result.ok ? { data: result.data } : { error: result.error }, {
     status: result.ok ? 200 : result.status,
     headers: { 'Cache-Control': 'private, no-store, max-age=0' }
