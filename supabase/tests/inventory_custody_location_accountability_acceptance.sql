@@ -36,12 +36,12 @@ begin
   from pg_constraint
   where conrelid = 'public.inventory_movement_lines'::regclass
     and conname = 'inventory_movement_lines_destination_shape_chk';
-  if v_source is null or position('source_location_id IS NOT NULL' in upper(v_source)) = 0
-     or position('source_custody_account_id IS NOT NULL' in upper(v_source)) = 0 then
+  if v_source is null or position('SOURCE_LOCATION_ID IS NOT NULL' in upper(v_source)) = 0
+     or position('SOURCE_CUSTODY_ACCOUNT_ID IS NOT NULL' in upper(v_source)) = 0 then
     raise exception 'inventory_movement_source_requires_location_and_custody';
   end if;
-  if v_destination is null or position('destination_location_id IS NOT NULL' in upper(v_destination)) = 0
-     or position('destination_custody_account_id IS NOT NULL' in upper(v_destination)) = 0 then
+  if v_destination is null or position('DESTINATION_LOCATION_ID IS NOT NULL' in upper(v_destination)) = 0
+     or position('DESTINATION_CUSTODY_ACCOUNT_ID IS NOT NULL' in upper(v_destination)) = 0 then
     raise exception 'inventory_movement_destination_requires_location_and_custody';
   end if;
 
