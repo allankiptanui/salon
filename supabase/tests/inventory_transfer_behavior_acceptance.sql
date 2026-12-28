@@ -9,12 +9,18 @@ begin;
 insert into auth.users(id) values
  ('50000000-0000-4000-8000-000000000001'),
  ('50000000-0000-4000-8000-000000000002'),
- ('50000000-0000-4000-8000-000000000003');
+ ('50000000-0000-4000-8000-000000000003'),
+ ('50000000-0000-4000-8000-000000000021'),
+ ('50000000-0000-4000-8000-000000000022'),
+ ('50000000-0000-4000-8000-000000000023');
 
 insert into public.profiles(id,email,full_name,role) values
  ('50000000-0000-4000-8000-000000000001','transfer-owner@ci.invalid','Transfer Requesting Owner','admin'),
  ('50000000-0000-4000-8000-000000000002','transfer-source-admin@ci.invalid','Rongai Transfer Admin','admin'),
- ('50000000-0000-4000-8000-000000000003','transfer-destination-admin@ci.invalid','Kilimani Transfer Admin','admin');
+ ('50000000-0000-4000-8000-000000000003','transfer-destination-admin@ci.invalid','Kilimani Transfer Admin','admin'),
+ ('50000000-0000-4000-8000-000000000021','transfer-reconciliation-source@ci.invalid','Rongai Reconciliation Reviewer','admin'),
+ ('50000000-0000-4000-8000-000000000022','transfer-reconciliation-destination@ci.invalid','Kilimani Reconciliation Reviewer','admin'),
+ ('50000000-0000-4000-8000-000000000023','transfer-reconciliation-submitter@ci.invalid','Transfer Reconciliation Officer','admin');
 
 insert into public.salon_branches(id,salon_id,name,code,is_primary)
 values ('50000000-0000-4000-8000-000000000004',
@@ -23,13 +29,20 @@ values ('50000000-0000-4000-8000-000000000004',
 insert into public.salon_memberships(salon_id,user_id,role) values
  ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','owner'),
  ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','admin'),
- ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','admin');
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','admin'),
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000021','admin'),
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000022','admin'),
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000023','admin');
 
 insert into public.salon_branch_assignments(salon_id,branch_id,user_id,assigned_by,active) values
  ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002',
   '50000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001',true),
  ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004',
-  '50000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001',true);
+  '50000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000021','50000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000022','50000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000023','50000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000023','50000000-0000-4000-8000-000000000001',true);
 
 insert into public.inventory_units(id,salon_id,code,label,dimension,precision_scale)
 values ('50000000-0000-4000-8000-000000000010',
@@ -259,5 +272,120 @@ begin
  if v_count<>1 then raise exception 'transfer_receipt_idempotency_record_invalid'; end if;
 end
 $assert_transfer_receipt$;
+
+-- Reconcile the final missing bottle only after independent branch review.
+-- First prove that an understated write-off (0.5 instead of 1) is rejected.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000023',true);
+do $reject_inexact_shortage$
+declare v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+begin
+ begin
+  perform public.inventory_submit_transfer_reconciliation_v1(
+   '10000000-0000-4000-8000-000000000001',v_id,
+   '[{"line_number":1,"shortage_writeoff_quantity":0.5,"reason":"Only half the missing bottle"}]'::jsonb,
+   'Attempted incomplete shortage reconciliation','ci-transfer-reconcile-bad-key-001');
+  raise exception 'transfer_inexact_shortage_was_accepted';
+ exception when sqlstate '23514' then
+  if sqlerrm<>'inventory_transfer_writeoff_must_match_full_shortage' then raise; end if;
+ end;
+end
+$reject_inexact_shortage$;
+
+do $submit_exact_shortage$
+declare v_result jsonb; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+begin
+ v_result:=public.inventory_submit_transfer_reconciliation_v1(
+  '10000000-0000-4000-8000-000000000001',v_id,
+  '[{"line_number":1,"shortage_writeoff_quantity":1,"reason":"Carrier and receiving team jointly confirmed one bottle missing"}]'::jsonb,
+  'Reconcile one shampoo bottle missing between dispatch and receipt','ci-transfer-reconcile-key-001');
+ if v_result->>'state'<>'awaiting_dual_reconciliation_approval' then
+  raise exception 'transfer_reconciliation_submission_state_invalid';
+ end if;
+end
+$submit_exact_shortage$;
+
+-- Rongai reviewer approves. The same reviewer cannot approve Kilimani's side.
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000021',true);
+do $source_reconciliation_approval$
+declare v_result jsonb; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+begin
+ v_result:=public.inventory_approve_transfer_reconciliation_v1(
+  '10000000-0000-4000-8000-000000000001',v_id,'source','approve',
+  'Rongai verifies the dispatch record and carrier handover');
+ if v_result->>'state'<>'awaiting_other_branch' then
+  raise exception 'transfer_source_reconciliation_state_invalid';
+ end if;
+ begin
+  perform public.inventory_approve_transfer_reconciliation_v1(
+   '10000000-0000-4000-8000-000000000001',v_id,'destination','approve',
+   'Attempted same-person dual approval');
+  raise exception 'transfer_same_person_dual_approval_was_accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm<>'inventory_transfer_dual_reviewers_must_be_distinct' then raise; end if;
+ end;
+end
+$source_reconciliation_approval$;
+
+-- Kilimani's independent reviewer completes the second approval.
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000022',true);
+do $destination_reconciliation_approval$
+declare v_result jsonb; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+begin
+ v_result:=public.inventory_approve_transfer_reconciliation_v1(
+  '10000000-0000-4000-8000-000000000001',v_id,'destination','approve',
+  'Kilimani independently confirms one unit was not received');
+ if v_result->>'state'<>'completed'
+   or v_result->>'source_approved'<>'true'
+   or v_result->>'destination_approved'<>'true' then
+  raise exception 'transfer_dual_reconciliation_completion_invalid';
+ end if;
+end
+$destination_reconciliation_approval$;
+reset role;
+
+do $assert_shortage_reconciliation$
+declare
+ v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+ v_count integer;
+begin
+ if not exists(select 1 from public.inventory_movement_headers h
+   where h.id=v_id and h.lifecycle_state='completed'
+     and h.completed_by='50000000-0000-4000-8000-000000000022'
+     and h.completed_at is not null) then
+  raise exception 'transfer_reconciliation_header_not_completed';
+ end if;
+ if not exists(select 1 from public.inventory_stock_balances b
+   where b.salon_id='10000000-0000-4000-8000-000000000001'
+     and b.branch_id='10000000-0000-4000-8000-000000000002'
+     and b.location_id='50000000-0000-4000-8000-000000000014'
+     and b.custody_account_id=current_setting('lilland.transfer_transit_custody_id',true)::uuid
+     and b.variant_id='50000000-0000-4000-8000-000000000012'
+     and b.stock_condition='in_transit' and b.quantity_on_hand=0) then
+  raise exception 'transfer_reconciled_transit_balance_not_zero';
+ end if;
+ select count(*) into v_count from public.inventory_movement_lines ml
+ where ml.salon_id='10000000-0000-4000-8000-000000000001'
+   and ml.header_id=v_id and ml.line_action='writeoff'
+   and ml.quantity_base=1 and ml.created_by='50000000-0000-4000-8000-000000000022';
+ if v_count<>1 then raise exception 'transfer_shortage_writeoff_line_invalid'; end if;
+ select count(*) into v_count from public.inventory_control_events e
+ where e.salon_id='10000000-0000-4000-8000-000000000001'
+   and e.entity_id=v_id::text and e.event_type='transfer.reconciliation_posted'
+   and e.actor_id='50000000-0000-4000-8000-000000000022';
+ if v_count<>1 then raise exception 'transfer_reconciliation_posted_audit_missing'; end if;
+ select count(*) into v_count from public.inventory_control_events e
+ where e.salon_id='10000000-0000-4000-8000-000000000001'
+   and e.entity_id=v_id::text
+   and e.event_type in ('transfer.reconciliation_source_approved','transfer.reconciliation_destination_approved');
+ if v_count<>2 then raise exception 'transfer_reconciliation_dual_approval_audit_invalid'; end if;
+ select count(*) into v_count from public.inventory_idempotency i
+ where i.salon_id='10000000-0000-4000-8000-000000000001'
+   and i.actor_id='50000000-0000-4000-8000-000000000023'
+   and i.operation='submit_transfer_reconciliation_v1'
+   and i.idempotency_key='ci-transfer-reconcile-key-001' and i.state='completed';
+ if v_count<>1 then raise exception 'transfer_reconciliation_idempotency_record_invalid'; end if;
+end
+$assert_shortage_reconciliation$;
 
 rollback;
