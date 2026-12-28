@@ -1,5 +1,4 @@
 -- One transaction per pgbench client iteration.
-begin;
 update public.inventory_ci_concurrency_probe
 set updates=updates+1 where id=1;
 insert into public.inventory_idempotency(
@@ -12,4 +11,3 @@ insert into public.inventory_idempotency(
   decode(repeat('ab',32),'hex')
 )
 on conflict(salon_id,actor_id,operation,idempotency_key) do nothing;
-commit;
