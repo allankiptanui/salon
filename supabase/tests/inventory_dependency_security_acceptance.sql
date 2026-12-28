@@ -12,8 +12,7 @@ declare
     'inventory_packaging','inventory_barcodes','inventory_price_history','inventory_locations',
     'inventory_custody_accounts','inventory_batches','inventory_quality_events',
     'inventory_movement_headers','inventory_movement_lines','inventory_stock_balances',
-    'inventory_idempotency','inventory_branch_costing','inventory_control_events',
-    'inventory_authorization_policies'
+    'inventory_idempotency','inventory_branch_costing','inventory_control_events'
   ];
   v_public_functions text[] := array[
     'public.has_inventory_capability_v1(uuid,uuid,text)',
@@ -61,6 +60,17 @@ begin
       raise exception 'inventory_service_read_grant_missing:%',v_table;
     end if;
   end loop;
+
+  if to_regclass('public.inventory_authorization_policies') is null
+     or not (select c.relrowsecurity from pg_class c
+             where c.oid=to_regclass('public.inventory_authorization_policies')) then
+    raise exception 'inventory_authorization_policy_table_or_rls_missing';
+  end if;
+  if has_table_privilege('anon','public.inventory_authorization_policies','SELECT')
+     or has_table_privilege('authenticated','public.inventory_authorization_policies','SELECT')
+     or has_table_privilege('service_role','public.inventory_authorization_policies','SELECT') then
+    raise exception 'inventory_authorization_policy_direct_read_must_remain_revoked';
+  end if;
 
   if to_regclass('public.inventory_usable_stock_v1') is null then
     raise exception 'inventory_usable_stock_view_missing';
