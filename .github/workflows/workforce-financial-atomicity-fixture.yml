@@ -1,0 +1,45 @@
+name: Workforce financial atomicity fixture
+on:
+  push:
+    branches: [integration/full-reconciliation]
+    paths:
+      - "supabase/tests/fixtures/workforce_financial_atomicity_fixture.sql"
+      - "supabase/tests/workforce_financial_atomicity.sql"
+      - "supabase/migrations/20261207050746_commission_payout_reconciliation_ledger.sql"
+      - "supabase/migrations/20261207051217_commission_payout_idempotency.sql"
+      - ".github/workflows/workforce-financial-atomicity-fixture.yml"
+  pull_request:
+    branches: [integration/full-reconciliation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  financial-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Load production financial RPC definitions into disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/workforce_financial_atomicity_fixture.sql
+      - name: Inject audit and notification failures; verify rollback and idempotency
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/workforce_financial_atomicity.sql
