@@ -91,3 +91,5 @@ jobs:
         run: |
           psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
             --file supabase/verification/inventory_17_table_foundation_v1.sql
+
+# The acceptance suite also includes executable branch-scoped authorization behaviour tests.
