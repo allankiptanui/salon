@@ -14,6 +14,8 @@ on:
       - "tsconfig.json"
       - "vitest.config.ts"
       - "tests/**"
+      - "docs/reconciliation/**"
+      - "scripts/**"
       - "supabase/migrations/**"
       - "lib/subscriptions/**"
       - ".github/workflows/dependency-security-refresh.yml"
@@ -47,6 +49,8 @@ jobs:
         run: npm ci
       - name: Dependency security audit
         run: npm audit --audit-level=high
+      - name: Verify applied migration source manifest
+        run: npm run verify:migrations
       - name: Type check
         run: npm run typecheck
       - name: Lint

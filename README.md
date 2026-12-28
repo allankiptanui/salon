@@ -40,6 +40,7 @@ Use Node.js 22 and the committed lockfile.
 Useful checks:
 
 ```bash
+npm run verify:migrations
 npm run typecheck
 npm run lint
 npm test

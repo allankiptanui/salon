@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:migrations": "node scripts/verify-supabase-migration-manifest.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
