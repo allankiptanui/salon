@@ -11,3 +11,5 @@ insert into public.inventory_idempotency(
   decode(repeat('ab',32),'hex')
 )
 on conflict(salon_id,actor_id,operation,idempotency_key) do nothing;
+
+-- pgbench supplies the transaction boundary for each concurrent client iteration.
