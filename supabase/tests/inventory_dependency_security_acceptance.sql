@@ -83,7 +83,12 @@ begin
       raise exception 'inventory_authenticated_rpc_execute_missing:%',v_signature;
     end if;
     if has_function_privilege('anon',v_fn,'EXECUTE')
-       or has_function_privilege('public',v_fn,'EXECUTE') then
+       or exists (
+         select 1
+         from pg_proc p
+         cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+         where p.oid=v_fn and a.grantee=0 and a.privilege_type='EXECUTE'
+       ) then
       raise exception 'inventory_unauthenticated_rpc_execute_leak:%',v_signature;
     end if;
   end loop;
