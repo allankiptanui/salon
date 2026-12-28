@@ -1,4 +1,5 @@
 import { admin } from '@/lib/supabase/admin';
+import { MPESA_ENABLED } from '@/lib/salon/payment-availability';
 
 type Callback = {
   Body?: { stkCallback?: {
@@ -8,6 +9,16 @@ type Callback = {
 };
 
 export async function POST(req: Request) {
+  // This hard gate is intentionally false until M-Pesa payment acceptance and
+  // separate platform approval are complete. A configured callback token alone
+  // must never activate provider callbacks.
+  if (!MPESA_ENABLED) {
+    return Response.json(
+      { ResultCode: 1, ResultDesc: 'M-Pesa callbacks are disabled pending payment acceptance.' },
+      { status: 503 }
+    );
+  }
+
   const suppliedToken = new URL(req.url).searchParams.get('token');
   const expectedToken = process.env.MPESA_CALLBACK_TOKEN;
   if (!expectedToken || !suppliedToken || suppliedToken !== expectedToken) {
