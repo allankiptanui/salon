@@ -38,6 +38,33 @@ declare
     'public.inventory_confirm_wrong_item_return_receipt_v1(uuid,uuid,text,uuid,uuid,text)'
   ];
   v_signature text;
+  v_constraint text;
+  v_expected_constraints text[] := array[
+    'inventory_locations_branch_fk',
+    'inventory_custody_accounts_branch_fk',
+    'inventory_custody_accounts_location_fk',
+    'inventory_custody_accounts_shape_chk',
+    'inventory_movement_headers_branch_fk',
+    'inventory_movement_headers_source_branch_fk',
+    'inventory_movement_headers_destination_branch_fk',
+    'inventory_movement_headers_parent_fk',
+    'inventory_movement_headers_movement_type_check',
+    'inventory_movement_headers_lifecycle_state_check',
+    'inventory_movement_headers_transfer_chk',
+    'inventory_movement_lines_header_fk',
+    'inventory_movement_lines_variant_fk',
+    'inventory_movement_lines_batch_variant_fk',
+    'inventory_movement_lines_source_location_fk',
+    'inventory_movement_lines_destination_location_fk',
+    'inventory_movement_lines_source_custody_fk',
+    'inventory_movement_lines_destination_custody_fk',
+    'inventory_movement_lines_source_shape_chk',
+    'inventory_movement_lines_destination_shape_chk',
+    'inventory_stock_balances_location_fk',
+    'inventory_stock_balances_custody_fk',
+    'inventory_stock_balances_variant_fk',
+    'inventory_stock_balances_batch_variant_fk'
+  ];
 begin
   foreach v_table in array v_expected loop
     if to_regclass('public.'||v_table) is null then
@@ -71,6 +98,12 @@ begin
      or has_table_privilege('service_role','public.inventory_authorization_policies','SELECT') then
     raise exception 'inventory_authorization_policy_direct_read_must_remain_revoked';
   end if;
+
+  foreach v_constraint in array v_expected_constraints loop
+    if not exists (select 1 from pg_constraint where conname=v_constraint) then
+      raise exception 'inventory_required_constraint_missing:%',v_constraint;
+    end if;
+  end loop;
 
   if to_regclass('public.inventory_usable_stock_v1') is null then
     raise exception 'inventory_usable_stock_view_missing';
