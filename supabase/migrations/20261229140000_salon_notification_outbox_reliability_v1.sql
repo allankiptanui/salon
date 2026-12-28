@@ -280,6 +280,20 @@ begin
     return 'delivered';
   end if;
 
+  if j.status = 'processing' and j.provider_reference is null then
+    -- A provider callback can race the dispatch response persistence.
+    update public.notification_delivery_jobs
+    set status = 'delivered',
+        provider_reference = v_reference,
+        sent_at = coalesce(sent_at, pg_catalog.now()),
+        delivered_at = pg_catalog.now(),
+        locked_at = null,
+        last_error = null,
+        updated_at = pg_catalog.now()
+    where id = p_job_id;
+    return 'delivered';
+  end if;
+
   if j.status <> 'sent' or j.provider_reference is distinct from v_reference then
     raise exception 'invalid_delivery_transition';
   end if;
