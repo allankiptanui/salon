@@ -76,6 +76,20 @@ begin
     raise exception 'outbox_delivery_completion_state_invalid';
   end if;
 
+  -- Duplicate provider callback event keys are stored once with a stable payload digest.
+  insert into public.salon_notification_delivery_events(
+    provider,provider_event_key,provider_reference,event_type,notification_delivery_job_id,payload_sha256
+  ) values('resend','svix-test-event-001','resend-message-001','email.delivered',v_job,'payload-sha256-001')
+  on conflict(provider,provider_event_key) do nothing;
+  insert into public.salon_notification_delivery_events(
+    provider,provider_event_key,provider_reference,event_type,notification_delivery_job_id,payload_sha256
+  ) values('resend','svix-test-event-001','resend-message-001','email.delivered',v_job,'payload-sha256-001')
+  on conflict(provider,provider_event_key) do nothing;
+  if (select count(*) from public.salon_notification_delivery_events
+      where provider='resend' and provider_event_key='svix-test-event-001')<>1 then
+    raise exception 'duplicate_provider_callback_event_created_multiple_rows';
+  end if;
+
   -- Exhausted processing leases become terminal failed jobs rather than remaining stranded.
   insert into public.notifications(user_id,salon_id,title,body,event_class)
   values('20000000-0000-0000-0000-000000000002',
