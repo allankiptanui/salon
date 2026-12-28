@@ -349,15 +349,19 @@ export async function POST(req: Request) {
   }
   if (body.data.action === 'commission_approve') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can approve commission records.');
-    const {data:entry,error:entryError}=await db.from('staff_commission_ledger').select('id,branch_id,staff_id,status').eq('id',body.data.commissionId).eq('salon_id',g.s.salonId).maybeSingle();
-    if(entryError)return dbFail(entryError);if(!entry)return fail(404,'not_found','Commission record not found.');
-    if(g.s.role==='manager'&&!g.s.branchIds.includes(entry.branch_id))return fail(403,'branch_forbidden','This commission belongs to another branch.');
-    if(entry.status!=='accrued')return fail(409,'invalid_transition','Commission is not awaiting approval.');
-    const {data:updated,error:updateError}=await db.from('staff_commission_ledger').update({status:'approved',approved_by:g.s.userId}).eq('id',entry.id).eq('salon_id',g.s.salonId).eq('status','accrued').select('id').maybeSingle();
-    if(updateError)return dbFail(updateError);if(!updated)return fail(409,'concurrent_update','Commission changed before approval.');
-    await db.from('notifications').insert({user_id:entry.staff_id,salon_id:g.s.salonId,title:'Commission approved',body:'Your commission has been approved and is awaiting payout.'});
-    await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'commission.commission_approve',entity:'staff_commission_ledger',entity_id:entry.id,meta:{branch_id:entry.branch_id,staff_id:entry.staff_id}});
-    return ok({id:entry.id,status:'approved'});
+    const {data,error}=await db.rpc('approve_staff_commission_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_ledger:body.data.commissionId
+    });
+    if(error){
+      const m=String(error.message??'');
+      if(m.includes('not_found'))return fail(404,'not_found','Commission record not found.');
+      if(m.includes('self_approval_forbidden'))return fail(403,'self_approval_forbidden','You cannot approve your own commission.');
+      if(m.includes('invalid_commission_transition'))return fail(409,'invalid_transition','Commission is not awaiting approval.');
+      if(m.includes('forbidden'))return fail(403,'branch_forbidden','You are not authorised to approve this commission.');
+      if(m.includes('invalid_commission_approval'))return fail(400,'invalid','Invalid commission approval request.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'approved'});
   }
   if (body.data.action === 'time_off_request') {
     if (g.s.role !== 'staff') return fail(403,'forbidden','Only staff can submit their own time-off request.');
