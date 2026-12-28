@@ -84,6 +84,16 @@ BEGIN
   END IF;
   RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 2: cross-branch break-start mutated Branch A shift and recorded break under Branch B';
 
+  -- Close the first scenario's shift so the shared actor's next open-shift lookup
+  -- deterministically targets the dedicated Branch A break-end scenario.
+  UPDATE public.staff_time_breaks
+     SET ended_at = clock_timestamp(), ended_by = '10000000-0000-0000-0000-000000000002'
+   WHERE time_entry_id = '40000000-0000-0000-0000-000000000002' AND ended_at IS NULL;
+  UPDATE public.staff_time_entries
+     SET break_started_at = NULL, clock_out_at = clock_timestamp()
+   WHERE id = '40000000-0000-0000-0000-000000000002';
+
+
   -- 3. Break-end accepts Branch B while ending a Branch A break.
   INSERT INTO public.staff_time_entries
     (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by, break_started_at)
