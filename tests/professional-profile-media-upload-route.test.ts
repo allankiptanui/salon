@@ -55,7 +55,9 @@ function configure({ membership = true, account = true, profile = true, updateMa
             ? membership ? { id: 'membership-1' } : null
             : table === 'provider_accounts'
               ? account ? { id: providerId } : null
-              : profile ? {
+              : table === 'profiles'
+                ? { id: 'professional-1' }
+                : profile ? {
                   id: profileId, provider_account_id: providerId,
                   user_id: 'professional-1', avatar_path: previousPath, cover_path: null
                 } : null,

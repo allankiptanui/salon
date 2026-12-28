@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   select: vi.fn(),
   eq: vi.fn(),
+  is: vi.fn(),
   maybeSingle: vi.fn()
 }));
 
@@ -40,9 +41,10 @@ describe('professional setup API authorization', () => {
       error: null
     });
     mocks.rpc.mockResolvedValue({ data: 'provider-1', error: null });
-    const chain = { select: mocks.select, eq: mocks.eq, maybeSingle: mocks.maybeSingle };
+    const chain = { select: mocks.select, eq: mocks.eq, is: mocks.is, maybeSingle: mocks.maybeSingle };
     mocks.select.mockReturnValue(chain);
     mocks.eq.mockReturnValue(chain);
+    mocks.is.mockReturnValue(chain);
     mocks.maybeSingle.mockResolvedValue({ data: { id: 'membership-1' }, error: null });
     mocks.from.mockReturnValue(chain);
   });

@@ -36,6 +36,7 @@ function configure({ profile = mocks.profile, account = mocks.account, count = 1
     const chain: any = {
       select: () => chain,
       eq: () => chain,
+      is: () => chain,
       maybeSingle: async () => ({ data: table === 'professional_profiles' ? profile : account, error: null }),
       then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
         Promise.resolve({ count }).then(resolve, reject)
