@@ -8,6 +8,8 @@
    Gold (--gold) is DECORATIVE only (3.2:1). Text and controls use --brand (5.4:1) or --fg. */
 :root {
   color-scheme: light;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: Inter, Arial, sans-serif;
   --bg: 250 247 242;        /* ivory page */
   --card: 255 255 255;      /* surfaces */
   --champagne: 241 232 214; /* soft highlight, active nav, hovers */
