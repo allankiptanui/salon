@@ -47,8 +47,8 @@ begin
 
   select pg_get_functiondef('public.inventory_movement_line_insert_guard()'::regprocedure)
     into v_guard;
-  if position('v_source_custody_location IS DISTINCT FROM new.source_location_id' in lower(v_guard)) = 0
-     or position('v_destination_custody_location IS DISTINCT FROM new.destination_location_id' in lower(v_guard)) = 0 then
+  if position('v_source_custody_location is distinct from new.source_location_id' in lower(v_guard)) = 0
+     or position('v_destination_custody_location is distinct from new.destination_location_id' in lower(v_guard)) = 0 then
     raise exception 'inventory_movement_guard_location_match_missing';
   end if;
 end;
