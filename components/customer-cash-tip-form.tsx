@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 
@@ -7,11 +7,13 @@ export function CustomerCashTipForm({ appointmentId }: { appointmentId:string })
   const [amount,setAmount]=useState('100');
   const [busy,setBusy]=useState(false);
   const [submitted,setSubmitted]=useState(false);
+  const idempotencyKey=useRef<string|null>(null);
   const router=useRouter();
   const {toast}=useToast();
   async function submit(){
     setBusy(true);
-    const r=await fetch('/api/v1/salon/customer/tips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointmentId,amount:Number(amount)})});
+    idempotencyKey.current ??= crypto.randomUUID();
+    const r=await fetch('/api/v1/salon/customer/tips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointmentId,amount:Number(amount),idempotencyKey:idempotencyKey.current})});
     const j=await r.json().catch(()=>({}));
     setBusy(false);
     if(!r.ok){toast(j.error?.message??'Could not record the tip.','error');return;}
