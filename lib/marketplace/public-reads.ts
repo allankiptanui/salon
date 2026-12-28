@@ -3,9 +3,9 @@ import 'server-only';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
-import type { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
 
-type Database = Awaited<ReturnType<typeof createClient>>;
+type Database = ReturnType<typeof admin>;
 type Operation = 'discovery' | 'availability' | 'reputations' | 'professional-profile' | 'professional-metadata';
 
 const uuid = z.string().uuid();
@@ -67,9 +67,9 @@ async function consume(key: string | null): Promise<MarketplaceReadResult | null
   return allowed ? null : { ok: false, status: 429, error: 'rate_limit_exceeded' };
 }
 
-async function rpc(db: Database, name: string, args: Record<string, unknown>): Promise<MarketplaceReadResult> {
+async function rpc(name: string, args: Record<string, unknown>): Promise<MarketplaceReadResult> {
   try {
-    const { data, error } = await db.rpc(name, args);
+    const { data, error } = await admin().rpc(name, args);
     if (error) {
       const code = error.code && /^[A-Za-z0-9_.:-]{1,80}$/.test(error.code) ? error.code : 'rpc_failed';
       console.error('[marketplace-public-read] RPC failed', { rpc: name, code });
@@ -83,7 +83,6 @@ async function rpc(db: Database, name: string, args: Record<string, unknown>): P
 
 /** All anonymous Marketplace reads pass through this fixed, validated RPC allowlist. */
 export async function readMarketplacePublic(
-  db: Database,
   operation: Operation,
   input: unknown,
   clientKey: string | null
@@ -94,19 +93,19 @@ export async function readMarketplacePublic(
   if (operation === 'discovery') {
     const parsed = discoverySchema.safeParse(input);
     if (!parsed.success) return { ok: false, status: 400, error: 'invalid_discovery_request' };
-    return rpc(db, RPC_ALLOWLIST.discovery, parsed.data);
+    return rpc(RPC_ALLOWLIST.discovery, parsed.data);
   }
 
   if (operation === 'availability') {
     const parsed = availabilitySchema.safeParse(input);
     if (!parsed.success) return { ok: false, status: 400, error: 'invalid_availability_request' };
-    return rpc(db, RPC_ALLOWLIST.availability, parsed.data);
+    return rpc(RPC_ALLOWLIST.availability, parsed.data);
   }
 
   if (operation === 'reputations') {
     const parsed = reputationsSchema.safeParse(input);
     if (!parsed.success) return { ok: false, status: 400, error: 'invalid_reputation_request' };
-    return rpc(db, RPC_ALLOWLIST.reputations, parsed.data);
+    return rpc(RPC_ALLOWLIST.reputations, parsed.data);
   }
 
   const parsed = professionalSchema.safeParse(input);
@@ -114,13 +113,13 @@ export async function readMarketplacePublic(
   const id = parsed.data.p_professional_profile_id;
 
   if (operation === 'professional-metadata') {
-    return rpc(db, RPC_ALLOWLIST.profile, { p_professional_profile_id: id });
+    return rpc(RPC_ALLOWLIST.profile, { p_professional_profile_id: id });
   }
 
   const [profile, options, reputation] = await Promise.all([
-    rpc(db, RPC_ALLOWLIST.profile, { p_professional_profile_id: id }),
-    rpc(db, RPC_ALLOWLIST.bookingOptions, { p_professional_profile_id: id }),
-    rpc(db, RPC_ALLOWLIST.reputation, { p_professional_profile_id: id })
+    rpc(RPC_ALLOWLIST.profile, { p_professional_profile_id: id }),
+    rpc(RPC_ALLOWLIST.bookingOptions, { p_professional_profile_id: id }),
+    rpc(RPC_ALLOWLIST.reputation, { p_professional_profile_id: id })
   ]);
   if (!profile.ok || !options.ok || !reputation.ok) {
     return { ok: false, status: 503, error: 'professional_profile_unavailable' };
