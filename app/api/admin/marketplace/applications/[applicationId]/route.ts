@@ -16,8 +16,6 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ applicationId: string }> }
 ) {
-  await requirePlatformCapability('marketplace_moderator');
-
   const parsedParams = paramsSchema.safeParse(await params);
   if (!parsedParams.success) {
     return NextResponse.json({ error: 'Invalid application reference.' }, { status: 400 });
@@ -32,6 +30,8 @@ export async function POST(
   if (['request_changes', 'reject'].includes(decision) && reviewer_note.length < 5) {
     return NextResponse.json({ error: 'Enter reviewer feedback of at least five characters.' }, { status: 400 });
   }
+
+  await requirePlatformCapability('marketplace_moderator');
 
   const db = await createClient();
   const { data, error } = await db.rpc('review_professional_application', {

@@ -15,7 +15,12 @@ export async function POST(req: Request) {
     p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
     p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key
   });
-  if (error) return dbFail(error);
+  if (error) {
+    if (error.message?.includes('idempotency_key_conflict')) {
+      return fail(409, 'idempotency_key_conflict', 'This idempotency key was already used with different booking details.');
+    }
+    return dbFail(error);
+  }
   return ok({ id: data }, 201);
 }
 

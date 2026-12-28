@@ -36,7 +36,7 @@ describe('approved portfolio moderation content integrity', () => {
     expect(publicPortfolioRoute).toContain('!item.consent_confirmed');
     expect(publicPortfolioRoute).toContain('!profile.discoverable');
     expect(publicPortfolioRoute).toContain("account.status !== 'active'");
-    expect(publicPortfolioRoute).toContain('ownerProfile.suspended_at');
-    expect(publicPortfolioRoute).toContain('ownerProfile.deleted_at');
+    expect(publicPortfolioRoute).toContain('owner.suspended_at');
+    expect(publicPortfolioRoute).toContain('owner.deleted_at');
   });
 });

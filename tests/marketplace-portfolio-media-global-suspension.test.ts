@@ -38,6 +38,7 @@ function configure({ owner = mocks.owner } = {}) {
     const chain: any = {
       select: () => chain,
       eq: () => chain,
+      is: () => chain,
       maybeSingle: async () => ({
         data: table === 'professional_portfolio_items' ? mocks.item
           : table === 'professional_profiles' ? mocks.profile
