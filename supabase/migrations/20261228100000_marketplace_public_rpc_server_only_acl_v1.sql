@@ -3,6 +3,7 @@
 -- Preserve service_role access for active SECURITY INVOKER call chains.
 -- Two legacy public RPCs have no application callsites and are fully retired.
 
+revoke usage on schema private from public, anon, authenticated;
 grant usage on schema private to service_role;
 
 -- Active public PostgREST entry points: service_role only.
