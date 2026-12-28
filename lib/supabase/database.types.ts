@@ -2870,6 +2870,7 @@ export type Database = {
           payload_iv: string
           payload_tag: string
           provider_reference: string | null
+          sent_at: string | null
           queue_entry_id: string
           salon_id: string
           sent_at: string | null
@@ -2893,6 +2894,7 @@ export type Database = {
           payload_iv: string
           payload_tag: string
           provider_reference?: string | null
+          sent_at?: string | null
           queue_entry_id: string
           salon_id: string
           sent_at?: string | null
@@ -9338,6 +9340,14 @@ export type Database = {
           title: string
           user_id: string
         }[]
+      }
+      complete_notification_delivery_job: {
+        Args: { p_job_id: string; p_provider_reference: string }
+        Returns: string
+      }
+      mark_notification_delivery_delivered: {
+        Args: { p_job_id: string; p_provider_reference: string }
+        Returns: string
       }
       cleanup_api_rate_limits: {
         Args: Record<PropertyKey, never>
