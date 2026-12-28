@@ -1,0 +1,55 @@
+name: Workforce authorization fixture PostgreSQL validation
+
+on:
+  push:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/tests/fixtures/workforce_authorization_fixture.sql"
+      - "supabase/migrations/20261208214621_workforce_early_start_break_policy.sql"
+      - "supabase/migrations/20261209000005_break_extension_manager_approval.sql"
+      - "supabase/migrations/20261209000605_harden_break_extension_reviewer.sql"
+      - ".github/workflows/workforce-authorization-fixture.yml"
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-validation:
+    name: Load current workforce RPC definitions into disposable PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Load workforce dependency schema and unchanged RPC definitions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/workforce_authorization_fixture.sql
+      - name: Verify required RPC signatures are present
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --tuples-only --command "SELECT to_regprocedure('public.record_workforce_time_for_salon(uuid,uuid,uuid,uuid,text,text,integer)'), to_regprocedure('public.review_staff_break_extension_for_salon(uuid,uuid,uuid,text,text)'), to_regprocedure('public.review_staff_early_start_for_salon(uuid,uuid,uuid,text,text)');"
