@@ -8,7 +8,8 @@ describe('independent marketplace date availability', () => {
   it('offers a date filter and checks both initial and subsequent pages', () => {
     expect(component).toContain('const [availabilityDate, setAvailabilityDate] = useState');
     expect(component).toContain('type="date"');
-    expect(component.match(/preview_independent_marketplace_service_slots/g)).toHaveLength(2);
+    expect(component.match(/\/api\/marketplace\/public\/availability/g)).toHaveLength(2);
+    expect(component).not.toContain('preview_independent_marketplace_service_slots');
     expect(component).toContain('p_date: availabilityDate');
   });
 
