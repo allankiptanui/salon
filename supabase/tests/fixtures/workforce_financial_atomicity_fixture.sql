@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 create extension if not exists pgcrypto;
+do $ begin\n  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;\n  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;\n  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;\nend $;
 create table public.salons(id uuid primary key);
 create table public.profiles(id uuid primary key);
 create table public.salon_branches(id uuid primary key, salon_id uuid not null references public.salons(id), unique(salon_id,id));
