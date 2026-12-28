@@ -1,0 +1,1 @@
+drop function if exists public.record_subscription_usage(uuid, text, numeric, text, text, jsonb);
