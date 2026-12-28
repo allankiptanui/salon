@@ -78,3 +78,26 @@ The six current-branch cleanup migrations and four notification migrations need 
 ## Current gate status
 
 **Not yet passed.** The ledger-to-file mapping is documented, but SQL-content equivalence is not yet proven for the 93 name-only matches, and ten historical SQL sources are missing from every inspected branch. No database writes were made during this gate.
+
+
+## Read-only schema verification for the ten missing sources
+
+A targeted catalog inspection of the live database confirmed the following related objects are present:
+
+- Subscription catalogue tables: `subscription_plans`, `subscription_features`, `subscription_plan_versions`, and `subscription_plan_version_features`.
+- Usage metering: `subscription_usage`, private `subscription_usage_events`, and `record_provider_subscription_usage_event(...)`.
+- Rollout configuration: private `subscription_enforcement_rollout_drafts`, `subscription_enforcement_rollout_cohorts`, and `subscription_enforcement_rollout_events`.
+- Owner catalogue controls: functions for feature classification, plan activation, feature activation, sales publication and plan/version creation.
+
+The four commercial catalogue tables checked earlier contain zero rows for plans, features, plan versions and provider subscriptions. No default plans or trial subscriptions were inserted.
+
+Security observations from the same read-only inspection:
+
+- RLS is enabled on the inspected subscription and rollout tables.
+- Public catalogue SELECT policies filter to active features/plans and currently published sales windows.
+- Provider subscription and entitlement reads are restricted by `provider_account_can_manage_billing(provider_account_id)`.
+- The rollout-draft save function checks the authenticated platform-owner principal, active profile and MFA assurance level `aal2`.
+- The usage-event writer is SECURITY DEFINER with an empty search path, executable by `service_role` only, and validates active actor, provider membership and subscription-period ownership before writing.
+- The rollout-draft read function is executable by `service_role` only. Its calling server route must be checked during the application/API reconciliation to ensure platform-owner authorization is enforced before returning this data.
+
+These checks establish that important database effects of the ten missing migration records are present. They do not reconstruct the original migration scripts or prove that every historical SQL statement is represented in the current schema. Preserve this as a schema-reference/recovery task, not as permission to recreate or replay historical migrations.
