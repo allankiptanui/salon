@@ -1,5 +1,3 @@
--- Per-user independent marketplace notification channel preferences and verified-phone consent.
--- Email is enabled by default for transactional booking notices. SMS/WhatsApp require verified Supabase Auth phone and explicit consent.
 
 create table public.independent_notification_preferences (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -18,52 +16,84 @@ revoke all on public.independent_notification_preferences from anon,authenticate
 grant all on public.independent_notification_preferences to service_role;
 
 create or replace function public.get_my_independent_notification_preferences()
-returns jsonb language plpgsql security definer set search_path=''
+returns jsonb
+language plpgsql
+security definer
+set search_path=''
 as $$
 declare
- v_user uuid:=auth.uid();
- v_email_enabled boolean:=true;
- v_sms_enabled boolean:=false;
- v_whatsapp_enabled boolean:=false;
- v_phone text;
- v_phone_verified boolean:=false;
+  v_user uuid:=auth.uid();
+  v_email_enabled boolean:=true;
+  v_sms_enabled boolean:=false;
+  v_whatsapp_enabled boolean:=false;
+  v_phone text;
+  v_phone_verified boolean:=false;
 begin
- if v_user is null then raise exception 'authentication_required'; end if;
- if not exists(select 1 from public.profiles p where p.id=v_user and p.suspended_at is null and p.deleted_at is null) then raise exception 'active_profile_required'; end if;
- select u.phone,u.phone_confirmed_at is not null into v_phone,v_phone_verified from auth.users u where u.id=v_user;
- select coalesce(p.email_enabled,true),coalesce(p.sms_enabled,false),coalesce(p.whatsapp_enabled,false)
- into v_email_enabled,v_sms_enabled,v_whatsapp_enabled
- from public.independent_notification_preferences p where p.user_id=v_user;
- if not found then v_email_enabled:=true;v_sms_enabled:=false;v_whatsapp_enabled:=false; end if;
- return jsonb_build_object('email_enabled',v_email_enabled,'sms_enabled',v_sms_enabled,'whatsapp_enabled',v_whatsapp_enabled,
-   'phone_verified',coalesce(v_phone_verified,false),'phone_masked',case when v_phone is null then null else '••••'||right(v_phone,4) end);
-end; $$;
+  if v_user is null then raise exception 'authentication_required'; end if;
+  if not exists(select 1 from public.profiles p where p.id=v_user and p.suspended_at is null and p.deleted_at is null) then
+    raise exception 'active_profile_required';
+  end if;
+  select u.phone,u.phone_confirmed_at is not null into v_phone,v_phone_verified
+  from auth.users u where u.id=v_user;
+  select coalesce(p.email_enabled,true),coalesce(p.sms_enabled,false),coalesce(p.whatsapp_enabled,false)
+  into v_email_enabled,v_sms_enabled,v_whatsapp_enabled
+  from public.independent_notification_preferences p where p.user_id=v_user;
+  if not found then
+    v_email_enabled:=true;v_sms_enabled:=false;v_whatsapp_enabled:=false;
+  end if;
+  return jsonb_build_object(
+    'email_enabled',v_email_enabled,
+    'sms_enabled',v_sms_enabled,
+    'whatsapp_enabled',v_whatsapp_enabled,
+    'phone_verified',coalesce(v_phone_verified,false),
+    'phone_masked',case when v_phone is null then null else '••••'||right(v_phone,4) end
+  );
+end;
+$$;
 
-create or replace function public.save_my_independent_notification_preferences(p_email_enabled boolean,p_sms_enabled boolean,p_whatsapp_enabled boolean)
-returns jsonb language plpgsql security definer set search_path=''
+create or replace function public.save_my_independent_notification_preferences(
+  p_email_enabled boolean,p_sms_enabled boolean,p_whatsapp_enabled boolean
+) returns jsonb
+language plpgsql
+security definer
+set search_path=''
 as $$
-declare v_user uuid:=auth.uid(); v_phone text; v_phone_verified boolean:=false;
+declare
+  v_user uuid:=auth.uid();
+  v_phone text;
+  v_phone_verified boolean:=false;
 begin
- if v_user is null then raise exception 'authentication_required'; end if;
- if not exists(select 1 from public.profiles p where p.id=v_user and p.suspended_at is null and p.deleted_at is null) then raise exception 'active_profile_required'; end if;
- select u.phone,u.phone_confirmed_at is not null into v_phone,v_phone_verified from auth.users u where u.id=v_user;
- if (coalesce(p_sms_enabled,false) or coalesce(p_whatsapp_enabled,false)) and (not coalesce(v_phone_verified,false) or v_phone is null) then
-   raise exception 'verified_phone_required';
- end if;
- insert into public.independent_notification_preferences(user_id,email_enabled,sms_enabled,whatsapp_enabled,sms_consent_at,whatsapp_consent_at)
- values(v_user,coalesce(p_email_enabled,true),coalesce(p_sms_enabled,false),coalesce(p_whatsapp_enabled,false),
-   case when coalesce(p_sms_enabled,false) then now() else null end,
-   case when coalesce(p_whatsapp_enabled,false) then now() else null end)
- on conflict(user_id) do update set
-   email_enabled=excluded.email_enabled,sms_enabled=excluded.sms_enabled,whatsapp_enabled=excluded.whatsapp_enabled,
-   sms_consent_at=case when excluded.sms_enabled then coalesce(public.independent_notification_preferences.sms_consent_at,now()) else null end,
-   whatsapp_consent_at=case when excluded.whatsapp_enabled then coalesce(public.independent_notification_preferences.whatsapp_consent_at,now()) else null end,
-   updated_at=now();
- return public.get_my_independent_notification_preferences();
-end; $$;
+  if v_user is null then raise exception 'authentication_required'; end if;
+  if not exists(select 1 from public.profiles p where p.id=v_user and p.suspended_at is null and p.deleted_at is null) then
+    raise exception 'active_profile_required';
+  end if;
+  select u.phone,u.phone_confirmed_at is not null into v_phone,v_phone_verified
+  from auth.users u where u.id=v_user;
+  if (coalesce(p_sms_enabled,false) or coalesce(p_whatsapp_enabled,false))
+    and (not coalesce(v_phone_verified,false) or v_phone is null) then
+    raise exception 'verified_phone_required';
+  end if;
+  insert into public.independent_notification_preferences(
+    user_id,email_enabled,sms_enabled,whatsapp_enabled,sms_consent_at,whatsapp_consent_at
+  ) values(
+    v_user,coalesce(p_email_enabled,true),coalesce(p_sms_enabled,false),coalesce(p_whatsapp_enabled,false),
+    case when coalesce(p_sms_enabled,false) then now() else null end,
+    case when coalesce(p_whatsapp_enabled,false) then now() else null end
+  )
+  on conflict(user_id) do update set
+    email_enabled=excluded.email_enabled,
+    sms_enabled=excluded.sms_enabled,
+    whatsapp_enabled=excluded.whatsapp_enabled,
+    sms_consent_at=case when excluded.sms_enabled then coalesce(public.independent_notification_preferences.sms_consent_at,now()) else null end,
+    whatsapp_consent_at=case when excluded.whatsapp_enabled then coalesce(public.independent_notification_preferences.whatsapp_consent_at,now()) else null end,
+    updated_at=now();
+  return public.get_my_independent_notification_preferences();
+end;
+$$;
 
 create or replace function private.enqueue_independent_booking_notifications()
-returns trigger language plpgsql security definer set search_path=pg_catalog,public,private,auth
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,public,private,auth
 as $$
 declare
  v_appointment public.independent_appointments%rowtype;
@@ -71,7 +101,8 @@ declare
  v_customer_name text; v_when text; v_service text; v_title text; v_body text;
  v_customer_message boolean:=false; v_provider_message boolean:=false;
  v_recipient record; v_channel text;
- v_email_enabled boolean; v_sms_enabled boolean; v_whatsapp_enabled boolean; v_phone_verified boolean;
+ v_email_enabled boolean; v_sms_enabled boolean; v_whatsapp_enabled boolean;
+ v_phone_verified boolean;
 begin
  if new.event_type not in ('booking.created','booking.accepted','booking.declined','booking.customer_cancelled','booking.status_changed') then return new; end if;
  select * into v_appointment from public.independent_appointments where id=new.independent_appointment_id;
@@ -81,10 +112,16 @@ begin
  v_service:=coalesce(v_appointment.service_name_snapshot,'Your selected service');
  v_when:=to_char(v_appointment.starts_at at time zone coalesce(v_professional.timezone,'Africa/Nairobi'),'Dy DD Mon YYYY HH12:MI AM');
 
- if new.event_type='booking.created' then v_customer_message:=true;v_provider_message:=true;
- elsif new.event_type in ('booking.accepted','booking.declined') then v_customer_message:=true;
- elsif new.event_type='booking.customer_cancelled' then v_provider_message:=true;
- elsif new.event_type='booking.status_changed' and new.to_status in ('in_service','completed','cancelled') then v_customer_message:=true;
+ if new.event_type='booking.created' then
+  v_customer_message:=true;v_provider_message:=true;
+ elsif new.event_type='booking.accepted' then
+  v_customer_message:=true;
+ elsif new.event_type='booking.declined' then
+  v_customer_message:=true;
+ elsif new.event_type='booking.customer_cancelled' then
+  v_provider_message:=true;
+ elsif new.event_type='booking.status_changed' and new.to_status in ('in_service','completed','cancelled') then
+  v_customer_message:=true;
  end if;
 
  for v_recipient in
@@ -92,7 +129,8 @@ begin
   union
   select m.user_id,'provider'::text as recipient_type
   from public.provider_account_memberships m
-  where v_provider_message and m.provider_account_id=v_appointment.provider_account_id and m.active is true and m.role in ('owner','admin')
+  where v_provider_message and m.provider_account_id=v_appointment.provider_account_id
+    and m.active is true and m.role in ('owner','admin')
  loop
   if v_recipient.recipient_type='customer' then
    v_title:=case new.event_type
@@ -129,14 +167,17 @@ begin
 
   foreach v_channel in array array['email','sms','whatsapp'] loop
    if (v_channel='email' and v_email_enabled) or (v_channel='sms' and v_sms_enabled) or (v_channel='whatsapp' and v_whatsapp_enabled) then
-    insert into public.independent_notification_delivery_jobs(source_event_id,appointment_id,provider_account_id,recipient_user_id,recipient_type,event_type,channel,title,body)
-    values(new.id,v_appointment.id,v_appointment.provider_account_id,v_recipient.user_id,v_recipient.recipient_type,new.event_type,v_channel,v_title,v_body)
-    on conflict(source_event_id,recipient_user_id,channel) do nothing;
+    insert into public.independent_notification_delivery_jobs(
+      source_event_id,appointment_id,provider_account_id,recipient_user_id,recipient_type,event_type,channel,title,body
+    ) values(
+      new.id,v_appointment.id,v_appointment.provider_account_id,v_recipient.user_id,v_recipient.recipient_type,new.event_type,v_channel,v_title,v_body
+    ) on conflict(source_event_id,recipient_user_id,channel) do nothing;
    end if;
   end loop;
  end loop;
  return new;
-end; $$;
+end;
+$$;
 
 create or replace function public.claim_independent_notification_delivery_jobs(p_limit integer default 25)
 returns table(job_id uuid,channel text,email text,phone text,title text,body text,attempts smallint)
@@ -157,9 +198,13 @@ begin
   from due where j.id=due.id
   returning j.id,j.recipient_user_id,j.channel,j.title,j.body,j.attempts
  )
- select c.id,c.channel,p.email,case when u.phone_confirmed_at is not null then u.phone else null end,c.title,c.body,c.attempts
- from claimed c join public.profiles p on p.id=c.recipient_user_id left join auth.users u on u.id=c.recipient_user_id;
-end; $$;
+ select c.id,c.channel,p.email,
+   case when u.phone_confirmed_at is not null then u.phone else null end,
+   c.title,c.body,c.attempts
+ from claimed c join public.profiles p on p.id=c.recipient_user_id
+ left join auth.users u on u.id=c.recipient_user_id;
+end;
+$$;
 
 revoke all on function public.get_my_independent_notification_preferences() from public,anon;
 revoke all on function public.save_my_independent_notification_preferences(boolean,boolean,boolean) from public,anon;

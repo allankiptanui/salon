@@ -28,17 +28,12 @@ language plpgsql security definer set search_path=pg_catalog,public,auth
 as $$
 begin
  if coalesce(auth.role(),'')<>'service_role' then raise exception 'service_role_required'; end if;
-
- -- A worker may have crashed before or after the provider accepted the request.
- -- The provider outcome cannot be inferred, so park it for administrator review
- -- rather than automatically resending and potentially duplicating a message.
  update public.independent_notification_delivery_jobs j
  set status='failed',last_error='dispatch_lease_expired_outcome_unknown',
      locked_at=null,updated_at=now()
  where j.status='processing'
    and j.locked_at is not null
    and j.locked_at<now()-interval '10 minutes';
-
  return query
  with due as (
   select j.id from public.independent_notification_delivery_jobs j

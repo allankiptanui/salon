@@ -9,11 +9,15 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 BEGIN
-  IF p_date IS NULL THEN RAISE EXCEPTION 'availability_date_required'; END IF;
+  IF p_date IS NULL THEN
+    RAISE EXCEPTION 'availability_date_required';
+  END IF;
   IF p_service_ids IS NULL OR cardinality(p_service_ids) > 50 THEN
     RAISE EXCEPTION 'invalid_service_id_list';
   END IF;
-  IF p_date > current_date + 366 THEN RAISE EXCEPTION 'availability_date_too_far'; END IF;
+  IF p_date > current_date + 366 THEN
+    RAISE EXCEPTION 'availability_date_too_far';
+  END IF;
 
   RETURN QUERY
   SELECT DISTINCT s.id

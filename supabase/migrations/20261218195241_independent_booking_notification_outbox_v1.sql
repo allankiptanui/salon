@@ -1,5 +1,3 @@
--- Independent marketplace transactional email outbox.
--- Only event-derived content is stored; recipient contact details are resolved at dispatch time.
 
 create table public.independent_notification_delivery_jobs (
   id uuid primary key default gen_random_uuid(),
@@ -42,12 +40,13 @@ declare
  v_customer_message boolean:=false; v_provider_message boolean:=false;
 begin
  if new.event_type not in ('booking.created','booking.accepted','booking.declined','booking.customer_cancelled','booking.status_changed') then return new; end if;
- select * into v_appointment from public.independent_appointments where id=new.independent_appointment_id;
+ select * into v_appointment from public.independent_appointments where id=new.appointment_id;
  if not found then return new; end if;
  select * into v_professional from public.professional_profiles where id=v_appointment.professional_profile_id;
  select coalesce(p.full_name,'Customer') into v_customer_name from public.profiles p where p.id=v_appointment.customer_id;
  v_service:=coalesce(v_appointment.service_name_snapshot,'Your selected service');
  v_when:=to_char(v_appointment.starts_at at time zone coalesce(v_professional.timezone,'Africa/Nairobi'),'Dy DD Mon YYYY HH12:MI AM');
+
  if new.event_type='booking.created' then
   v_customer_message:=true;v_provider_message:=true;v_title:='Booking request received';
   v_body:=format('Your request for %s with %s is recorded for %s. The professional will review the request and update its status.',v_service,coalesce(v_professional.display_name,'your professional'),v_when);
@@ -69,6 +68,7 @@ begin
    else format('Your %s booking with %s for %s was cancelled.',v_service,coalesce(v_professional.display_name,'your professional'),v_when)
   end;
  end if;
+
  if v_customer_message then
   insert into public.independent_notification_delivery_jobs(source_event_id,appointment_id,provider_account_id,recipient_user_id,recipient_type,event_type,channel,title,body)
   values(new.id,v_appointment.id,v_appointment.provider_account_id,v_appointment.customer_id,'customer',new.event_type,'email',v_title,v_body)
@@ -88,7 +88,9 @@ begin
  end if;
  return new;
 end; $$;
-create trigger independent_booking_notification_outbox after insert on public.independent_appointment_events
+
+create trigger independent_booking_notification_outbox
+after insert on public.independent_appointment_events
 for each row execute function private.enqueue_independent_booking_notifications();
 
 create or replace function public.claim_independent_notification_delivery_jobs(p_limit integer default 25)
@@ -113,7 +115,9 @@ begin
  select c.id,c.channel,p.email,p.phone,c.title,c.body,c.attempts
  from claimed c join public.profiles p on p.id=c.recipient_user_id;
 end; $$;
+
 revoke all on function public.claim_independent_notification_delivery_jobs(integer) from public,anon,authenticated;
 grant execute on function public.claim_independent_notification_delivery_jobs(integer) to service_role;
 revoke all on function private.enqueue_independent_booking_notifications() from public,anon,authenticated;
+
 comment on table public.independent_notification_delivery_jobs is 'Private email/SMS/WhatsApp outbox for independent appointment lifecycle events; recipients and contact details are resolved server-side.';

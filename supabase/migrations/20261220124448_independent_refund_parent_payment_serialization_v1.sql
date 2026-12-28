@@ -9,7 +9,8 @@ DECLARE
   v_reserved bigint;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    SELECT * INTO v_payment
+    SELECT *
+      INTO v_payment
       FROM public.independent_appointment_payments
      WHERE id = NEW.payment_id
      FOR UPDATE;
@@ -23,7 +24,8 @@ BEGIN
       RAISE EXCEPTION 'refund_payment_scope_invalid';
     END IF;
 
-    SELECT coalesce(sum(amount_minor), 0) INTO v_reserved
+    SELECT coalesce(sum(amount_minor), 0)
+      INTO v_reserved
       FROM public.independent_appointment_refunds
      WHERE payment_id = NEW.payment_id
        AND status IN ('requested', 'processing', 'succeeded');
@@ -36,12 +38,15 @@ BEGIN
       RAISE EXCEPTION 'refund_actor_mismatch';
     END IF;
   ELSE
-    SELECT * INTO v_payment
+    SELECT *
+      INTO v_payment
       FROM public.independent_appointment_payments
      WHERE id = NEW.payment_id
      FOR UPDATE;
 
-    IF NOT FOUND THEN RAISE EXCEPTION 'refund_payment_not_found'; END IF;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'refund_payment_not_found';
+    END IF;
 
     IF NEW.payment_id IS DISTINCT FROM OLD.payment_id
        OR NEW.appointment_id IS DISTINCT FROM OLD.appointment_id
@@ -64,8 +69,10 @@ BEGIN
        AND OLD.status IS DISTINCT FROM NEW.status THEN
       NEW.processed_at := coalesce(NEW.processed_at, now());
     END IF;
+
     NEW.updated_at := now();
   END IF;
+
   RETURN NEW;
 END;
 $function$;

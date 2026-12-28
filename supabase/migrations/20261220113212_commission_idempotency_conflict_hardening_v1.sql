@@ -1,9 +1,17 @@
-CREATE OR REPLACE FUNCTION public.record_staff_commission_adjustment_for_salon(p_actor uuid, p_salon uuid, p_ledger uuid, p_amount integer, p_type text, p_reason text, p_idempotency_key text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.record_staff_commission_adjustment_for_salon(
+  p_actor uuid,
+  p_salon uuid,
+  p_ledger uuid,
+  p_amount integer,
+  p_type text,
+  p_reason text,
+  p_idempotency_key text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   e public.staff_commission_ledger%rowtype;
   v_role text;
@@ -16,8 +24,8 @@ declare
   v_key text;
   v_reason text;
 begin
-  v_key := pg_catalog.btrim(coalesce(p_idempotency_key, ''));
-  v_reason := pg_catalog.btrim(coalesce(p_reason, ''));
+  v_key := pg_catalog.btrim(pg_catalog.coalesce(p_idempotency_key, ''));
+  v_reason := pg_catalog.btrim(pg_catalog.coalesce(p_reason, ''));
 
   if p_actor is null or p_salon is null or p_ledger is null
     or p_amount is null or p_amount = 0
@@ -80,7 +88,7 @@ begin
   end if;
 
   if p_type = 'reversal' then
-    select coalesce(sum(pg_catalog.abs(a.adjustment_amount)), 0)::integer
+    select pg_catalog.coalesce(sum(pg_catalog.abs(a.adjustment_amount)), 0)::integer
       into v_reversed
     from public.staff_commission_adjustments a
     where a.commission_ledger_id = e.id
@@ -113,15 +121,22 @@ begin
 
   return v_existing;
 end;
-$function$
-;
+$function$;
 
-CREATE OR REPLACE FUNCTION public.record_staff_commission_payout_for_salon(p_actor uuid, p_salon uuid, p_ledger uuid, p_adjustment uuid, p_method text, p_reference text, p_idempotency_key text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.record_staff_commission_payout_for_salon(
+  p_actor uuid,
+  p_salon uuid,
+  p_ledger uuid,
+  p_adjustment uuid,
+  p_method text,
+  p_reference text,
+  p_idempotency_key text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_role text;
   e public.staff_commission_ledger%rowtype;
@@ -141,8 +156,8 @@ declare
   v_key text;
   v_reference text;
 begin
-  v_key := pg_catalog.btrim(coalesce(p_idempotency_key, ''));
-  v_reference := pg_catalog.btrim(coalesce(p_reference, ''));
+  v_key := pg_catalog.btrim(pg_catalog.coalesce(p_idempotency_key, ''));
+  v_reference := pg_catalog.btrim(pg_catalog.coalesce(p_reference, ''));
 
   if p_actor is null or p_salon is null
     or (p_ledger is null) = (p_adjustment is null)
@@ -314,8 +329,7 @@ begin
 
   return v_payout;
 end;
-$function$
-;
+$function$;
 
 revoke all on function public.record_staff_commission_adjustment_for_salon(uuid, uuid, uuid, integer, text, text, text) from public, anon, authenticated;
 grant execute on function public.record_staff_commission_adjustment_for_salon(uuid, uuid, uuid, integer, text, text, text) to service_role;

@@ -1,9 +1,12 @@
-CREATE OR REPLACE FUNCTION public.retry_independent_notification_delivery_job(p_actor uuid, p_job_id uuid)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.retry_independent_notification_delivery_job(
+  p_actor uuid,
+  p_job_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_provider_account_id uuid;
   v_status text;
@@ -86,8 +89,7 @@ begin
 
   return v_retried_id;
 end;
-$function$
-;
+$function$;
 
 revoke all on function public.retry_independent_notification_delivery_job(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.retry_independent_notification_delivery_job(uuid, uuid) to service_role;

@@ -1,9 +1,15 @@
-CREATE OR REPLACE FUNCTION public.set_salon_branch_assignment_for_salon(p_actor uuid, p_salon uuid, p_user uuid, p_branch uuid, p_active boolean)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.set_salon_branch_assignment_for_salon(
+  p_actor uuid,
+  p_salon uuid,
+  p_user uuid,
+  p_branch uuid,
+  p_active boolean
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_target_role text;
   v_existing_id uuid;
@@ -105,8 +111,7 @@ begin
 
   return v_assignment_id;
 end;
-$function$
-;
+$function$;
 
-revoke all on function public.set_salon_branch_assignment_for_salon(uuid, uuid, uuid, uuid, boolean) from public, anon, authenticated;
-grant execute on function public.set_salon_branch_assignment_for_salon(uuid, uuid, uuid, uuid, boolean) to service_role;
+revoke all on function public.set_salon_branch_assignment_for_salon(uuid,uuid,uuid,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.set_salon_branch_assignment_for_salon(uuid,uuid,uuid,uuid,boolean) to service_role;

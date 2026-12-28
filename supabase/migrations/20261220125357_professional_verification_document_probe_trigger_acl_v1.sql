@@ -30,6 +30,7 @@ BEGIN
       END IF;
       NEW.submitted_at := now();
     END IF;
+
     IF NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
        OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
        OR NEW.reviewer_note IS DISTINCT FROM OLD.reviewer_note

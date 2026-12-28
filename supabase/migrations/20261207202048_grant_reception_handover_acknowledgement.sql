@@ -1,0 +1,1 @@
+grant update on public.reception_shift_handovers to service_role;

@@ -1,0 +1,1 @@
+alter table private.independent_booking_destinations enable row level security;

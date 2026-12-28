@@ -1,9 +1,15 @@
-CREATE OR REPLACE FUNCTION public.set_salon_media_target_for_actor(p_actor uuid, p_salon_id uuid, p_target text, p_entity_id uuid, p_path text)
- RETURNS text
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.set_salon_media_target_for_actor(
+  p_actor uuid,
+  p_salon_id uuid,
+  p_target text,
+  p_entity_id uuid,
+  p_path text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_role text;
   v_branch_id uuid;
@@ -129,8 +135,7 @@ begin
 
   return v_old_path;
 end;
-$function$
-;
+$function$;
 
 revoke all on function public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text) from public,anon,authenticated;
 grant execute on function public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text) to service_role;

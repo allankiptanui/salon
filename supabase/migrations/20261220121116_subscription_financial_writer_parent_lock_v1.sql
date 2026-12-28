@@ -59,11 +59,25 @@ DECLARE
   v_amount bigint;
   v_interval text;
 BEGIN
-  SELECT pa.provider_type, pa.status, sp.audience, pv.currency_code, pv.amount_minor, pv.billing_interval
-  INTO v_provider_type, v_provider_status, v_audience, v_currency, v_amount, v_interval
+  SELECT
+    pa.provider_type,
+    pa.status,
+    sp.audience,
+    pv.currency_code,
+    pv.amount_minor,
+    pv.billing_interval
+  INTO
+    v_provider_type,
+    v_provider_status,
+    v_audience,
+    v_currency,
+    v_amount,
+    v_interval
   FROM public.provider_accounts pa
-  JOIN public.subscription_plan_versions pv ON pv.id = NEW.plan_version_id
-  JOIN public.subscription_plans sp ON sp.id = pv.plan_id
+  JOIN public.subscription_plan_versions pv
+    ON pv.id = NEW.plan_version_id
+  JOIN public.subscription_plans sp
+    ON sp.id = pv.plan_id
   WHERE pa.id = NEW.provider_account_id
     AND sp.active
     AND pv.sales_enabled
@@ -77,6 +91,7 @@ BEGIN
   IF v_audience <> 'both' AND v_audience <> v_provider_type THEN
     RAISE EXCEPTION 'subscription_plan_provider_type_mismatch';
   END IF;
+
   NEW.billing_interval := v_interval;
   NEW.currency_code := v_currency;
   NEW.amount_minor := v_amount;
@@ -85,7 +100,9 @@ END;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_subscription_plan_version_feature(
-  p_plan_version_id uuid, p_feature_id uuid, p_feature_value jsonb
+  p_plan_version_id uuid,
+  p_feature_id uuid,
+  p_feature_value jsonb
 )
 RETURNS uuid
 LANGUAGE plpgsql
@@ -102,14 +119,22 @@ BEGIN
   IF NOT coalesce(private.is_platform_admin(), false) THEN
     RAISE EXCEPTION 'platform_admin_required';
   END IF;
-  SELECT f.value_type, f.active INTO v_type, v_enabled
-  FROM public.subscription_features f WHERE f.id = p_feature_id;
-  IF NOT FOUND OR NOT v_enabled THEN RAISE EXCEPTION 'active_subscription_feature_required'; END IF;
 
-  SELECT pv.sales_enabled INTO v_sales_enabled
+  SELECT f.value_type, f.active
+  INTO v_type, v_enabled
+  FROM public.subscription_features f
+  WHERE f.id = p_feature_id;
+
+  IF NOT FOUND OR NOT v_enabled THEN
+    RAISE EXCEPTION 'active_subscription_feature_required';
+  END IF;
+
+  SELECT pv.sales_enabled
+  INTO v_sales_enabled
   FROM public.subscription_plan_versions pv
   WHERE pv.id = p_plan_version_id
   FOR UPDATE;
+
   IF NOT FOUND OR v_sales_enabled THEN
     RAISE EXCEPTION 'plan_version_must_be_unpublished_to_edit_features';
   END IF;
@@ -128,8 +153,11 @@ BEGIN
   RETURNING id INTO v_id;
 
   INSERT INTO public.subscription_catalog_events(entity_type, entity_id, event_type, actor_user_id, event_data)
-  VALUES ('plan_version_feature', v_id, 'plan_version_feature.saved', v_actor,
-    jsonb_build_object('plan_version_id', p_plan_version_id, 'feature_id', p_feature_id));
+  VALUES (
+    'plan_version_feature', v_id, 'plan_version_feature.saved', v_actor,
+    jsonb_build_object('plan_version_id', p_plan_version_id, 'feature_id', p_feature_id)
+  );
+
   RETURN v_id;
 END;
 $function$;

@@ -1,9 +1,9 @@
-CREATE OR REPLACE FUNCTION public.auto_clock_out_scheduled_staff_shifts()
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.auto_clock_out_scheduled_staff_shifts()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_entry record;
   v_scheduled_end timestamptz;
@@ -110,15 +110,14 @@ begin
   end loop;
   return v_closed;
 end;
-$function$
-;
+$function$;
 
-CREATE OR REPLACE FUNCTION public.transition_approved_staff_early_starts()
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.transition_approved_staff_early_starts()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
 declare
   v_request public.staff_early_start_requests%rowtype;
   v_entry uuid;
@@ -211,5 +210,4 @@ begin
   end loop;
   return v_count;
 end;
-$function$
-
+$function$;
