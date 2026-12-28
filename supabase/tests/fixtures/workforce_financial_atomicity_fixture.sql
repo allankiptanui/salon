@@ -74,4 +74,4 @@ $;
 \ir ../../migrations/20261229120000_workforce_commission_approval_atomic_v1.sql
 \ir ../../migrations/20261229130000_workforce_commission_adjustment_decisions_atomic_v1.sql
 
-\\ir ../../migrations/20261229140000_salon_notification_outbox_reliability_v1.sql
+\ir ../../migrations/20261229140000_salon_notification_outbox_reliability_v1.sql
