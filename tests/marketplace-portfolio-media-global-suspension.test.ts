@@ -43,7 +43,7 @@ function configure({ owner = mocks.owner } = {}) {
       maybeSingle: async () => ({
         data: table === 'professional_portfolio_items' ? mocks.item
           : table === 'professional_profiles' ? mocks.profile
-            : table === 'profiles' ? owner
+            : table === 'profiles' ? (owner.suspended_at || owner.deleted_at ? null : owner)
               : mocks.account,
         error: null
       }),
