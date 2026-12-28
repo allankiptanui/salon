@@ -5,6 +5,16 @@
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+-- The production migration schedules a cron job. The fixture only needs the
+-- scheduler API symbol; worker execution is covered by a later acceptance gate.
+CREATE SCHEMA cron;
+CREATE FUNCTION cron.schedule(text, text, text)
+RETURNS bigint
+LANGUAGE sql
+AS $cron_stub$
+  SELECT 1::bigint
+$cron_stub$;
+
 DO $roles$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
