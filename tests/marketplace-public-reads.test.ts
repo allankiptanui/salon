@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn()
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: mocks.rateLimit }));
 
 import { marketplaceClientKey, readMarketplacePublic } from '@/lib/marketplace/public-reads';
