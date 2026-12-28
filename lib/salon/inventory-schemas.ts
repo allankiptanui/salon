@@ -116,7 +116,7 @@ export const inventoryQualityEventBody = z.object({
   outcome: z.enum(['pass','fail','pending','not_applicable']),
   quantity: decimal6.nullable().optional(),
   reason: z.string().trim().min(3).max(1000),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 
 export type InventoryUnitInput = z.infer<typeof inventoryUnitBody>;
