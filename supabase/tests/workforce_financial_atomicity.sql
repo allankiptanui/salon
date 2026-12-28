@@ -64,4 +64,21 @@ do $$ begin
  or (select count(*) from public.audit_logs)<>1
  or (select count(*) from public.notifications)<>1 then raise exception 'successful_idempotent_payout_assertion_failed'; end if;
 end $$;
-do $ begin raise notice 'FINANCIAL_FIXTURE_PASS: loaded production payout RPC migrations unchanged; audit and notification failure rolled back all payout state; idempotent retry created one settlement.'; end $;
+
+do $payout_conflict$ begin
+  perform public.record_staff_commission_payout_for_salon(
+   '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',null,'cash','different-reference','fixture-key-0001');
+  raise exception 'expected_commission_payout_payload_conflict_not_raised';
+exception when others then
+  if sqlerrm<>'payout_idempotency_conflict' then raise; end if;
+end $payout_conflict$;
+do $payout_target$ begin
+  perform public.record_staff_commission_payout_for_salon(
+   '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',null,'cash','fixture-ref-01','fixture-key-0002');
+  raise exception 'expected_commission_payout_target_conflict_not_raised';
+exception when others then
+  if sqlerrm<>'payout_already_recorded' then raise; end if;
+end $payout_target$;
+do $final$ begin raise notice 'FINANCIAL_FIXTURE_PASS: loaded hardened production payout RPC migrations unchanged; audit and notification failure rolled back all payout state; idempotent retry created one settlement.'; end $final$;
