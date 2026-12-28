@@ -9,6 +9,9 @@ on:
       - "lib/nav.ts"
       - "lib/salon/inventory-schemas.ts"
       - "components/shell/icons.tsx"
+      - "lib/subscriptions/**"
+      - "tests/**"
+      - "supabase/migrations/**"
   workflow_dispatch:
 
 permissions:
