@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search, MapPin, Sparkles, Clock, ArrowUpRight, Loader2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/browser';
 
 type Listing = {
   service_id: string; professional_id: string; service_name: string;
@@ -58,32 +57,32 @@ export function IndependentMarketplace() {
     }
     setLoading(true); setError('');
     setOffset(0); setHasMore(false);
-    const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_discovery', {
-      p_query: query.trim() || null,
-      p_category: category || null,
-      p_latitude: latitude,
-      p_longitude: longitude,
-      p_radius_meters: radius,
-      p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
-      p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
-      p_delivery_mode: deliveryMode || null,
-      p_sort_by: sort,
-      p_limit: 30,
-      p_offset: 0
+    const discoveryResponse = await fetch('/api/marketplace/public/discovery', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_query: query.trim() || null, p_category: category || null,
+        p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
+        p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
+        p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
+        p_delivery_mode: deliveryMode || null, p_sort_by: sort, p_limit: 30, p_offset: 0
+      })
     });
-    if (rpcError) {
+    const discoveryPayload = await discoveryResponse.json() as { data?: Listing[]; error?: string };
+    const data = discoveryResponse.ok ? discoveryPayload.data : null;
+    if (!discoveryResponse.ok || !data) {
       setError('Marketplace listings could not be loaded. Please try again.');
       setRows([]);
     } else {
       const pageRows = (data ?? []) as Listing[];
       let nextRows = pageRows;
       if (availabilityDate && pageRows.length) {
-        const { data: previewRows, error: previewError } = await supabase.rpc(
-          'preview_independent_marketplace_service_slots',
-          { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
-        );
-        if (previewError) {
+        const availabilityResponse = await fetch('/api/marketplace/public/availability', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) })
+        });
+        const availabilityPayload = await availabilityResponse.json() as { data?: Array<{ service_id: string; slots: string[] }> };
+        const previewRows = availabilityResponse.ok ? availabilityPayload.data : null;
+        if (!availabilityResponse.ok || !previewRows) {
           setError('Availability could not be checked. Please try again.');
           setRows([]);
           setLoading(false);
@@ -100,9 +99,14 @@ export function IndependentMarketplace() {
       setRows(nextRows);
       const professionalIds=[...new Set(nextRows.map(row=>row.professional_id))];
       if(professionalIds.length){
-        const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:professionalIds});
+        const reputationResponse=await fetch('/api/marketplace/public/reputations',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({p_professional_profile_ids:professionalIds})
+        });
+        const reputationPayload=await reputationResponse.json() as {data?:ReputationRow[]};
+        const reputationRows=reputationResponse.ok?reputationPayload.data??[]:[];
         const nextReputations:Record<string,Reputation>={};
-        for(const item of (reputationRows??[]) as ReputationRow[]) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
+        for(const item of reputationRows) nextReputations[item.professional_profile_id]={average_rating:Number(item.average_rating),review_count:Number(item.review_count)};
         setReputations(nextReputations);
       } else setReputations({});
       setHasMore(pageRows.length === 30);
@@ -114,26 +118,30 @@ export function IndependentMarketplace() {
     if (loading || !hasMore) return;
     const nextOffset = offset + 30;
     setLoading(true); setError('');
-    const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc('search_independent_marketplace_discovery', {
-      p_query: query.trim() || null, p_category: category || null,
-      p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
-      p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
-      p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
-      p_delivery_mode: deliveryMode || null,
-      p_sort_by: sort,
-      p_limit: 30, p_offset: nextOffset
+    const discoveryResponse = await fetch('/api/marketplace/public/discovery', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_query: query.trim() || null, p_category: category || null,
+        p_latitude: latitude, p_longitude: longitude, p_radius_meters: radius,
+        p_min_price_minor: minPrice.trim() ? Math.round(Number(minPrice) * 100) : null,
+        p_max_price_minor: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null,
+        p_delivery_mode: deliveryMode || null, p_sort_by: sort, p_limit: 30, p_offset: nextOffset
+      })
     });
-    if (rpcError) setError('More listings could not be loaded. Please try again.');
+    const discoveryPayload = await discoveryResponse.json() as { data?: Listing[] };
+    const data = discoveryResponse.ok ? discoveryPayload.data : null;
+    if (!discoveryResponse.ok || !data) setError('More listings could not be loaded. Please try again.');
     else {
       const pageRows = (data ?? []) as Listing[];
       let nextRows = pageRows;
       if (availabilityDate && pageRows.length) {
-        const { data: previewRows, error: previewError } = await supabase.rpc(
-          'preview_independent_marketplace_service_slots',
-          { p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) }
-        );
-        if (previewError) {
+        const availabilityResponse = await fetch('/api/marketplace/public/availability', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_date: availabilityDate, p_service_ids: pageRows.map(row => row.service_id) })
+        });
+        const availabilityPayload = await availabilityResponse.json() as { data?: Array<{ service_id: string; slots: string[] }> };
+        const previewRows = availabilityResponse.ok ? availabilityPayload.data : null;
+        if (!availabilityResponse.ok || !previewRows) {
           setError('Availability could not be checked. Please try again.');
           setLoading(false);
           return;
@@ -148,8 +156,13 @@ export function IndependentMarketplace() {
       setRows(current => [...current, ...nextRows]);
       const ids=[...new Set(nextRows.map(row=>row.professional_id))];
       if(ids.length){
-        const {data: reputationRows}=await supabase.rpc('get_independent_professional_reputations',{p_professional_profile_ids:ids});
-        if(reputationRows?.length)setReputations(current=>({...current,...Object.fromEntries((reputationRows as ReputationRow[]).map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));
+        const reputationResponse=await fetch('/api/marketplace/public/reputations',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({p_professional_profile_ids:ids})
+        });
+        const reputationPayload=await reputationResponse.json() as {data?:ReputationRow[]};
+        const reputationRows=reputationResponse.ok?reputationPayload.data??[]:[];
+        if(reputationRows.length)setReputations(current=>({...current,...Object.fromEntries(reputationRows.map((item:ReputationRow)=>[item.professional_profile_id,{average_rating:Number(item.average_rating),review_count:Number(item.review_count)}]))}));
       }
       setOffset(nextOffset);
       setHasMore(pageRows.length === 30);
