@@ -6,10 +6,10 @@ export function CommissionAdjustmentDecision({id,status}:{id:string;status:'pend
  const [busy,setBusy]=useState(false);const [method,setMethod]=useState<'cash'|'bank'|'other'>('bank');const [reference,setReference]=useState('');const [requestKey,setRequestKey]=useState('');const router=useRouter();const {toast}=useToast();
  async function decide(decision:'approved'|'rejected'|'paid'){
   if(busy)return;
-  const key=requestKey||crypto.randomUUID();if(decision==='paid')setRequestKey(key);
+  const key=requestKey||crypto.randomUUID();setRequestKey(key);
   setBusy(true);
   try{
-   const r=await fetch('/api/v1/salon/commissions/adjustments',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({adjustmentId:id,decision,...(decision==='paid'?{payoutMethod:method,payoutReference:reference,idempotencyKey:key}: {})})});
+   const r=await fetch('/api/v1/salon/commissions/adjustments',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({adjustmentId:id,decision,idempotencyKey:key,...(decision==='paid'?{payoutMethod:method,payoutReference:reference}: {})})});
    const j=await r.json().catch(()=>({}));
    if(!r.ok){toast(j.error?.message??'Could not update adjustment.','error');return;}
    toast('Commission adjustment updated.');setRequestKey('');router.refresh();
