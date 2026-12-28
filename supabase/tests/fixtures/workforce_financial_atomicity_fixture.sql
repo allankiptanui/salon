@@ -32,7 +32,7 @@ create table public.staff_commission_ledger(
  id uuid primary key default gen_random_uuid(),salon_id uuid not null references public.salons(id),
  branch_id uuid not null,staff_id uuid not null references public.staff_profiles(user_id),
  appointment_id uuid references public.appointments(id),service_id uuid references public.salon_services(id),
- commission_amount integer not null,status text not null default 'accrued',
+ commission_amount integer not null,currency text not null default 'KES',status text not null default 'accrued',
  approved_by uuid references public.profiles(id),paid_at timestamptz,paid_by uuid references public.profiles(id),payout_id uuid,
  foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id)
 );
@@ -56,3 +56,4 @@ create table public.notifications(id uuid primary key default gen_random_uuid(),
 \ir ../../migrations/20261220113212_commission_idempotency_conflict_hardening_v1.sql
 \ir ../../migrations/20261220113222_commission_idempotency_coalesce_expression_fix_v1.sql
 \ir ../../migrations/20261229110000_workforce_tip_atomic_writers_v1.sql
+\n\\ir ../../migrations/20261229120000_workforce_commission_approval_atomic_v1.sql\n
