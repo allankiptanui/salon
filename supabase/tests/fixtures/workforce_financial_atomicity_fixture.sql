@@ -56,4 +56,5 @@ create table public.notifications(id uuid primary key default gen_random_uuid(),
 \ir ../../migrations/20261220113212_commission_idempotency_conflict_hardening_v1.sql
 \ir ../../migrations/20261220113222_commission_idempotency_coalesce_expression_fix_v1.sql
 \ir ../../migrations/20261229110000_workforce_tip_atomic_writers_v1.sql
-\n\\ir ../../migrations/20261229120000_workforce_commission_approval_atomic_v1.sql\n
+
+\ir ../../migrations/20261229120000_workforce_commission_approval_atomic_v1.sql
