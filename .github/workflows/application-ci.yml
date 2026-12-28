@@ -13,6 +13,10 @@ on:
       - "package-lock.json"
       - "tsconfig.json"
       - "vitest.config.ts"
+      - "tests/**"
+      - "supabase/migrations/**"
+      - "lib/subscriptions/**"
+      - ".github/workflows/dependency-security-refresh.yml"
       - ".github/workflows/application-ci.yml"
   pull_request:
     branches:
