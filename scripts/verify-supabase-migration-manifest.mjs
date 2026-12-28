@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
@@ -38,10 +38,13 @@ for (const entry of entries) {
   appliedPaths.add(entry.canonicalPath);
 
   const file = readFileSync(entry.canonicalPath);
-  const actualSha = createHash('sha1')
-    .update(Buffer.from(`blob ${file.length}\0`))
-    .update(file)
-    .digest('hex');
+  // Hash the bytes Git would store after applying this path's clean filters.
+  // This keeps the manifest check stable across LF/CRLF working-tree checkouts.
+  const actualSha = execFileSync(
+    'git',
+    ['hash-object', `--path=${entry.canonicalPath}`, '--stdin'],
+    { input: file, encoding: 'utf8' }
+  ).trim();
   if (actualSha !== entry.expectedSha) {
     throw new Error(`Applied migration source drift: ${entry.canonicalPath}`);
   }
