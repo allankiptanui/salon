@@ -64,4 +64,4 @@ do $$ begin
  or (select count(*) from public.audit_logs)<>1
  or (select count(*) from public.notifications)<>1 then raise exception 'successful_idempotent_payout_assertion_failed'; end if;
 end $$;
-raise notice 'FINANCIAL_FIXTURE_PASS: loaded production payout RPC migrations unchanged; audit and notification failure rolled back all payout state; idempotent retry created one settlement.';
+do $ begin raise notice 'FINANCIAL_FIXTURE_PASS: loaded production payout RPC migrations unchanged; audit and notification failure rolled back all payout state; idempotent retry created one settlement.'; end $;
