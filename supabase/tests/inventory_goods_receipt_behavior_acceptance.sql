@@ -46,12 +46,12 @@ insert into public.inventory_locations(
 );
 
 insert into public.inventory_custody_accounts(
-  id,salon_id,branch_id,location_id,account_type
+  id,salon_id,branch_id,location_id,account_type,external_reference
 ) values (
  '30000000-0000-4000-8000-000000000014',
  '10000000-0000-4000-8000-000000000001',
  '10000000-0000-4000-8000-000000000002',
- '30000000-0000-4000-8000-000000000013','location'
+ '30000000-0000-4000-8000-000000000013','location','department:receiving-team'
 );
 
 set local role authenticated;
