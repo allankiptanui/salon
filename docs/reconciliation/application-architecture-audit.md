@@ -103,3 +103,20 @@ The latest inspected security-remediation commit `d679b5e8` has a successful CI 
 The working integration branch currently has the dedicated PostgreSQL inventory acceptance workflow, but not the application CI workflow. The security branch CI trigger list also does not include `integration/full-reconciliation`.
 
 When application features and compatible dependencies are integrated, restore the application CI workflow on the integration branch and add the integration branch to its triggers. Keep the inventory PostgreSQL acceptance workflow as a separate job; do not replace it with application CI.
+
+
+## Shared authorization integration decision
+
+The first shared-security code batch was applied to the integration branch in commit `911dc790`:
+
+- `lib/session.ts`: operational role now comes from active `salon_memberships` or `salon_customers`, with branch scope derived from staff profiles and active branch assignments.
+- `lib/permissions.ts`: includes the receptionist role and the expanded permission model.
+- `lib/api.ts`: awaits the asynchronous shared rate limiter.
+- `lib/supabase/admin.ts`: marks the service-role client as server-only and supports the configured secret/service-role key.
+- `middleware.ts`: protects `/provider` in addition to `/app`.
+
+The live database was read-only checked for the required `salon_memberships`, `salon_customers`, `salon_branch_assignments`, `staff_profiles.branch_id` and `salon_settings.salon_id` structures. They are present.
+
+**Important selective-merge decision:** keep the integration branch's current `lib/rate-limit.ts`. It hashes limiter keys, bounds inputs and fails closed; the security branch's implementation sends raw keys and has weaker input validation. The security branch's `lib/api.ts` is adopted because it correctly awaits the limiter, while retaining the stronger current limiter.
+
+The integration branch's professional signup and provider setup routes are also more advanced than the security branch copies. They include compensating Auth cleanup and atomic application-progress synchronization. Preserve these current route implementations, but keep them release-blocked until their six forward migrations are separately tested and approved. The platform-owner console uses its own `requirePlatformOwner()` guard, so it is not dependent on a salon membership session.
