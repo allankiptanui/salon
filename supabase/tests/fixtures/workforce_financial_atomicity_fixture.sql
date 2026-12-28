@@ -60,9 +60,9 @@ create table public.notification_delivery_jobs(
 );
 create unique index notification_delivery_fixture_uq on public.notification_delivery_jobs(notification_id,channel) where notification_id is not null;
 create schema auth;
-create or replace function auth.role() returns text language sql stable as $
+create or replace function auth.role() returns text language sql stable as $$
  select current_setting('request.jwt.claim.role',true)
-$;
+$$;
 \ir ../../migrations/20261207050746_commission_payout_reconciliation_ledger.sql
 \ir ../../migrations/20261207050946_cash_commission_payout_drawer_entries.sql
 \ir ../../migrations/20261207051217_commission_payout_idempotency.sql
