@@ -51,8 +51,10 @@ begin
     end if;
   end loop;
 
-  if not has_schema_privilege('service_role', 'private', 'USAGE') then
-    raise exception 'marketplace_service_role_private_schema_usage_missing';
+  if has_schema_privilege('anon', 'private', 'USAGE')
+     or has_schema_privilege('authenticated', 'private', 'USAGE')
+     or not has_schema_privilege('service_role', 'private', 'USAGE') then
+    raise exception 'marketplace_private_schema_usage_acl_invalid';
   end if;
 
   raise notice 'PASS — seven active public RPCs and five private dependencies are service_role-only; three legacy functions are fully revoked';
