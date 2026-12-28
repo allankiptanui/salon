@@ -101,3 +101,21 @@ Security observations from the same read-only inspection:
 - The rollout-draft read function is executable by `service_role` only. Its calling server route must be checked during the application/API reconciliation to ensure platform-owner authorization is enforced before returning this data.
 
 These checks establish that important database effects of the ten missing migration records are present. They do not reconstruct the original migration scripts or prove that every historical SQL statement is represented in the current schema. Preserve this as a schema-reference/recovery task, not as permission to recreate or replay historical migrations.
+
+
+## Pending current-branch migrations and live code dependencies
+
+The six later migrations on `integration/full-reconciliation` are not in the live ledger. A read-only catalog check also found no matching signup-cleanup queue table, progress-sync RPC or cleanup-worker RPCs.
+
+| Pending file | Intended change | Live dependency status |
+|---|---|---|
+| `20261227150000_professional_application_progress_atomic_sync_v1.sql` | Adds actor-bound `sync_professional_application_progress` RPC | RPC absent; provider setup route calls this workflow |
+| `20261227160000_professional_signup_auth_cleanup_queue_v1.sql` | Adds durable signup rollback queue | Queue table absent; signup route writes to it if Auth rollback fails |
+| `20261227170000_shared_rate_limit_cleanup_schedule_v1.sql` | Schedules retention cleanup | `pg_cron` and `cleanup_api_rate_limits()` exist; named job not present |
+| `20261227180000_professional_signup_auth_cleanup_worker_v1.sql` | Adds leased cleanup worker RPCs | Worker RPCs absent |
+| `20261227190000_professional_signup_auth_cleanup_schedule_v1.sql` | Schedules Vault-backed cleanup worker | No named job present; requires a provisioned worker token and secure Vault configuration |
+| `20261227200000_independent_booking_policy_window_enforcement_v1.sql` | Replaces Marketplace slot core to enforce provider booking windows | Existing core function is present; this forward replacement is not in the live ledger |
+
+The live project has `pg_cron`, `pg_net` and `supabase_vault` installed. No matching cleanup cron jobs were found. The worker scheduler migration explicitly requires Vault-backed credentials and must not be applied until the token and worker endpoint are provisioned and separately approved.
+
+**Release implication:** the current provider signup/setup code is ahead of the live schema. In particular, provider setup's progress-sync RPC is absent. Do not treat a successful frontend build as proof that these routes are operational against the live database. Keep the code and migrations paired, run disposable PostgreSQL acceptance, and obtain separate approval before applying the required forward migrations to the existing project.
