@@ -21,8 +21,8 @@ insert into public.profiles(id,email,full_name,role) values
  ('20000000-0000-4000-8000-000000000005','outsider@ci.invalid','Unassigned Manager','manager'),
  ('20000000-0000-4000-8000-000000000006','suspended@ci.invalid','Suspended Manager','manager');
 
-insert into public.profiles(id,suspended_at)
-values ('20000000-0000-4000-8000-000000000006',clock_timestamp());
+update public.profiles set suspended_at=clock_timestamp()
+where id='20000000-0000-4000-8000-000000000006';
 
 insert into public.salon_branches(id,salon_id,name,code,is_primary)
 values ('10000000-0000-4000-8000-000000000003',
@@ -74,10 +74,16 @@ begin
     '10000000-0000-4000-8000-000000000001',
     '10000000-0000-4000-8000-000000000003','view_stock'
   ) then raise exception 'manager_must_not_view_unassigned_karen_branch'; end if;
-  if public.has_inventory_capability_v1(
+  if public.inventory_can_approve_v1(
     '10000000-0000-4000-8000-000000000001',
-    '10000000-0000-4000-8000-000000000002','approve_adjustment'
+    '10000000-0000-4000-8000-000000000002','approve_adjustment',
+    '20000000-0000-4000-8000-000000000004',1
   ) then raise exception 'manager_must_not_approve_with_zero_owner_delegation'; end if;
+  if public.inventory_can_approve_v1(
+    '10000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000002','approve_adjustment',
+    '20000000-0000-4000-8000-000000000002',0
+  ) then raise exception 'manager_must_not_self_approve'; end if;
 end
 $assert_manager$;
 
