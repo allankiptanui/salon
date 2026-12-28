@@ -6,6 +6,7 @@ on:
       - integration/full-reconciliation
     paths:
       - "supabase/tests/fixtures/workforce_authorization_fixture.sql"
+      - "supabase/tests/workforce_authorization_baseline.sql"
       - "supabase/migrations/20261208214621_workforce_early_start_break_policy.sql"
       - "supabase/migrations/20261209000005_break_extension_manager_approval.sql"
       - "supabase/migrations/20261209000605_harden_break_extension_reviewer.sql"
@@ -48,6 +49,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/workforce_authorization_fixture.sql
+      - name: Reproduce the five known authorization baseline failures
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/workforce_authorization_baseline.sql
       - name: Verify required RPC signatures are present
         env:
           PGPASSWORD: postgres
