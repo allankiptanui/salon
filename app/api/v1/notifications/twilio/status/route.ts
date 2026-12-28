@@ -22,6 +22,39 @@ export async function POST(req:Request){
   const normalized=status==='delivered'||status==='read'?'delivered':status==='failed'||status==='undelivered'?'failed':null;
   if(!normalized)return ok({ignored:true});
   const db=admin();
+  const {data:salonMatch,error:salonMatchError}=await db.from('notification_delivery_jobs')
+    .select('id,status').eq('provider_reference',sid).in('channel',['sms','whatsapp']).maybeSingle();
+  if(salonMatchError)return fail(500,'callback_update_failed','Could not resolve the Salon delivery event.');
+  if(salonMatch){
+    const eventKey=`${sid}:${status}`;
+    const payloadHash=createHash('sha256').update(rawBody).digest('hex');
+    const {error:salonLedgerError}=await db.from('salon_notification_delivery_events').upsert({
+      provider:'twilio',provider_event_key:eventKey,provider_reference:sid,event_type:`message.${status}`,
+      notification_delivery_job_id:salonMatch.id,payload_sha256:payloadHash
+    },{onConflict:'provider,provider_event_key',ignoreDuplicates:true});
+    if(salonLedgerError)return fail(500,'callback_audit_failed','Could not record the Salon provider callback.');
+    const {data:salonEvent,error:salonReadError}=await db.from('salon_notification_delivery_events')
+      .select('id,processed_at,payload_sha256').eq('provider','twilio').eq('provider_event_key',eventKey).maybeSingle();
+    if(salonReadError||!salonEvent)return fail(500,'callback_audit_failed','Could not verify the Salon provider callback.');
+    if(salonEvent.payload_sha256!==payloadHash)return fail(409,'event_key_conflict','The provider event key was reused with a different payload.');
+    if(salonEvent.processed_at)return ok({updated:false,duplicate:true,scope:'salon'});
+    if(normalized==='delivered'){
+      const {error}=await db.rpc('mark_notification_delivery_delivered',{
+        p_job_id:salonMatch.id,p_provider_reference:sid
+      });
+      if(error)return fail(500,'callback_update_failed','Could not complete the Salon delivery.');
+    }else{
+      const {error}=await db.from('notification_delivery_jobs').update({
+        status:'failed',last_error:'provider_delivery_failed',locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',salonMatch.id).in('status',['sent','queued','processing']);
+      if(error)return fail(500,'callback_update_failed','Could not record the Salon delivery failure.');
+    }
+    const {error:completeError}=await db.from('salon_notification_delivery_events')
+      .update({processed_at:new Date().toISOString(),processing_error:null})
+      .eq('id',salonEvent.id).is('processed_at',null);
+    if(completeError)return fail(500,'callback_audit_failed','Could not finalize the Salon provider callback.');
+    return ok({updated:true,scope:'salon'});
+  }
   let {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
     .select('id').eq('provider_reference',sid).maybeSingle();
   if(independentMatchError)return fail(500,'callback_update_failed','Could not resolve the independent delivery event.');
