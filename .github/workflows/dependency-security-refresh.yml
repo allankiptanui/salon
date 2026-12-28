@@ -8,6 +8,7 @@ on:
       - ".github/workflows/dependency-security-refresh.yml"
       - "lib/nav.ts"
       - "lib/salon/inventory-schemas.ts"
+      - "components/shell/icons.tsx"
   workflow_dispatch:
 
 permissions:
