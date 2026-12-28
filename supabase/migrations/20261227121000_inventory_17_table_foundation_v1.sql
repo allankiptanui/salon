@@ -76,7 +76,6 @@ create table public.inventory_variants (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint inventory_variants_salon_id_uq unique (salon_id, id),
-  constraint inventory_variants_sku_uq unique (salon_id, lower(btrim(sku))),
   constraint inventory_variants_product_fk
     foreign key (salon_id, product_id) references public.inventory_products(salon_id, id),
   constraint inventory_variants_unit_fk
@@ -84,6 +83,8 @@ create table public.inventory_variants (
   constraint inventory_variants_archive_chk
     check ((active and archived_at is null) or (not active and archived_at is not null))
 );
+create unique index inventory_variants_sku_uq
+  on public.inventory_variants(salon_id, lower(btrim(sku)));
 create index inventory_variants_product_idx on public.inventory_variants(salon_id, product_id, active);
 
 -- 5. Packaging: validated conversion from a package to the variant base unit.
