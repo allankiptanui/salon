@@ -94,3 +94,12 @@ Do not create a third Supabase project or branch. Do not enable M-Pesa, seed pro
 ## Current status
 
 **Architecture audit complete; extraction not started.** The security branch is the primary feature donor. The repository still needs dependency compatibility checks, API ownership mapping and import-graph analysis before files are moved. No application source code was changed by this audit.
+
+
+## CI coverage and branch integration
+
+The latest inspected security-remediation commit `d679b5e8` has a successful CI run (`52074418230`). Its application CI covers dependency audit, TypeScript, lint, unit tests, production build and anonymous/mocked Playwright browser acceptance.
+
+The working integration branch currently has the dedicated PostgreSQL inventory acceptance workflow, but not the application CI workflow. The security branch CI trigger list also does not include `integration/full-reconciliation`.
+
+When application features and compatible dependencies are integrated, restore the application CI workflow on the integration branch and add the integration branch to its triggers. Keep the inventory PostgreSQL acceptance workflow as a separate job; do not replace it with application CI.
