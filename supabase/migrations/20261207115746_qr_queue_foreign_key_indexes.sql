@@ -1,0 +1,24 @@
+-- Add covering indexes for foreign keys introduced by QR queue and age pricing.
+begin;
+create index if not exists appointment_slot_holds_branch_fk_idx on public.appointment_slot_holds(branch_id);
+create index if not exists appointment_slot_holds_created_by_fk_idx on public.appointment_slot_holds(created_by);
+create index if not exists appointment_slot_holds_queue_entry_fk_idx on public.appointment_slot_holds(queue_entry_id);
+create index if not exists appointment_slot_holds_service_fk_idx on public.appointment_slot_holds(service_id);
+create index if not exists appointment_slot_holds_staff_fk_idx on public.appointment_slot_holds(staff_id);
+create index if not exists branch_checkin_qr_branch_fk_idx on public.branch_checkin_qr(branch_id);
+create index if not exists branch_checkin_qr_created_by_fk_idx on public.branch_checkin_qr(created_by);
+create index if not exists customer_family_members_guardian_fk_idx on public.customer_family_members(guardian_user_id);
+create index if not exists guest_notification_jobs_invitation_fk_idx on public.guest_notification_delivery_jobs(invitation_id);
+create index if not exists guest_notification_jobs_queue_entry_fk_idx on public.guest_notification_delivery_jobs(queue_entry_id);
+create index if not exists guest_notification_jobs_salon_fk_idx on public.guest_notification_delivery_jobs(salon_id);
+create index if not exists service_price_variants_category_fk_idx on public.service_price_variants(salon_id,age_category_id);
+create index if not exists service_price_variants_created_by_fk_idx on public.service_price_variants(created_by);
+create index if not exists walk_in_booking_invites_claimed_by_fk_idx on public.walk_in_booking_invites(claimed_by);
+create index if not exists walk_in_booking_invites_queue_entry_fk_idx on public.walk_in_booking_invites(queue_entry_id);
+create index if not exists walk_in_booking_invites_slot_hold_fk_idx on public.walk_in_booking_invites(slot_hold_id);
+create index if not exists walk_in_queue_entries_age_category_fk_idx on public.walk_in_queue_entries(salon_id,age_category_id);
+create index if not exists walk_in_queue_entries_appointment_fk_idx on public.walk_in_queue_entries(appointment_id);
+create index if not exists walk_in_queue_entries_customer_fk_idx on public.walk_in_queue_entries(customer_id);
+create index if not exists walk_in_queue_entries_price_variant_fk_idx on public.walk_in_queue_entries(price_variant_id);
+create index if not exists walk_in_queue_entries_service_fk_idx on public.walk_in_queue_entries(salon_id,service_id);
+commit;
