@@ -6,7 +6,7 @@ begin
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
 end
-$;
+$$;
 create table public.salons(id uuid primary key);
 create table public.profiles(id uuid primary key);
 create table public.salon_branches(id uuid primary key, salon_id uuid not null references public.salons(id), unique(salon_id,id));
