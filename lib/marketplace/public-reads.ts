@@ -26,7 +26,10 @@ const discoverySchema = z.object({
   v.p_min_price_minor <= v.p_max_price_minor, { message: 'invalid_price_range' });
 
 const availabilitySchema = z.object({
-  p_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  p_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine(value => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }),
   p_service_ids: z.array(uuid).min(1).max(30)
 });
 const reputationsSchema = z.object({
