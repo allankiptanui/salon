@@ -4456,6 +4456,53 @@ export type Database = {
           },
         ]
       }
+      salon_notification_delivery_events: {
+        Row: {
+          event_type: string
+          id: string
+          notification_delivery_job_id: string | null
+          payload_sha256: string
+          processed_at: string | null
+          processing_error: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at: string
+        }
+        Insert: {
+          event_type: string
+          id?: string
+          notification_delivery_job_id?: string | null
+          payload_sha256: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at?: string
+        }
+        Update: {
+          event_type?: string
+          id?: string
+          notification_delivery_job_id?: string | null
+          payload_sha256?: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider?: string
+          provider_event_key?: string
+          provider_reference?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "salon_notification_delivery_events_notification_delivery_job_id_fkey"
+            columns: ["notification_delivery_job_id"]
+            isOneToOne: false
+            referencedRelation: "notification_delivery_jobs"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
