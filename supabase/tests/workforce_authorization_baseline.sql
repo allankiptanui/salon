@@ -130,6 +130,35 @@ BEGIN
   END IF;
   RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 3: cross-branch break-end rejected; break unchanged';
 
+  -- 6. A break row with a different branch than its parent attendance entry is rejected.
+  INSERT INTO public.staff_time_entries
+    (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by, break_started_at)
+  VALUES ('40000000-0000-0000-0000-000000000005',
+    '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000002', now() - interval '2 hours',
+    '10000000-0000-0000-0000-000000000002', now() - interval '10 minutes');
+  INSERT INTO public.staff_time_breaks
+    (id, salon_id, branch_id, staff_id, time_entry_id, started_at, started_by, planned_minutes, expected_end_at)
+  VALUES ('50000000-0000-0000-0000-000000000005',
+    '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000005',
+    now() - interval '10 minutes', '10000000-0000-0000-0000-000000000002', 20, now() + interval '10 minutes');
+  BEGIN
+    PERFORM public.record_workforce_time_for_salon(
+      '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001',
+      'break_end', 'inconsistent break metadata', NULL
+    );
+    RAISE EXCEPTION 'expected break_entry_mismatch for case 6';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'break_entry_mismatch' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM public.staff_time_breaks
+    WHERE id='50000000-0000-0000-0000-000000000005' AND ended_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'case 6 ended a break whose branch did not match its attendance entry';
+  END IF;
+  RAISE NOTICE 'INTEGRITY_REJECTION_CONFIRMED 6: mismatched break-to-entry branch rejected; break unchanged';
+
   -- 4. A staff member can change to receptionist and approve their own pending break extension.
   INSERT INTO public.staff_time_entries
     (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by, break_started_at)
