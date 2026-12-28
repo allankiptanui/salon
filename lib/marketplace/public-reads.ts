@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
 
-type Database = ReturnType<typeof admin>;
 type Operation = 'discovery' | 'availability' | 'reputations' | 'professional-profile' | 'professional-metadata';
 
 const uuid = z.string().uuid();
