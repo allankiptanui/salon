@@ -134,6 +134,7 @@ end
 $destination_approval$;
 
 -- Source admin dispatches. A retry must not move the stock twice.
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000002',true);
 do $dispatch_transfer$
 declare v_result jsonb; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
 begin
