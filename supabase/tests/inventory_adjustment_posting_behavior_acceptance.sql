@@ -77,18 +77,16 @@ begin
   'ci-adjust-request-key-001'
  );
  if v_result->>'state'<>'requested' then raise exception 'adjustment_request_state_invalid'; end if;
+ if nullif(v_result->>'movement_id','') is null then raise exception 'adjustment_request_movement_id_missing'; end if;
+ perform set_config('lilland.adjustment_movement_id',v_result->>'movement_id',true);
 end
 $request_adjustment$;
 
 -- A distinct assigned admin reviews and approves; the requester cannot self-approve.
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
 do $review_adjustment$
-declare v_movement uuid; v_result jsonb;
+declare v_movement uuid := current_setting('lilland.adjustment_movement_id',true)::uuid; v_result jsonb;
 begin
- select h.id into v_movement
- from public.inventory_movement_headers h
- where h.salon_id='10000000-0000-4000-8000-000000000001'
-   and h.movement_type='adjustment' and h.reason like 'Physical count correction:%';
  if v_movement is null then raise exception 'adjustment_request_header_missing'; end if;
  v_result:=public.inventory_review_adjustment_v1(
   '10000000-0000-4000-8000-000000000001',v_movement,'approve',
