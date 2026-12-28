@@ -6,7 +6,7 @@ create or replace function public.fixture_fail_notification() returns trigger la
 begin if current_setting('fixture.fail_notification',true)='on' then raise exception 'injected_notification_failure'; end if; return new; end $$;
 create trigger fixture_notification_failure before insert on public.notifications for each row execute function public.fixture_fail_notification();
 insert into public.salons values('10000000-0000-0000-0000-000000000001');
-insert into public.profiles values
+insert into public.profiles(id) values
  ('20000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 insert into public.salon_branches values('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 insert into public.salon_memberships values('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','admin',true);
