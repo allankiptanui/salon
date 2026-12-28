@@ -2870,7 +2870,6 @@ export type Database = {
           payload_iv: string
           payload_tag: string
           provider_reference: string | null
-          sent_at: string | null
           queue_entry_id: string
           salon_id: string
           sent_at: string | null
@@ -2894,7 +2893,6 @@ export type Database = {
           payload_iv: string
           payload_tag: string
           provider_reference?: string | null
-          sent_at?: string | null
           queue_entry_id: string
           salon_id: string
           sent_at?: string | null
@@ -4388,6 +4386,7 @@ export type Database = {
           next_attempt_at: string
           notification_id: string | null
           provider_reference: string | null
+          sent_at: string | null
           salon_id: string
           status: string
           updated_at: string
@@ -4408,6 +4407,7 @@ export type Database = {
           next_attempt_at?: string
           notification_id?: string | null
           provider_reference?: string | null
+          sent_at?: string | null
           salon_id: string
           status?: string
           updated_at?: string
