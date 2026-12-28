@@ -47,7 +47,7 @@ select public.decide_staff_commission_adjustment_for_salon(
  '20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001',
  '70000000-0000-0000-0000-000000000001','approved','reviewed by manager','adjust-decision-key-001');
 select public.decide_staff_commission_adjustment_for_salon(
- '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',
+ '20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001',
  '70000000-0000-0000-0000-000000000001','approved','reviewed by manager','adjust-decision-key-001');
 do $$ begin
  if (select status from public.staff_commission_adjustments where id='70000000-0000-0000-0000-000000000001')<>'approved'
