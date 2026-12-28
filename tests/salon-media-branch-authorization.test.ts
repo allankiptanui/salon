@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const upload = readFileSync('app/api/v1/salon/manage/media/route.ts', 'utf8');
 const mutate = readFileSync('app/api/v1/salon/manage/media/[id]/route.ts', 'utf8');
 const writer = readFileSync('supabase/migrations/20261220123455_salon_media_branch_scoped_writer_v1.sql', 'utf8');
-const writerGuard = readFileSync('supabase/migrations/20261220123520_salon_media_writer_null_target_guard_v1.sql', 'utf8');
+const writerGuard = readFileSync('supabase/migrations/20261220123639_salon_media_writer_null_target_guard_v1.sql', 'utf8');
 
 describe('salon media branch authorization', () => {
   it('restricts salon-wide gallery upload, edit and deletion to owner/admin sessions', () => {
@@ -40,7 +40,7 @@ describe('salon media branch authorization', () => {
     expect(writer).toContain("revoke all on function public.set_salon_media_target_for_actor(uuid,uuid,text,uuid,text) from public,anon,authenticated");
     expect(writer).toContain('to service_role');
     expect(writerGuard).toContain('p_target is null or p_target not in');
-    expect(writerGuard).toContain("SET search_path TO ''");
+    expect(writerGuard).toMatch(/set\\s+search_path\\s*=\\s*''/i);
     expect(upload).toContain(".eq('salon_id', g.s.salonId)");
     expect(mutate).toContain(".eq('salon_id', g.s.salonId)");
   });

@@ -48,7 +48,7 @@ export default async function RoleHome() {
 
   if (s.role === 'manager' || s.role === 'admin') {
     const { data: raw, error } = await db.rpc('dashboard_metrics');
-    if (error || !raw) return <p role="alert" className="card text-sm text-danger">Could not load the dashboard. Run migration 0005_manager.sql in Supabase.</p>;
+    if (error || !raw) return <p role="alert" className="card text-sm text-danger">Dashboard metrics are temporarily unavailable. Refresh and try again, or contact your administrator if the problem persists.</p>;
     const m = raw as Metrics;
     const d = derive(m);
     const rev = change(m.month.revenue, m.prev_month.revenue);
