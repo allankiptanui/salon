@@ -22,6 +22,25 @@ alter table public.notifications
   add column if not exists event_class text not null default 'transactional'
     check (event_class in ('transactional','marketing'));
 
+create table if not exists public.salon_notification_delivery_events (
+  id uuid primary key default gen_random_uuid(),
+  provider text not null check (provider in ('resend','twilio')),
+  provider_event_key text not null,
+  provider_reference text not null,
+  event_type text not null,
+  notification_delivery_job_id uuid references public.notification_delivery_jobs(id) on delete set null,
+  payload_sha256 text not null,
+  received_at timestamptz not null default now(),
+  processed_at timestamptz,
+  processing_error text,
+  unique(provider, provider_event_key)
+);
+create index if not exists salon_notification_delivery_events_job_idx
+  on public.salon_notification_delivery_events(notification_delivery_job_id, received_at desc);
+alter table public.salon_notification_delivery_events enable row level security;
+revoke all on public.salon_notification_delivery_events from public, anon, authenticated;
+grant all on public.salon_notification_delivery_events to service_role;
+
 alter table public.notification_delivery_jobs
   add column if not exists attempts integer not null default 0,
   add column if not exists event_class text not null default 'transactional'
