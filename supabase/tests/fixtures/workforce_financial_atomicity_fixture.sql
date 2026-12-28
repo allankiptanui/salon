@@ -45,7 +45,7 @@ create table public.staff_commission_adjustments(
  created_at timestamptz default now(),approved_at timestamptz,idempotency_key text,
  paid_by uuid references public.profiles(id),paid_at timestamptz,payout_id uuid,foreign key(salon_id,branch_id) references public.salon_branches(salon_id,id)
 );
-\\ir ../../migrations/20261207045139_commission_adjustment_no_self_approval.sql
+\ir ../../migrations/20261207045139_commission_adjustment_no_self_approval.sql
 create table public.cash_drawer_sessions(id uuid primary key default gen_random_uuid(),salon_id uuid not null,branch_id uuid not null,closed_at timestamptz,opened_at timestamptz default now());
 create table public.cash_drawer_entries(id uuid primary key default gen_random_uuid(),salon_id uuid,branch_id uuid,session_id uuid references public.cash_drawer_sessions(id),entry_type text,direction text,amount integer,idempotency_key text,reference text,category text,note text,created_by uuid,unique(session_id,idempotency_key));
 create table public.audit_logs(id uuid primary key default gen_random_uuid(),actor_id uuid,salon_id uuid,action text,entity text,entity_id text,meta jsonb);
