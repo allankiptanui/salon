@@ -64,7 +64,7 @@ begin
   end if;
 
   if position('recalled_at is not null' in v_review_def)=0
-     or position('expires_on < current_date' in v_review_def)=0
+     or position('v_batch.expires_on<current_date' in v_review_def)=0
      or position('inventory_quarantine_batch_not_releasable' in v_review_def)=0
      or position('for update' in v_review_def)=0 then
     raise exception 'inventory_quarantine_expiry_recall_release_guard_missing';
