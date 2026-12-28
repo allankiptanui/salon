@@ -25,6 +25,10 @@ describe('shared Marketplace public read boundary', () => {
     expect(marketplaceClientKey(headers)).toBe(key);
   });
 
+  it('rejects malformed ingress addresses', () => {
+    expect(marketplaceClientKey(new Headers({ 'x-forwarded-for': 'not-an-ip' }))).toBeNull();
+  });
+
   it('rejects missing client identity instead of running an unmetered RPC', async () => {
     const result = await readMarketplacePublic(db, 'discovery', {}, null);
     expect(result).toEqual({ ok: false, status: 503, error: 'request_identity_unavailable' });
