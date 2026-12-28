@@ -67,6 +67,9 @@ BEGIN
     RAISE EXCEPTION 'case 1 mutated the Branch A shift';
   END IF;
   RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 1: cross-branch clock-out rejected; shift unchanged';
+  -- Isolate the next scenario; this direct fixture cleanup is not an RPC mutation.
+  UPDATE public.staff_time_entries SET clock_out_at=clock_timestamp()
+   WHERE id='40000000-0000-0000-0000-000000000001';
 
   -- 2. Break-start accepts Branch B while mutating a Branch A shift and writes a Branch B break.
   INSERT INTO public.staff_time_entries (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by)
@@ -129,6 +132,10 @@ BEGIN
     RAISE EXCEPTION 'case 3 ended a break from another branch';
   END IF;
   RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 3: cross-branch break-end rejected; break unchanged';
+
+  -- The rejected cross-branch attempt left this row open; close it for deterministic fixture selection.
+  UPDATE public.staff_time_entries SET clock_out_at=clock_timestamp()
+   WHERE id='40000000-0000-0000-0000-000000000003';
 
   -- 6. A break row with a different branch than its parent attendance entry is rejected.
   INSERT INTO public.staff_time_entries
