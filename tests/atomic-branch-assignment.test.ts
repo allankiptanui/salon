@@ -27,7 +27,7 @@ describe('atomic salon branch assignment changes', () => {
     expect(migration).toContain("raise exception 'last_branch_access'");
     expect(migration).toContain("insert into public.audit_logs");
     expect(migration).toMatch(/set\s+search_path\s*=\s*''/i);
-    expect(migration).toContain("from public, anon, authenticated");
+    expect(migration).toMatch(/from\s+public\s*,\s*anon\s*,\s*authenticated/i);
     expect(migration).toContain("to service_role");
   });
 
