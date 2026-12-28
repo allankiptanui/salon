@@ -29,8 +29,9 @@ async function replayPendingIndependentProviderEvents(db:any,jobId:string,provid
   const {data:job,error:jobError}=await db.from('independent_notification_delivery_jobs')
     .select('recipient_user_id,channel').eq('id',jobId).maybeSingle();
   if(jobError||!job)return;
+  const expectedProvider=job.channel==='email'?'resend':'twilio';
   const {data:events,error:eventError}=await db.from('independent_notification_delivery_events')
-    .select('id,provider,event_type').eq('provider_reference',providerReference).is('processed_at',null)
+    .select('id,provider,event_type').eq('provider',expectedProvider).eq('provider_reference',providerReference).is('processed_at',null)
     .order('received_at',{ascending:true});
   if(eventError||!events?.length)return;
   for(const event of events){
