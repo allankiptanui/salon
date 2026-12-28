@@ -118,26 +118,59 @@ export async function POST(req:Request){
   for(const job of (jobs??[]) as any[]){
     const contact=job.channel==='email'?job.email:job.phone;
     if(!contact){
-      await db.from('notification_delivery_jobs').update({status:'suppressed',last_error:'recipient_contact_missing',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
+      await db.from('notification_delivery_jobs').update({status:'suppressed',last_error:'recipient_contact_missing',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id).eq('status','processing');
       results.suppressed++;continue;
     }
     let outcome:any;
-    if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
-    else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+    try {
+      if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
+      else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+    } catch(error) {
+      console.error('[notification-dispatch] Salon provider submission outcome unknown:',error);
+      const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);
+      const {error:updateError}=await db.from('notification_delivery_jobs').update({
+        status:exhausted?'failed':'queued',
+        last_error:'provider_submission_outcome_unknown',
+        next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',job.job_id).eq('status','processing');
+      if(updateError)console.error('[notification-dispatch] could not persist Salon retry state:',updateError.message);
+      if(exhausted)results.failed++;else results.queuedForRetry++;
+      continue;
+    }
     if(!outcome.configured){
-      await db.from('notification_delivery_jobs').update({status:'failed',attempts:5,last_error:'provider_not_configured',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
+      await db.from('notification_delivery_jobs').update({
+        status:'failed',attempts:Number(job.max_attempts??5),last_error:'provider_not_configured',
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',job.job_id).eq('status','processing');
       results.failed++;continue;
     }
     if(outcome.ok){
-      await db.from('notification_delivery_jobs').update({status:'sent',provider_reference:outcome.reference??null,last_error:null,locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id);
+      if(!outcome.reference){
+        await db.from('notification_delivery_jobs').update({
+          status:'failed',last_error:'provider_submission_reference_missing',
+          locked_at:null,updated_at:new Date().toISOString()
+        }).eq('id',job.job_id).eq('status','processing');
+        results.failed++;continue;
+      }
+      const {data:completed,error:completionError}=await db.rpc('complete_notification_delivery_job',{
+        p_job_id:job.job_id,p_provider_reference:outcome.reference
+      });
+      if(completionError||!completed){
+        console.error('[notification-dispatch] provider accepted Salon message but completion persistence failed:',completionError?.message??job.job_id);
+        // Leave the lease intact. Claim-time lease recovery will retry with the same job ID.
+        results.failed++;continue;
+      }
       results.sent++;continue;
     }
-    const exhausted=Number(job.attempts)>=5;
-    await db.from('notification_delivery_jobs').update({
-      status:exhausted?'failed':'queued',last_error:'provider_delivery_failed',
+    const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);
+    const {error:updateError}=await db.from('notification_delivery_jobs').update({
+      status:exhausted?'failed':'queued',
+      last_error:'provider_delivery_failed',
       next_attempt_at:exhausted?new Date().toISOString():retryAt(Number(job.attempts)),
       locked_at:null,updated_at:new Date().toISOString()
-    }).eq('id',job.job_id);
+    }).eq('id',job.job_id).eq('status','processing');
+    if(updateError)console.error('[notification-dispatch] Salon retry-state persistence failed:',updateError.message);
     if(exhausted)results.failed++;else results.queuedForRetry++;
   }
   const {data:independentJobs,error:independentClaimError}=await db.rpc('claim_independent_notification_delivery_jobs',{p_limit:25});
