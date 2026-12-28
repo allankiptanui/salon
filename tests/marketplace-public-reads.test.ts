@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: mocks.rateLimit }));
+vi.mock('@/lib/supabase/admin', () => ({ admin: () => ({ rpc: mocks.rpc }) }));
 
 import { marketplaceClientKey, readMarketplacePublic } from '@/lib/marketplace/public-reads';
 
-const db = { rpc: mocks.rpc } as never;
 const key = '203.0.113.10';
 
 describe('shared Marketplace public read boundary', () => {
@@ -30,7 +30,7 @@ describe('shared Marketplace public read boundary', () => {
   });
 
   it('rejects missing client identity instead of running an unmetered RPC', async () => {
-    const result = await readMarketplacePublic(db, 'discovery', {}, null);
+    const result = await readMarketplacePublic('discovery', {}, null);
     expect(result).toEqual({ ok: false, status: 503, error: 'request_identity_unavailable' });
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.rateLimit).not.toHaveBeenCalled();
