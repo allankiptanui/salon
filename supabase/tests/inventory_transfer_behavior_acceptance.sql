@@ -161,7 +161,7 @@ begin
    where b.salon_id='10000000-0000-4000-8000-000000000001'
      and b.branch_id='10000000-0000-4000-8000-000000000002'
      and b.location_id='50000000-0000-4000-8000-000000000014'
-     and b.custody_account_id<>'50000000-0000-4000-8000-000000000018'
+     and b.custody_account_id='50000000-0000-4000-8000-000000000018'
      and b.variant_id='50000000-0000-4000-8000-000000000012'
      and b.stock_condition='in_transit' and b.quantity_on_hand=8) then
    raise exception 'transfer_dedicated_transit_balance_missing';
