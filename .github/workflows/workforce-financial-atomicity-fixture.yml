@@ -27,6 +27,8 @@ on:
       - "supabase/tests/fixtures/workforce_financial_atomicity_fixture.sql"
       - "app/api/v1/salon/commissions/adjustments/route.ts"
       - "app/api/v1/notifications/dispatch/route.ts"
+      - "app/api/v1/notifications/twilio/status/route.ts"
+      - "app/api/v1/notifications/resend/status/route.ts"
       - "lib/supabase/database.types.ts"
       - "components/commission-adjustment-decision.tsx"
       - "supabase/migrations/20261207045139_commission_adjustment_no_self_approval.sql"
