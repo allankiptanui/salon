@@ -6,6 +6,8 @@ on:
       - integration/full-reconciliation
     paths:
       - ".github/workflows/dependency-security-refresh.yml"
+      - "lib/nav.ts"
+      - "lib/salon/inventory-schemas.ts"
   workflow_dispatch:
 
 permissions:
