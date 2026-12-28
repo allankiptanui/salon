@@ -293,7 +293,7 @@ end
 $reject_inexact_shortage$;
 
 do $submit_exact_shortage$
-declare v_result jsonb; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
+declare v_result jsonb; v_retry jsonb; v_events integer; v_id uuid:=current_setting('lilland.transfer_movement_id',true)::uuid;
 begin
  v_result:=public.inventory_submit_transfer_reconciliation_v1(
   '10000000-0000-4000-8000-000000000001',v_id,
@@ -303,10 +303,6 @@ begin
   raise exception 'transfer_reconciliation_submission_state_invalid';
  end if;
  -- A byte-for-byte retry returns the original result and does not add another event.
- declare
-  v_retry jsonb;
-  v_events integer;
- begin
   v_retry:=public.inventory_submit_transfer_reconciliation_v1(
    '10000000-0000-4000-8000-000000000001',v_id,
    '[{"line_number":1,"shortage_writeoff_quantity":1,"reason":"Carrier and receiving team jointly confirmed one bottle missing"}]'::jsonb,
@@ -315,8 +311,7 @@ begin
   select count(*) into v_events from public.inventory_control_events e
    where e.salon_id='10000000-0000-4000-8000-000000000001'
      and e.entity_id=v_id::text and e.event_type='transfer.reconciliation_submitted';
-  if v_events<>1 then raise exception 'transfer_reconciliation_exact_retry_duplicated_submission'; end if;
- end;
+ if v_events<>1 then raise exception 'transfer_reconciliation_exact_retry_duplicated_submission'; end if;
  -- Reusing the key with a changed payload must be rejected, without a second event.
  begin
   perform public.inventory_submit_transfer_reconciliation_v1(

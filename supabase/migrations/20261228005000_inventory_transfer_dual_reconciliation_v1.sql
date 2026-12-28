@@ -86,7 +86,7 @@ begin
     v_count:=v_count+1;
     if jsonb_typeof(v_item) is distinct from 'object'
        or coalesce(v_item->>'line_number','') !~ '^[1-9][0-9]{0,8}$'
-       or coalesce(v_item->>'shortage_writeoff_quantity','') !~ '^(0|[1-9][0-9]*)([.][0-9]{1,6})?(btrim(coalesce(v_item->>'reason',''))) not between 3 and 1000 then
+       or coalesce(v_item->>'shortage_writeoff_quantity','') !~ '^(0|[1-9][0-9]*)([.][0-9]{1,6})?$'
       raise exception using errcode='22023',message='inventory_transfer_reconciliation_line_invalid';
     end if;
     v_line_number:=(v_item->>'line_number')::integer;
