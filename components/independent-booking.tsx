@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock, Loader2, MapPin } from 'lucide-react';
+import { createClient } from '@/lib/supabase/browser';
 
 type Service = { service_id:string; name:string; duration_minutes:number; price_minor:number; promotional_price_minor:number|null; currency_code:string; delivery_modes:string[] };
 type Studio = { location_id:string; location_type:string; label:string; region:string|null; public_address:string|null };
