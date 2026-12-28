@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     provider_account_id: '00000000-0000-4000-8000-000000000002',
     professional_profile_id: '00000000-0000-4000-8000-000000000001',
     media_path: '00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000001/work.webp',
+    media_kind: 'image',
     visibility: 'public',
     moderation_status: 'approved',
     consent_confirmed: true
