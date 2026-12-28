@@ -20,8 +20,8 @@ alter table public.appointment_tips
 alter table public.appointment_tips
   add constraint appointment_tips_payout_evidence_check
   check (
-    (status <> 'paid_out')
-    or (paid_out_by is not null and paid_out_at is not null
+    (paid_out_by is null)
+    or (status = 'paid_out' and paid_out_at is not null
       and payout_method is not null and length(trim(coalesce(payout_reference,''))) between 3 and 120
       and payout_idempotency_key is not null)
   );
