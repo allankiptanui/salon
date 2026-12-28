@@ -92,4 +92,14 @@ jobs:
           psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
             --file supabase/verification/inventory_17_table_foundation_v1.sql
 
+      - name: Stress concurrent row updates and idempotency uniqueness
+        run: |
+          sudo apt-get install --yes postgresql-contrib
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
+            --file supabase/verification/inventory_concurrency_stress_setup.sql
+          pgbench --no-vacuum --client=8 --jobs=4 --transactions=100 \
+            --file=supabase/verification/inventory_concurrency_stress.sql "$DATABASE_URL"
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
+            --file supabase/verification/inventory_concurrency_stress_assertions.sql
+
 # The acceptance suite also includes executable branch-scoped authorization behaviour tests.
