@@ -16,6 +16,24 @@ async function recordProviderEvent(db:any,args:{eventKey:string;reference:string
  if(readError||!data)throw readError??new Error('provider_event_not_recorded');
  return data as {id:string;processed_at:string|null};
 }
+async function recordSalonProviderEvent(db:any,args:{eventKey:string;reference:string;eventType:string;payload:string;jobId:string}){
+ const hash=createHash('sha256').update(args.payload).digest('hex');
+ const {error}=await db.from('salon_notification_delivery_events').upsert({
+  provider:'resend',provider_event_key:args.eventKey,provider_reference:args.reference,event_type:args.eventType,
+  notification_delivery_job_id:args.jobId,payload_sha256:hash
+ },{onConflict:'provider,provider_event_key',ignoreDuplicates:true});
+ if(error)throw error;
+ const {data,error:readError}=await db.from('salon_notification_delivery_events')
+  .select('id,processed_at,payload_sha256').eq('provider','resend').eq('provider_event_key',args.eventKey).maybeSingle();
+ if(readError||!data)throw readError??new Error('salon_provider_event_not_recorded');
+ if(data.payload_sha256!==hash)throw new Error('provider_event_key_conflict');
+ return data as {id:string;processed_at:string|null;payload_sha256:string};
+}
+async function completeSalonProviderEvent(db:any,id:string){
+ const {error}=await db.from('salon_notification_delivery_events')
+  .update({processed_at:new Date().toISOString(),processing_error:null}).eq('id',id).is('processed_at',null);
+ if(error)throw error;
+}
 async function completeProviderEvent(db:any,id:string,jobId:string|null){
  const patch:any={processed_at:new Date().toISOString(),processing_error:null};
  if(jobId)patch.delivery_job_id=jobId;
@@ -42,6 +60,48 @@ export async function POST(req:Request){
  const db=admin();
  const supported=['email.delivery_delayed','email.delivered','email.bounced','email.complained','email.failed'].includes(eventType);
  if(!supported)return ok({received:true,ignored:true,event:eventType});
+ const {data:salonMatch,error:salonMatchError}=await db.from('notification_delivery_jobs')
+  .select('id,salon_id,user_id,status').eq('provider_reference',emailId).eq('channel','email').maybeSingle();
+ if(salonMatchError)return fail(500,'webhook_update_failed','Could not resolve the Salon delivery event.');
+ if(salonMatch){
+  let providerEvent:{id:string;processed_at:string|null;payload_sha256:string};
+  try{
+   providerEvent=await recordSalonProviderEvent(db,{eventKey:headers.id!,reference:emailId,eventType,payload,jobId:salonMatch.id});
+  }catch(error){
+   if(error instanceof Error&&error.message==='provider_event_key_conflict')return fail(409,'event_key_conflict','The provider event key was reused with a different payload.');
+   console.error('[resend-status] Salon provider event ledger write failed:',error);
+   return fail(500,'webhook_audit_failed','Could not record the Salon provider event.');
+  }
+  if(providerEvent.processed_at)return ok({received:true,duplicate:true,event:eventType,scope:'salon'});
+  if(salonMatch.status==='delivered'&&eventType!=='email.delivered'){
+   await completeSalonProviderEvent(db,providerEvent.id);
+   return ok({received:true,ignored:true,event:eventType,scope:'salon'});
+  }
+  if(eventType==='email.delivery_delayed'){
+   const {error}=await db.from('notification_delivery_jobs').update({
+    last_error:'provider_delivery_delayed',updated_at:new Date().toISOString()
+   }).eq('id',salonMatch.id).eq('status','sent');
+   if(error)return fail(500,'webhook_update_failed','Could not record the Salon provider delay.');
+  }else if(eventType==='email.delivered'){
+   const {error}=await db.rpc('mark_notification_delivery_delivered',{
+    p_job_id:salonMatch.id,p_provider_reference:emailId
+   });
+   if(error)return fail(500,'webhook_update_failed','Could not complete the Salon email delivery.');
+  }else{
+   const {error}=await db.from('notification_delivery_jobs').update({
+    status:'failed',last_error:eventType,locked_at:null,updated_at:new Date().toISOString()
+   }).eq('id',salonMatch.id).in('status',['sent','queued','processing']);
+   if(error)return fail(500,'webhook_update_failed','Could not record the Salon email failure.');
+   if(eventType==='email.bounced'||eventType==='email.complained'){
+    const {error:preferenceError}=await db.from('notification_channel_preferences').update({
+     transactional_opt_in:false,marketing_opt_in:false,opted_out_at:new Date().toISOString(),updated_at:new Date().toISOString()
+    }).eq('salon_id',salonMatch.salon_id).eq('user_id',salonMatch.user_id).eq('channel','email');
+    if(preferenceError)return fail(500,'preference_update_failed','The Salon email job failed, but its email preference could not be suppressed.');
+   }
+  }
+  try{await completeSalonProviderEvent(db,providerEvent.id);}catch{return fail(500,'webhook_audit_failed','Could not finalize the Salon provider event.');}
+  return ok({received:true,event:eventType,scope:'salon'});
+ }
  let {data:independentMatch,error:independentMatchError}=await db.from('independent_notification_delivery_jobs')
   .select('id,recipient_user_id').eq('provider_reference',emailId).eq('channel','email').maybeSingle();
  if(independentMatchError)return fail(500,'webhook_update_failed','Could not resolve the independent delivery event.');
