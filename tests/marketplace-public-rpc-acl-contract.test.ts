@@ -14,21 +14,24 @@ const marketplace = readFileSync('components/independent-marketplace.tsx', 'utf8
 const booking = readFileSync('components/independent-booking.tsx', 'utf8');
 const profile = readFileSync('app/marketplace/professionals/[id]/page.tsx', 'utf8');
 
-const publicRpcSignatures = [
+const activePublicRpcSignatures = [
   'public.search_independent_marketplace_discovery(',
   'public.search_independent_marketplace_nearby(',
-  'public.search_independent_marketplace(',
-  'public.filter_independent_marketplace_available_services(',
   'public.preview_independent_marketplace_service_slots(',
   'public.get_independent_professional_public_profile(',
   'public.get_independent_professional_booking_options(',
   'public.get_independent_professional_reputation(',
   'public.get_independent_professional_reputations('
 ];
+const retiredRpcSignatures = [
+  'public.search_independent_marketplace(',
+  'public.filter_independent_marketplace_available_services(',
+  'private.search_independent_marketplace('
+];
 
 describe('Marketplace public RPC server-only boundary', () => {
-  it('revokes browser roles and grants service_role for all nine public RPCs', () => {
-    for (const signature of publicRpcSignatures) {
+  it('grants only the seven active public RPCs to service_role', () => {
+    for (const signature of activePublicRpcSignatures) {
       expect(migration).toContain(`revoke all on function ${signature}`);
       expect(migration).toContain(`grant execute on function ${signature}`);
       expect(acceptance).toContain(`'${signature}`);
@@ -37,9 +40,16 @@ describe('Marketplace public RPC server-only boundary', () => {
     expect(migration).toContain('to service_role');
   });
 
-  it('preserves the six private SECURITY INVOKER dependencies for service_role only', () => {
+  it('fully revokes the three legacy public/private RPCs', () => {
+    for (const signature of retiredRpcSignatures) {
+      expect(migration).toContain(`revoke all on function ${signature}`);
+      expect(acceptance).toContain(`'${signature}`);
+    }
+    expect(migration).toContain('from public, anon, authenticated, service_role');
+  });
+
+  it('preserves the five private SECURITY INVOKER dependencies for service_role only', () => {
     for (const name of [
-      'private.search_independent_marketplace(',
       'private.search_independent_marketplace_nearby(',
       'private.get_independent_professional_public_profile(uuid)',
       'private.get_independent_professional_booking_options(uuid)',
