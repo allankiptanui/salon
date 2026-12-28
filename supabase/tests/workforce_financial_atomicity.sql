@@ -93,7 +93,8 @@ do $$ begin
  or (select count(*) from public.staff_commission_payouts)<>1
  or (select count(*) from public.cash_drawer_entries)<>1
  or (select count(*) from public.audit_logs)<>1
- or (select count(*) from public.notifications)<>1\n or (select count(*) from public.notification_delivery_jobs)<>1 then raise exception 'successful_idempotent_payout_assertion_failed'; end if;
+ or (select count(*) from public.notifications)<>1
+ or (select count(*) from public.notification_delivery_jobs)<>1 then raise exception 'successful_idempotent_payout_assertion_failed'; end if;
 end $$;
 
 do $payout_conflict$ begin
