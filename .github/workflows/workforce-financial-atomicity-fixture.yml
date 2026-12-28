@@ -17,6 +17,8 @@ on:
       - "supabase/migrations/20261220113222_commission_idempotency_coalesce_expression_fix_v1.sql"
       - "supabase/migrations/20261207051217_commission_payout_idempotency.sql"
       - "supabase/migrations/20261229110000_workforce_tip_atomic_writers_v1.sql"
+      - "supabase/migrations/20261229120000_workforce_commission_approval_atomic_v1.sql"
+      - "supabase/tests/workforce_commission_approval_atomicity.sql"
       - ".github/workflows/workforce-financial-atomicity-fixture.yml"
   pull_request:
     branches: [integration/full-reconciliation]
@@ -57,3 +59,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/workforce_tip_atomicity.sql
+      - name: Verify atomic commission approval and authorization
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/workforce_commission_approval_atomicity.sql
