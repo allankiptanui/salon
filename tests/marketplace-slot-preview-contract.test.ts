@@ -9,7 +9,7 @@ const optimization = readFileSync('supabase/migrations/20261219192356_marketplac
 
 describe('marketplace public slot previews', () => {
   it('shows up to three actual slot starts on date-filtered service cards', () => {
-    expect(marketplace).toContain('preview_independent_marketplace_service_slots');
+    expect(marketplace).toContain('/api/marketplace/public/availability');
     expect(marketplace).toContain('availability_slots?: string[]');
     expect(marketplace).toContain('Next available on');
     expect(marketplace).toContain('Up to three preview times');
@@ -22,7 +22,8 @@ describe('marketplace public slot previews', () => {
   });
 
   it('allows public availability preview without weakening the hold flow', () => {
-    expect(booking).toContain("db.rpc('preview_independent_marketplace_service_slots'");
+    expect(booking).toContain("fetch('/api/marketplace/public/availability'");
+    expect(booking).not.toContain('preview_independent_marketplace_service_slots');
     expect(booking).toContain("db.rpc('hold_independent_booking_slot'");
     expect(booking).toContain("db.rpc('confirm_independent_booking_v2'");
     expect(booking).toContain('if(authError||!user)');
