@@ -5,7 +5,7 @@ create trigger fixture_audit_failure before insert on public.audit_logs for each
 create or replace function public.fixture_fail_notification() returns trigger language plpgsql as $$
 begin if current_setting('fixture.fail_notification',true)='on' then raise exception 'injected_notification_failure'; end if; return new; end $$;
 create trigger fixture_notification_failure before insert on public.notifications for each row execute function public.fixture_fail_notification();
-create or replace function public.fixture_fail_enqueue() returns trigger language plpgsql as $
+create or replace function public.fixture_fail_enqueue() returns trigger language plpgsql as $$
 begin
  if current_setting('fixture.fail_enqueue',true)='on' then raise exception 'injected_notification_enqueue_failure'; end if;
  return new;
