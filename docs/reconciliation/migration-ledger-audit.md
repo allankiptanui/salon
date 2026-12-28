@@ -119,3 +119,16 @@ The six later migrations on `integration/full-reconciliation` are not in the liv
 The live project has `pg_cron`, `pg_net` and `supabase_vault` installed. No matching cleanup cron jobs were found. The worker scheduler migration explicitly requires Vault-backed credentials and must not be applied until the token and worker endpoint are provisioned and separately approved.
 
 **Release implication:** the current provider signup/setup code is ahead of the live schema. In particular, provider setup's progress-sync RPC is absent. Do not treat a successful frontend build as proof that these routes are operational against the live database. Keep the code and migrations paired, run disposable PostgreSQL acceptance, and obtain separate approval before applying the required forward migrations to the existing project.
+
+## Source restoration progress
+
+Four additional migration SQL files were restored from the security-remediation branch into the integration branch after confirming that each filename version exactly matches a live Supabase ledger version:
+
+- `20261224110000_subscription_owner_catalogue_authority_v1.sql`
+- `20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql`
+- `20261220122302_workforce_active_appointment_clockout_and_early_start_guards_v1.sql`
+- `20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql`
+
+The integration branch now has 49 migration files. These four restored files do not alter the live database; they restore source history for already-recorded versions. The ten missing historical source migrations listed above remain unresolved, and the 93 name-only mappings still require SQL/schema equivalence review.
+
+The restored subscription libraries and exact-version migration sources also resolve the missing-source failures in the current unit tests. The full 26-file unit suite now passes.

@@ -120,3 +120,13 @@ The live database was read-only checked for the required `salon_memberships`, `s
 **Important selective-merge decision:** keep the integration branch's current `lib/rate-limit.ts`. It hashes limiter keys, bounds inputs and fails closed; the security branch's implementation sends raw keys and has weaker input validation. The security branch's `lib/api.ts` is adopted because it correctly awaits the limiter, while retaining the stronger current limiter.
 
 The integration branch's professional signup and provider setup routes are also more advanced than the security branch copies. They include compensating Auth cleanup and atomic application-progress synchronization. Preserve these current route implementations, but keep them release-blocked until their six forward migrations are separately tested and approved. The platform-owner console uses its own `requirePlatformOwner()` guard, so it is not dependent on a salon membership session.
+
+## Integration and verification progress
+
+The shared authorization batch is integrated in commit `911dc790`. The working branch retains the stronger hashed, bounded, fail-closed rate limiter and adopts the security branch's tenant-scoped session, expanded permissions, awaited API rate-limit guard, server-only admin client and provider middleware guard.
+
+The dependency baseline is now patched and committed: Next.js 15.5.31, Zod 4.6.7, Vitest 5.1.2, Vite 8.4.1, PostCSS 8.5.23 override, Sharp 0.35.6 and Supabase JS 2.120.0.
+
+The latest application acceptance run passed dependency audit, TypeScript, lint, all unit tests and production build. The inventory PostgreSQL workflow also passed all structural and concurrency steps.
+
+The route ownership manifest is recorded in `application-route-ownership.csv`. The 127 additional security-branch routes, new Marketplace/provider UI, remaining shared libraries and separate application extraction are not yet integrated. No production deployment or live database write was performed.
