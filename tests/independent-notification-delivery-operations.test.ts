@@ -53,7 +53,7 @@ describe('independent notification delivery operations', () => {
     expect(outbox).toContain('attempts between 0 and 10');
     expect(outbox).toContain('set status=\'processing\',attempts=j.attempts+1');
     expect(dispatch).toContain('const exhausted=Number(job.attempts)>=10;');
-    expect(dispatch).toContain('const exhausted=Number(job.attempts)>=5;');
+    expect(dispatch).toContain('const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);');
     expect(dispatch).toContain('const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];');
     expect(dispatch).toContain("status:exhausted?'failed':'retry'");
   });
