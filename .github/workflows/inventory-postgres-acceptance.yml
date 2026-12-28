@@ -1,0 +1,93 @@
+name: Inventory PostgreSQL acceptance
+
+on:
+  push:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/inventory_*_acceptance.sql"
+      - "supabase/verification/inventory_ci_tenant_prerequisites.sql"
+      - "supabase/verification/inventory_17_table_foundation_v1.sql"
+      - ".github/workflows/inventory-postgres-acceptance.yml"
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/inventory_*_acceptance.sql"
+      - "supabase/verification/inventory_ci_tenant_prerequisites.sql"
+      - "supabase/verification/inventory_17_table_foundation_v1.sql"
+      - ".github/workflows/inventory-postgres-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory-postgres:
+    name: Inventory migrations and structural acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify disposable database is ready
+        run: pg_isready --dbname "$DATABASE_URL"
+
+      - name: Create isolated tenant prerequisites
+        run: |
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
+            --file supabase/verification/inventory_ci_tenant_prerequisites.sql
+
+      - name: Apply inventory migrations in timestamp order
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r migration; do
+            echo "::group::Applying ${migration}"
+            psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file "${migration}"
+            echo "::endgroup::"
+          done < <(find supabase/migrations -maxdepth 1 -type f \
+            -name '*inventory*.sql' -print | sort)
+
+      - name: Run inventory structural acceptance SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test_file in supabase/tests/inventory_*_acceptance.sql; do
+            echo "::group::Testing ${test_file}"
+            psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file "${test_file}"
+            echo "::endgroup::"
+          done
+
+      - name: Verify inventory foundation postconditions
+        run: |
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
+            --file supabase/verification/inventory_17_table_foundation_v1.sql
