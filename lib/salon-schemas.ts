@@ -53,6 +53,7 @@ export const readBody = z.object({
 });
 
 export const serviceBody = z.object({
+  branchId: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300).optional().default(''),
   durationMin: z.number().int().min(15).max(480).refine((n) => n % 15 === 0, 'multiple of 15'),
