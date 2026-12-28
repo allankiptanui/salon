@@ -302,6 +302,31 @@ begin
  if v_result->>'state'<>'awaiting_dual_reconciliation_approval' then
   raise exception 'transfer_reconciliation_submission_state_invalid';
  end if;
+ -- A byte-for-byte retry returns the original result and does not add another event.
+ declare
+  v_retry jsonb;
+  v_events integer;
+ begin
+  v_retry:=public.inventory_submit_transfer_reconciliation_v1(
+   '10000000-0000-4000-8000-000000000001',v_id,
+   '[{"line_number":1,"shortage_writeoff_quantity":1,"reason":"Carrier and receiving team jointly confirmed one bottle missing"}]'::jsonb,
+   'Reconcile one shampoo bottle missing between dispatch and receipt','ci-transfer-reconcile-key-001');
+  if v_retry is distinct from v_result then raise exception 'transfer_reconciliation_exact_retry_result_changed'; end if;
+  select count(*) into v_events from public.inventory_control_events e
+   where e.salon_id='10000000-0000-4000-8000-000000000001'
+     and e.entity_id=v_id::text and e.event_type='transfer.reconciliation_submitted';
+  if v_events<>1 then raise exception 'transfer_reconciliation_exact_retry_duplicated_submission'; end if;
+ end;
+ -- Reusing the key with a changed payload must be rejected, without a second event.
+ begin
+  perform public.inventory_submit_transfer_reconciliation_v1(
+   '10000000-0000-4000-8000-000000000001',v_id,
+   '[{"line_number":1,"shortage_writeoff_quantity":0.9,"reason":"Changed payload retry"}]'::jsonb,
+   'Reconcile one shampoo bottle missing between dispatch and receipt','ci-transfer-reconcile-key-001');
+  raise exception 'transfer_reconciliation_changed_payload_retry_was_accepted';
+ exception when sqlstate '22000' then
+  if sqlerrm<>'inventory_idempotency_key_payload_mismatch' then raise; end if;
+ end;
 end
 $submit_exact_shortage$;
 
