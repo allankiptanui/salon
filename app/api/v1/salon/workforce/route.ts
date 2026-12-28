@@ -26,7 +26,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('missed_clock_in_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('time_off_request'), startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('time_off_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
-  z.object({ action: z.enum(['tip_reconcile','tip_payout']), tipId: z.string().uuid() }),
+  z.object({ action: z.literal('tip_reconcile'), tipId: z.string().uuid(), idempotencyKey: z.string().trim().min(8).max(100) }),
+  z.object({ action: z.literal('tip_payout'), tipId: z.string().uuid(), payoutMethod: z.enum(['cash','bank','other']), payoutReference: z.string().trim().min(3).max(120), idempotencyKey: z.string().trim().min(8).max(100) }),
   z.object({ action: z.literal('commission_approve'), commissionId: z.string().uuid() }),
   z.object({ action: z.literal('commission_paid'), commissionId: z.string().uuid(), payoutMethod:z.enum(['cash','bank','other']), payoutReference:z.string().trim().min(3).max(120), idempotencyKey:z.string().min(8).max(100) })
 ]);
@@ -293,24 +294,40 @@ export async function POST(req: Request) {
     if (updatedError) return dbFail(updatedError);
     return ok({ id: body.data.requestId, actualMinutes: actualMinutes ?? updated?.actual_minutes ?? 0, status: updated?.status ?? 'approved' });
   }
-  if (body.data.action === 'tip_reconcile' || body.data.action === 'tip_payout') {
+  if (body.data.action === 'tip_reconcile') {
     if (!['manager','admin'].includes(g.s.role)) return fail(403,'forbidden','Only management can reconcile tips.');
-    if (body.data.action === 'tip_payout' && g.s.role !== 'admin') return fail(403,'forbidden','Only an admin can record a tip payout.');
-    const {data:tip,error:tipError}=await db.from('appointment_tips').select('id,branch_id,staff_id,status').eq('id',body.data.tipId).eq('salon_id',g.s.salonId).maybeSingle();
-    if(tipError)return dbFail(tipError);if(!tip)return fail(404,'not_found','Tip record not found.');
-    if(g.s.role==='manager'&&!g.s.branchIds.includes(tip.branch_id))return fail(403,'branch_forbidden','This tip belongs to another branch.');
-    const expected=body.data.action==='tip_reconcile'?'pending':'reconciled';
-    if(tip.status!==expected)return fail(409,'invalid_transition','Tip is not in the expected state.');
-    const patch=body.data.action==='tip_reconcile'?{status:'reconciled',reconciled_by:g.s.userId,reconciled_at:new Date().toISOString()}:{status:'paid_out',paid_out_at:new Date().toISOString()};
-    const {data:updatedTip,error:updateError}=await db.from('appointment_tips').update(patch)
-      .eq('id',tip.id).eq('salon_id',g.s.salonId).eq('status',expected).select('id').maybeSingle();
-    if(updateError)return dbFail(updateError);
-    if(!updatedTip)return fail(409,'concurrent_update','The tip status changed before this action completed. Refresh the workforce page.');
-    const {error:notificationError}=await db.from('notifications').insert({user_id:tip.staff_id,salon_id:g.s.salonId,title:'Tip record updated',body:body.data.action==='tip_reconcile'?'Your reported tip has been reconciled.':'Your reconciled tip has been marked as paid out.'});
-    if(notificationError)console.error('[workforce] tip notification failed:',notificationError.message);
-    const {error:auditError}=await db.from('audit_logs').insert({actor_id:g.s.userId,salon_id:g.s.salonId,action:'tip.'+body.data.action,entity:'appointment_tip',entity_id:tip.id,meta:{branch_id:tip.branch_id,staff_id:tip.staff_id}});
-    if(auditError)console.error('[workforce] tip audit insert failed:',auditError.message);
-    return ok({id:tip.id,status:patch.status});
+    const {data,error}=await db.rpc('reconcile_customer_tip_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_tip:body.data.tipId,p_idempotency_key:body.data.idempotencyKey
+    });
+    if(error){
+      const m=String(error.message??'');
+      if(m.includes('tip_reconciliation_idempotency_conflict'))return fail(409,'idempotency_key_conflict','This reconciliation key was already used for a different tip or actor.');
+      if(m.includes('invalid_tip_transition'))return fail(409,'invalid_transition','Only a pending tip can be reconciled.');
+      if(m.includes('not_found'))return fail(404,'not_found','Tip record not found.');
+      if(m.includes('forbidden'))return fail(403,'branch_forbidden','You are not authorised to reconcile this tip.');
+      if(m.includes('invalid_idempotency_key'))return fail(400,'invalid','Provide a valid idempotency key.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'reconciled'});
+  }
+  if (body.data.action === 'tip_payout') {
+    if (g.s.role !== 'admin') return fail(403,'forbidden','Only an admin can record tip settlement.');
+    const {data,error}=await db.rpc('pay_out_customer_tip_for_salon',{
+      p_actor:g.s.userId,p_salon:g.s.salonId,p_tip:body.data.tipId,
+      p_method:body.data.payoutMethod,p_reference:body.data.payoutReference,
+      p_idempotency_key:body.data.idempotencyKey
+    });
+    if(error){
+      const m=String(error.message??'');
+      if(m.includes('tip_payout_idempotency_conflict'))return fail(409,'idempotency_key_conflict','This payout key was already used with different settlement details.');
+      if(m.includes('invalid_tip_transition'))return fail(409,'invalid_transition','The tip must be reconciled before payout.');
+      if(m.includes('cash_drawer_not_open'))return fail(409,'cash_drawer_not_open','Open the branch cash drawer before recording a cash tip payout, or choose bank/other.');
+      if(m.includes('invalid_tip_payout_details'))return fail(400,'invalid_payout','Provide a supported settlement method, reference and idempotency key.');
+      if(m.includes('not_found'))return fail(404,'not_found','Tip record not found.');
+      if(m.includes('forbidden'))return fail(403,'forbidden','Only an active salon administrator can record tip settlement.');
+      return dbFail(error);
+    }
+    return ok({id:data,status:'paid_out'});
   }
   if (body.data.action === 'commission_paid') {
     if (g.s.role !== 'admin') return fail(403,'forbidden','Only an admin can record commission payout.');
