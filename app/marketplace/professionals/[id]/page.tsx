@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { headers } from 'next/headers';
+import { marketplaceClientKey, readMarketplacePublic } from '@/lib/marketplace/public-reads';
 import { IndependentBooking } from '@/components/independent-booking';
 import { Star, ShieldCheck, Award, CalendarClock } from 'lucide-react';
 
@@ -9,7 +11,8 @@ export const dynamic='force-dynamic';
 
 export async function generateMetadata({params}:Props):Promise<Metadata>{
   const {id}=await params;const db=await createClient();
-  const {data}=await db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id});
+  const result=await readMarketplacePublic(db,'professional-metadata',{p_professional_profile_id:id},marketplaceClientKey(await headers()));
+  const data=result.ok?result.data as {display_name?:string;headline?:string}|null:null;
   return {title:data?.display_name??'Independent professional',description:data?.headline??'Independent beauty professional on Lilland.'};
 }
 
@@ -23,11 +26,9 @@ function qualificationStatus(status:string, expired:boolean) {
 
 export default async function ProfessionalPage({params,searchParams}:Props){
   const [{id},query]=await Promise.all([params,searchParams??Promise.resolve({} as {service?:string;date?:string;slot?:string})]);const db=await createClient();
-  const [{data:profile},{data:options},{data:reputationData}]=await Promise.all([
-    db.rpc('get_independent_professional_public_profile',{p_professional_profile_id:id}),
-    db.rpc('get_independent_professional_booking_options',{p_professional_profile_id:id}),
-    db.rpc('get_independent_professional_reputation',{p_professional_profile_id:id})
-  ]);
+  const result=await readMarketplacePublic(db,'professional-profile',{p_professional_profile_id:id},marketplaceClientKey(await headers()));
+  if(!result.ok)notFound();
+  const {profile,options,reputation:reputationData}=result.data as {profile:any;options:any;reputation:any};
   if(!profile||!options)notFound();
   const reputation=Array.isArray(reputationData)?reputationData[0]:reputationData;
   const policy=options.booking_policy??{};
