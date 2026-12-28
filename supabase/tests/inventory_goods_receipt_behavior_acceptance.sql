@@ -5,15 +5,20 @@
 begin;
 
 insert into auth.users(id) values
- ('30000000-0000-4000-8000-000000000001');
+ ('30000000-0000-4000-8000-000000000001'),
+ ('30000000-0000-4000-8000-000000000002');
 
 insert into public.profiles(id,email,full_name,role) values
  ('30000000-0000-4000-8000-000000000001',
-  'receipt-owner@ci.invalid','Goods Receipt CI Owner','admin');
+  'receipt-owner@ci.invalid','Goods Receipt CI Owner','admin'),
+ ('30000000-0000-4000-8000-000000000002',
+  'receipt-stylist@ci.invalid','Goods Receipt CI Stylist','staff');
 
 insert into public.salon_memberships(salon_id,user_id,role)
 values ('10000000-0000-4000-8000-000000000001',
-        '30000000-0000-4000-8000-000000000001','owner');
+        '30000000-0000-4000-8000-000000000001','owner'),
+       ('10000000-0000-4000-8000-000000000001',
+        '30000000-0000-4000-8000-000000000002','staff');
 
 insert into public.inventory_units(id,salon_id,code,label,dimension,precision_scale)
 values ('30000000-0000-4000-8000-000000000010',
@@ -54,6 +59,12 @@ insert into public.inventory_custody_accounts(
  '30000000-0000-4000-8000-000000000013','location','department:receiving-team'
 );
 
+insert into public.salon_branch_assignments(salon_id,branch_id,user_id,assigned_by,active)
+values ('10000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000002',
+        '30000000-0000-4000-8000-000000000002',
+        '30000000-0000-4000-8000-000000000001',true);
+
 set local role authenticated;
 select set_config(
  'request.jwt.claim.sub',
@@ -87,6 +98,54 @@ select public.inventory_receive_delivery_v1(
     "batch_code":"CI-BATCH-001","expires_on":"2030-12-31"}]'::jsonb,
  'ci-goods-receipt-key-001'
 );
+
+-- Reusing the completed key with a different payload must be rejected.
+do $assert_changed_payload_rejected$
+begin
+  begin
+    perform public.inventory_receive_delivery_v1(
+      '10000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000013',
+      '30000000-0000-4000-8000-000000000014',
+      'SUPPLIER-INV-CI-001',
+      'CI receipt behaviour acceptance',
+      '[{"variant_id":"30000000-0000-4000-8000-000000000012",
+        "quantity":13,"unit_cost_minor":1250,
+        "batch_code":"CI-BATCH-001","expires_on":"2030-12-31"}]'::jsonb,
+      'ci-goods-receipt-key-001'
+    );
+    raise exception 'changed_payload_reuse_was_accepted';
+  exception when sqlstate '22000' then
+    if sqlerrm <> 'inventory_idempotency_key_payload_mismatch' then raise; end if;
+  end;
+end
+$assert_changed_payload_rejected$;
+
+-- An assigned stylist has no receive_delivery capability and cannot post stock.
+select set_config('request.jwt.claim.sub',
+  '30000000-0000-4000-8000-000000000002',true);
+do $assert_unauthorized_receipt_rejected$
+begin
+  begin
+    perform public.inventory_receive_delivery_v1(
+      '10000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000013',
+      '30000000-0000-4000-8000-000000000014',
+      'SUPPLIER-INV-CI-UNAUTHORIZED',
+      'Unauthorized CI receipt attempt',
+      '[{"variant_id":"30000000-0000-4000-8000-000000000012",
+        "quantity":1,"unit_cost_minor":1250,
+        "batch_code":"CI-BATCH-UNAUTHORIZED"}]'::jsonb,
+      'ci-goods-receipt-denied-001'
+    );
+    raise exception 'unauthorized_receipt_was_accepted';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'inventory_delivery_receive_forbidden' then raise; end if;
+  end;
+end
+$assert_unauthorized_receipt_rejected$;
 
 reset role;
 
@@ -202,6 +261,22 @@ begin
     and i.state='completed';
   if v_count <> 1 then
     raise exception 'goods_receipt_idempotency_record_incorrect';
+  end if;
+
+  if exists (
+    select 1 from public.inventory_idempotency i
+    where i.salon_id='10000000-0000-4000-8000-000000000001'
+      and i.idempotency_key='ci-goods-receipt-denied-001'
+  ) then
+    raise exception 'unauthorized_receipt_created_idempotency_record';
+  end if;
+
+  select count(*) into v_count
+  from public.inventory_movement_headers h
+  where h.salon_id='10000000-0000-4000-8000-000000000001'
+    and h.movement_type='receipt';
+  if v_count <> 1 then
+    raise exception 'rejected_receipt_attempt_created_movement';
   end if;
 end
 $assert_goods_receipt$;
