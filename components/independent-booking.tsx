@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock, Loader2, MapPin } from 'lucide-react';
-import { createClient } from '@/lib/supabase/browser';
 
 type Service = { service_id:string; name:string; duration_minutes:number; price_minor:number; promotional_price_minor:number|null; currency_code:string; delivery_modes:string[] };
 type Studio = { location_id:string; location_type:string; label:string; region:string|null; public_address:string|null };
@@ -87,12 +86,13 @@ export function IndependentBooking({ options, initialServiceId, initialDate, ini
     if(!date||!serviceId){setError('Choose a service and date first.');return;}
     setLoading(true);
     try {
-      const db=createClient();
-      const {data,error:rpcError}=await db.rpc('preview_independent_marketplace_service_slots',{
-        p_date:date,p_service_ids:[serviceId]
+      const response=await fetch('/api/marketplace/public/availability',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({p_date:date,p_service_ids:[serviceId]})
       });
-      if(rpcError){setError('Availability could not be loaded. Please try again.');return;}
-      const preview=(data??[])[0] as {slots?:string[]}|undefined;
+      const payload=await response.json() as {data?:Array<{slots?:string[]}>};
+      if(!response.ok||!payload.data){setError('Availability could not be loaded. Please try again.');return;}
+      const preview=payload.data[0] as {slots?:string[]}|undefined;
       setSlots(preview?.slots??[]);
     } catch {
       setError('The connection was interrupted while loading availability. Please try again.');
