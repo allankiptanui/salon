@@ -102,6 +102,11 @@ begin
  if v_result->>'state'<>'requested' then raise exception 'transfer_request_state_invalid'; end if;
  if nullif(v_result->>'movement_id','') is null then raise exception 'transfer_request_movement_id_missing'; end if;
  perform set_config('lilland.transfer_movement_id',v_result->>'movement_id',true);
+ perform set_config('lilland.transfer_transit_custody_id',v_result->>'transit_custody_account_id',true);
+ if nullif(v_result->>'transit_custody_account_id','') is null
+   or (v_result->>'transit_custody_account_id')::uuid='50000000-0000-4000-8000-000000000018'::uuid then
+   raise exception 'transfer_dedicated_transit_custody_not_created';
+ end if;
 end
 $request_transfer$;
 
@@ -161,7 +166,7 @@ begin
    where b.salon_id='10000000-0000-4000-8000-000000000001'
      and b.branch_id='10000000-0000-4000-8000-000000000002'
      and b.location_id='50000000-0000-4000-8000-000000000014'
-     and b.custody_account_id='50000000-0000-4000-8000-000000000018'
+     and b.custody_account_id=current_setting('lilland.transfer_transit_custody_id',true)::uuid
      and b.variant_id='50000000-0000-4000-8000-000000000012'
      and b.stock_condition='in_transit' and b.quantity_on_hand=8) then
    raise exception 'transfer_dedicated_transit_balance_missing';
