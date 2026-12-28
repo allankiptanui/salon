@@ -9,7 +9,7 @@ create or replace function public.fixture_fail_enqueue() returns trigger languag
 begin
  if current_setting('fixture.fail_enqueue',true)='on' then raise exception 'injected_notification_enqueue_failure'; end if;
  return new;
-end $;
+end $$;
 create trigger fixture_notification_enqueue_failure before insert on public.notification_delivery_jobs
 for each row execute function public.fixture_fail_enqueue();
 insert into public.salons values('10000000-0000-0000-0000-000000000001');
