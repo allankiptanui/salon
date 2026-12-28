@@ -1,0 +1,14 @@
+ALTER FUNCTION private.advance_independent_booking(uuid,text,text) SET search_path TO '';
+ALTER FUNCTION private.cancel_independent_booking(uuid,text) SET search_path TO '';
+ALTER FUNCTION private.confirm_independent_booking(uuid,text,uuid) SET search_path TO '';
+ALTER FUNCTION private.create_independent_booking_slot_hold(uuid,uuid,timestamp with time zone,text) SET search_path TO '';
+ALTER FUNCTION private.provider_reschedule_independent_booking(uuid,timestamp with time zone,text,text) SET search_path TO '';
+ALTER FUNCTION private.request_independent_booking_reschedule(uuid,timestamp with time zone,text) SET search_path TO '';
+ALTER FUNCTION private.respond_independent_booking(uuid,text,text) SET search_path TO '';
+ALTER FUNCTION private.respond_independent_booking_reschedule(uuid,text,text) SET search_path TO '';
+ALTER FUNCTION private.get_independent_review_moderation_queue(integer) SET search_path TO '';
+ALTER FUNCTION private.get_my_independent_review_eligibility() SET search_path TO '';
+ALTER FUNCTION private.is_platform_admin() SET search_path TO '';
+ALTER FUNCTION private.moderate_independent_appointment_review(uuid,text,text) SET search_path TO '';
+ALTER FUNCTION private.professional_verification_has_documents(uuid) SET search_path TO '';
+ALTER FUNCTION private.submit_independent_appointment_review(uuid,smallint,text) SET search_path TO '';
