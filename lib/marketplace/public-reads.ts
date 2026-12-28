@@ -63,7 +63,7 @@ export function marketplaceClientKey(headers: Headers): string | null {
 
 async function consume(key: string | null, operation: Operation): Promise<MarketplaceReadResult | null> {
   if (!key) return { ok: false, status: 503, error: 'request_identity_unavailable' };
-  const allowed = await rateLimit(`${key}:marketplace:public-read:${operation}`, 60, 60_000);
+  const allowed = await rateLimit(`${key}:marketplace:public-read`, 120, 60_000);
   return allowed ? null : { ok: false, status: 429, error: 'rate_limit_exceeded' };
 }
 
