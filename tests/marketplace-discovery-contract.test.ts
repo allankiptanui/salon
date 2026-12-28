@@ -5,8 +5,9 @@ const component = readFileSync('components/independent-marketplace.tsx', 'utf8')
 const migration = readFileSync('supabase/migrations/20261219190742_marketplace_discovery_delivery_sort_v1.sql', 'utf8');
 
 describe('independent marketplace discovery', () => {
-  it('uses the discovery RPC for initial and subsequent pages', () => {
-    expect(component.match(/search_independent_marketplace_discovery/g)).toHaveLength(2);
+  it('uses the rate-limited discovery endpoint for initial and subsequent pages', () => {
+    expect(component.match(/\/api\/marketplace\/public\/discovery/g)).toHaveLength(2);
+    expect(component).not.toContain('search_independent_marketplace_discovery');
     expect(component).not.toContain("rpc('search_independent_marketplace_nearby'");
   });
 
@@ -26,10 +27,11 @@ describe('independent marketplace discovery', () => {
   });
 
   it('filters both initial and subsequent pages through the date availability RPC', () => {
-    expect(component.match(/preview_independent_marketplace_service_slots/g)).toHaveLength(2);
+    expect(component.match(/\/api\/marketplace\/public\/availability/g)).toHaveLength(2);
+    expect(component).not.toContain('preview_independent_marketplace_service_slots');
     expect(component).toContain("type=\"date\"");
-    expect(component).toContain("p_date: availabilityDate");
-    expect(component).toContain("p_service_ids: pageRows.map(row => row.service_id)");
+    expect(component).toContain('p_date: availabilityDate');
+    expect(component).toContain('p_service_ids: pageRows.map(row => row.service_id)');
   });
 
   it('does not compare unlike currencies as though they were one price scale', () => {
