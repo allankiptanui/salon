@@ -169,6 +169,7 @@ CREATE TABLE public.notifications (
 \ir ../../migrations/20261208214621_workforce_early_start_break_policy.sql
 \ir ../../migrations/20261209000005_break_extension_manager_approval.sql
 \ir ../../migrations/20261209000605_harden_break_extension_reviewer.sql
+\ir ../../migrations/20261229100000_workforce_attendance_branch_and_self_review_guards_v1.sql
 
 DO $assert_rpc_definitions$
 BEGIN
