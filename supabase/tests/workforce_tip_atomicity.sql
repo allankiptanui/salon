@@ -55,7 +55,7 @@ do $replay$ declare v_submitted uuid; v_retried uuid; begin
  if (select count(*) from public.appointment_tips)<>1 then raise exception 'tip_submission_duplicate_row'; end if;
 end $replay$;
 
-do $ begin
+do $$ begin
   perform public.submit_customer_tip_for_salon(
    '20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001',
    '60000000-0000-0000-0000-000000000001',600,'tip-submit-key-001');
