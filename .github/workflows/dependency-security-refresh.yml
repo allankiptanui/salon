@@ -30,6 +30,8 @@ jobs:
         run: |
           npm install --save-exact next@15.5.31 zod@4.6.7 sharp@0.35.6 qrcode-generator@2.0.4 @supabase/supabase-js@2.120.0
           npm install --save-dev --save-exact eslint-config-next@15.5.31 vitest@5.1.2 vite@8.4.1 postcss@8.5.23
+          npm pkg set overrides.postcss=8.5.23
+          npm install
       - name: Audit dependency tree
         run: npm audit --audit-level=high
       - name: Type check
