@@ -108,6 +108,31 @@ begin
 end;
 $outbox$;
 
+do $outbox_early_callback$
+declare
+ v_notification uuid;
+ v_job uuid;
+ v_claimed integer;
+begin
+ insert into public.notifications(user_id,salon_id,title,body,event_class)
+ values('20000000-0000-0000-0000-000000000002',
+  '10000000-0000-0000-0000-000000000001',
+  'Outbox early callback','Provider callback race test','transactional')
+ returning id into v_notification;
+ select id into v_job from public.notification_delivery_jobs
+  where notification_id=v_notification and channel='email';
+ select count(*) into v_claimed from public.claim_notification_delivery_jobs(25);
+ if public.mark_notification_delivery_delivered(v_job,'twilio-message-early-001')<>'delivered'
+   or public.complete_notification_delivery_job(v_job,'twilio-message-early-001')<>'delivered' then
+   raise exception 'outbox_early_provider_callback_not_idempotent';
+ end if;
+ if (select status from public.notification_delivery_jobs where id=v_job)<>'delivered'
+   or (select provider_reference from public.notification_delivery_jobs where id=v_job)<>'twilio-message-early-001' then
+   raise exception 'outbox_early_callback_state_invalid';
+ end if;
+end;
+$outbox_early_callback$;
+
 do $outbox_final$ begin
  raise notice 'SALON_OUTBOX_RELIABILITY_PASS: transactional enqueue, duplicate enqueue suppression, lease recovery, exhausted-job termination, idempotent provider completion and duplicate delivery callback handling passed.';
 end $outbox_final$;
