@@ -37,7 +37,7 @@ describe('shared Marketplace public read boundary', () => {
   });
 
   it('validates discovery arguments before invoking the allowlisted RPC', async () => {
-    const result = await readMarketplacePublic(db, 'discovery', {
+    const result = await readMarketplacePublic('discovery', {
       p_query: null, p_category: null, p_latitude: 91, p_longitude: null,
       p_radius_meters: 25_000, p_min_price_minor: null, p_max_price_minor: null,
       p_delivery_mode: null, p_sort_by: 'recommended', p_limit: 30, p_offset: 0
@@ -52,7 +52,7 @@ describe('shared Marketplace public read boundary', () => {
       p_radius_meters: 25_000, p_min_price_minor: null, p_max_price_minor: null,
       p_delivery_mode: null, p_sort_by: 'recommended', p_limit: 30, p_offset: 0
     };
-    const result = await readMarketplacePublic(db, 'discovery', args, key);
+    const result = await readMarketplacePublic('discovery', args, key);
     expect(mocks.rateLimit).toHaveBeenCalledWith(
       `${key}:marketplace:public-read`, 120, 60_000
     );
@@ -62,7 +62,7 @@ describe('shared Marketplace public read boundary', () => {
 
   it('fails closed when the shared limiter denies the request', async () => {
     mocks.rateLimit.mockResolvedValue(false);
-    const result = await readMarketplacePublic(db, 'availability', {
+    const result = await readMarketplacePublic('availability', {
       p_date: '2026-12-28',
       p_service_ids: ['123e4567-e89b-42d3-a456-426614174000']
     }, key);
@@ -74,7 +74,7 @@ describe('shared Marketplace public read boundary', () => {
     const ids = Array.from({ length: 101 }, (_, i) =>
       `123e4567-e89b-42d3-a456-${String(i).padStart(12, '0')}`
     );
-    const result = await readMarketplacePublic(db, 'reputations', {
+    const result = await readMarketplacePublic('reputations', {
       p_professional_profile_ids: ids
     }, key);
     expect(result).toEqual({ ok: false, status: 400, error: 'invalid_reputation_request' });
@@ -86,7 +86,7 @@ describe('shared Marketplace public read boundary', () => {
       data: name === 'get_independent_professional_public_profile' ? { display_name: 'Test' } : {},
       error: null
     }));
-    const result = await readMarketplacePublic(db, 'professional-profile', {
+    const result = await readMarketplacePublic('professional-profile', {
       p_professional_profile_id: '123e4567-e89b-42d3-a456-426614174000'
     }, key);
     expect(mocks.rateLimit).toHaveBeenCalledTimes(1);
