@@ -155,9 +155,6 @@ declare
   v_quantity numeric(18,6);
   v_unit_cost bigint;
   v_amount bigint;
-  v_average numeric(20,6);
-  v_costed numeric(18,6);
-  v_amount numeric(30,6);
   v_header uuid;
   v_rows integer;
 begin
