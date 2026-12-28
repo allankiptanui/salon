@@ -37,7 +37,7 @@ describe('workforce scheduled transition guards', () => {
   });
 
   it('retains SECURITY DEFINER functions with an empty search path', () => {
-    expect(migration.match(/security\\s+definer/gi)).toHaveLength(2);
-    expect(migration.match(/set\\s+search_path\\s*=\\s*''/gi)).toHaveLength(2);
+    expect(migration.match(/security\s+definer/gi)).toHaveLength(2);
+    expect(migration.match(/set\s+search_path\s*=\s*''/gi)).toHaveLength(2);
   });
 });

@@ -20,7 +20,7 @@ describe('commission adjustment idempotency contract', () => {
   });
 
   it('keeps adjustment writes behind the service-role-only RPC boundary', () => {
-    expect(adjustmentMigration).toMatch(/set\\s+search_path\\s*=\\s*''/i);
+    expect(adjustmentMigration).toMatch(/set\s+search_path\s*=\s*''/i);
     expect(adjustmentMigration).toContain("from public, anon, authenticated");
     expect(adjustmentMigration).toContain("to service_role");
     expect(adjustmentRoute).toContain("idempotency_key_conflict");
