@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 import type { createClient } from '@/lib/supabase/server';
@@ -53,10 +54,11 @@ const RPC_ALLOWLIST = {
 // Prefer hosting-provider headers set at ingress. x-forwarded-for is a fallback
 // for Render-style deployments; only the first address is used as the client key.
 export function marketplaceClientKey(headers: Headers): string | null {
-  const trusted = headers.get('x-vercel-forwarded-for') || headers.get('x-real-ip');
-  const forwarded = trusted || headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  if (!forwarded || forwarded.length > 128 || /[^0-9a-fA-F:., ]/.test(forwarded)) return null;
-  return forwarded.trim() || null;
+  const raw = headers.get('x-vercel-forwarded-for') ||
+    headers.get('x-real-ip') ||
+    headers.get('x-forwarded-for')?.split(',')[0];
+  const address = raw?.split(',')[0]?.trim();
+  return address && isIP(address) ? address : null;
 }
 
 async function consume(key: string | null, operation: Operation): Promise<MarketplaceReadResult | null> {
