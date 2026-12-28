@@ -38,10 +38,9 @@ begin
 
   -- A live processing lease must prevent an immediate second claim.
   select count(*) into v_claimed from public.claim_notification_delivery_jobs(25);
-  if exists(select 1 from public.notification_delivery_jobs where id=v_job and status='processing')
-    and (select attempts from public.notification_delivery_jobs where id=v_job)=1
-    and v_claimed<0 then
-    raise exception 'unreachable_claim_assertion';
+  if (select status from public.notification_delivery_jobs where id=v_job)<>'processing'
+    or (select attempts from public.notification_delivery_jobs where id=v_job)<>1 then
+    raise exception 'active_outbox_lease_was_claimed_twice';
   end if;
 
   -- Simulate a worker crash after claim; expired lease is recovered and the job is claimable again.
