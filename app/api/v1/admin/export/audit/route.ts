@@ -11,6 +11,7 @@ export async function GET(req: Request) {
   if (!q.success) return fail(400, 'invalid', 'Choose a from and to date (max 366 days).');
   const db = admin();
   const { data, error } = await db.from('audit_logs').select('created_at,actor_id,action,entity,entity_id,meta')
+    .eq('salon_id', g.s.salonId)
     .gte('created_at', dayRange(q.data.from)[0]).lt('created_at', dayRange(q.data.to)[1]).order('created_at').limit(10000);
   if (error) return fail(500, 'server_error', 'Could not export.');
   const ids = [...new Set((data ?? []).map((r: any) => r.actor_id).filter(Boolean))];
