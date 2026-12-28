@@ -138,6 +138,11 @@ BEGIN
    WHERE id='40000000-0000-0000-0000-000000000003';
 
   -- 6. A break row with a different branch than its parent attendance entry is rejected.
+  UPDATE public.staff_time_entries
+     SET clock_out_at=clock_timestamp()
+   WHERE salon_id='20000000-0000-0000-0000-000000000001'
+     AND staff_id='10000000-0000-0000-0000-000000000002'
+     AND clock_out_at IS NULL;
   INSERT INTO public.staff_time_entries
     (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by, break_started_at)
   VALUES ('40000000-0000-0000-0000-000000000005',
@@ -150,6 +155,19 @@ BEGIN
     '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002',
     '10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000005',
     now() - interval '10 minutes', '10000000-0000-0000-0000-000000000002', 20, now() + interval '10 minutes');
+  IF (SELECT count(*) FROM public.staff_time_entries
+       WHERE salon_id='20000000-0000-0000-0000-000000000001'
+         AND staff_id='10000000-0000-0000-0000-000000000002'
+         AND clock_out_at IS NULL) <> 1
+     OR NOT EXISTS (SELECT 1 FROM public.staff_time_entries
+       WHERE id='40000000-0000-0000-0000-000000000005'
+         AND clock_out_at IS NULL AND break_started_at IS NOT NULL)
+     OR NOT EXISTS (SELECT 1 FROM public.staff_time_breaks
+       WHERE id='50000000-0000-0000-0000-000000000005'
+         AND time_entry_id='40000000-0000-0000-0000-000000000005'
+         AND ended_at IS NULL) THEN
+    RAISE EXCEPTION 'case 6 fixture preconditions are invalid';
+  END IF;
   BEGIN
     PERFORM public.record_workforce_time_for_salon(
       '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
