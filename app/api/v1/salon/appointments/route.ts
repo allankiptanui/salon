@@ -1,7 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
-import { can, appointmentReadBranchScope } from '@/lib/permissions';
+import { appointmentReadBranchScope } from '@/lib/permissions';
 
 // Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
 export async function POST(req: Request) {
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   return ok({ id: data }, 201);
 }
 
-// List. Customers see their own; staff their assigned; managers/admins everything. Paginated.
+// List. Every result is salon-scoped; manager/admin reads are further restricted to authorized branches.
 export async function GET(req: Request) {
   const s = await (await import('@/lib/session')).getSession();
   if (!s) return fail(401, 'unauthorized', 'Please sign in.');
