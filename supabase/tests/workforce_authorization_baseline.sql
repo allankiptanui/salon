@@ -1,7 +1,6 @@
--- Baseline characterization: these assertions prove the five known authorization
--- defects are reproducible against the current production RPC bodies. A passing run
--- means each vulnerability was reproduced (not that the policy is acceptable).
--- Once forward corrections are applied, invert these assertions to require rejection.
+-- Workforce authorization acceptance: each former characterization case must now reject
+-- the unauthorized mutation and preserve state. Positive controls prove assigned reviewers
+-- who serve multiple branches can still review requests for an assigned branch.
 
 DO $workforce_baseline$
 DECLARE
@@ -16,7 +15,8 @@ BEGIN
     ('10000000-0000-0000-0000-000000000001', 'Fixture owner', 'owner'),
     ('10000000-0000-0000-0000-000000000002', 'Multi-branch receptionist', 'receptionist'),
     ('10000000-0000-0000-0000-000000000003', 'Break requester', 'staff'),
-    ('10000000-0000-0000-0000-000000000004', 'Early-start requester', 'staff');
+    ('10000000-0000-0000-0000-000000000004', 'Early-start requester', 'staff'),
+    ('10000000-0000-0000-0000-000000000005', 'Assigned multi-branch reviewer', 'receptionist');
 
   INSERT INTO public.salons (id, name, slug)
   VALUES ('20000000-0000-0000-0000-000000000001', 'Fixture Salon', 'fixture-salon');
@@ -29,7 +29,8 @@ BEGIN
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'owner'),
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'receptionist'),
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'staff'),
-    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', 'staff');
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', 'staff'),
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', 'receptionist');
 
   INSERT INTO public.staff_profiles (user_id, salon_id, branch_id) VALUES
     ('10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001'),
@@ -40,6 +41,8 @@ BEGIN
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001'),
+    ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001'),
+    ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001');
 
@@ -49,17 +52,21 @@ BEGIN
     '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000002', now() - interval '4 hours',
     '10000000-0000-0000-0000-000000000002');
-  PERFORM public.record_workforce_time_for_salon(
-    '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
-    'clock_out', 'baseline branch mismatch', NULL
-  );
-  IF NOT EXISTS (SELECT 1 FROM public.staff_time_entries
-    WHERE id = '40000000-0000-0000-0000-000000000001'
-      AND branch_id = '30000000-0000-0000-0000-000000000001' AND clock_out_at IS NOT NULL) THEN
-    RAISE EXCEPTION 'baseline case 1 not reproduced: clock-out was not applied to Branch A';
+  BEGIN
+    PERFORM public.record_workforce_time_for_salon(
+      '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
+      'clock_out', 'branch mismatch rejection', NULL
+    );
+    RAISE EXCEPTION 'expected attendance_branch_mismatch for case 1';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'attendance_branch_mismatch' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM public.staff_time_entries
+    WHERE id='40000000-0000-0000-0000-000000000001' AND clock_out_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'case 1 mutated the Branch A shift';
   END IF;
-  RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 1: cross-branch clock-out mutated Branch A shift using Branch B context';
+  RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 1: cross-branch clock-out rejected; shift unchanged';
 
   -- 2. Break-start accepts Branch B while mutating a Branch A shift and writes a Branch B break.
   INSERT INTO public.staff_time_entries (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by)
@@ -67,22 +74,22 @@ BEGIN
     '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000002', now() - interval '3 hours',
     '10000000-0000-0000-0000-000000000002');
-  PERFORM public.record_workforce_time_for_salon(
-    '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
-    'break_start', 'baseline branch mismatch', 20
-  );
-  IF NOT EXISTS (
-    SELECT 1 FROM public.staff_time_entries e
-    JOIN public.staff_time_breaks b ON b.time_entry_id = e.id
-    WHERE e.id = '40000000-0000-0000-0000-000000000002'
-      AND e.branch_id = '30000000-0000-0000-0000-000000000001'
-      AND e.break_started_at IS NOT NULL
-      AND b.branch_id = '30000000-0000-0000-0000-000000000002'
-  ) THEN
-    RAISE EXCEPTION 'baseline case 2 not reproduced: cross-branch break state was not created';
+  BEGIN
+    PERFORM public.record_workforce_time_for_salon(
+      '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
+      'break_start', 'branch mismatch rejection', 20
+    );
+    RAISE EXCEPTION 'expected attendance_branch_mismatch for case 2';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'attendance_branch_mismatch' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM public.staff_time_entries
+      WHERE id='40000000-0000-0000-0000-000000000002' AND break_started_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM public.staff_time_breaks WHERE time_entry_id='40000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION 'case 2 mutated attendance or created a break';
   END IF;
-  RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 2: cross-branch break-start mutated Branch A shift and recorded break under Branch B';
+  RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 2: cross-branch break-start rejected; no break created';
 
   -- Close the first scenario's shift so the shared actor's next open-shift lookup
   -- deterministically targets the dedicated Branch A break-end scenario.
@@ -107,17 +114,21 @@ BEGIN
     '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000003',
     now() - interval '30 minutes', '10000000-0000-0000-0000-000000000002', 20, now() - interval '10 minutes');
-  PERFORM public.record_workforce_time_for_salon(
-    '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
-    'break_end', 'baseline branch mismatch', NULL
-  );
-  IF NOT EXISTS (SELECT 1 FROM public.staff_time_breaks
-    WHERE id = '50000000-0000-0000-0000-000000000003'
-      AND branch_id = '30000000-0000-0000-0000-000000000001' AND ended_at IS NOT NULL) THEN
-    RAISE EXCEPTION 'baseline case 3 not reproduced: Branch A break was not ended';
+  BEGIN
+    PERFORM public.record_workforce_time_for_salon(
+      '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002',
+      'break_end', 'branch mismatch rejection', NULL
+    );
+    RAISE EXCEPTION 'expected attendance_branch_mismatch for case 3';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'attendance_branch_mismatch' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM public.staff_time_breaks
+    WHERE id='50000000-0000-0000-0000-000000000003' AND ended_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'case 3 ended a break from another branch';
   END IF;
-  RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 3: cross-branch break-end ended Branch A break using Branch B context';
+  RAISE NOTICE 'AUTHORIZATION_REJECTION_CONFIRMED 3: cross-branch break-end rejected; break unchanged';
 
   -- 4. A staff member can change to receptionist and approve their own pending break extension.
   INSERT INTO public.staff_time_entries
@@ -139,17 +150,29 @@ BEGIN
   UPDATE public.salon_memberships SET role = 'receptionist'
    WHERE salon_id = '20000000-0000-0000-0000-000000000001'
      AND user_id = '10000000-0000-0000-0000-000000000003';
+  BEGIN
+    PERFORM public.review_staff_break_extension_for_salon(
+      '10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001',
+      v_request, 'approved', NULL
+    );
+    RAISE EXCEPTION 'expected self_review_forbidden for case 4';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'self_review_forbidden' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.staff_break_extension_requests
+    WHERE id=v_request AND status='pending' AND reviewed_by IS NULL) THEN
+    RAISE EXCEPTION 'case 4 self-review rejection did not preserve pending request';
+  END IF;
   PERFORM public.review_staff_break_extension_for_salon(
-    '10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001',
     v_request, 'approved', NULL
   );
   IF NOT EXISTS (SELECT 1 FROM public.staff_break_extension_requests
-    WHERE id = v_request AND status = 'approved'
-      AND staff_id = '10000000-0000-0000-0000-000000000003'
-      AND reviewed_by = staff_id) THEN
-    RAISE EXCEPTION 'baseline case 4 not reproduced: self-review was not accepted';
+    WHERE id=v_request AND status='approved'
+      AND reviewed_by='10000000-0000-0000-0000-000000000005') THEN
+    RAISE EXCEPTION 'positive control failed: assigned multi-branch reviewer could not approve break extension';
   END IF;
-  RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 4: requester changed staff -> receptionist and approved own break extension';
+  RAISE NOTICE 'SELF_REVIEW_REJECTED 4; POSITIVE_CONTROL_PASSED: assigned multi-branch receptionist approved break extension';
 
   -- 5. A staff member can change to receptionist and approve their own pending early-start request.
   v_local_time := (now() AT TIME ZONE 'Africa/Nairobi')::time;
@@ -179,18 +202,30 @@ BEGIN
   UPDATE public.salon_memberships SET role = 'receptionist'
    WHERE salon_id = '20000000-0000-0000-0000-000000000001'
      AND user_id = '10000000-0000-0000-0000-000000000004';
+  BEGIN
+    PERFORM public.review_staff_early_start_for_salon(
+      '10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001',
+      v_request, 'approved', NULL
+    );
+    RAISE EXCEPTION 'expected self_review_forbidden for case 5';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'self_review_forbidden' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.staff_early_start_requests
+    WHERE id=v_request AND status='pending' AND reviewed_by IS NULL) THEN
+    RAISE EXCEPTION 'case 5 self-review rejection did not preserve pending request';
+  END IF;
   PERFORM public.review_staff_early_start_for_salon(
-    '10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001',
     v_request, 'approved', NULL
   );
   IF NOT EXISTS (SELECT 1 FROM public.staff_early_start_requests
-    WHERE id = v_request AND status = 'approved'
-      AND staff_id = '10000000-0000-0000-0000-000000000004'
-      AND reviewed_by = staff_id) THEN
-    RAISE EXCEPTION 'baseline case 5 not reproduced: self-review was not accepted';
+    WHERE id=v_request AND status='approved'
+      AND reviewed_by='10000000-0000-0000-0000-000000000005') THEN
+    RAISE EXCEPTION 'positive control failed: assigned multi-branch reviewer could not approve early-start';
   END IF;
-  RAISE NOTICE 'BASELINE_FAILURE_CONFIRMED 5: requester changed staff -> receptionist and approved own early-start request';
+  RAISE NOTICE 'SELF_REVIEW_REJECTED 5; POSITIVE_CONTROL_PASSED: assigned multi-branch receptionist approved early-start';
 
-  RAISE NOTICE 'WORKFORCE_BASELINE_COMPLETE: all five known authorization defects reproduced against current RPC definitions';
+  RAISE NOTICE 'WORKFORCE_AUTHORIZATION_ACCEPTANCE_COMPLETE: five former defects rejected and valid assigned reviews retained';
 END
 $workforce_baseline$;
