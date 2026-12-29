@@ -1,0 +1,44 @@
+name: Generate inventory transfer reviewer migration with Supabase CLI
+
+on:
+  push:
+    branches:
+      - reconciliation/inventory-transfer-distinct-reviewer-20261229
+    paths:
+      - "supabase/verification/inventory_transfer_distinct_reviewer_v1.template.sql"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: inventory-transfer-cli-migration-reconciliation/inventory-transfer-distinct-reviewer-20261229
+  cancel-in-progress: false
+
+jobs:
+  generate-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: reconciliation/inventory-transfer-distinct-reviewer-20261229
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+      - name: Generate migration filename with Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration new inventory_transfer_distinct_reviewer_v1
+          mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_inventory_transfer_distinct_reviewer_v1.sql' -print)
+          test "${#generated[@]}" -eq 1
+          cp supabase/verification/inventory_transfer_distinct_reviewer_v1.template.sql "${generated[0]}"
+          printf 'Generated migration: %s\n' "${generated[0]}"
+          git add "${generated[0]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix(inventory): require distinct transfer reviewers"
+          git push origin HEAD:reconciliation/inventory-transfer-distinct-reviewer-20261229
