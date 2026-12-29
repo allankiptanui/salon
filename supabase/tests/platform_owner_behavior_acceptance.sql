@@ -49,7 +49,7 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 do $owner$
 declare
   v_result jsonb;
-  v_rows integer;
+  v_rows bigint;\n  v_profile jsonb;
 begin
   v_result := public.platform_owner_set_global_suspension(
     '00000000-0000-0000-0000-000000000002', true,
@@ -60,13 +60,14 @@ begin
     raise exception 'suspension_result_invalid';
   end if;
 
-  if not exists (
-    select 1 from public.profiles
-    where id='00000000-0000-0000-0000-000000000002'
-      and suspended_at is not null
-      and global_suspension_reason='Verified policy violation for acceptance'
-      and global_suspended_by='00000000-0000-0000-0000-000000000003'
-  ) then raise exception 'suspension_profile_state_not_persisted'; end if;
+  v_profile := public.fixture_platform_profile_snapshot(
+    '00000000-0000-0000-0000-000000000002');
+  if v_profile is null
+     or v_profile->>'suspended_at' is null
+     or v_profile->>'global_suspension_reason' <> 'Verified policy violation for acceptance'
+     or v_profile->>'global_suspended_by' <> '00000000-0000-0000-0000-000000000003' then
+    raise exception 'suspension_profile_state_not_persisted';
+  end if;
 
   begin
     perform public.platform_owner_set_global_suspension(
@@ -84,12 +85,13 @@ begin
     raise exception 'restoration_result_invalid';
   end if;
 
-  if exists (
-    select 1 from public.profiles
-    where id='00000000-0000-0000-0000-000000000002'
-      and (suspended_at is not null or global_suspension_reason is not null
-        or global_suspended_by is not null)
-  ) then raise exception 'restoration_profile_state_not_cleared'; end if;
+  v_profile := public.fixture_platform_profile_snapshot(
+    '00000000-0000-0000-0000-000000000002');
+  if v_profile->>'suspended_at' is not null
+     or v_profile->>'global_suspension_reason' is not null
+     or v_profile->>'global_suspended_by' is not null then
+    raise exception 'restoration_profile_state_not_cleared';
+  end if;
 
   begin
     perform public.platform_owner_set_global_suspension(
@@ -139,11 +141,9 @@ begin
   exception when no_data_found then null;
   end;
 
-  select count(*) into v_rows
-  from private.platform_security_audit_events
-  where actor_user_id='00000000-0000-0000-0000-000000000003'
-    and target_user_id='00000000-0000-0000-0000-000000000002'
-    and event_type in ('account.globally_suspended','account.globally_restored');
+  v_rows := public.fixture_platform_suspension_audit_count(
+    '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-0000-0000-000000000002');
   if v_rows <> 2 then raise exception 'suspension_audit_event_count_wrong: %', v_rows; end if;
 end
 $owner$;
