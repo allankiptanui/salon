@@ -97,7 +97,27 @@ grant select on public.professional_moderation_events,public.independent_appoint
 grant update on public.professional_profiles,public.professional_portfolio_items,public.professional_verifications to service_role;
 \ir ../../migrations/20261223100000_platform_capability_grants_foundation_v1.sql
 \ir ../../migrations/20261223102000_platform_capability_authorization_v1.sql
+-- The production moderation-capability migration updates ACLs on these public
+-- invoker wrappers. Define their signatures first, then delegate to the production
+-- private moderation functions after that migration has replaced those functions.
+create function public.get_independent_review_moderation_queue(p_limit integer default 50)
+returns table(review_id uuid,appointment_id uuid,professional_profile_id uuid,professional_name text,
+ customer_id uuid,rating smallint,comment text,created_at timestamptz)
+language sql stable security invoker as $ select null::uuid,null::uuid,null::uuid,null::text,null::uuid,null::smallint,null::text,null::timestamptz where false $;
+create function public.moderate_independent_appointment_review(p_review_id uuid,p_decision text,p_reason text default null)
+returns void language plpgsql security invoker as $ begin return; end $;
 \ir ../../migrations/20261223103000_marketplace_moderation_capability_v1.sql
+create or replace function public.get_independent_review_moderation_queue(p_limit integer default 50)
+returns table(review_id uuid,appointment_id uuid,professional_profile_id uuid,professional_name text,
+ customer_id uuid,rating smallint,comment text,created_at timestamptz)
+language sql stable security invoker set search_path='' as $
+ select * from private.get_independent_review_moderation_queue(p_limit)
+$;
+create or replace function public.moderate_independent_appointment_review(p_review_id uuid,p_decision text,p_reason text default null)
+returns void language sql security invoker set search_path='' as $
+ select private.moderate_independent_appointment_review(p_review_id,p_decision,p_reason)
+$;
+
 \ir ../../migrations/20261223104000_marketplace_moderation_rls_capability_v1.sql
 create trigger fixture_profile_guard before insert or update on public.professional_profiles
 for each row execute function public.guard_professional_publication_fields();
