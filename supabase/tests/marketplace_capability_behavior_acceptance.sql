@@ -179,7 +179,7 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 select public.platform_owner_revoke_capability('00000000-0000-0000-0000-000000000002','marketplace_moderator','revoke moderator for negative acceptance');
 do $platform_revoke_audit$ begin
  if not exists(
-   select 1 from private.platform_security_audit_events
+   select 1 from public.platform_owner_list_security_audit_events(200)
    where actor_user_id='00000000-0000-0000-0000-000000000003'
      and target_user_id='00000000-0000-0000-0000-000000000002'
      and event_type='capability.revoked'
