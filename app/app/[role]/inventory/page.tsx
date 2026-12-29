@@ -4,6 +4,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { loadInventoryReadModel, InventoryReadError, type InventoryReadModel } from '@/lib/salon/inventory-read';
+import { loadInventoryOperationsReadModel, InventoryOperationsReadError } from '@/lib/salon/inventory-operations-read';
+import { InventoryOperations } from '@/components/inventory/inventory-operations';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,12 +58,27 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       rows.push({ product, variant: null });
     }
   }
+  let operations = null;
+  try {
+    operations = await loadInventoryOperationsReadModel(session, model.branchId);
+  } catch (error) {
+    if (!(error instanceof InventoryOperationsReadError)) {
+      console.error('[inventory] operations context unavailable');
+    }
+  }
+  const operationVariants = model.products.flatMap((product) => product.variants.map((variant) => ({
+    id: variant.id,
+    name: `${product.name} · ${variant.name}`,
+    sku: variant.sku,
+    trackingMode: variant.trackingMode,
+    unitLabel: variant.unitLabel
+  })));
   const pageCount = Math.max(1, Math.ceil(model.totalProducts / model.pageSize));
   const base = `/app/${session.role}/inventory`;
 
   return <>
-    <PageHeader title="Inventory" description="Read-only catalogue and branch stock visibility. Stock shown is usable stock only; reserved, quarantined, damaged, expired, recalled and in-transit quantities are excluded."
-      actions={<span className="rounded-full border border-line px-3 py-1 text-xs text-muted">Read only</span>} />
+    <PageHeader title="Inventory" description="Catalogue and branch stock visibility with authorized receipt and adjustment workflows. Stock shown is usable stock only; reserved, quarantined, damaged, expired, recalled and in-transit quantities are excluded."
+      actions={<span className="rounded-full border border-line px-3 py-1 text-xs text-muted">RPC controlled</span>} />
     <form method="get" className="card mb-6 flex flex-wrap items-end gap-3">
       <label className="min-w-48 flex-1 text-sm">Search products
         <input className="field mt-1" type="search" name="q" maxLength={80} defaultValue={search} placeholder="Product name" />
@@ -108,6 +125,17 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
     </>}
-    <p className="mt-5 text-xs text-muted">Inventory quantities are displayed in each variant’s base unit. This screen does not expose costs or provide stock-changing controls.</p>
+    {operations ? <InventoryOperations
+      branchId={model.branchId}
+      variants={operationVariants}
+      locations={operations.locations}
+      custodyAccounts={operations.custodyAccounts}
+      canReceiveDelivery={operations.canReceiveDelivery}
+      canRequestAdjustment={operations.canRequestAdjustment}
+      canApproveAdjustment={operations.canApproveAdjustment}
+      adjustments={operations.adjustments}
+      userId={session.userId}
+    /> : <p className="mt-8 text-sm text-muted">Inventory operations are temporarily unavailable because branch permissions or operational options could not be loaded.</p>}
+    <p className="mt-5 text-xs text-muted">Inventory quantities are displayed in each variant’s base unit. Stock-changing actions are available only through authorized database RPCs.</p>
   </>;
 }
