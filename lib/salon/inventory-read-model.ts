@@ -1,7 +1,7 @@
 export type InventoryStockState = 'out_of_stock' | 'low_stock' | 'in_stock';
 
 const SCALE = 1_000_000n;
-const DECIMAL = /^(?:0|[1-9]\d*)(?:\\.\d{1,6})?$/;
+const DECIMAL = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
 
 function toScaled(value: string | number): bigint {
   const raw = String(value);
