@@ -96,7 +96,7 @@ export function PlatformOwnerShell({ children }: { children: React.ReactNode }) 
             <span id={titleId} className="sr-only">Platform Owner navigation</span>
             <Logo />
             <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-champagne">
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-champagne">
               <X size={19} aria-hidden />
             </button>
           </div>

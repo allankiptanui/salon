@@ -84,7 +84,7 @@ export function OwnerSubscriptionManagementControls({
                 <label className="text-sm">Display order<input name="sortOrder" type="number" min="0" max="100000" defaultValue={plan.sort_order} className="input mt-1 w-full" required /></label>
                 <label className="text-sm sm:col-span-2">Description<textarea name="description" defaultValue={plan.description ?? ''} className="input mt-1 w-full" rows={2} maxLength={1000} /></label>
                 <label className="text-sm sm:col-span-2">Reason for change<input name="reason" className="input mt-1 w-full" minLength={12} maxLength={1000} required /></label>
-                <div className="sm:col-span-2"><button className="btn-ghost btn-sm" type="submit">Save plan details</button></div>
+                <div className="sm:col-span-2"><button className="btn-ghost btn-sm min-h-11" type="submit">Save plan details</button></div>
               </form>
               <OwnerCatalogControls planId={plan.id} active={plan.active} versions={planVersions.map(version => ({id:version.id,sales_enabled:version.sales_enabled,version_number:version.version_number,billing_interval:version.billing_interval,sales_starts_at:version.sales_starts_at,sales_ends_at:version.sales_ends_at}))} />
               <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} defaultTrialDays={plan.tier_code === 'free' ? 0 : 7} />
@@ -123,7 +123,7 @@ export function OwnerSubscriptionManagementControls({
           <label className="text-sm">Feature name<input name="featureName" defaultValue={feature.feature_name} maxLength={120} className="input mt-1 w-full" required /></label>
           <label className="text-sm sm:col-span-2">Description<textarea name="description" defaultValue={feature.description ?? ''} className="input mt-1 w-full" rows={2} maxLength={1000} /></label>
           <label className="text-sm sm:col-span-2">Reason for change<input name="reason" className="input mt-1 w-full" minLength={12} maxLength={1000} required /></label>
-          <div className="sm:col-span-2"><button className="btn-ghost btn-sm" type="submit">Save feature details</button></div>
+          <div className="sm:col-span-2"><button className="btn-ghost btn-sm min-h-11" type="submit">Save feature details</button></div>
         </form>)}</div>}
       </section>
 

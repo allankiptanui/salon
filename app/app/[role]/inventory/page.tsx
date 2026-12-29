@@ -144,7 +144,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       </section>
 
       <nav aria-label="Inventory workspaces" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
-        <a href="#catalogue" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium text-fg shadow-sm ring-1 ring-line">Products & stock</a>
+        <a href="#catalogue" className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium text-fg shadow-sm ring-1 ring-line">Products & stock</a>
         <a href="#receiving-adjustments" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Receiving & adjustments</a>
         <a href="#transfers" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Transfers</a>
       </nav>

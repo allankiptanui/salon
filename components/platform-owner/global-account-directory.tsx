@@ -255,8 +255,8 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
         <nav aria-label="Account directory pagination" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
           <p className="text-xs text-muted">Page {currentPage} of {pageCount} · {filtered.length} matching profiles</p>
           <div className="flex items-center gap-2">
-            <button type="button" className="btn-ghost min-h-10" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={15} aria-hidden /> Previous</button>
-            <button type="button" className="btn-ghost min-h-10" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next <ChevronRight size={15} aria-hidden /></button>
+            <button type="button" className="btn-ghost min-h-11" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={15} aria-hidden /> Previous</button>
+            <button type="button" className="btn-ghost min-h-11" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next <ChevronRight size={15} aria-hidden /></button>
           </div>
         </nav>
       )}
@@ -271,7 +271,7 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
                 <h2 id="global-account-detail-title" className="mt-1 break-words font-display text-2xl font-semibold">{selected.name}</h2>
                 <p className="mt-1 break-all text-xs text-white/55">{selected.id}</p>
               </div>
-              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10" onClick={closeDetails} aria-label="Close account details" disabled={busy}>
+              <button type="button" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10" onClick={closeDetails} aria-label="Close account details" disabled={busy}>
                 <X size={18} aria-hidden />
               </button>
             </div>
