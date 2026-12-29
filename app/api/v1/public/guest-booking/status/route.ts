@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { admin } from '@/lib/supabase/admin';
-import { fail, ok, dbFail } from '@/lib/api';
+import { fail, ok } from '@/lib/api';
 import { hashGuestClaimToken, isValidGuestClaimToken } from '@/lib/salon/guest-booking';
 
 export const dynamic = 'force-dynamic';
