@@ -1,5 +1,10 @@
 // Small, pure helpers for the sign-in and sign-up forms (unit tested).
 
+/** Platform-owner routes require an explicit second-factor sign-in path. */
+export function isPlatformOwnerPath(path: string): boolean {
+  return path === '/platform-owner' || path.startsWith('/platform-owner/');
+}
+
 /** Only allow redirects to paths on this site (never protocol-relative or encoded external paths). */
 export function safeNext(raw: string | null | undefined, fallback = '/app'): string {
   if (!raw) return fallback;
