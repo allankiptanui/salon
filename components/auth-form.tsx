@@ -45,28 +45,22 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
 
     const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
     if (factorsError) throw factorsError;
-    // Supabase's generated client type currently narrows listFactors().totp
-    // status to "verified", while the Auth API also returns pending factors.
-    // Widen only this response shape so interrupted enrollments can be recovered.
-    const totpFactors = factors.totp as unknown as Array<{
-      id: string;
-      status: string;
-      friendly_name: string | null;
-    }>;
-    const verified = totpFactors.find((factor) => factor.status === 'verified');
+    const verified = factors.totp.find((factor) => factor.status === 'verified');
     let selectedFactorId = verified?.id;
 
     if (!selectedFactorId) {
-      // An interrupted enrollment leaves an unverified factor behind. Its TOTP
-      // secret cannot be recovered from listFactors(), and reusing the same
-      // friendly name causes Supabase Auth to reject a second enrollment.
-      // Remove only this flow's unverified factor before issuing a fresh secret.
-      const pending = totpFactors.find(
-        (factor) => factor.status === 'unverified' && factor.friendly_name === 'Lilland platform owner'
-      );
-      if (pending) {
-        const { error: cleanupError } = await supabase.auth.mfa.unenroll({ factorId: pending.id });
-        if (cleanupError) throw cleanupError;
+      // Recover only the platform-owner flow's exact pending factor through a
+      // server-side Admin API. The endpoint derives the user from verified
+      // session claims and independently checks the platform-owner registry.
+      const recoveryResponse = await fetch('/api/platform-owner/mfa/recover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!recoveryResponse.ok) {
+        throw new Error('Could not safely recover the pending platform-owner authenticator. Please try again or contact support.');
       }
 
       const { data: enrollment, error: enrollmentError } = await supabase.auth.mfa.enroll({
