@@ -26,7 +26,7 @@ export async function getPublicSalonId(salonSlug?: string | null): Promise<strin
 
   const { data, error } = await db.from('salons')
     .select('id').eq('active', true).limit(2);
-  if (error || data?.length !== 1) {
+  if (error || !data || data.length !== 1) {
     console.error('[public-booking] unqualified salon resolution failed:', error?.code ?? 'ambiguous_or_missing_active_salon');
     return null;
   }
