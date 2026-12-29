@@ -19,7 +19,7 @@ describe('guest booking account completion', () => {
     expect(migration).toContain('a.customer_id is null');
     expect(migration).toContain("a.status = 'pending'");
     expect(migration).toContain('c.expires_at > now()');
-    expect(migration).toContain('a.payment_hold_expires_at>now()');
+    expect(migration).toContain('a.payment_hold_expires_at > now()');
     expect(migration).toContain('from public, anon, authenticated');
     expect(migration).toContain('to service_role');
   });
