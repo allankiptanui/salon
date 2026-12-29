@@ -87,8 +87,18 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         code
       });
       if (verifyError) {
+        const { data: renewedChallenge, error: renewalError } = await supabase.auth.mfa.challenge({ factorId });
         setBusy(false);
-        return setError('The code was not accepted. Check the time on your device and try a current code.');
+        if (renewalError) {
+          setMfaStep('password');
+          setFactorId('');
+          setChallengeId('');
+          setQrCode('');
+          setSecret('');
+          return setError('The authenticator factor is no longer available. Sign in again to restart enrollment or contact support.');
+        }
+        setChallengeId(renewedChallenge.id);
+        return setError('The code was invalid or the challenge expired. A fresh challenge is ready; enter a current six-digit code.');
       }
       const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
       const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
