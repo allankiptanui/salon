@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const route = readFileSync('app/api/v1/salon/workforce-schedules/route.ts', 'utf8');
-const migration = readFileSync('supabase/migrations/20261229170000_workforce_schedule_atomic_audit_v1.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql', 'utf8');
 const acceptance = readFileSync('supabase/tests/workforce_schedule_atomic_audit_acceptance.sql', 'utf8');
 
 describe('atomic workforce schedule management', () => {
@@ -36,7 +36,7 @@ describe('atomic workforce schedule management', () => {
   });
 
   it('exposes the RPC only to the trusted server role', () => {
-    expect(migration).toContain('from public,anon,authenticated');
+    expect(migration).toMatch(/from\s+public\s*,\s*anon\s*,\s*authenticated/i);
     expect(migration).toContain('to service_role');
   });
 });
