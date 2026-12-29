@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { InventoryTransferReadModel, InventoryTransferRead } from '@/lib/salon/inventory-transfers-read';
+import { InventoryWrongItemOperations } from '@/components/inventory/inventory-wrong-item-operations';
 
 type VariantOption = { id: string; name: string; sku: string; trackingMode: string; unitLabel: string };
 type Props = {
@@ -343,6 +344,21 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                   {line.batchId && <p className="text-muted">Batch {line.batchId}</p>}
                 </div>
               ))}
+              {transfer.receiptLines.filter((line) => quantity(line.wrong_item_quantity) > 0).map((receiptLine) => {
+                const lineNumber = Number(receiptLine.line_number);
+                const identified = transfer.wrongItems.find((item) =>
+                  item.receiptEventId === transfer.receiptEventId && item.lineNumber === lineNumber);
+                return <InventoryWrongItemOperations
+                  key={`wrong-item-${transfer.id}-${lineNumber}`}
+                  branchId={branchId}
+                  transfer={transfer}
+                  model={model}
+                  variants={variants}
+                  userId={userId}
+                  wrongItem={identified}
+                  receiptLine={identified ? undefined : receiptLine}
+                />;
+              })}
 
               {canApprove && (
                 <div className="flex flex-wrap gap-2">
