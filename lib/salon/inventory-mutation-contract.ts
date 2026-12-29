@@ -46,16 +46,17 @@ export const inventoryMutationBody = z.discriminatedUnion('operation', [
     movementId: uuid,
     decision: z.enum(['approve', 'reject']),
     reason: z.string().trim().max(1000).optional()
-  }).strict().superRefine((value, ctx) => {
-    if (value.decision === 'reject' && (!value.reason || value.reason.length < 3)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
-    }
-  }),
+  }).strict(),
   z.object({
     operation: z.literal('post_adjustment'),
     movementId: uuid
   }).strict()
-]);
+]).superRefine((value, ctx) => {
+  if (value.operation === 'review_adjustment' && value.decision === 'reject'
+    && (!value.reason || value.reason.length < 3)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
+  }
+});
 
 export type InventoryMutationInput = z.infer<typeof inventoryMutationBody>;
 
