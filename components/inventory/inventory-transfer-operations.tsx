@@ -1,0 +1,413 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import type { InventoryTransferReadModel, InventoryTransferRead } from '@/lib/salon/inventory-transfers-read';
+
+type VariantOption = { id: string; name: string; sku: string; trackingMode: string; unitLabel: string };
+type Props = {
+  branchId: string;
+  variants: VariantOption[];
+  model: InventoryTransferReadModel;
+  userId: string;
+};
+
+type MutationResponse = { data?: unknown; error?: { message?: string } };
+type FormDataLike = FormData;
+
+function quantity(value: unknown): number {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export function InventoryTransferOperations({ branchId, variants, model, userId }: Props) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [destinationBranchId, setDestinationBranchId] = useState('');
+  const [transitLocationId, setTransitLocationId] = useState('');
+  const [sourceLocationId, setSourceLocationId] = useState('');
+  const [destinationLocationId, setDestinationLocationId] = useState('');
+  const [receivingLocationByTransfer, setReceivingLocationByTransfer] = useState<Record<string, string>>({});
+  const [quarantineLocationByTransfer, setQuarantineLocationByTransfer] = useState<Record<string, string>>({});
+  const operationKeys = useRef<Record<string, { fingerprint: string; key: string }>>({});
+
+  const branchCapabilities = new Set(model.capabilitiesByBranch[branchId] ?? []);
+  const destinationBranches = model.branches.filter((branch) =>
+    branch.id !== branchId && (model.capabilitiesByBranch[branch.id] ?? []).includes('receive_transfer'));
+  const sourceLocations = model.locations.filter((location) => location.branchId === branchId);
+  const transitLocations = sourceLocations.filter((location) => model.custodyAccounts.some((account) =>
+    account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId));
+  const transitAccounts = model.custodyAccounts.filter((account) =>
+    account.branchId === branchId && account.locationId === transitLocationId
+      && account.accountType === 'in_transit' && !!account.custodianUserId);
+  const usableVariants = variants.filter((variant) => variant.trackingMode !== 'serial');
+
+  async function submit(payload: Record<string, unknown>) {
+    setBusy(true);
+    setNotice('');
+    try {
+      const response = await fetch('/api/v1/salon/inventory/mutations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json() as MutationResponse;
+      if (!response.ok) {
+        setNotice(result.error?.message ?? 'Transfer operation failed.');
+        return false;
+      }
+      setNotice('Transfer operation recorded successfully.');
+      router.refresh();
+      return true;
+    } catch {
+      setNotice('Could not reach the inventory service. Retry safely; the operation key prevents duplicate posting.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function idempotencyKey(scope: string, payload: Record<string, unknown>) {
+    const fingerprint = JSON.stringify(payload);
+    const current = operationKeys.current[scope];
+    if (current?.fingerprint === fingerprint) return current.key;
+    const key = `inv-transfer:${crypto.randomUUID()}`;
+    operationKeys.current[scope] = { fingerprint, key };
+    return key;
+  }
+
+  async function requestTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const payload = {
+      operation: 'request_transfer',
+      sourceBranchId: branchId,
+      destinationBranchId: String(form.get('destinationBranchId') ?? ''),
+      transitLocationId: String(form.get('transitLocationId') ?? ''),
+      transitCustodyAccountId: String(form.get('transitCustodyAccountId') ?? ''),
+      reason: String(form.get('reason') ?? ''),
+      lines: [{
+        variantId: String(form.get('variantId') ?? ''),
+        quantityBase: String(form.get('quantityBase') ?? ''),
+        sourceLocationId: String(form.get('sourceLocationId') ?? ''),
+        sourceCustodyAccountId: String(form.get('sourceCustodyAccountId') ?? ''),
+        destinationLocationId: String(form.get('destinationLocationId') ?? ''),
+        destinationCustodyAccountId: String(form.get('destinationCustodyAccountId') ?? ''),
+        ...(String(form.get('batchId') ?? '') ? { batchId: String(form.get('batchId')) } : {})
+      }]
+    };
+    if (await submit({ ...payload, idempotencyKey: idempotencyKey('request', payload) })) {
+      delete operationKeys.current.request;
+      formElement.reset();
+      setDestinationBranchId('');
+      setTransitLocationId('');
+      setSourceLocationId('');
+      setDestinationLocationId('');
+    }
+  }
+
+  async function receiveTransfer(transfer: InventoryTransferRead, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form: FormDataLike = new FormData(formElement);
+    const lines = transfer.requestLines.map((line) => {
+      const acceptedQuantity = String(form.get(`accepted_${line.lineNumber}`) ?? '0');
+      const damagedQuantity = String(form.get(`damaged_${line.lineNumber}`) ?? '0');
+      const expiredQuantity = String(form.get(`expired_${line.lineNumber}`) ?? '0');
+      const recalledQuantity = String(form.get(`recalled_${line.lineNumber}`) ?? '0');
+      const wrongItemQuantity = String(form.get(`wrong_${line.lineNumber}`) ?? '0');
+      const discrepancyReason = String(form.get(`reason_${line.lineNumber}`) ?? '').trim();
+      const wrongItemDescription = String(form.get(`description_${line.lineNumber}`) ?? '').trim();
+      return {
+        lineNumber: line.lineNumber, acceptedQuantity, damagedQuantity, expiredQuantity,
+        recalledQuantity, wrongItemQuantity,
+        ...(discrepancyReason ? { discrepancyReason } : {}),
+        ...(wrongItemDescription ? { wrongItemDescription } : {})
+      };
+    }).filter((line) => [line.acceptedQuantity, line.damagedQuantity, line.expiredQuantity,
+      line.recalledQuantity, line.wrongItemQuantity].some((value) => quantity(value) > 0));
+    const payload = {
+      operation: 'receive_transfer',
+      movementId: transfer.id,
+      receivingLocationId: String(form.get('receivingLocationId') ?? ''),
+      receivingCustodyAccountId: String(form.get('receivingCustodyAccountId') ?? ''),
+      quarantineLocationId: String(form.get('quarantineLocationId') ?? '') || null,
+      quarantineCustodyAccountId: String(form.get('quarantineCustodyAccountId') ?? '') || null,
+      lines
+    };
+    if (await submit({ ...payload, idempotencyKey: idempotencyKey(`receive:${transfer.id}`, payload) })) {
+      delete operationKeys.current[`receive:${transfer.id}`];
+      formElement.reset();
+    }
+  }
+
+  async function submitReconciliation(transfer: InventoryTransferRead, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const receiptByLine = new Map(transfer.receiptLines.map((line) => [Number(line.line_number), line]));
+    const lines = transfer.requestLines.map((requested) => {
+      const receipt = receiptByLine.get(requested.lineNumber);
+      const received = quantity(receipt?.accepted_quantity) + quantity(receipt?.damaged_quantity)
+        + quantity(receipt?.expired_quantity) + quantity(receipt?.recalled_quantity);
+      const shortage = Math.max(0, Number(requested.quantityBase) - received);
+      const amount = String(form.get(`shortage_${requested.lineNumber}`) ?? shortage.toString());
+      const reason = String(form.get(`reason_${requested.lineNumber}`) ?? '').trim();
+      return shortage > 0 ? { lineNumber: requested.lineNumber, shortageWriteoffQuantity: amount, reason } : null;
+    }).filter((line): line is NonNullable<typeof line> => line !== null);
+    const payload = {
+      operation: 'submit_transfer_reconciliation',
+      movementId: transfer.id,
+      reason: String(form.get('overallReason') ?? ''),
+      lines
+    };
+    if (await submit({ ...payload, idempotencyKey: idempotencyKey(`reconcile:${transfer.id}`, payload) })) {
+      delete operationKeys.current[`reconcile:${transfer.id}`];
+    }
+  }
+
+  async function approve(transfer: InventoryTransferRead, side: 'source' | 'destination', decision: 'approve' | 'reject', reason?: string) {
+    await submit({
+      operation: 'approve_transfer', movementId: transfer.id,
+      branchSide: side, decision, ...(reason ? { reason } : {})
+    });
+  }
+
+  async function approveReconciliation(transfer: InventoryTransferRead, side: 'source' | 'destination', decision: 'approve' | 'reject', reason?: string) {
+    await submit({
+      operation: 'approve_transfer_reconciliation', movementId: transfer.id,
+      branchSide: side, decision, ...(reason ? { reason } : {})
+    });
+  }
+
+  async function dispatch(transfer: InventoryTransferRead) {
+    await submit({ operation: 'dispatch_transfer', movementId: transfer.id });
+  }
+
+  const currentSide = (transfer: InventoryTransferRead) =>
+    transfer.sourceBranchId === branchId ? 'source' as const
+      : transfer.destinationBranchId === branchId ? 'destination' as const : null;
+  const canSubmitReconciliation = (transfer: InventoryTransferRead) =>
+    (model.capabilitiesByBranch[transfer.sourceBranchId] ?? []).includes('approve_transfer')
+    && (model.capabilitiesByBranch[transfer.destinationBranchId] ?? []).includes('approve_transfer')
+    && userId !== transfer.requestedBy && userId !== transfer.dispatchedBy && userId !== transfer.receiptRecordedBy;
+  const receivingLocations = model.locations.filter((location) =>
+    location.branchId === branchId && (location.locationType === 'receiving' || location.locationType === 'stockroom'));
+  const quarantineLocations = model.locations.filter((location) =>
+    location.branchId === branchId && location.locationType === 'quarantine');
+
+  return (
+    <section className="mt-8 space-y-5">
+      <div>
+        <h2 className="text-lg font-semibold">Inter-branch transfers</h2>
+        <p className="mt-1 text-sm text-muted">Transfers use dedicated in-transit custody, independent branch approvals, RPC-posted receipts and separately approved shortage reconciliation. This interface never writes inventory tables directly.</p>
+      </div>
+      {notice && <p role="status" className="rounded-lg border border-line p-3 text-sm">{notice}</p>}
+
+      {branchCapabilities.has('request_transfer') && (
+        <form onSubmit={requestTransfer} className="card space-y-3">
+          <div>
+            <h3 className="font-semibold">Request stock transfer from this branch</h3>
+            <p className="text-xs text-muted">The source and destination branches must both be in your assigned branch scope. Both sides must approve before dispatch.</p>
+          </div>
+          {usableVariants.length === 0 || destinationBranches.length === 0 || transitLocations.length === 0 || transitAccounts.length === 0 ? (
+            <p className="text-sm text-muted">Transfer requests are unavailable until an active non-serial variant, an assigned destination branch, and a named in-transit custodian/location are configured.</p>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm">Destination branch
+                  <select required name="destinationBranchId" className="field mt-1" value={destinationBranchId} onChange={(event) => setDestinationBranchId(event.target.value)}>
+                    <option value="" disabled>Select destination</option>
+                    {destinationBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Transit location
+                  <select required name="transitLocationId" className="field mt-1" value={transitLocationId} onChange={(event) => setTransitLocationId(event.target.value)}>
+                    <option value="" disabled>Select transit location</option>
+                    {transitLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Named transit custodian account
+                  <select required name="transitCustodyAccountId" className="field mt-1" defaultValue="">
+                    <option value="" disabled>Select in-transit account</option>
+                    {transitAccounts.map((account) => <option key={account.id} value={account.id}>{account.custodianUserId ? 'Named custodian' : 'Missing custodian'} · {account.id.slice(0, 8)}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Product variant
+                  <select required name="variantId" className="field mt-1" defaultValue="">
+                    <option value="" disabled>Select variant</option>
+                    {usableVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} · {variant.sku} ({variant.unitLabel})</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Quantity in base units
+                  <input required name="quantityBase" className="field mt-1" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?" />
+                </label>
+                <label className="text-sm">Batch ID (for batch-tracked variants)
+                  <input name="batchId" className="field mt-1" placeholder="Batch UUID" />
+                </label>
+                <label className="text-sm">Source location
+                  <select required name="sourceLocationId" className="field mt-1" value={sourceLocationId} onChange={(event) => setSourceLocationId(event.target.value)}>
+                    <option value="" disabled>Select source location</option>
+                    {sourceLocations.filter((location) => location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Source custody account
+                  <select required name="sourceCustodyAccountId" className="field mt-1" defaultValue="">
+                    <option value="" disabled>Select source custody</option>
+                    {model.custodyAccounts.filter((account) => account.branchId === branchId && account.locationId === sourceLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Destination location
+                  <select required name="destinationLocationId" className="field mt-1" value={destinationLocationId} onChange={(event) => setDestinationLocationId(event.target.value)}>
+                    <option value="" disabled>Select after choosing destination</option>
+                    {model.locations.filter((location) => location.branchId === destinationBranchId && location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Destination custody account
+                  <select required name="destinationCustodyAccountId" className="field mt-1" defaultValue="">
+                    <option value="" disabled>Select destination custody</option>
+                    {model.custodyAccounts.filter((account) => account.branchId === destinationBranchId && account.locationId === destinationLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="block text-sm">Transfer reason
+                <textarea required name="reason" minLength={3} maxLength={1000} className="field mt-1" rows={2} />
+              </label>
+              <button type="submit" className="btn" disabled={busy || !destinationBranchId || !transitLocationId}>Submit transfer request</button>
+            </>
+          )}
+        </form>
+      )}
+
+      <div className="space-y-3">
+        <h3 className="font-semibold">Transfers involving this branch</h3>
+        {model.transfers.length === 0 ? (
+          <p className="card text-sm text-muted">No inter-branch transfers are recorded for this branch.</p>
+        ) : model.transfers.map((transfer) => {
+          const side = currentSide(transfer);
+          if (!side) return null;
+          const ownApproval = side === 'source' ? transfer.sourceApprovedBy : transfer.destinationApprovedBy;
+          const otherApproval = side === 'source' ? transfer.destinationApprovedBy : transfer.sourceApprovedBy;
+          const canApprove = branchCapabilities.has('approve_transfer') && !ownApproval
+            && otherApproval !== userId && transfer.state === 'requested' && transfer.requestedBy !== userId;
+          const canDispatch = side === 'source' && branchCapabilities.has('dispatch_transfer') && transfer.state === 'approved';
+          const canReceive = side === 'destination' && branchCapabilities.has('receive_transfer')
+            && ['dispatched', 'partially_received'].includes(transfer.state);
+          const currentReconApproval = side === 'source'
+            ? transfer.sourceReconciliationApprovedBy : transfer.destinationReconciliationApprovedBy;
+          const otherReconApproval = side === 'source'
+            ? transfer.destinationReconciliationApprovedBy : transfer.sourceReconciliationApprovedBy;
+          const canReviewReconciliation = branchCapabilities.has('approve_transfer')
+            && transfer.state === 'reconciling' && !!transfer.reconciliationEventId
+            && !currentReconApproval && transfer.reconciliationSubmittedBy !== userId
+            && transfer.requestedBy !== userId && transfer.dispatchedBy !== userId && transfer.receiptRecordedBy !== userId
+            && otherReconApproval !== userId;
+          const receiptByLine = new Map(transfer.receiptLines.map((line) => [Number(line.line_number), line]));
+          const outstanding = transfer.requestLines.map((line) => {
+            const receipt = receiptByLine.get(line.lineNumber);
+            const received = quantity(receipt?.accepted_quantity) + quantity(receipt?.damaged_quantity)
+              + quantity(receipt?.expired_quantity) + quantity(receipt?.recalled_quantity);
+            return { ...line, shortage: Math.max(0, Number(line.quantityBase) - received) };
+          }).filter((line) => line.shortage > 0);
+          const canReconcile = transfer.state === 'partially_received' && canSubmitReconciliation(transfer)
+            && outstanding.length > 0 && !transfer.reconciliationEventId;
+          const receiveLocations = receivingLocations;
+          const receivingLocationId = receivingLocationByTransfer[transfer.id] ?? '';
+          const receiveAccounts = model.custodyAccounts.filter((account) =>
+            account.branchId === branchId && account.locationId === receivingLocationId && account.accountType === 'location');
+          const quarantineLocationId = quarantineLocationByTransfer[transfer.id] ?? '';
+          const quarantineAccounts = model.custodyAccounts.filter((account) =>
+            account.branchId === branchId && account.locationId === quarantineLocationId && account.accountType === 'quarantine');
+          const hasReviewCapability = branchCapabilities.has('approve_transfer');
+
+          return (
+            <article key={transfer.id} className="card space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold">{transfer.sourceBranchName} → {transfer.destinationBranchName}</p>
+                  <p className="text-xs text-muted">{transfer.id} · {transfer.state} · {transfer.requestedAt ? new Date(transfer.requestedAt).toLocaleString() : 'Date unavailable'}</p>
+                  {transfer.reason && <p className="mt-1 text-sm">{transfer.reason}</p>}
+                </div>
+                <span className="rounded-full border border-line px-2 py-1 text-xs">{side === 'source' ? 'Source branch view' : 'Destination branch view'}</span>
+              </div>
+              <div className="grid gap-2 text-xs text-muted sm:grid-cols-2">
+                <p>Source approval: {transfer.sourceApprovedBy ? 'Recorded' : 'Pending'}</p>
+                <p>Destination approval: {transfer.destinationApprovedBy ? 'Recorded' : 'Pending'}</p>
+                <p>Dispatched: {transfer.dispatchedBy ? 'Yes' : 'No'}</p>
+                <p>Receipt: {transfer.receiptEventId ? 'Recorded' : 'Pending'}</p>
+              </div>
+              {transfer.requestLines.map((line) => (
+                <div key={line.lineNumber} className="rounded border border-line p-2 text-xs">
+                  <p>Line {line.lineNumber} · Variant {line.variantId} · Quantity {line.quantityBase}</p>
+                  {line.batchId && <p className="text-muted">Batch {line.batchId}</p>}
+                </div>
+              ))}
+
+              {canApprove && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn" disabled={busy} onClick={() => approve(transfer, side, 'approve')}>Approve {side} side</button>
+                  <button type="button" className="btn-ghost" disabled={busy} onClick={() => approve(transfer, side, 'reject', 'Transfer rejected by branch reviewer')}>Reject transfer</button>
+                </div>
+              )}
+              {transfer.requestedBy === userId && transfer.state === 'requested' && <p className="text-xs text-muted">You requested this transfer; you cannot approve either side.</p>}
+              {otherApproval === userId && !ownApproval && <p className="text-xs text-muted">You already approved the other branch side. A different reviewer must approve this side.</p>}
+              {canDispatch && <button type="button" className="btn" disabled={busy} onClick={() => dispatch(transfer)}>Dispatch from source branch</button>}
+
+              {canReceive && (
+                <form className="space-y-3 border-t border-line pt-3" onSubmit={(event) => receiveTransfer(transfer, event)}>
+                  <h4 className="font-semibold">Record destination receipt</h4>
+                  {transfer.requestLines.map((line) => (
+                    <div key={line.lineNumber} className="grid gap-2 sm:grid-cols-2">
+                      <p className="text-sm sm:col-span-2">Line {line.lineNumber} · Requested {line.quantityBase}</p>
+                      <label className="text-xs">Accepted<input name={`accepted_${line.lineNumber}`} defaultValue="0" className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs">Damaged<input name={`damaged_${line.lineNumber}`} defaultValue="0" className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs">Expired<input name={`expired_${line.lineNumber}`} defaultValue="0" className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs">Recalled<input name={`recalled_${line.lineNumber}`} defaultValue="0" className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs">Wrong item quantity<input name={`wrong_${line.lineNumber}`} defaultValue="0" className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs sm:col-span-2">Discrepancy reason<input name={`reason_${line.lineNumber}`} className="field mt-1" maxLength={1000} /></label>
+                      <label className="text-xs sm:col-span-2">Wrong-item description<input name={`description_${line.lineNumber}`} className="field mt-1" maxLength={500} /></label>
+                    </div>
+                  ))}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="text-sm">Receiving location<select name="receivingLocationId" required className="field mt-1" value={receivingLocationId} onChange={(event) => setReceivingLocationByTransfer((current) => ({ ...current, [transfer.id]: event.target.value }))}><option value="" disabled>Select location</option>{receiveLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+                    <label className="text-sm">Receiving custody account<select name="receivingCustodyAccountId" required className="field mt-1" defaultValue=""><option value="" disabled>Select account</option>{receiveAccounts.map((account) => <option key={account.id} value={account.id}>{account.id.slice(0, 8)}</option>)}</select></label>
+                    <label className="text-sm">Quarantine location (required for exceptions)<select name="quarantineLocationId" className="field mt-1" value={quarantineLocationId} onChange={(event) => setQuarantineLocationByTransfer((current) => ({ ...current, [transfer.id]: event.target.value }))}><option value="">Not required</option>{quarantineLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+                    <label className="text-sm">Quarantine custody account<select name="quarantineCustodyAccountId" className="field mt-1" defaultValue=""><option value="">Not required</option>{quarantineAccounts.map((account) => <option key={account.id} value={account.id}>{account.id.slice(0, 8)}</option>)}</select></label>
+                  </div>
+                  <button type="submit" className="btn" disabled={busy}>Record receipt</button>
+                </form>
+              )}
+
+              {canReconcile && (
+                <form className="space-y-3 border-t border-line pt-3" onSubmit={(event) => submitReconciliation(transfer, event)}>
+                  <h4 className="font-semibold">Submit shortage reconciliation</h4>
+                  <p className="text-xs text-muted">The database checks that every outstanding shortage is reconciled exactly. Posting occurs only after independent approval from both branches.</p>
+                  {outstanding.map((line) => (
+                    <div key={line.lineNumber} className="grid gap-2 sm:grid-cols-2">
+                      <p className="text-sm sm:col-span-2">Line {line.lineNumber} · Outstanding {line.shortage}</p>
+                      <label className="text-xs">Write-off quantity<input name={`shortage_${line.lineNumber}`} defaultValue={String(line.shortage)} className="field mt-1" inputMode="decimal" /></label>
+                      <label className="text-xs">Reason<input name={`reason_${line.lineNumber}`} required minLength={3} maxLength={1000} className="field mt-1" /></label>
+                    </div>
+                  ))}
+                  <label className="block text-sm">Overall reconciliation reason<input name="overallReason" required minLength={3} maxLength={1000} className="field mt-1" /></label>
+                  <button type="submit" className="btn" disabled={busy}>Submit reconciliation for dual review</button>
+                </form>
+              )}
+
+              {canReviewReconciliation && (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  <button type="button" className="btn" disabled={busy} onClick={() => approveReconciliation(transfer, side, 'approve')}>Approve {side} reconciliation</button>
+                  <button type="button" className="btn-ghost" disabled={busy} onClick={() => approveReconciliation(transfer, side, 'reject', 'Reconciliation rejected by branch reviewer')}>Reject reconciliation</button>
+                </div>
+              )}
+              {transfer.reconciliationSubmittedBy === userId && <p className="text-xs text-muted">You submitted this reconciliation; you cannot approve it.</p>}
+              {otherReconApproval === userId && !currentReconApproval && <p className="text-xs text-muted">A different reviewer must approve the other branch side.</p>}
+              {transfer.state === 'requested' && hasReviewCapability && !canApprove && !ownApproval && transfer.requestedBy !== userId && <p className="text-xs text-muted">This branch cannot approve this transfer under the current review state or approval policy.</p>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

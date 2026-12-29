@@ -1,5 +1,7 @@
 import { inventoryMutationBody, inventoryMutationFailure, toInventoryRpcCall } from '@/lib/salon/inventory-mutation-contract';
 import { createClient } from '@/lib/supabase/server';
+import { admin } from '@/lib/supabase/admin';
+import { inventoryTransferMutationsEnabled } from '@/lib/salon/inventory-transfer-feature';
 import { getSession } from '@/lib/session';
 import { rateLimit } from '@/lib/rate-limit';
 import { fail, ok } from '@/lib/api';
@@ -50,30 +52,87 @@ export async function POST(request: Request) {
   const parsed = inventoryMutationBody.safeParse(body);
   if (!parsed.success) return fail(400, 'invalid_inventory_operation', 'Check the inventory operation details.');
   const input = parsed.data;
+  const isTransferOperation = input.operation.includes('transfer');
+  if (isTransferOperation && !inventoryTransferMutationsEnabled()) {
+    return fail(503, 'inventory_transfer_unavailable', 'Inter-branch transfer operations are not enabled yet.');
+  }
   const call = toInventoryRpcCall(input, session.salonId);
-  if (call.requiredBranchIds.some((branchId) => !session.branchIds.includes(branchId))) {
-    return fail(403, 'inventory_branch_forbidden', 'You are not assigned to the selected inventory branch.');
+  let requiredBranchIds = [...call.requiredBranchIds];
+  const caller = await createClient();
+
+  if (input.operation === 'approve_transfer'
+    || input.operation === 'dispatch_transfer'
+    || input.operation === 'receive_transfer'
+    || input.operation === 'submit_transfer_reconciliation'
+    || input.operation === 'approve_transfer_reconciliation') {
+    const { data: movement, error: movementError } = await admin()
+      .from('inventory_movement_headers')
+      .select('source_branch_id,destination_branch_id')
+      .eq('salon_id', session.salonId)
+      .eq('id', input.movementId)
+      .eq('movement_type', 'transfer')
+      .maybeSingle();
+    if (movementError) {
+      console.error('[inventory-mutation] transfer scope lookup failed', { code: movementError.code });
+      return fail(503, 'inventory_authorization_unavailable', 'Transfer branch access could not be verified.');
+    }
+    if (!movement) return fail(404, 'inventory_transfer_not_found', 'The transfer could not be found.');
+    if (input.operation === 'approve_transfer' || input.operation === 'approve_transfer_reconciliation') {
+      requiredBranchIds = [input.branchSide === 'source' ? movement.source_branch_id : movement.destination_branch_id];
+    } else if (input.operation === 'dispatch_transfer') {
+      requiredBranchIds = [movement.source_branch_id];
+    } else if (input.operation === 'receive_transfer') {
+      requiredBranchIds = [movement.destination_branch_id];
+    } else {
+      requiredBranchIds = [movement.source_branch_id, movement.destination_branch_id];
+    }
   }
 
-  const caller = await createClient();
-  // The database capability function runs under this user's cookie-authenticated JWT.
-  // The mutation RPC repeats its own authorization checks and is the final authority.
-  const capabilityByOperation = input.operation === 'receive_delivery'
-    ? { branchId: input.branchId, capability: 'receive_delivery' }
-    : input.operation === 'request_adjustment'
-      ? { branchId: input.branchId, capability: 'request_adjustment' }
-      : null;
-  if (capabilityByOperation) {
+  if (requiredBranchIds.some((branchId) => !session.branchIds.includes(branchId))) {
+    return fail(403, 'inventory_branch_forbidden', 'You are not assigned to every required inventory branch.');
+  }
+
+  // Capability preflight improves API feedback. The database mutation RPC
+  // repeats all checks under this user's cookie-authenticated JWT.
+  const requirements: Array<{ branchId: string; capability: string }> = [];
+  if (input.operation === 'receive_delivery') {
+    requirements.push({ branchId: input.branchId, capability: 'receive_delivery' });
+  } else if (input.operation === 'request_adjustment') {
+    requirements.push({ branchId: input.branchId, capability: 'request_adjustment' });
+  } else if (input.operation === 'request_transfer') {
+    requirements.push(
+      { branchId: input.sourceBranchId, capability: 'request_transfer' },
+      { branchId: input.destinationBranchId, capability: 'receive_transfer' }
+    );
+  } else if (input.operation === 'approve_transfer' || input.operation === 'approve_transfer_reconciliation') {
+    requirements.push({
+      branchId: requiredBranchIds[0],
+      capability: 'approve_transfer'
+    });
+  } else if (input.operation === 'dispatch_transfer') {
+    requirements.push({ branchId: requiredBranchIds[0], capability: 'dispatch_transfer' });
+  } else if (input.operation === 'receive_transfer') {
+    requirements.push({ branchId: requiredBranchIds[0], capability: 'receive_transfer' });
+  } else if (input.operation === 'submit_transfer_reconciliation') {
+    requirements.push(
+      { branchId: requiredBranchIds[0], capability: 'approve_transfer' },
+      { branchId: requiredBranchIds[1], capability: 'approve_transfer' }
+    );
+  }
+
+  for (const requirement of requirements) {
     const { data, error } = await caller.rpc('has_inventory_capability_v1', {
       p_salon_id: session.salonId,
-      p_branch_id: capabilityByOperation.branchId,
-      p_capability: capabilityByOperation.capability
+      p_branch_id: requirement.branchId,
+      p_capability: requirement.capability
     });
     if (error) {
       console.error('[inventory-mutation] capability check failed', { code: error.code });
       return fail(503, 'inventory_authorization_unavailable', 'Inventory authorization could not be verified.');
     }
-    if (data !== true) return fail(403, 'inventory_operation_forbidden', 'Your inventory permissions do not allow this operation.');
+    if (data !== true) {
+      return fail(403, 'inventory_operation_forbidden', 'Your inventory permissions do not allow this operation.');
+    }
   }
 
   const rpc = caller.rpc as unknown as (
@@ -91,7 +150,7 @@ export async function POST(request: Request) {
     return fail(failure.status, failure.code, failure.message);
   }
 
-  const status = input.operation === 'receive_delivery' ? 201
-    : input.operation === 'request_adjustment' ? 202 : 200;
+  const status = input.operation === 'receive_delivery' || input.operation === 'request_transfer' ? 201
+    : input.operation === 'request_adjustment' || input.operation === 'submit_transfer_reconciliation' ? 202 : 200;
   return ok(data, status);
 }

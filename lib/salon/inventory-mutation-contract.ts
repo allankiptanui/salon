@@ -26,6 +26,44 @@ const adjustmentLine = z.object({
   direction: z.enum(['increase', 'decrease'])
 }).strict();
 
+const nonnegativeDecimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/);
+const transferRequestLine = z.object({
+  variantId: uuid,
+  batchId: uuid.optional(),
+  quantityBase: decimal,
+  sourceLocationId: uuid,
+  sourceCustodyAccountId: uuid,
+  destinationLocationId: uuid,
+  destinationCustodyAccountId: uuid
+}).strict();
+const transferReceiptLine = z.object({
+  lineNumber: z.number().int().min(1).max(999999999),
+  acceptedQuantity: nonnegativeDecimal,
+  damagedQuantity: nonnegativeDecimal,
+  expiredQuantity: nonnegativeDecimal,
+  recalledQuantity: nonnegativeDecimal,
+  wrongItemQuantity: nonnegativeDecimal,
+  discrepancyReason: z.string().trim().min(3).max(1000).optional(),
+  wrongItemDescription: z.string().trim().min(3).max(500).optional()
+}).strict().superRefine((line, ctx) => {
+  const exceptionQuantity = Number(line.damagedQuantity) + Number(line.expiredQuantity)
+    + Number(line.recalledQuantity) + Number(line.wrongItemQuantity);
+  if (exceptionQuantity > 0 && !line.discrepancyReason) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['discrepancyReason'], message: 'A discrepancy reason is required.' });
+  }
+  if (Number(line.wrongItemQuantity) > 0 && !line.wrongItemDescription) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['wrongItemDescription'], message: 'A wrong-item description is required.' });
+  }
+  if (Number(line.acceptedQuantity) + exceptionQuantity <= 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['acceptedQuantity'], message: 'At least one received quantity is required.' });
+  }
+});
+const transferReconciliationLine = z.object({
+  lineNumber: z.number().int().min(1).max(999999999),
+  shortageWriteoffQuantity: decimal,
+  reason
+}).strict();
+
 export const inventoryMutationBody = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('receive_delivery'),
@@ -53,7 +91,64 @@ export const inventoryMutationBody = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('post_adjustment'),
     movementId: uuid
-  }).strict()
+  }).strict(),
+  z.object({
+    operation: z.literal('request_transfer'),
+    sourceBranchId: uuid,
+    destinationBranchId: uuid,
+    transitLocationId: uuid,
+    transitCustodyAccountId: uuid,
+    reason,
+    lines: z.array(transferRequestLine).min(1).max(100),
+    idempotencyKey
+  }).strict().superRefine((value, ctx) => {
+    if (value.sourceBranchId === value.destinationBranchId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['destinationBranchId'], message: 'Source and destination branches must differ.' });
+    }
+  }),
+  z.object({
+    operation: z.literal('approve_transfer'),
+    movementId: uuid,
+    branchSide: z.enum(['source', 'destination']),
+    decision: z.enum(['approve', 'reject']),
+    reason: z.string().trim().max(1000).optional()
+  }).strict().superRefine((value, ctx) => {
+    if (value.decision === 'reject' && (!value.reason || value.reason.length < 3)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
+    }
+  }),
+  z.object({
+    operation: z.literal('dispatch_transfer'),
+    movementId: uuid
+  }).strict(),
+  z.object({
+    operation: z.literal('receive_transfer'),
+    movementId: uuid,
+    receivingLocationId: uuid,
+    receivingCustodyAccountId: uuid,
+    quarantineLocationId: uuid.nullable().optional(),
+    quarantineCustodyAccountId: uuid.nullable().optional(),
+    lines: z.array(transferReceiptLine).min(1).max(100),
+    idempotencyKey
+  }).strict(),
+  z.object({
+    operation: z.literal('submit_transfer_reconciliation'),
+    movementId: uuid,
+    reason,
+    lines: z.array(transferReconciliationLine).min(1).max(100),
+    idempotencyKey
+  }).strict(),
+  z.object({
+    operation: z.literal('approve_transfer_reconciliation'),
+    movementId: uuid,
+    branchSide: z.enum(['source', 'destination']),
+    decision: z.enum(['approve', 'reject']),
+    reason: z.string().trim().max(1000).optional()
+  }).strict().superRefine((value, ctx) => {
+    if (value.decision === 'reject' && (!value.reason || value.reason.length < 3)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
+    }
+  })
 ]).superRefine((value, ctx) => {
   if (value.operation === 'review_adjustment' && value.decision === 'reject'
     && (!value.reason || value.reason.length < 3)) {
@@ -128,6 +223,91 @@ export function toInventoryRpcCall(input: InventoryMutationInput, salonId: strin
         args: { p_salon_id: salonId, p_movement_id: input.movementId },
         requiredBranchIds: []
       };
+    case 'request_transfer':
+      return {
+        name: 'inventory_request_transfer_v1',
+        args: {
+          p_salon_id: salonId,
+          p_source_branch_id: input.sourceBranchId,
+          p_destination_branch_id: input.destinationBranchId,
+          p_transit_location_id: input.transitLocationId,
+          p_transit_custody_account_id: input.transitCustodyAccountId,
+          p_reason: input.reason,
+          p_lines: input.lines.map((line) => ({
+            variant_id: line.variantId,
+            ...(line.batchId ? { batch_id: line.batchId } : {}),
+            quantity_base: line.quantityBase,
+            source_location_id: line.sourceLocationId,
+            source_custody_account_id: line.sourceCustodyAccountId,
+            destination_location_id: line.destinationLocationId,
+            destination_custody_account_id: line.destinationCustodyAccountId
+          })),
+          p_idempotency_key: input.idempotencyKey
+        },
+        requiredBranchIds: [input.sourceBranchId, input.destinationBranchId]
+      };
+    case 'approve_transfer':
+      return {
+        name: 'inventory_approve_transfer_v1',
+        args: {
+          p_salon_id: salonId, p_movement_id: input.movementId,
+          p_branch_side: input.branchSide, p_decision: input.decision, p_reason: input.reason ?? null
+        },
+        requiredBranchIds: []
+      };
+    case 'dispatch_transfer':
+      return {
+        name: 'inventory_dispatch_transfer_v1',
+        args: { p_salon_id: salonId, p_movement_id: input.movementId },
+        requiredBranchIds: []
+      };
+    case 'receive_transfer':
+      return {
+        name: 'inventory_receive_transfer_v1',
+        args: {
+          p_salon_id: salonId, p_movement_id: input.movementId,
+          p_receiving_location_id: input.receivingLocationId,
+          p_receiving_custody_account_id: input.receivingCustodyAccountId,
+          p_quarantine_location_id: input.quarantineLocationId ?? null,
+          p_quarantine_custody_account_id: input.quarantineCustodyAccountId ?? null,
+          p_lines: input.lines.map((line) => ({
+            line_number: line.lineNumber,
+            accepted_quantity: line.acceptedQuantity,
+            damaged_quantity: line.damagedQuantity,
+            expired_quantity: line.expiredQuantity,
+            recalled_quantity: line.recalledQuantity,
+            wrong_item_quantity: line.wrongItemQuantity,
+            ...(line.discrepancyReason ? { discrepancy_reason: line.discrepancyReason } : {}),
+            ...(line.wrongItemDescription ? { wrong_item_description: line.wrongItemDescription } : {})
+          })),
+          p_idempotency_key: input.idempotencyKey
+        },
+        requiredBranchIds: []
+      };
+    case 'submit_transfer_reconciliation':
+      return {
+        name: 'inventory_submit_transfer_reconciliation_v1',
+        args: {
+          p_salon_id: salonId, p_movement_id: input.movementId,
+          p_lines: input.lines.map((line) => ({
+            line_number: line.lineNumber,
+            shortage_writeoff_quantity: line.shortageWriteoffQuantity,
+            reason: line.reason
+          })),
+          p_reason: input.reason,
+          p_idempotency_key: input.idempotencyKey
+        },
+        requiredBranchIds: []
+      };
+    case 'approve_transfer_reconciliation':
+      return {
+        name: 'inventory_approve_transfer_reconciliation_v1',
+        args: {
+          p_salon_id: salonId, p_movement_id: input.movementId,
+          p_branch_side: input.branchSide, p_decision: input.decision, p_reason: input.reason ?? null
+        },
+        requiredBranchIds: []
+      };
   }
 }
 
@@ -135,13 +315,13 @@ export function inventoryMutationFailure(errorMessage: string | undefined): {
   status: number; code: string; message: string;
 } {
   const message = errorMessage ?? '';
-  if (/forbidden|approval_limit_exceeded|self_approval/i.test(message)) {
+  if (/forbidden|approval_limit_exceeded|self_approval|dual_reviewers_must_be_distinct/i.test(message)) {
     return { status: 403, code: 'inventory_operation_forbidden', message: 'Your inventory permissions do not allow this operation.' };
   }
-  if (/not_pending|not_postable|not_found|unavailable|already_posted|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
+  if (/not_pending|not_postable|not_found|unavailable|already_posted|not_approved|not_reviewable|not_receivable|not_reconcilable|not_usable|already_reviewed|side_already_reviewed|shortage|writeoff|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
     return { status: 409, code: 'inventory_operation_conflict', message: 'The inventory operation could not be completed in its current state. Refresh and review it.' };
   }
-  if (/invalid|quantity|reason|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
+  if (/invalid|quantity|reason|description_required|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
     return { status: 400, code: 'invalid_inventory_operation', message: 'Check the inventory operation details and try again.' };
   }
   return { status: 500, code: 'inventory_operation_failed', message: 'The inventory operation failed. Please try again or contact an administrator.' };

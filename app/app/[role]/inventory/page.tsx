@@ -6,6 +6,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { loadInventoryReadModel, InventoryReadError, type InventoryReadModel } from '@/lib/salon/inventory-read';
 import { loadInventoryOperationsReadModel, InventoryOperationsReadError } from '@/lib/salon/inventory-operations-read';
 import { InventoryOperations } from '@/components/inventory/inventory-operations';
+import { InventoryTransferOperations } from '@/components/inventory/inventory-transfer-operations';
+import { loadInventoryTransferReadModel, InventoryTransferReadError } from '@/lib/salon/inventory-transfers-read';
+import { inventoryTransferMutationsEnabled } from '@/lib/salon/inventory-transfer-feature';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +67,16 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   } catch (error) {
     if (!(error instanceof InventoryOperationsReadError)) {
       console.error('[inventory] operations context unavailable');
+    }
+  }
+  let transferOperations = null;
+  if (inventoryTransferMutationsEnabled()) {
+    try {
+      transferOperations = await loadInventoryTransferReadModel(session, model.branchId);
+    } catch (error) {
+      if (!(error instanceof InventoryTransferReadError)) {
+        console.error('[inventory] transfer operations context unavailable');
+      }
     }
   }
   const operationVariants = model.products.flatMap((product) => product.variants.map((variant) => ({
@@ -136,6 +149,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       adjustments={operations.adjustments}
       userId={session.userId}
     /> : <p className="mt-8 text-sm text-muted">Inventory operations are temporarily unavailable because branch permissions or operational options could not be loaded.</p>}
+    {transferOperations && <InventoryTransferOperations
+      branchId={model.branchId}
+      variants={operationVariants}
+      model={transferOperations}
+      userId={session.userId}
+    />}
     <p className="mt-5 text-xs text-muted">Inventory quantities are displayed in each variant’s base unit. Stock-changing actions are available only through authorized database RPCs.</p>
   </>;
 }
