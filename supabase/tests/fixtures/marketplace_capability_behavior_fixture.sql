@@ -103,9 +103,9 @@ grant update on public.professional_profiles,public.professional_portfolio_items
 create function public.get_independent_review_moderation_queue(p_limit integer default 50)
 returns table(review_id uuid,appointment_id uuid,professional_profile_id uuid,professional_name text,
  customer_id uuid,rating smallint,comment text,created_at timestamptz)
-language sql stable security invoker as $ select null::uuid,null::uuid,null::uuid,null::text,null::uuid,null::smallint,null::text,null::timestamptz where false $;
+language sql stable security invoker as $wrapper$ select null::uuid,null::uuid,null::uuid,null::text,null::uuid,null::smallint,null::text,null::timestamptz where false $wrapper$;
 create function public.moderate_independent_appointment_review(p_review_id uuid,p_decision text,p_reason text default null)
-returns void language plpgsql security invoker as $ begin return; end $;
+returns void language plpgsql security invoker as $wrapper$ begin return; end $wrapper$;
 \ir ../../migrations/20261223103000_marketplace_moderation_capability_v1.sql
 create or replace function public.get_independent_review_moderation_queue(p_limit integer default 50)
 returns table(review_id uuid,appointment_id uuid,professional_profile_id uuid,professional_name text,
