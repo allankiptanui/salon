@@ -11,22 +11,37 @@ export const dynamic = 'force-dynamic';
 const PAGE = 20;
 
 export default async function Customers({ searchParams, params }: { searchParams: Promise<{ q?: string; page?: string }>; params: Promise<{ role: string }> }) {
-  await requireRole(['manager', 'admin']);
+  const session = await requireRole(['manager', 'admin']);
   const { role } = await params;
   const sp = await searchParams;
   const term = (sp.q ?? '').replace(/[,()%*\\]/g, ' ').trim().slice(0, 60);   // keep the filter syntax safe
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   const db = admin();
 
-  let q = db.from('profiles').select('id,full_name,email,phone,created_at', { count: 'exact' }).eq('role', 'customer').is('deleted_at', null);
+  const { data: salonCustomers, error: customersError } = await db.from('salon_customers')
+    .select('customer_id').eq('salon_id', session.salonId).eq('active', true);
+  if (customersError) return <p role="alert" className="card text-sm text-danger">Could not load this salon's customers.</p>;
+  let customerIds = [...new Set((salonCustomers ?? []).map((row: any) => row.customer_id))];
+  if (session.role === 'manager') {
+    const { data: visibleAppointments, error: appointmentsError } = await db.from('appointments')
+      .select('customer_id').eq('salon_id', session.salonId).in('branch_id', session.branchIds);
+    if (appointmentsError) return <p role="alert" className="card text-sm text-danger">Could not determine customers in your assigned branches.</p>;
+    const visibleIds = new Set((visibleAppointments ?? []).map((row: any) => row.customer_id));
+    customerIds = customerIds.filter((id) => visibleIds.has(id));
+  }
+  let q = db.from('profiles').select('id,full_name,email,phone,created_at', { count: 'exact' })
+    .eq('role', 'customer').is('deleted_at', null);
+  q = customerIds.length ? q.in('id', customerIds) : q.in('id', ['00000000-0000-0000-0000-000000000000']);
   if (term) q = q.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
-  const { data, count } = await q.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
-
-  // visit stats for just this page of customers (at most 20 ids)
+  const { data, count, error: profileError } = await q.order('created_at', { ascending: false })
+    .range((page - 1) * PAGE, page * PAGE - 1);
+  if (profileError) return <p role="alert" className="card text-sm text-danger">Could not load customer profiles.</p>;
   const ids = (data ?? []).map((c: any) => c.id);
-  const { data: appts } = ids.length
-    ? await db.from('appointments').select('customer_id,status,price,starts_at').in('customer_id', ids)
-    : { data: [] as any[] };
+  const { data: appts, error: statsError } = ids.length
+    ? await db.from('appointments').select('customer_id,status,price,starts_at')
+        .eq('salon_id', session.salonId).in('branch_id', session.branchIds).in('customer_id', ids)
+    : { data: [] as any[], error: null };
+  if (statsError) return <p role="alert" className="card text-sm text-danger">Could not load customer visit history.</p>;
   const stats = new Map<string, { visits: number; spend: number; last: string | null }>();
   for (const a of (appts ?? []) as any[]) {
     const s = stats.get(a.customer_id) ?? { visits: 0, spend: 0, last: null };
