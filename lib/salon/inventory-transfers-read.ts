@@ -11,6 +11,7 @@ type ControlEvent = {
   actor_id: string;
   event_type: string;
   entity_id: string;
+  correlation_id: string | null;
   occurred_at: string;
   reason: string | null;
   metadata: JsonObject;
@@ -25,6 +26,29 @@ export type InventoryTransferLineRead = {
   sourceCustodyAccountId: string;
   destinationLocationId: string;
   destinationCustodyAccountId: string;
+};
+
+export type InventoryWrongItemRead = {
+  id: string;
+  lineNumber: number;
+  receiptEventId: string;
+  actualVariantId: string;
+  actualBatchId: string | null;
+  quantity: string;
+  reason: string | null;
+  quarantineLocationId: string;
+  quarantineCustodyAccountId: string;
+  identifiedBy: string;
+  returnRequestEventId: string | null;
+  returnRequestedBy: string | null;
+  returnTarget: 'source_branch' | 'supplier' | null;
+  supplierReference: string | null;
+  returnRejectedBy: string | null;
+  returnDispatchedBy: string | null;
+  returnTransitLocationId: string | null;
+  returnTransporterUserId: string | null;
+  returnReceivedBy: string | null;
+  returnReceiptReference: string | null;
 };
 
 export type InventoryTransferRead = {
@@ -50,6 +74,7 @@ export type InventoryTransferRead = {
   reconciliationLines: JsonObject[];
   sourceReconciliationApprovedBy: string | null;
   destinationReconciliationApprovedBy: string | null;
+  wrongItems: InventoryWrongItemRead[];
 };
 
 export type InventoryTransferReadModel = {
@@ -58,6 +83,7 @@ export type InventoryTransferReadModel = {
   custodyAccounts: Array<{ id: string; branchId: string; locationId: string; accountType: string; custodianUserId: string | null }>;
   transfers: InventoryTransferRead[];
   capabilitiesByBranch: Record<string, string[]>;
+  branchUsersByBranch: Record<string, Array<{ id: string; name: string; role: string }>>;
 };
 
 export class InventoryTransferReadError extends Error {
@@ -82,6 +108,10 @@ function objectValue(value: unknown): JsonObject {
 
 function textValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function scalarTextValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 
 function requestLines(value: unknown): InventoryTransferLineRead[] {
@@ -109,12 +139,12 @@ export async function loadInventoryTransferReadModel(
     throw new InventoryTransferReadError('inventory_branch_forbidden');
   }
   if (session.branchIds.length === 0) {
-    return { branches: [], locations: [], custodyAccounts: [], transfers: [], capabilitiesByBranch: {} };
+    return { branches: [], locations: [], custodyAccounts: [], transfers: [], capabilitiesByBranch: {}, branchUsersByBranch: {} };
   }
 
   const db = admin();
   const caller = await createClient();
-  const [branchResult, locationResult, custodyResult, sourceResult, destinationResult] = await Promise.all([
+  const [branchResult, locationResult, custodyResult, sourceResult, destinationResult, assignmentResult] = await Promise.all([
     db.from('salon_branches').select('id,name')
       .eq('salon_id', session.salonId).in('id', session.branchIds).eq('active', true).order('name'),
     db.from('inventory_locations').select('id,branch_id,name,location_type')
@@ -126,10 +156,12 @@ export async function loadInventoryTransferReadModel(
       .in('source_branch_id', session.branchIds).order('requested_at', { ascending: false }).limit(50),
     db.from('inventory_movement_headers').select('id,source_branch_id,destination_branch_id,lifecycle_state,reason,requested_by,requested_at')
       .eq('salon_id', session.salonId).eq('movement_type', 'transfer')
-      .in('destination_branch_id', session.branchIds).order('requested_at', { ascending: false }).limit(50)
+      .in('destination_branch_id', session.branchIds).order('requested_at', { ascending: false }).limit(50),
+    db.from('salon_branch_assignments').select('branch_id,user_id')
+      .eq('salon_id', session.salonId).in('branch_id', session.branchIds).eq('active', true)
   ]);
 
-  if (branchResult.error || locationResult.error || custodyResult.error || sourceResult.error || destinationResult.error) {
+  if (branchResult.error || locationResult.error || custodyResult.error || sourceResult.error || destinationResult.error || assignmentResult.error) {
     throw new InventoryTransferReadError('inventory_transfer_read_failed');
   }
 
@@ -143,6 +175,21 @@ export async function loadInventoryTransferReadModel(
     id: row.id, branchId: row.branch_id, locationId: row.location_id,
     accountType: row.account_type, custodianUserId: row.custodian_user_id
   }));
+  const assignedUserIds = [...new Set((assignmentResult.data ?? []).map((row) => row.user_id))];
+  const profileResult = assignedUserIds.length
+    ? await db.from('profiles').select('id,full_name,role,suspended_at,deleted_at')
+      .in('id', assignedUserIds).is('suspended_at', null).is('deleted_at', null)
+    : { data: [], error: null };
+  if (profileResult.error) throw new InventoryTransferReadError('inventory_transfer_read_failed');
+  const profileById = new Map((profileResult.data ?? []).map((row) => [row.id, row]));
+  const branchUsersByBranch: Record<string, Array<{ id: string; name: string; role: string }>> = {};
+  for (const assignment of assignmentResult.data ?? []) {
+    const profile = profileById.get(assignment.user_id);
+    if (!profile || profile.role === 'customer') continue;
+    const current = branchUsersByBranch[assignment.branch_id] ?? [];
+    current.push({ id: profile.id, name: profile.full_name ?? profile.id.slice(0, 8), role: profile.role });
+    branchUsersByBranch[assignment.branch_id] = current;
+  }
 
   const headerMap = new Map<string, NonNullable<typeof sourceResult.data>[number]>();
   for (const row of [...(sourceResult.data ?? []), ...(destinationResult.data ?? [])]) headerMap.set(row.id, row);
@@ -153,7 +200,7 @@ export async function loadInventoryTransferReadModel(
   const [eventResult, capabilityResults] = await Promise.all([
     ids.length
       ? db.from('inventory_control_events')
-        .select('id,branch_id,actor_id,event_type,entity_id,occurred_at,reason,metadata')
+        .select('id,branch_id,actor_id,event_type,entity_id,correlation_id,occurred_at,reason,metadata')
         .eq('salon_id', session.salonId).eq('entity_type', 'movement_header').in('entity_id', ids)
         .order('occurred_at', { ascending: true })
       : Promise.resolve({ data: [], error: null }),
@@ -176,6 +223,21 @@ export async function loadInventoryTransferReadModel(
     current.push(event);
     eventsByMovement.set(event.entity_id, current);
   }
+  const wrongItemIds = events.filter((event) => event.event_type === 'transfer.wrong_item_identified').map((event) => event.id);
+  const returnEventsResult = wrongItemIds.length
+    ? await db.from('inventory_control_events')
+      .select('id,branch_id,actor_id,event_type,entity_id,correlation_id,occurred_at,reason,metadata')
+      .eq('salon_id', session.salonId).in('correlation_id', wrongItemIds)
+      .in('event_type', [
+        'transfer.wrong_item_return_submitted',
+        'transfer.wrong_item_return_approved',
+        'transfer.wrong_item_return_rejected',
+        'transfer.wrong_item_return_dispatched',
+        'transfer.wrong_item_return_received'
+      ]).order('occurred_at', { ascending: true })
+    : { data: [], error: null };
+  if (returnEventsResult.error) throw new InventoryTransferReadError('inventory_transfer_read_failed');
+  const returnEvents = (returnEventsResult.data ?? []) as unknown as ControlEvent[];
 
   const capabilitySets = new Map<string, Set<string>>();
   for (const item of capabilityResults) {
@@ -197,6 +259,37 @@ export async function loadInventoryTransferReadModel(
     const reconciliation = [...ledger].reverse().find((event) => event.event_type === 'transfer.reconciliation_submitted') ?? null;
     const sourceReconciliation = [...ledger].reverse().find((event) => event.event_type === 'transfer.reconciliation_source_approved') ?? null;
     const destinationReconciliation = [...ledger].reverse().find((event) => event.event_type === 'transfer.reconciliation_destination_approved') ?? null;
+    const wrongItems = ledger.filter((event) => event.event_type === 'transfer.wrong_item_identified').map((identified): InventoryWrongItemRead => {
+      const related = returnEvents.filter((event) => event.metadata.wrong_item_event_id === identified.id
+        || event.correlation_id === identified.id);
+      const request = related.find((event) => event.event_type === 'transfer.wrong_item_return_submitted') ?? null;
+      const rejected = related.find((event) => event.event_type === 'transfer.wrong_item_return_rejected') ?? null;
+      const dispatched = related.find((event) => event.event_type === 'transfer.wrong_item_return_dispatched') ?? null;
+      const received = related.find((event) => event.event_type === 'transfer.wrong_item_return_received') ?? null;
+      return {
+        id: identified.id,
+        lineNumber: Number(identified.metadata.line_number ?? 0),
+        receiptEventId: textValue(identified.metadata.receipt_event_id),
+        actualVariantId: textValue(identified.metadata.actual_variant_id),
+        actualBatchId: textValue(identified.metadata.actual_batch_id) || null,
+        quantity: scalarTextValue(identified.metadata.quantity),
+        reason: identified.reason,
+        quarantineLocationId: textValue(identified.metadata.quarantine_location_id),
+        quarantineCustodyAccountId: textValue(identified.metadata.quarantine_custody_account_id),
+        identifiedBy: identified.actor_id,
+        returnRequestEventId: request?.id ?? null,
+        returnRequestedBy: request?.actor_id ?? null,
+        returnTarget: request && (request.metadata.return_target === 'source_branch' || request.metadata.return_target === 'supplier')
+          ? request.metadata.return_target : null,
+        supplierReference: request ? textValue(request.metadata.supplier_reference) || null : null,
+        returnRejectedBy: rejected?.actor_id ?? null,
+        returnDispatchedBy: dispatched?.actor_id ?? null,
+        returnTransitLocationId: dispatched ? textValue(dispatched.metadata.transit_location_id) || null : null,
+        returnTransporterUserId: dispatched ? textValue(dispatched.metadata.transporter_user_id) || null : null,
+        returnReceivedBy: received?.actor_id ?? null,
+        returnReceiptReference: received ? textValue(received.metadata.receipt_reference) || null : null
+      };
+    });
     return {
       id: header.id,
       sourceBranchId: header.source_branch_id,
@@ -219,9 +312,10 @@ export async function loadInventoryTransferReadModel(
       reconciliationSubmittedBy: reconciliation?.actor_id ?? null,
       reconciliationLines: Array.isArray(reconciliation?.metadata.lines) ? reconciliation.metadata.lines.map(objectValue) : [],
       sourceReconciliationApprovedBy: sourceReconciliation?.actor_id ?? null,
-      destinationReconciliationApprovedBy: destinationReconciliation?.actor_id ?? null
+      destinationReconciliationApprovedBy: destinationReconciliation?.actor_id ?? null,
+      wrongItems
     };
   });
 
-  return { branches, locations, custodyAccounts, transfers, capabilitiesByBranch };
+  return { branches, locations, custodyAccounts, transfers, capabilitiesByBranch, branchUsersByBranch };
 }

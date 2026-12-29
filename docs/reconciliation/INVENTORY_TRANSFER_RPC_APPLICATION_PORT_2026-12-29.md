@@ -50,8 +50,8 @@ No live migration or data write is performed by this code change.
 
 ## Current limitations
 
-- The request form currently submits one transfer line per request. The database RPC accepts multiple lines; multi-line entry can be added after initial authenticated acceptance.
-- Wrong-item identification and wrong-item return/supplier disposition remain a separate exception-workflow sub-gate. Receipt records can identify wrong-item quantities/descriptions; the dedicated wrong-item RPC lifecycle is not yet exposed by this port.
+- The request form currently submits one transfer line per request. The database RPC accepts multiple lines; multi-line entry remains a follow-up UI enhancement.
+- Wrong-item identification, quarantine, source/supplier return request, independent return dispatch and physical receipt confirmation are included in the application port. Their full authenticated browser acceptance remains outstanding.
 - No transfer controls will be visible in preview until the migration is applied and the feature flag is separately enabled.
 - Authenticated browser acceptance remains outstanding.
 

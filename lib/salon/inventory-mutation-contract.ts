@@ -64,6 +64,57 @@ const transferReconciliationLine = z.object({
   reason
 }).strict();
 
+const wrongItemIdentification = z.object({
+  operation: z.literal('identify_transfer_wrong_item'),
+  transferId: uuid,
+  receiptEventId: uuid,
+  lineNumber: z.number().int().min(1).max(999999999),
+  actualVariantId: uuid,
+  actualBatchId: uuid.nullable().optional(),
+  quarantineLocationId: uuid,
+  quarantineCustodyAccountId: uuid,
+  reason,
+  idempotencyKey
+}).strict();
+const wrongItemReturnRequest = z.object({
+  operation: z.literal('submit_wrong_item_return'),
+  wrongItemEventId: uuid,
+  returnTarget: z.enum(['source_branch', 'supplier']),
+  supplierReference: z.string().trim().min(1).max(160).optional(),
+  reason,
+  idempotencyKey
+}).strict().superRefine((value, ctx) => {
+  if (value.returnTarget === 'supplier' && !value.supplierReference) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['supplierReference'], message: 'Supplier reference is required for supplier returns.' });
+  }
+  if (value.returnTarget === 'source_branch' && value.supplierReference) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['supplierReference'], message: 'Supplier reference is not used for source-branch returns.' });
+  }
+});
+const wrongItemReturnReview = z.object({
+  operation: z.literal('review_dispatch_wrong_item_return'),
+  requestEventId: uuid,
+  decision: z.enum(['approve', 'reject']),
+  transitLocationId: uuid.optional(),
+  transporterUserId: uuid.optional(),
+  reason: z.string().trim().max(1000).optional()
+}).strict().superRefine((value, ctx) => {
+  if (value.decision === 'approve' && (!value.transitLocationId || !value.transporterUserId)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['transitLocationId'], message: 'Transit location and named transporter are required.' });
+  }
+  if (value.decision === 'reject' && (!value.reason || value.reason.length < 3)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
+  }
+});
+const wrongItemReturnReceipt = z.object({
+  operation: z.literal('confirm_wrong_item_return_receipt'),
+  requestEventId: uuid,
+  receiptReference: z.string().trim().min(1).max(160),
+  sourceQuarantineLocationId: uuid.optional(),
+  sourceQuarantineCustodyAccountId: uuid.optional(),
+  reason: z.string().trim().max(1000).optional()
+}).strict();
+
 export const inventoryMutationBody = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('receive_delivery'),
@@ -148,7 +199,11 @@ export const inventoryMutationBody = z.discriminatedUnion('operation', [
     if (value.decision === 'reject' && (!value.reason || value.reason.length < 3)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A rejection reason is required.' });
     }
-  })
+  }),
+  wrongItemIdentification,
+  wrongItemReturnRequest,
+  wrongItemReturnReview,
+  wrongItemReturnReceipt
 ]).superRefine((value, ctx) => {
   if (value.operation === 'review_adjustment' && value.decision === 'reject'
     && (!value.reason || value.reason.length < 3)) {
@@ -308,6 +363,54 @@ export function toInventoryRpcCall(input: InventoryMutationInput, salonId: strin
         },
         requiredBranchIds: []
       };
+    case 'identify_transfer_wrong_item':
+      return {
+        name: 'inventory_identify_transfer_wrong_item_v1',
+        args: {
+          p_salon_id: salonId, p_transfer_id: input.transferId,
+          p_receipt_event_id: input.receiptEventId, p_line_number: input.lineNumber,
+          p_actual_variant_id: input.actualVariantId, p_actual_batch_id: input.actualBatchId ?? null,
+          p_quarantine_location_id: input.quarantineLocationId,
+          p_quarantine_custody_account_id: input.quarantineCustodyAccountId,
+          p_reason: input.reason, p_idempotency_key: input.idempotencyKey
+        },
+        requiredBranchIds: []
+      };
+    case 'submit_wrong_item_return':
+      return {
+        name: 'inventory_submit_wrong_item_return_v1',
+        args: {
+          p_salon_id: salonId, p_wrong_item_event_id: input.wrongItemEventId,
+          p_return_target: input.returnTarget,
+          p_supplier_reference: input.supplierReference ?? null,
+          p_reason: input.reason, p_idempotency_key: input.idempotencyKey
+        },
+        requiredBranchIds: []
+      };
+    case 'review_dispatch_wrong_item_return':
+      return {
+        name: 'inventory_review_dispatch_wrong_item_return_v1',
+        args: {
+          p_salon_id: salonId, p_request_event_id: input.requestEventId,
+          p_decision: input.decision,
+          p_transit_location_id: input.transitLocationId ?? null,
+          p_transporter_user_id: input.transporterUserId ?? null,
+          p_reason: input.reason ?? null
+        },
+        requiredBranchIds: []
+      };
+    case 'confirm_wrong_item_return_receipt':
+      return {
+        name: 'inventory_confirm_wrong_item_return_receipt_v1',
+        args: {
+          p_salon_id: salonId, p_request_event_id: input.requestEventId,
+          p_receipt_reference: input.receiptReference,
+          p_source_quarantine_location_id: input.sourceQuarantineLocationId ?? null,
+          p_source_quarantine_custody_account_id: input.sourceQuarantineCustodyAccountId ?? null,
+          p_reason: input.reason ?? null
+        },
+        requiredBranchIds: []
+      };
   }
 }
 
@@ -315,13 +418,13 @@ export function inventoryMutationFailure(errorMessage: string | undefined): {
   status: number; code: string; message: string;
 } {
   const message = errorMessage ?? '';
-  if (/forbidden|approval_limit_exceeded|self_approval|dual_reviewers_must_be_distinct/i.test(message)) {
+  if (/forbidden|approval_limit_exceeded|threshold_not_met|self_approval|self_review|independent_receipt_required|dual_reviewers_must_be_distinct/i.test(message)) {
     return { status: 403, code: 'inventory_operation_forbidden', message: 'Your inventory permissions do not allow this operation.' };
   }
-  if (/not_pending|not_postable|not_found|unavailable|already_posted|not_approved|not_reviewable|not_receivable|not_reconcilable|not_usable|already_reviewed|side_already_reviewed|shortage|writeoff|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
+  if (/not_pending|not_postable|not_found|unavailable|already_posted|not_approved|not_reviewable|not_receivable|not_reconcilable|not_usable|not_dispatched|not_open|missing|already_reviewed|already_received|already_identified|already_open_or_closed|matches_expected|side_already_reviewed|shortage|writeoff|quarantine_mismatch|quantity_changed|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
     return { status: 409, code: 'inventory_operation_conflict', message: 'The inventory operation could not be completed in its current state. Refresh and review it.' };
   }
-  if (/invalid|quantity|reason|description_required|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
+  if (/invalid|quantity|reason|description_required|required|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
     return { status: 400, code: 'invalid_inventory_operation', message: 'Check the inventory operation details and try again.' };
   }
   return { status: 500, code: 'inventory_operation_failed', message: 'The inventory operation failed. Please try again or contact an administrator.' };

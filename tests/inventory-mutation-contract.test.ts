@@ -172,6 +172,58 @@ describe('authorized inventory mutation contract', () => {
     expect(inventoryMutationFailure('inventory_transfer_receipt_quantity_invalid').status).toBe(400);
   });
 
+  it('maps wrong-item identification and return decisions to dedicated RPCs', () => {
+    const wrongItemEventId = '1f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f67';
+    const receiptEventId = '2f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f68';
+    const identification = inventoryMutationBody.parse({
+      operation: 'identify_transfer_wrong_item', transferId: movementId, receiptEventId,
+      lineNumber: 1, actualVariantId: variantId, actualBatchId: null,
+      quarantineLocationId: locationId, quarantineCustodyAccountId: custodyId,
+      reason: 'Received a different product variant', idempotencyKey: key
+    });
+    const returnRequest = inventoryMutationBody.parse({
+      operation: 'submit_wrong_item_return', wrongItemEventId,
+      returnTarget: 'supplier', supplierReference: 'SUP-RETURN-001',
+      reason: 'Return incorrect item to supplier', idempotencyKey: key
+    });
+    const review = inventoryMutationBody.parse({
+      operation: 'review_dispatch_wrong_item_return', requestEventId: wrongItemEventId,
+      decision: 'approve', transitLocationId: locationId, transporterUserId: movementId
+    });
+    const receipt = inventoryMutationBody.parse({
+      operation: 'confirm_wrong_item_return_receipt', requestEventId: wrongItemEventId,
+      receiptReference: 'SUPPLIER-POD-001'
+    });
+    expect(toInventoryRpcCall(identification, salonId).name).toBe('inventory_identify_transfer_wrong_item_v1');
+    expect(toInventoryRpcCall(identification, salonId).args).toMatchObject({
+      p_transfer_id: movementId, p_receipt_event_id: receiptEventId, p_line_number: 1
+    });
+    expect(toInventoryRpcCall(returnRequest, salonId).name).toBe('inventory_submit_wrong_item_return_v1');
+    expect(toInventoryRpcCall(returnRequest, salonId).args).toMatchObject({
+      p_return_target: 'supplier', p_supplier_reference: 'SUP-RETURN-001'
+    });
+    expect(toInventoryRpcCall(review, salonId).name).toBe('inventory_review_dispatch_wrong_item_return_v1');
+    expect(toInventoryRpcCall(receipt, salonId).name).toBe('inventory_confirm_wrong_item_return_receipt_v1');
+  });
+
+  it('requires supplier references and a named transporter for approved returns', () => {
+    expect(inventoryMutationBody.safeParse({
+      operation: 'submit_wrong_item_return', wrongItemEventId: movementId,
+      returnTarget: 'supplier', reason: 'Return to supplier', idempotencyKey: key
+    }).success).toBe(false);
+    expect(inventoryMutationBody.safeParse({
+      operation: 'review_dispatch_wrong_item_return', requestEventId: movementId,
+      decision: 'approve'
+    }).success).toBe(false);
+  });
+
+  it('maps wrong-item return authorization, state and quarantine errors safely', () => {
+    expect(inventoryMutationFailure('inventory_wrong_item_return_independent_receipt_required').status).toBe(403);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_not_dispatched').status).toBe(409);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_source_quarantine_required').status).toBe(400);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_transit_balance_insufficient').status).toBe(409);
+  });
+
   it('returns safe client errors for authorization, state and validation failures', () => {
     expect(inventoryMutationFailure('inventory_adjustment_review_forbidden').status).toBe(403);
     expect(inventoryMutationFailure('inventory_adjustment_not_pending').status).toBe(409);
