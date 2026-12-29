@@ -60,13 +60,16 @@ export async function POST(request: Request) {
   let requiredBranchIds = [...call.requiredBranchIds];
   const caller = await createClient();
 
-  if (isTransferOperation && input.operation !== 'request_transfer') {
-    const movementId = input.movementId;
+  if (input.operation === 'approve_transfer'
+    || input.operation === 'dispatch_transfer'
+    || input.operation === 'receive_transfer'
+    || input.operation === 'submit_transfer_reconciliation'
+    || input.operation === 'approve_transfer_reconciliation') {
     const { data: movement, error: movementError } = await admin()
       .from('inventory_movement_headers')
       .select('source_branch_id,destination_branch_id')
       .eq('salon_id', session.salonId)
-      .eq('id', movementId)
+      .eq('id', input.movementId)
       .eq('movement_type', 'transfer')
       .maybeSingle();
     if (movementError) {
