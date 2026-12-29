@@ -3,7 +3,7 @@ import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 import type { Session } from '@/lib/session';
-import { buildInventoryVariantReadRows, type InventoryVariantReadRow } from '@/lib/salon/inventory-read-model';
+import { addInventoryQuantities, buildInventoryVariantReadRows, type InventoryVariantReadRow } from '@/lib/salon/inventory-read-model';
 
 export type InventoryReadModel = {
   branchId: string;
@@ -90,14 +90,12 @@ export async function loadInventoryReadModel(
 
   const products = productResult.data ?? [];
   const productIds = products.map((product: { id: string }) => product.id);
-  const [variantResult,] = await Promise.all([
-    productIds.length
-      ? db.from('inventory_variants')
-        .select('id,product_id,sku,name,base_unit_id,reorder_level,tracking_mode')
-        .eq('salon_id', session.salonId).in('product_id', productIds).eq('active', true)
-        .order('sku')
-      : Promise.resolve({ data: [], error: null })
-  ]);
+  const variantResult = productIds.length
+    ? await db.from('inventory_variants')
+      .select('id,product_id,sku,name,base_unit_id,reorder_level,tracking_mode')
+      .eq('salon_id', session.salonId).in('product_id', productIds).eq('active', true)
+      .order('sku')
+    : { data: [], error: null };
   if (variantResult.error) throw new InventoryReadError('inventory_read_failed');
 
   const variants = variantResult.data ?? [];
@@ -145,13 +143,7 @@ export async function loadInventoryReadModel(
     variants: variantsByProduct.get(product.id) ?? []
   }));
   const allVariants = variantRows;
-  const totalUsableQuantity = allVariants.reduce((total, variant) => {
-    const [whole, fraction = ''] = variant.usableQuantity.split('.');
-    const scaled = BigInt(whole) * 1_000_000n + BigInt((fraction + '000000').slice(0, 6));
-    return total + scaled;
-  }, 0n);
-  const totalWhole = totalUsableQuantity / 1_000_000n;
-  const totalFraction = (totalUsableQuantity % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  const totalUsableQuantity = addInventoryQuantities(allVariants.map((variant) => variant.usableQuantity));
 
   return {
     branchId,
@@ -164,7 +156,7 @@ export async function loadInventoryReadModel(
     totalProducts: productResult.count ?? productRows.length,
     totalVariants: allVariants.length,
     activeLocations: locationResult.data?.length ?? 0,
-    totalUsableQuantity: totalFraction ? `${totalWhole}.${totalFraction}` : totalWhole.toString(),
+    totalUsableQuantity,
     lowStockVariants: allVariants.filter((variant) => variant.stockState === 'low_stock').length,
     outOfStockVariants: allVariants.filter((variant) => variant.stockState === 'out_of_stock').length
   };
