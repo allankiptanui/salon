@@ -176,7 +176,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     try {
       const r = await fetch('/api/v1/salon/appointments', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
-        body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', familyMemberId: familyMemberId || undefined, notes: notes.trim() || undefined })
+        body: JSON.stringify({ branchId, serviceId: service.id, staffId, startsAt: slot, recipientAge: Number(recipientAge), recipientName: recipientName.trim() || me?.name?.trim() || 'Customer', notes: notes.trim() || undefined })
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) { setBookingId(typeof j.data?.id === 'string' ? j.data.id : ''); setDone(true); router.refresh(); return; }

@@ -3,24 +3,31 @@ import { ok, fail, guard, dbFail } from '@/lib/api';
 import { bookBody, pageQuery } from '@/lib/salon-schemas';
 import { appointmentReadBranchScope } from '@/lib/permissions';
 
-// Book. Send an "Idempotency-Key" header (any unique string per click) so retries never double-book.
+// Booking is tenant/branch scoped and snapshots the quoted recipient price atomically.
 export async function POST(req: Request) {
   const g = await guard('appointment:book', { limit: 10 });
   if ('res' in g) return g.res;
   const body = bookBody.safeParse(await req.json().catch(() => null));
-  if (!body.success) return fail(400, 'invalid', 'Invalid booking details.');
-  const key = req.headers.get('idempotency-key')?.slice(0, 100) ?? null;
+  if (!body.success) return fail(400, 'invalid', 'Enter a valid branch, service, stylist, time and recipient.');
 
-  const { data, error } = await admin().rpc('book_appointment', {
-    p_customer: g.s.userId, p_service: body.data.serviceId, p_staff: body.data.staffId,
-    p_start: body.data.startsAt, p_notes: body.data.notes ?? null, p_key: key
-  });
-  if (error) {
-    if (error.message?.includes('idempotency_key_conflict')) {
-      return fail(409, 'idempotency_key_conflict', 'This idempotency key was already used with different booking details.');
-    }
-    return dbFail(error);
+  const key = req.headers.get('idempotency-key')?.trim() ?? '';
+  if (key.length < 8 || key.length > 100) {
+    return fail(400, 'idempotency_key_required', 'A valid idempotency key is required. Please retry the booking.');
   }
+
+  const { data, error } = await admin().rpc('book_appointment_for_salon_with_age', {
+    p_salon: g.s.salonId,
+    p_branch: body.data.branchId,
+    p_customer: g.s.userId,
+    p_service: body.data.serviceId,
+    p_staff: body.data.staffId,
+    p_start: body.data.startsAt,
+    p_notes: body.data.notes ?? null,
+    p_key: key,
+    p_recipient_age: body.data.recipientAge,
+    p_recipient_name: body.data.recipientName
+  });
+  if (error) return dbFail(error);
   return ok({ id: data }, 201);
 }
 
