@@ -17,7 +17,8 @@ begin
   select pg_get_functiondef('private.inventory_approve_transfer_v1(uuid,uuid,text,text,text)'::regprocedure) into v_def;
   if position('source_approved' in v_def)=0 or position('destination_approved' in v_def)=0
      or position('inventory_can_approve_v1' in v_def)=0
-     or position('inventory_self_approval_forbidden' in v_def)=0 then
+     or position('inventory_self_approval_forbidden' in v_def)=0
+     or position('inventory_transfer_dual_reviewers_must_be_distinct' in v_def)=0 then
     raise exception 'inventory_transfer_dual_approval_guards_missing';
   end if;
   select pg_get_functiondef('private.inventory_dispatch_transfer_v1(uuid,uuid)'::regprocedure) into v_def;

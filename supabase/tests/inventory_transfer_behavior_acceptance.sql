@@ -37,6 +37,10 @@ insert into public.salon_memberships(salon_id,user_id,role) values
 insert into public.salon_branch_assignments(salon_id,branch_id,user_id,assigned_by,active) values
  ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002',
   '50000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001',true),
+ -- The source reviewer is deliberately assigned to both branches so the
+ -- database-level distinct-reviewer guard is exercised, not just capability denial.
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004',
+  '50000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001',true),
  ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004',
   '50000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001',true),
  ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000021','50000000-0000-4000-8000-000000000001',true),
@@ -132,6 +136,16 @@ begin
   '10000000-0000-4000-8000-000000000001',v_id,'source','approve',
   'Rongai confirms available stock and dispatch readiness');
  if v_result->>'state'<>'awaiting_other_branch' then raise exception 'transfer_source_approval_state_invalid'; end if;
+ -- The same actor has capability at both branches, but may not satisfy both
+ -- independent approval sides for one transfer.
+ begin
+  perform public.inventory_approve_transfer_v1(
+   '10000000-0000-4000-8000-000000000001',v_id,'destination','approve',
+   'Attempted same-person dual approval');
+  raise exception 'transfer_same_person_dual_approval_was_accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm<>'inventory_transfer_dual_reviewers_must_be_distinct' then raise; end if;
+ end;
 end
 $source_approval$;
 
