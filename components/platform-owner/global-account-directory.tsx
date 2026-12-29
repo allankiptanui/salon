@@ -155,12 +155,12 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
             <span className="relative mt-1 block">
               <Search size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
               <input id="global-account-search" className="field pl-10" type="search" value={query}
-                onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, phone, role or account ID" />
+                onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Name, email, phone, role or account ID" />
             </span>
           </label>
           <label className="text-sm font-medium" htmlFor="global-account-status">
             Access status
-            <select id="global-account-status" className="field mt-1 lg:w-48" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select id="global-account-status" className="field mt-1 lg:w-48" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
               <option value="all">All accounts</option>
               <option value="active">Active globally</option>
               <option value="suspended">Suspended globally</option>
@@ -228,7 +228,7 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
           </div>
 
           <ul className="grid gap-3 sm:grid-cols-2 md:hidden">
-            {filtered.map((account) => (
+            {pageRows.map((account) => (
               <li key={account.id} className="card !p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
