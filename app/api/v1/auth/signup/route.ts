@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     .select('id,salon_id').eq('id', claim.appointment_id).is('customer_id', null).eq('status', 'pending').maybeSingle();
   if (appointmentError || !appointment) return fail(410, 'guest_booking_expired', 'Your guest booking is no longer available to claim. Contact the salon for help.');
   const { data: salon, error: salonError } = await db.from('salons')
-    .select('id,slug').eq('id', appointment.salon_id).eq('active', true).maybeSingle();
+    .select('id,slug').eq('id', appointment.salon_id).maybeSingle();
   if (salonError || !salon) return fail(410, 'guest_booking_expired', 'The salon is not currently accepting this booking. Contact the salon for help.');
   if (input.salonSlug && input.salonSlug !== salon.slug) return fail(409, 'guest_booking_salon_mismatch', 'This saved booking belongs to a different salon. Continue using its original booking link.');
 
