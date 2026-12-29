@@ -9,12 +9,14 @@ export function AuthComplete() {
   const router = useRouter();
   const [message, setMessage] = useState('Verifying your email…');
   const [error, setError] = useState('');
+  const [claimToken, setClaimToken] = useState('');
 
   useEffect(() => {
     let active = true;
     async function complete() {
       const url = new URL(window.location.href);
-      const claimToken = url.searchParams.get('claim');
+      const claimToken = url.searchParams.get('claim') ?? '';
+      if (claimToken) setClaimToken(claimToken);
       const client = createClient();
       const tokenHash = url.searchParams.get('token_hash');
       const type = url.searchParams.get('type');
@@ -63,7 +65,7 @@ export function AuthComplete() {
 
   async function resend() {
     setError('');
-    const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST' });
+    const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: claimToken ? JSON.stringify({ token: claimToken }) : '{}' });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) setError(body.error?.message || 'Could not send another verification email.');
     else setMessage('A fresh verification email has been sent. Check your inbox.');
