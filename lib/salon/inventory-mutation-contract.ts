@@ -1,18 +1,18 @@
 import { z } from 'zod';
 
 const uuid = z.string().uuid();
-const decimal = z.string().regex(/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/)
-  .refine((value) => !/^0(?:\\.0{1,6})?$/.test(value), 'quantity must be positive');
+const decimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/)
+  .refine((value) => !/^0(?:\.0{1,6})?$/.test(value), 'quantity must be positive');
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9:_-]{16,128}$/);
 const reason = z.string().trim().min(3).max(1000);
 
 const receiptLine = z.object({
   variantId: uuid,
   quantity: decimal,
-  unitCostMinor: z.string().regex(/^(?:0|[1-9]\\d{0,14})$/),
+  unitCostMinor: z.string().regex(/^(?:0|[1-9]\d{0,14})$/),
   packagingId: uuid.optional(),
   batchCode: z.string().trim().min(1).max(120).optional(),
-  expiresOn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine((value) => {
+  expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
     const date = new Date(`${value}T00:00:00.000Z`);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }).optional()
