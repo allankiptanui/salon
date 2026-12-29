@@ -98,7 +98,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         actions={<span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-card px-3 text-xs font-medium text-muted"><span className="h-1.5 w-1.5 rounded-full bg-brand" /> Server-authorized operations</span>}
       />
 
-      <section aria-label="Inventory scope and search" className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+      <section aria-label="Inventory scope and search" className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#172B2A] px-4 py-3 text-white sm:px-5">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Branch operations</p><p className="mt-1 text-sm font-semibold">{model.branchName}</p></div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-[#3E7770]" /> Server-validated branch scope</span>
+        </div>
+        <div className="p-4 sm:p-5">
         <form method="get" action={base} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)_auto] md:items-end">
           <label className="min-w-0 text-sm font-medium">
             Search products
@@ -122,9 +127,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <p className="text-sm font-semibold">{model.branchName}</p>
           <p className="text-xs text-muted">Branch scope is validated against your assigned branches on the server.</p>
         </div>
+        </div>
       </section>
 
-      <section aria-label="Stock summary" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+      <section aria-label="Stock summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Products matched" value={model.totalProducts} />
         <StatCard label="Variants on this page" value={model.totalVariants} />
         <StatCard label="Active stock locations" value={model.activeLocations} hint={model.branchName} />
@@ -132,7 +138,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <StatCard label="Low / out of stock" value={model.lowStockVariants + ' / ' + model.outOfStockVariants} hint="Variants on current page" />
       </section>
 
-      <nav aria-label="Inventory workspaces" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+      <nav aria-label="Inventory workspaces" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <a href="#catalogue" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium text-fg shadow-sm ring-1 ring-line">Products & stock</a>
         <a href="#receiving-adjustments" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Receiving & adjustments</a>
         <a href="#transfers" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Transfers</a>

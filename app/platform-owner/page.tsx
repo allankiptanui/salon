@@ -24,7 +24,7 @@ function date(value: string | null) {
 
 function Metric({ label, value, detail }: { label: string; value: number; detail: string }) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-5">
+    <article className="group rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-surface p-5 shadow-sm transition-shadow hover:shadow-md">
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-2 text-3xl font-semibold tabular-nums">{number(value)}</p>
       <p className="mt-1 text-xs text-muted">{detail}</p>
@@ -129,21 +129,21 @@ export default async function PlatformOwnerPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-8 overflow-hidden rounded-3xl border border-[#294441] bg-[#172B2A] p-5 text-white shadow-sm sm:p-7">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Lilland · Restricted control plane</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Platform owner control centre</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8C49B]">Lilland · Restricted control plane</p><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-[#D8C49B]" /> MFA session verified</span></div>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Platform owner control centre</h1>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">
             System-wide oversight of provider accounts, subscription catalogue and billing records.
             Commercial publication controls are restricted to this MFA-verified platform-owner session.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><a className="btn" href="/platform-owner/subscriptions">Manage subscriptions</a><a className="btn-ghost" href="/platform-owner/accounts">Global account access</a><a className="btn-ghost" href="/platform-owner/capabilities">Platform capabilities</a><a className="btn-ghost" href="/platform-owner/security-audit">Security audit</a><span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA session verified</span></div>
+        <nav aria-label="Platform owner quick actions" className="mt-6 flex flex-wrap gap-2"><a className="inline-flex min-h-10 items-center rounded-xl bg-[#D8C49B] px-4 text-sm font-semibold text-[#172B2A] transition hover:bg-[#E6D7B8]" href="/platform-owner/subscriptions">Manage subscriptions</a><a className="inline-flex min-h-10 items-center rounded-xl border border-white/20 px-4 text-sm font-medium text-white transition hover:bg-white/10" href="/platform-owner/accounts">Global account access</a><a className="inline-flex min-h-10 items-center rounded-xl border border-white/20 px-4 text-sm font-medium text-white transition hover:bg-white/10" href="/platform-owner/capabilities">Platform capabilities</a><a className="inline-flex min-h-10 items-center rounded-xl border border-white/20 px-4 text-sm font-medium text-white transition hover:bg-white/10" href="/platform-owner/security-audit">Security audit</a></nav>
       </header>
 
       <section aria-labelledby="overview-heading">
-        <h2 id="overview-heading" className="mb-3 text-lg font-semibold">Platform overview</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Executive summary</p><h2 id="overview-heading" className="mt-1 text-xl font-semibold">Platform overview</h2></div><p className="text-xs text-muted">Live database counts · current platform scope</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric label="Salon provider accounts" value={salons.count ?? 0} detail="All recorded salon accounts" />
           <Metric label="Independent providers" value={independentProviders.count ?? 0} detail="All recorded independent accounts" />
           <Metric label="Active provider accounts" value={activeProviders.count ?? 0} detail="Across both provider types" />
