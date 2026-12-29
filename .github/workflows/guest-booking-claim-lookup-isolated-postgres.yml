@@ -26,7 +26,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: postgres
         ports:
           - 5432:5432
@@ -43,17 +43,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
       - name: Create isolated claim fixture
-        env:
-          PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/guest_booking_claim_lookup_fixture.sql
       - name: Apply forward-only guest claim lookup migration
-        env:
-          PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql
       - name: Assert guest claim eligibility and service-role-only ACL
-        env:
-          PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/guest_booking_claim_lookup_acceptance.sql
