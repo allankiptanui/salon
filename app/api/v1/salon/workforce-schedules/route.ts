@@ -39,10 +39,10 @@ export async function POST(req: Request) {
     p_schedule_id: null
   });
   if (error) {
-    if (error.message?.includes('23P01') || error.message?.includes('schedule_overlap')) {
+    if (error.code === '23P01' || error.message?.includes('schedule_overlap')) {
       return fail(409, 'schedule_overlap', 'This shift overlaps another scheduled shift for the same person.');
     }
-    if (error.message?.includes('23505') || error.message?.includes('schedule_exists')) {
+    if (error.code === '23505' || error.message?.includes('schedule_exists')) {
       return fail(409, 'schedule_exists', 'This person already has a scheduled shift for that weekday. Remove it before assigning a different branch or time.');
     }
     if (error.message?.includes('schedule_idempotency_conflict')) {
