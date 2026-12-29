@@ -63,7 +63,7 @@ export async function loadInventoryReadModel(
   const db = admin();
   const [branchResult, categoryResult, productResult, locationResult] = await Promise.all([
     db.from('salon_branches').select('id,name').eq('salon_id', session.salonId)
-      .eq('id', branchId).eq('active', true).maybeSingle(),
+      .eq('active', true).in('id', session.branchIds).order('name'),
     db.from('inventory_categories').select('id,name').eq('salon_id', session.salonId)
       .eq('active', true).order('name'),
     (() => {
@@ -80,10 +80,12 @@ export async function loadInventoryReadModel(
       .order('name')
   ]);
 
-  if (branchResult.error || !branchResult.data || categoryResult.error
-    || productResult.error || locationResult.error) {
+  if (branchResult.error || categoryResult.error || productResult.error || locationResult.error) {
     throw new InventoryReadError('inventory_read_failed');
   }
+  const branches = (branchResult.data ?? []) as Array<{ id: string; name: string }>;
+  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  if (!selectedBranch) throw new InventoryReadError('inventory_branch_forbidden');
 
   const products = productResult.data ?? [];
   const productIds = products.map((product: { id: string }) => product.id);
@@ -152,10 +154,8 @@ export async function loadInventoryReadModel(
 
   return {
     branchId,
-    branchName: branchResult.data.name,
-    branches: session.branchIds.map((id) => id === branchId
-      ? { id, name: branchResult.data.name }
-      : { id, name: 'Assigned branch' }),
+    branchName: selectedBranch.name,
+    branches,
     categories: categories.map((category: { id: string; name: string }) => ({ id: category.id, name: category.name })),
     products: productRows,
     page,
