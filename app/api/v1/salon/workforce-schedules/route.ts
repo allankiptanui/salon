@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { admin } from '@/lib/supabase/admin';
 import { authed, fail, ok, dbFail } from '@/lib/api';
+import { mapWorkforceScheduleRpcError } from '@/lib/workforce-schedule-errors';
 
 const scheduleSchema = z.object({
   userId: z.string().uuid(),
@@ -39,18 +40,8 @@ export async function POST(req: Request) {
     p_schedule_id: null
   });
   if (error) {
-    if (error.code === '23P01' || error.message?.includes('schedule_overlap')) {
-      return fail(409, 'schedule_overlap', 'This shift overlaps another scheduled shift for the same person.');
-    }
-    if (error.code === '23505' || error.message?.includes('schedule_exists')) {
-      return fail(409, 'schedule_exists', 'This person already has a scheduled shift for that weekday. Remove it before assigning a different branch or time.');
-    }
-    if (error.message?.includes('schedule_idempotency_conflict')) {
-      return fail(409, 'idempotency_conflict', 'This Idempotency-Key was already used with different schedule details.');
-    }
-    if (error.message?.includes('invalid_assignment') || error.message?.includes('branch_not_found')) {
-      return fail(403, 'invalid_assignment', 'The selected person must have an active manager or receptionist assignment at that branch.');
-    }
+    const mapped = mapWorkforceScheduleRpcError(error);
+    if (mapped) return fail(mapped.status, mapped.code, mapped.message);
     return dbFail(error);
   }
   return ok({ id: data }, 201);
@@ -77,11 +68,10 @@ export async function DELETE(req: Request) {
     p_schedule_id: id
   });
   if (error) {
-    if (error.message?.includes('schedule_idempotency_conflict')) {
-      return fail(409, 'idempotency_conflict', 'This Idempotency-Key was already used with different schedule details.');
-    }
-    if (error.message?.includes('schedule_not_found')) return fail(404, 'schedule_not_found', 'That schedule does not exist in this salon.');
+    const mapped = mapWorkforceScheduleRpcError(error);
+    if (mapped) return fail(mapped.status, mapped.code, mapped.message);
     return dbFail(error);
   }
+  // A retry with the same key returns the original ID from the operation ledger.
   return ok({ id: data, deleted: true });
 }

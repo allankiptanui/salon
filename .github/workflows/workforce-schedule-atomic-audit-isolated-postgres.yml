@@ -6,17 +6,29 @@ on:
       - integration/full-reconciliation
     paths:
       - "app/api/v1/salon/workforce-schedules/route.ts"
+      - "lib/workforce-schedule-errors.ts"
+      - "tests/workforce-schedule-errors.test.ts"
+      - "tests/workforce-schedule-atomic-audit-contract.test.ts"
       - "supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql"
       - "supabase/tests/fixtures/workforce_schedule_atomic_audit_fixture.sql"
       - "supabase/tests/workforce_schedule_atomic_audit_acceptance.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql"
+      - "scripts/acceptance/workforce-schedule-concurrency.sh"
       - ".github/workflows/workforce-schedule-atomic-audit-isolated-postgres.yml"
   push:
     branches:
       - integration/full-reconciliation
     paths:
+      - "app/api/v1/salon/workforce-schedules/route.ts"
+      - "lib/workforce-schedule-errors.ts"
+      - "tests/workforce-schedule-errors.test.ts"
+      - "tests/workforce-schedule-atomic-audit-contract.test.ts"
       - "supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql"
       - "supabase/tests/fixtures/workforce_schedule_atomic_audit_fixture.sql"
       - "supabase/tests/workforce_schedule_atomic_audit_acceptance.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql"
+      - "scripts/acceptance/workforce-schedule-concurrency.sh"
+      - ".github/workflows/workforce-schedule-atomic-audit-isolated-postgres.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,7 +36,7 @@ permissions:
 
 jobs:
   workforce-schedule-acceptance:
-    name: Verify schedule authorization, tenant isolation, idempotency and audit
+    name: Verify schedule rollback, authorization, concurrency, idempotency and audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -56,3 +68,9 @@ jobs:
       - name: Assert authorization, tenant isolation, idempotency and audit
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/workforce_schedule_atomic_audit_acceptance.sql
+      - name: Assert rollback and inactive resource authorization
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql
+      - name: Assert concurrent same-key requests are atomic and idempotent
+        run: |
+          bash scripts/acceptance/workforce-schedule-concurrency.sh
