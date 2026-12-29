@@ -27,8 +27,10 @@ export async function POST(req: Request) {
     p_recipient_age: body.data.recipientAge,
     p_recipient_name: body.data.recipientName
   });
-  if (error) return dbFail(error);
-  return ok({ id: data }, 201);
+  if (error?.message?.includes('idempotency_key_conflict')) {
+    return fail(409, 'idempotency_key_conflict', 'This idempotency key was already used with different booking details.');
+  }
+  return error ? dbFail(error) : ok({ id: data }, 201);
 }
 
 // List. Every result is salon-scoped; manager/admin reads are further restricted to authorized branches.
