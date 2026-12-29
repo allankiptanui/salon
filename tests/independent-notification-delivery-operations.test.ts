@@ -7,6 +7,7 @@ const dispatch = readFileSync('app/api/v1/notifications/dispatch/route.ts', 'utf
 const outbox = readFileSync('supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql', 'utf8');
 const preferences = readFileSync('supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql', 'utf8');
 const reliability = readFileSync('supabase/migrations/20261219210907_independent_notification_worker_reliability_v1.sql', 'utf8');
+const resendAtomicity = readFileSync('supabase/migrations/20261229150000_resend_callback_transactional_processing_v1.sql', 'utf8');
 const retryAuthorization = readFileSync('supabase/migrations/20261220112614_independent_notification_retry_authorization_v1.sql', 'utf8');
 const twilio = readFileSync('app/api/v1/notifications/twilio/status/route.ts', 'utf8');
 const operationsPage = readFileSync('app/app/admin/marketplace-notifications/page.tsx', 'utf8');
@@ -40,12 +41,11 @@ describe('independent notification delivery operations', () => {
   });
 
   it('suppresses independent email after a verified bounce or complaint', () => {
-    expect(resend).toContain('independentRecipient');
-    expect(resend).toContain("from('independent_notification_preferences').upsert");
-    expect(resend).toContain('email_enabled:false');
-    expect(resend).toContain(".in('status',['queued','retry'])");
-    expect(resend).toContain(".eq('status','sent')");
-    expect(resend).toContain("eventType==='email.bounced'||eventType==='email.complained'");
+    expect(resend).toContain("rpc('record_resend_webhook_event_v1'");
+    expect(resendAtomicity).toContain("insert into public.independent_notification_preferences");
+    expect(resendAtomicity).toContain("email_enabled=false");
+    expect(resendAtomicity).toContain("status in ('queued','retry')");
+    expect(resendAtomicity).toContain("email_suppressions(email,reason,source_event_id,details)");
     expect(preferences).toContain('email_enabled boolean not null default true');
   });
 
@@ -74,9 +74,12 @@ describe('independent notification delivery operations', () => {
     expect(reliability).toContain('unique(provider,provider_event_key)');
     expect(reliability).toContain('payload_sha256');
     expect(reliability).toContain('enable row level security');
-    expect(resend).toContain("provider:'resend'");
-    expect(resend).toContain("onConflict:'provider,provider_event_key'");
-    expect(resend).toContain('retryLookup=await db.from');
+    expect(resend).toContain("rpc('record_resend_webhook_event_v1'");
+    expect(resendAtomicity).toContain("on conflict(provider,provider_event_key) do nothing");
+    expect(resendAtomicity).toContain("on conflict(event_id) do nothing");
+    expect(resendAtomicity).toContain("payload_sha256");
+    expect(resendAtomicity).toContain("provider_reference_not_unique");
+    expect(dispatch).toContain("rpc('replay_resend_webhook_events_v1'");
     expect(twilio).toContain('retryLookup=await db.from');
     expect(twilio).toContain("provider:'twilio'");
     expect(twilio).toContain("const eventKey=`${sid}:${status}`;");
@@ -87,7 +90,8 @@ describe('independent notification delivery operations', () => {
   });
 
   it('does not let late delivery callbacks overwrite terminal independent job states', () => {
-    expect(resend).toContain(".eq('status','sent')");
+    expect(resendAtomicity).toContain("where id=v_job_id and status in ('processing','sent')");
+    expect(resendAtomicity).toContain("where id=v_job_id and status in ('processing','sent','queued','retry')");
     expect(twilio).toContain(".in('status',['sent','processing'])");
     expect(dispatch).toContain(".eq('id',job.job_id).eq('status','processing')");
   });

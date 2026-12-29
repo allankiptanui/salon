@@ -9,6 +9,11 @@ const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
 function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
+async function replayPendingResendEvents(db:any,providerReference:string){
+  const {error}=await db.rpc('replay_resend_webhook_events_v1',{p_provider_reference:providerReference});
+  if(error)console.error('[notification-dispatch] pending Resend callback replay failed:',error.message);
+}
+
 async function persistIndependentSubmission(db:any,jobId:string,providerReference:string){
   const patch={status:'sent',provider_reference:providerReference,last_error:null,locked_at:null,updated_at:new Date().toISOString()};
   let result=await db.from('independent_notification_delivery_jobs').update(patch)
@@ -173,9 +178,9 @@ export async function POST(req:Request){
       });
       if(completionError||!completed){
         console.error('[notification-dispatch] provider accepted Salon message but completion persistence failed:',completionError?.message??job.job_id);
-        // Leave the lease intact. Claim-time lease recovery will retry with the same job ID.
         results.failed++;continue;
       }
+      if(job.channel==='email')await replayPendingResendEvents(db,outcome.reference);
       results.sent++;continue;
     }
     const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);
@@ -230,6 +235,7 @@ export async function POST(req:Request){
           console.error('[notification-dispatch] provider accepted independent message but sent-state persistence remains unresolved:',persisted.error?.message??job.job_id);
           results.failed++;continue;
         }
+        if(job.channel==='email')await replayPendingResendEvents(db,outcome.reference);
         await replayPendingIndependentProviderEvents(db,job.job_id,outcome.reference);
         results.sent++;continue;
       }
@@ -284,10 +290,22 @@ export async function POST(req:Request){
           results.queuedForRetry++;continue;
         }
         if(outcome.ok){
-          await db.from('guest_notification_delivery_jobs').update({
+          if(job.channel==='email'&&!outcome.reference){
+            await db.from('guest_notification_delivery_jobs').update({
+              status:'failed',last_error:'provider_submission_reference_missing',
+              locked_at:null,updated_at:new Date().toISOString()
+            }).eq('id',job.job_id);
+            results.failed++;continue;
+          }
+          const {error:guestSentError}=await db.from('guest_notification_delivery_jobs').update({
             status:'sent',provider_reference:outcome.reference??null,last_error:null,
             sent_at:new Date().toISOString(),locked_at:null,updated_at:new Date().toISOString()
           }).eq('id',job.job_id);
+          if(guestSentError){
+            console.error('[notification-dispatch] guest provider acceptance persistence failed:',guestSentError.message);
+            results.failed++;continue;
+          }
+          if(job.channel==='email'&&outcome.reference)await replayPendingResendEvents(db,outcome.reference);
           results.sent++;continue;
         }
         const exhausted=Number(job.attempts)>=Number(job.max_attempts);
