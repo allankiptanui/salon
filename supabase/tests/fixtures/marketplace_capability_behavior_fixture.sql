@@ -110,13 +110,9 @@ returns void language plpgsql security invoker as $wrapper$ begin return; end $w
 create or replace function public.get_independent_review_moderation_queue(p_limit integer default 50)
 returns table(review_id uuid,appointment_id uuid,professional_profile_id uuid,professional_name text,
  customer_id uuid,rating smallint,comment text,created_at timestamptz)
-language sql stable security invoker set search_path='' as $
- select * from private.get_independent_review_moderation_queue(p_limit)
-$;
+language sql stable security invoker set search_path='' as $wrapper$ select * from private.get_independent_review_moderation_queue(p_limit) $wrapper$;
 create or replace function public.moderate_independent_appointment_review(p_review_id uuid,p_decision text,p_reason text default null)
-returns void language sql security invoker set search_path='' as $
- select private.moderate_independent_appointment_review(p_review_id,p_decision,p_reason)
-$;
+returns void language sql security invoker set search_path='' as $wrapper$ select private.moderate_independent_appointment_review(p_review_id,p_decision,p_reason) $wrapper$;
 
 \ir ../../migrations/20261223104000_marketplace_moderation_rls_capability_v1.sql
 create trigger fixture_profile_guard before insert or update on public.professional_profiles
