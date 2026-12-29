@@ -19,15 +19,32 @@ export async function POST(request: Request) {
     return fail(429, 'rate_limited', 'Too many inventory operations. Slow down.');
   }
 
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return fail(413, 'request_too_large', 'The inventory request is too large.');
+  const reader = request.body?.getReader();
+  if (!reader) return fail(400, 'invalid_json', 'The request body is required.');
+  const chunks: Uint8Array[] = [];
+  let bodyBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bodyBytes += value.byteLength;
+    if (bodyBytes > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return fail(413, 'request_too_large', 'The inventory request is too large.');
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(bodyBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
   let body: unknown;
   try {
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     body = JSON.parse(raw);
   } catch {
-    return fail(400, 'invalid_json', 'The request body must be valid JSON.');
+    return fail(400, 'invalid_json', 'The request body must be valid UTF-8 JSON.');
   }
 
   const parsed = inventoryMutationBody.safeParse(body);
