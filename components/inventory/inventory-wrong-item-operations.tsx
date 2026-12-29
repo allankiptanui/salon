@@ -40,7 +40,7 @@ export function InventoryWrongItemOperations({
   const transitLocations = model.locations.filter((location) =>
     location.branchId === transfer.destinationBranchId && location.locationType !== 'quarantine');
   const transporters = (model.branchUsersByBranch[transfer.destinationBranchId] ?? [])
-    .filter((person) => person.id !== wrongItem?.returnRequestedBy && person.id !== userId);
+    .filter((person) => person.id !== wrongItem?.returnRequestedBy);
   const sourceQuarantineLocations = model.locations.filter((location) =>
     location.branchId === transfer.sourceBranchId && location.locationType === 'quarantine');
   const sourceQuarantineAccounts = model.custodyAccounts.filter((account) =>
@@ -214,7 +214,8 @@ export function InventoryWrongItemOperations({
           )}
 
           {wrongItem.returnRequestEventId && !wrongItem.returnDispatchedBy && !wrongItem.returnRejectedBy
-            && isDestination && capabilities.has('approve_wrong_item_return') && (
+            && isDestination && capabilities.has('approve_wrong_item_return')
+            && userId !== wrongItem.returnRequestedBy && (
             <div className="space-y-2 border-t border-line pt-3">
               <h6 className="font-medium text-sm">Review and dispatch wrong-item return</h6>
               <p className="text-xs text-muted">The requester cannot review their own return. Approval limits are enforced by the database.</p>
