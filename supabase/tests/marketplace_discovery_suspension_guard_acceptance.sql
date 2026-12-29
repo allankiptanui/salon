@@ -80,7 +80,7 @@ BEGIN
     ), 'EXECUTE')
     OR NOT has_function_privilege('authenticated', (
       SELECT p.oid FROM pg_proc p
-      JOIN pg_namespace n ON n.oid = p.proname
+      JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.proname = v_public_name
       LIMIT 1
     ), 'EXECUTE') THEN
