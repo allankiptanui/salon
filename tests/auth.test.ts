@@ -39,7 +39,20 @@ describe('server-side sign-up schema', () => {
   });
 });
 
-describe('platform-owner sign-in destination detection', () => {\n  it('requires MFA for the owner route and its descendants', () => {\n    expect(isPlatformOwnerPath('/platform-owner')).toBe(true);\n    expect(isPlatformOwnerPath('/platform-owner/subscriptions')).toBe(true);\n  });\n\n  it('does not require owner MFA for ordinary Salon routes', () => {\n    expect(isPlatformOwnerPath('/app')).toBe(false);\n    expect(isPlatformOwnerPath('/admin')).toBe(false);\n    expect(isPlatformOwnerPath('/provider/setup')).toBe(false);\n  });\n});\n\ndescribe('safe redirect validation', () => {
+describe('platform-owner sign-in destination detection', () => {
+  it('requires MFA for the owner route and its descendants', () => {
+    expect(isPlatformOwnerPath('/platform-owner')).toBe(true);
+    expect(isPlatformOwnerPath('/platform-owner/subscriptions')).toBe(true);
+  });
+
+  it('does not require owner MFA for ordinary Salon routes', () => {
+    expect(isPlatformOwnerPath('/app')).toBe(false);
+    expect(isPlatformOwnerPath('/admin')).toBe(false);
+    expect(isPlatformOwnerPath('/provider/setup')).toBe(false);
+  });
+});
+
+describe('safe redirect validation', () => {
   it('keeps a valid local professional continuation path and its query string', () => {
     expect(safeNext('/provider/setup?delivery=studio')).toBe('/provider/setup?delivery=studio');
   });
