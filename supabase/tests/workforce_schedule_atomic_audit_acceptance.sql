@@ -58,6 +58,21 @@ begin
     if sqlerrm not like '%schedule_idempotency_conflict%' then raise; end if;
   end;
 
+  -- Existing exclusion constraint rejects overlapping shifts without partial writes.
+  begin
+    perform public.manage_workforce_schedule_for_salon(
+      '11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'create','overlap-key-0001','22222222-2222-4222-8222-222222222222',
+      'aaaaaaaa-0000-4000-8000-000000000001',1,'12:00','18:00',null
+    );
+    raise exception 'overlapping_schedule_not_rejected';
+  exception when exclusion_violation then
+    null;
+  end;
+  if exists(select 1 from public.workforce_schedules where user_id='22222222-2222-4222-8222-222222222222' and weekday=1 and start_time='12:00') then
+    raise exception 'overlap_attempt_partially_inserted';
+  end if;
+
   -- Tenant isolation: a salon A actor cannot delete salon B's schedule.
   begin
     perform public.manage_workforce_schedule_for_salon(
