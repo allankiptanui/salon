@@ -41,6 +41,8 @@ create table public.workforce_schedules (
   created_at timestamptz not null default now(),
   unique (salon_id,user_id,weekday)
 );
+grant select on public.workforce_schedules to service_role;
+
 create table public.audit_logs (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid not null,
@@ -51,6 +53,8 @@ create table public.audit_logs (
   meta jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+
+grant select on public.audit_logs to service_role;
 
 insert into public.salons(id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
