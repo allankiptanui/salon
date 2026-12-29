@@ -21,7 +21,7 @@ const steps = ['Service', 'Stylist', 'Date and time', 'Review'];
 export function GuestBookingWizard({ salonSlug }: { salonSlug?: string }) {
   const router = useRouter();
   const submitting = useRef(false);
-  const withSalon = (path: string) => salonSlug ? path + (path.includes('?') ? '&' : '?') + 'salon=' + encodeURIComponent(salonSlug) : path;
+  const salonQuery = salonSlug ? '?salon=' + encodeURIComponent(salonSlug) : '';
   const today = nairobiToday();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [policyVersions, setPolicyVersions] = useState<PolicyVersion[]>([]);
@@ -72,11 +72,11 @@ export function GuestBookingWizard({ salonSlug }: { salonSlug?: string }) {
       .then((data) => { if (active && data.required) router.replace('/signup?guestBooking=1' + (salonSlug ? '&salon=' + encodeURIComponent(salonSlug) : '')); })
       .catch(() => { if (active) setError('We could not check whether you have a saved booking. Refresh before booking again.'); });
     return () => { active = false; };
-  }, [router]);
+  }, [router, salonSlug]);
 
   useEffect(() => {
     let active = true;
-    fetch(withSalon('/api/v1/public/booking/policies'), { cache: 'no-store' })
+    fetch('/api/v1/public/booking/policies' + salonQuery, { cache: 'no-store' })
       .then(async (response) => {
         const json = await response.json();
         if (!response.ok) throw new Error(json.error?.message || 'Could not load current salon policies.');
@@ -86,11 +86,11 @@ export function GuestBookingWizard({ salonSlug }: { salonSlug?: string }) {
       .catch((reason) => { if (active) setPolicyLoadError(reason instanceof Error ? reason.message : 'Could not load current salon policies.'); })
       .finally(() => { if (active) setPolicyLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [salonSlug]);
 
   useEffect(() => {
     let active = true;
-    fetch(withSalon('/api/v1/public/booking/catalog'), { cache: 'no-store' })
+    fetch('/api/v1/public/booking/catalog' + salonQuery, { cache: 'no-store' })
       .then(async (response) => {
         const json = await response.json();
         if (!response.ok) throw new Error(json.error?.message || 'Could not load booking details.');
@@ -121,7 +121,7 @@ export function GuestBookingWizard({ salonSlug }: { salonSlug?: string }) {
       .then((quote) => { if (active) { setPrice(quote.price); setCategoryLabel(quote.categoryLabel); } })
       .catch((reason) => { if (active) { setPrice(null); setPriceError(reason instanceof Error ? reason.message : 'Price unavailable.'); } });
     return () => { active = false; };
-  }, [branchId, serviceId, age]);
+  }, [branchId, serviceId, age, salonSlug]);
 
   useEffect(() => {
     let active = true;
@@ -143,7 +143,7 @@ export function GuestBookingWizard({ salonSlug }: { salonSlug?: string }) {
       .then((available) => { if (active) { setSlots(available); if (!available.includes(slot)) setSlot(''); } })
       .catch((reason) => { if (active) { setSlots([]); setAvailabilityError(reason instanceof Error ? reason.message : 'Availability unavailable.'); } });
     return () => { active = false; };
-  }, [branchId, serviceId, staffId, date, refreshAvailability]);
+  }, [branchId, serviceId, staffId, date, refreshAvailability, salonSlug]);
 
   function changeBranch(next: string) {
     setBranchId(next);
