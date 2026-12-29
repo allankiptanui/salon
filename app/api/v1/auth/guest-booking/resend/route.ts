@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   redirect.searchParams.set('next', '/complete-account?guestBooking=1');
   redirect.searchParams.set('claim', token);
   const { data: generated, error: generateError } = await db.auth.admin.generateLink({
-    type: 'invite', email,
+    type: 'magiclink', email,
     options: { redirectTo: redirect.toString() }
   });
   const actionLink = generated?.properties?.action_link;
