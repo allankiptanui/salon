@@ -12,7 +12,10 @@ const receiptLine = z.object({
   unitCostMinor: z.string().regex(/^(?:0|[1-9]\\d{0,14})$/),
   packagingId: uuid.optional(),
   batchCode: z.string().trim().min(1).max(120).optional(),
-  expiresOn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional()
+  expiresOn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }).optional()
 }).strict();
 
 const adjustmentLine = z.object({
@@ -135,7 +138,7 @@ export function inventoryMutationFailure(errorMessage: string | undefined): {
   if (/forbidden|approval_limit_exceeded|self_approval/i.test(message)) {
     return { status: 403, code: 'inventory_operation_forbidden', message: 'Your inventory permissions do not allow this operation.' };
   }
-  if (/not_pending|not_postable|not_found|unavailable|already_posted|idempotency_key_payload_mismatch|processing/i.test(message)) {
+  if (/not_pending|not_postable|not_found|unavailable|already_posted|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
     return { status: 409, code: 'inventory_operation_conflict', message: 'The inventory operation could not be completed in its current state. Refresh and review it.' };
   }
   if (/invalid|quantity|reason|batch_required|line_shape/i.test(message)) {
