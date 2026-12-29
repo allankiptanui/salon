@@ -11,6 +11,7 @@ type ControlEvent = {
   actor_id: string;
   event_type: string;
   entity_id: string;
+  correlation_id: string | null;
   occurred_at: string;
   reason: string | null;
   metadata: JsonObject;
@@ -195,7 +196,7 @@ export async function loadInventoryTransferReadModel(
   const [eventResult, capabilityResults] = await Promise.all([
     ids.length
       ? db.from('inventory_control_events')
-        .select('id,branch_id,actor_id,event_type,entity_id,occurred_at,reason,metadata')
+        .select('id,branch_id,actor_id,event_type,entity_id,correlation_id,occurred_at,reason,metadata')
         .eq('salon_id', session.salonId).eq('entity_type', 'movement_header').in('entity_id', ids)
         .order('occurred_at', { ascending: true })
       : Promise.resolve({ data: [], error: null }),
