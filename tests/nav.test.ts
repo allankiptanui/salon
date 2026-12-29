@@ -21,6 +21,10 @@ describe('nav', () => {
     expect(NAV.admin.some((item) => item.section === 'Finance')).toBe(true);
     expect(NAV.admin.some((item) => item.section === 'People')).toBe(true);
     expect(NAV.staff.some((item) => item.path === '/workforce')).toBe(true);
+    for (const role of ['staff', 'receptionist', 'manager', 'admin'] as const) {
+      expect(NAV[role].some((item) => item.path === '/inventory')).toBe(true);
+    }
+    expect(NAV.customer.some((item) => item.path === '/inventory')).toBe(false);
   });
   it('only admin sees users, audit and settings', () => {
     const has = (r: 'manager' | 'admin', p: string) => NAV[r].some((i) => i.path === p);
