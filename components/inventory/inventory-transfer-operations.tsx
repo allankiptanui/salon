@@ -343,7 +343,6 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                   );
                 })}
               </div>
-              </div>
               <label className="block text-sm">Transfer reason
                 <textarea required name="reason" minLength={3} maxLength={1000} className="field mt-1" rows={2} />
               </label>
