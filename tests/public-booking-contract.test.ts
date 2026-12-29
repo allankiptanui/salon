@@ -52,7 +52,7 @@ describe('public Salon booking tenant and abuse boundary', () => {
 
   it('propagates the tenant slug from the public page through every booking step', () => {
     expect(wizard).toContain('salonSlug');
-    expect(wizard).toContain("withSalon('/api/v1/public/booking/catalog')");
+    expect(wizard).toContain("fetch('/api/v1/public/booking/catalog' + salonQuery");
     expect(wizard).toContain("salon: salonSlug");
     expect(wizard).toContain('...(salonSlug ? { salonSlug } : {})');
     expect(wizard).toContain("router.replace('/signup?guestBooking=1'");
