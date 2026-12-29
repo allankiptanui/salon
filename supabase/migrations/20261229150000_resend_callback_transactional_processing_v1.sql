@@ -235,10 +235,12 @@ set search_path=''
 as $record$
 declare
   e public.resend_webhook_events%rowtype;
+  v_email text;
 begin
   if coalesce(auth.role(),'') <> 'service_role' then
     raise exception 'service_role_required';
   end if;
+  v_email := case when p_email is null then null else pg_catalog.lower(pg_catalog.btrim(p_email)) end;
   if pg_catalog.length(pg_catalog.btrim(coalesce(p_event_id,''))) not between 1 and 200
     or pg_catalog.length(pg_catalog.btrim(coalesce(p_provider_reference,''))) not between 1 and 200
     or p_event_type is null
@@ -253,7 +255,7 @@ begin
     event_id,event_type,email,provider_reference,payload_sha256
   ) values (
     p_event_id,p_event_type,
-    case when p_email is null then null else pg_catalog.lower(pg_catalog.btrim(p_email)) end,
+    v_email,
     p_provider_reference,p_payload_sha256
   ) on conflict(event_id) do nothing;
 
@@ -261,7 +263,7 @@ begin
   where event_id=p_event_id for update;
 
   if e.event_type is distinct from p_event_type
-    or e.email is distinct from case when p_email is null then null else pg_catalog.lower(pg_catalog.btrim(p_email)) end
+    or e.email is distinct from v_email
     or e.provider_reference is distinct from p_provider_reference
     or e.payload_sha256 is distinct from p_payload_sha256 then
     raise exception 'provider_event_key_conflict';
