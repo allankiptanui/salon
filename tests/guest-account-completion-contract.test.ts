@@ -46,7 +46,7 @@ describe('guest booking account completion', () => {
 
   it('does not expose password entry before guest email verification', () => {
     expect(auth).toContain("mode === 'signup' && !guestClaimRequired");
-    expect(auth).toContain('emailVerificationRequired');
+    expect(auth).toContain('const guestSignup = mode === \'signup\' && guestClaimRequired');
     expect(password).toContain('client.auth.updateUser({ password })');
     expect(password).toContain("fetch('/api/v1/public/guest-booking/claim'");
   });
