@@ -93,7 +93,8 @@ export function InventoryOperations(props: Props) {
 
   async function requestAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     if (await submit({
       operation: 'request_adjustment',
       branchId: props.branchId,
