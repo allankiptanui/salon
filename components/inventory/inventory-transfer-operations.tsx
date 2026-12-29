@@ -56,7 +56,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     branch.id !== branchId && (model.capabilitiesByBranch[branch.id] ?? []).includes('receive_transfer'));
   const sourceLocations = model.locations.filter((location) => location.branchId === branchId);
   const transitLocations = sourceLocations.filter((location) => model.custodyAccounts.some((account) =>
-    account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId));
+    account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference));
   const transitAccounts = model.custodyAccounts.filter((account) =>
     account.branchId === branchId && account.locationId === transitLocationId
       && account.accountType === 'in_transit' && !!account.custodianUserId);
