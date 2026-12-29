@@ -4,16 +4,10 @@ declare
   v_row record;
   v_function regprocedure := 'public.get_guest_booking_claim_for_signup(text)'::regprocedure;
 begin
-  if not has_function_privilege('anon',v_function,'EXECUTE')
+  if has_function_privilege('anon',v_function,'EXECUTE')
      or has_function_privilege('authenticated',v_function,'EXECUTE')
      or not has_function_privilege('service_role',v_function,'EXECUTE') then
-    -- PUBLIC is revoked; anon inherits no execute. A direct call to has_function_privilege
-    -- may report true for anon only if the migration failed to remove PUBLIC.
-    if has_function_privilege('anon',v_function,'EXECUTE')
-       or has_function_privilege('authenticated',v_function,'EXECUTE')
-       or not has_function_privilege('service_role',v_function,'EXECUTE') then
-      raise exception 'guest_claim_lookup_acl_invalid';
-    end if;
+    raise exception 'guest_claim_lookup_acl_invalid';
   end if;
 
   select * into v_row
