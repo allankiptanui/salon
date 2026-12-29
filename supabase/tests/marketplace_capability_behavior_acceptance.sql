@@ -4,8 +4,8 @@ do $$ begin
  if has_function_privilege('anon','public.review_professional_application(uuid,text,text)','EXECUTE')
  or has_function_privilege('service_role','public.review_professional_application(uuid,text,text)','EXECUTE')
  or not has_function_privilege('authenticated','public.review_professional_application(uuid,text,text)','EXECUTE')
- or has_function_privilege('anon','private.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
- or not has_function_privilege('authenticated','private.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','public.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or not has_function_privilege('authenticated','public.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
  then raise exception 'moderation_rpc_acl_invalid'; end if;
 end $$;
 
@@ -36,8 +36,8 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001'
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
 do $$ declare n integer; r integer; begin
  begin perform public.review_professional_application('50000000-0000-0000-0000-000000000001','approve',null); raise exception 'admin_application_review_succeeded'; exception when insufficient_privilege then null; end;
- begin perform private.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish',null); raise exception 'admin_review_moderation_succeeded'; exception when insufficient_privilege then null; end;
- begin perform count(*) from private.get_independent_review_moderation_queue(50); raise exception 'admin_queue_read_succeeded'; exception when insufficient_privilege then null; end;
+ begin perform public.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish',null); raise exception 'admin_review_moderation_succeeded'; exception when insufficient_privilege then null; end;
+ begin perform count(*) from public.get_independent_review_moderation_queue(50); raise exception 'admin_queue_read_succeeded'; exception when insufficient_privilege then null; end;
  select count(*) into n from public.professional_moderation_events; if n<>0 then raise exception 'admin_event_rls_leak'; end if;
  select count(*) into n from public.professional_profiles; if n<>0 then raise exception 'admin_profile_rls_leak'; end if;
  select count(*) into n from public.professional_portfolio_items; if n<>0 then raise exception 'admin_portfolio_rls_leak'; end if;
@@ -62,18 +62,18 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal1"}',true);
 do $$ begin
- begin perform private.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish',null); raise exception 'aal1_moderation_succeeded'; exception when insufficient_privilege then null; end;
+ begin perform public.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish',null); raise exception 'aal1_moderation_succeeded'; exception when insufficient_privilege then null; end;
 end $$;
 
 -- AAL2 moderator: queue read, application review RPC, review moderation RPC,
 -- and direct profile/portfolio/verification moderation transitions.
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}',true);
 do $$ declare n integer; result jsonb; begin
- select count(*) into n from private.get_independent_review_moderation_queue(50);
+ select count(*) into n from public.get_independent_review_moderation_queue(50);
  if n<>2 then raise exception 'moderator_queue_count_wrong'; end if;
  result:=public.review_professional_application('50000000-0000-0000-0000-000000000001','approve',null);
  if result->>'application_status'<>'approved' or result->>'publication_status'<>'published' then raise exception 'application_review_rpc_failed'; end if;
- perform private.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish','approved in acceptance');
+ perform public.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish','approved in acceptance');
  if not exists(select 1 from public.independent_appointment_review_events where review_id='60000000-0000-0000-0000-000000000001' and actor_id='00000000-0000-0000-0000-000000000002' and to_status='published') then raise exception 'review_event_missing'; end if;
  if not exists(select 1 from public.professional_profiles where id='20000000-0000-0000-0000-000000000001' and publication_status='published' and discoverable and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'application_publication_trigger_failed'; end if;
  select count(*) into n from public.professional_moderation_events; if n<>1 then raise exception 'moderator_event_rls_denied'; end if;
@@ -126,7 +126,7 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 do $$ declare n integer; r integer; begin
  if private.has_platform_capability('marketplace_moderator') then raise exception 'revoked_capability_still_active'; end if;
  begin perform public.review_professional_application('50000000-0000-0000-0000-000000000001','approve',null); raise exception 'revoked_application_rpc_succeeded'; exception when insufficient_privilege then null; end;
- begin perform private.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000002','hide',null); raise exception 'revoked_review_rpc_succeeded'; exception when insufficient_privilege then null; end;
+ begin perform public.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000002','hide',null); raise exception 'revoked_review_rpc_succeeded'; exception when insufficient_privilege then null; end;
  select count(*) into n from public.professional_moderation_events; if n<>0 then raise exception 'revoked_moderator_rls_read_allowed'; end if;
  update public.professional_profiles set publication_status='published' where id='20000000-0000-0000-0000-000000000002';
  get diagnostics r=row_count; if r<>0 then raise exception 'revoked_moderator_rls_update_allowed'; end if;
