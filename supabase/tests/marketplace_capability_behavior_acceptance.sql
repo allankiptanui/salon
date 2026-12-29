@@ -4,8 +4,14 @@ do $$ begin
  if has_function_privilege('anon','public.review_professional_application(uuid,text,text)','EXECUTE')
  or has_function_privilege('service_role','public.review_professional_application(uuid,text,text)','EXECUTE')
  or not has_function_privilege('authenticated','public.review_professional_application(uuid,text,text)','EXECUTE')
- or has_function_privilege('anon','public.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or has_function_privilege('service_role','public.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
  or not has_function_privilege('authenticated','public.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','public.get_independent_review_moderation_queue(integer)','EXECUTE')
+ or has_function_privilege('service_role','public.get_independent_review_moderation_queue(integer)','EXECUTE')
+ or not has_function_privilege('authenticated','public.get_independent_review_moderation_queue(integer)','EXECUTE')
+ or has_function_privilege('anon','private.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or has_function_privilege('service_role','private.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
+ or not has_function_privilege('authenticated','private.moderate_independent_appointment_review(uuid,text,text)','EXECUTE')
  then raise exception 'moderation_rpc_acl_invalid'; end if;
 end $$;
 
