@@ -1,0 +1,53 @@
+name: Guest booking claim lookup isolated PostgreSQL acceptance
+
+on:
+  push:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql"
+      - "supabase/tests/fixtures/guest_booking_claim_lookup_fixture.sql"
+      - "supabase/tests/guest_booking_claim_lookup_acceptance.sql"
+      - ".github/workflows/guest-booking-claim-lookup-isolated-postgres.yml"
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guest-claim-lookup:
+    name: Apply guest claim lookup and verify eligibility and ACL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create isolated claim fixture
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/guest_booking_claim_lookup_fixture.sql
+      - name: Apply forward-only guest claim lookup migration
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql
+      - name: Assert guest claim eligibility and service-role-only ACL
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/guest_booking_claim_lookup_acceptance.sql
