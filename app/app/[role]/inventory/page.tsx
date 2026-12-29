@@ -28,7 +28,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
   const branchId = first(raw.branchId);
   const search = (first(raw.q) ?? '').trim().slice(0, 80);
-  const page = Math.max(1, Math.min(10000, Number(first(raw.page) ?? 1) || 1));
+  const page = Math.max(1, Math.min(10000, Math.floor(Number(first(raw.page) ?? 1) || 1)));
 
   let model;
   try {
@@ -66,7 +66,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <button className="btn" type="submit">Apply filters</button>
       <Link className="btn-ghost" href={base}>Clear</Link>
     </form>
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       <StatCard label="Products matched" value={model.totalProducts} />
       <StatCard label="Variants on this page" value={model.totalVariants} />
       <StatCard label="Active stock locations" value={model.activeLocations} hint={model.branchName} />
