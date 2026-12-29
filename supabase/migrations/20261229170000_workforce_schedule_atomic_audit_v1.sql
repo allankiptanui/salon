@@ -41,7 +41,7 @@ declare
   v_payload jsonb;
   v_schedule_id uuid;
 begin
-  if p_actor is null or p_salon is null
+  if p_actor is null or p_salon is null or p_action is null
     or p_action not in ('create','delete')
     or length(pg_catalog.btrim(coalesce(p_idempotency_key,''))) not between 8 and 100 then
     raise exception 'invalid_schedule_operation';
