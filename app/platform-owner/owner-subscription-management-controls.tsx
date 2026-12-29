@@ -34,7 +34,7 @@ export function OwnerSubscriptionManagementControls({
   const drafts = versions.filter(version => !version.sales_enabled);
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border border-line bg-surface p-5">
+      <section id="subscription-create-plan" className="rounded-2xl border border-line bg-card p-5 scroll-mt-36">
         <h2 className="text-xl font-semibold">Create a subscription plan</h2>
         <p className="mt-1 text-sm text-muted">Only the MFA-verified Lilland platform owner can create a plan. Create separate Salon and Independent plans when their benefits or limits differ.</p>
         <form action={createSubscriptionPlanAction} className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -68,15 +68,15 @@ export function OwnerSubscriptionManagementControls({
         </form>
       </section>
 
-      <section className="space-y-4">
-        <div><h2 className="text-xl font-semibold">Plans and price versions</h2><p className="mt-1 text-sm text-muted">Plan metadata can be edited. Audience/tier identity is fixed after creation; changes to commercial terms create a new version and never rewrite existing subscriptions.</p></div>
+      <section id="subscription-plans" className="space-y-4 scroll-mt-36">
+        <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Commercial catalogue</p><h2 className="mt-1 text-xl font-semibold">Plans and price versions</h2><p className="mt-1 text-sm text-muted">Plan metadata can be edited. Audience/tier identity is fixed after creation; changes to commercial terms create a new version and never rewrite existing subscriptions.</p></div>
         {plans.length === 0 ? <p className="rounded-xl border border-line p-4 text-sm text-muted">No plans exist yet. No plans are created automatically.</p> : plans.map(plan => {
           const planVersions = versions.filter(version => version.plan_id === plan.id);
           return (
-            <article key={plan.id} className="rounded-2xl border border-line bg-surface p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><p className="text-xs uppercase tracking-wide text-muted">{(plan.tier_code ?? 'legacy').toUpperCase()} · {plan.audience}</p><h3 className="mt-1 text-lg font-semibold">{plan.plan_name}</h3><p className="text-xs text-muted">{plan.plan_code} · {plan.active ? 'Active' : 'Draft / inactive'}</p></div>
-                <span className="rounded-full border border-line px-3 py-1 text-xs">{planVersions.length} price versions</span>
+            <article key={plan.id} className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3 bg-[#172B2A] p-4 text-white sm:p-5">
+                <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D8C49B]">{(plan.tier_code ?? 'legacy').toUpperCase()} · {plan.audience}</p><h3 className="mt-1 text-xl font-semibold">{plan.plan_name}</h3><p className="mt-1 text-xs text-white/65">{plan.plan_code}</p></div>
+                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white">{plan.active ? 'Active plan' : 'Inactive plan'} · {planVersions.length} versions</span>
               </div>
               <form action={updateSubscriptionPlanAction} className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
                 <input type="hidden" name="planId" value={plan.id} />
@@ -88,10 +88,12 @@ export function OwnerSubscriptionManagementControls({
               </form>
               <OwnerCatalogControls planId={plan.id} active={plan.active} versions={planVersions.map(version => ({id:version.id,sales_enabled:version.sales_enabled,version_number:version.version_number,billing_interval:version.billing_interval,sales_starts_at:version.sales_starts_at,sales_ends_at:version.sales_ends_at}))} />
               <OwnerPriceVersionControls planId={plan.id} planName={plan.plan_name} defaultTrialDays={plan.tier_code === 'free' ? 0 : 7} />
-              {planVersions.length > 0 && <ul className="mt-4 space-y-2">{planVersions.map(version => {
+              {planVersions.length > 0 && <ul aria-label="Plan price versions" className="mt-4 grid gap-3 lg:grid-cols-2">{planVersions.map(version => {
                 const links = featureLinks.filter(link => link.plan_version_id === version.id);
-                return <li key={version.id} className="rounded-xl border border-line p-3 text-sm">
-                  <div className="flex flex-wrap justify-between gap-2"><strong>v{version.version_number} · {version.billing_interval}</strong><span>{version.currency_code} {(version.amount_minor/100).toLocaleString('en-KE')} · {version.trial_days} trial days · {version.sales_enabled ? 'Published' : 'Draft'}</span></div>
+                return <li key={version.id} className="rounded-xl border border-line bg-surface p-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><strong className="block">Version {version.version_number}</strong><span className="text-xs capitalize text-muted">{version.billing_interval} billing</span></div><span className={version.sales_enabled ? 'badge border border-ok/25 bg-ok/10 text-ok' : 'badge border border-line bg-canvas text-muted'}>{version.sales_enabled ? 'Sales enabled' : 'Unpublished draft'}</span></div>
+                  <p className="mt-3 text-lg font-semibold tabular-nums">{version.currency_code} {(version.amount_minor/100).toLocaleString('en-KE')}</p>
+                  <p className="mt-1 text-xs text-muted">{version.trial_days} trial days · Starts {new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(new Date(version.sales_starts_at))} · Ends {version.sales_ends_at ? new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(new Date(version.sales_ends_at)) : 'No end date'}</p>
                   {links.length > 0 && <ul className="mt-2 space-y-2 text-xs text-muted">{links.map(link => <li key={link.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-line pt-2"><span>{features.find(feature=>feature.id===link.feature_id)?.feature_name ?? 'Feature'} = {JSON.stringify(link.feature_value)}</span>{!version.sales_enabled && <form action={removeSubscriptionPlanFeatureAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="versionId" value={version.id} /><input type="hidden" name="featureId" value={link.feature_id} /><label className="text-[11px] text-muted">Removal reason<input name="reason" required minLength={12} maxLength={1000} className="input mt-1 w-64" placeholder="Why remove this entitlement?" /></label><button type="submit" className="btn-ghost btn-sm text-danger">Remove</button></form>}</li>)}</ul>}
                 </li>;
               })}</ul>}
@@ -100,7 +102,7 @@ export function OwnerSubscriptionManagementControls({
         })}
       </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
+      <section id="subscription-feature-definitions" className="rounded-2xl border border-line bg-card p-5 scroll-mt-36">
         <h2 className="text-xl font-semibold">Create a feature definition</h2>
         <p className="mt-1 text-sm text-muted">New features start inactive and unclassified. Classify and activate them separately before publishing a price version that includes them.</p>
         <form action={createSubscriptionFeatureAction} className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -125,7 +127,7 @@ export function OwnerSubscriptionManagementControls({
         </form>)}</div>}
       </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
+      <section id="subscription-entitlement-drafts" className="rounded-2xl border border-line bg-card p-5 scroll-mt-36">
         <h2 className="text-xl font-semibold">Assign feature values to a draft version</h2>
         <p className="mt-1 text-sm text-muted">Values are stored against an unpublished price version. The database validates the value type and prevents edits after the version is in use by a subscription.</p>
         {drafts.length === 0 || features.length === 0 ? <p className="mt-3 text-sm text-muted">Create a plan, unpublished price version and feature definition first.</p> : <form action={setSubscriptionPlanFeatureAction} className="mt-4 grid gap-3 sm:grid-cols-2">
