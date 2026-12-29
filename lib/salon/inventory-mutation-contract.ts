@@ -318,10 +318,10 @@ export function inventoryMutationFailure(errorMessage: string | undefined): {
   if (/forbidden|approval_limit_exceeded|self_approval|dual_reviewers_must_be_distinct/i.test(message)) {
     return { status: 403, code: 'inventory_operation_forbidden', message: 'Your inventory permissions do not allow this operation.' };
   }
-  if (/not_pending|not_postable|not_found|unavailable|already_posted|not_approved|not_reviewable|not_receivable|not_reconcilable|already_reviewed|side_already_reviewed|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
+  if (/not_pending|not_postable|not_found|unavailable|already_posted|not_approved|not_reviewable|not_receivable|not_reconcilable|not_usable|already_reviewed|side_already_reviewed|shortage|writeoff|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
     return { status: 409, code: 'inventory_operation_conflict', message: 'The inventory operation could not be completed in its current state. Refresh and review it.' };
   }
-  if (/invalid|quantity|reason|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
+  if (/invalid|quantity|reason|description_required|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
     return { status: 400, code: 'invalid_inventory_operation', message: 'Check the inventory operation details and try again.' };
   }
   return { status: 500, code: 'inventory_operation_failed', message: 'The inventory operation failed. Please try again or contact an administrator.' };
