@@ -141,7 +141,7 @@ export function inventoryMutationFailure(errorMessage: string | undefined): {
   if (/not_pending|not_postable|not_found|unavailable|already_posted|idempotency_key_payload_mismatch|processing|insufficient|conflict|race/i.test(message)) {
     return { status: 409, code: 'inventory_operation_conflict', message: 'The inventory operation could not be completed in its current state. Refresh and review it.' };
   }
-  if (/invalid|quantity|reason|batch_required|line_shape/i.test(message)) {
+  if (/invalid|quantity|reason|batch_required|expiry|serial_tracking_not_yet_supported|line_shape/i.test(message)) {
     return { status: 400, code: 'invalid_inventory_operation', message: 'Check the inventory operation details and try again.' };
   }
   return { status: 500, code: 'inventory_operation_failed', message: 'The inventory operation failed. Please try again or contact an administrator.' };
