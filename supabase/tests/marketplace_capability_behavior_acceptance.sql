@@ -74,7 +74,7 @@ end $$;
 -- AAL2 moderator: queue read, application review RPC, review moderation RPC,
 -- and direct profile/portfolio/verification moderation transitions.
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}',true);
-do $$ declare n integer; result jsonb; begin
+do $moderator$ declare n integer; result jsonb; begin
  select count(*) into n from public.get_independent_review_moderation_queue(50);
  if n<>2 then raise exception 'moderator_queue_count_wrong'; end if;
  result:=public.review_professional_application('50000000-0000-0000-0000-000000000001','approve',null);
@@ -86,9 +86,9 @@ do $$ declare n integer; result jsonb; begin
  if not exists(select 1 from public.professional_profiles where id='20000000-0000-0000-0000-000000000002' and discoverable and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'direct_profile_trigger_failed'; end if;
  update public.professional_portfolio_items set moderation_status='approved' where id='30000000-0000-0000-0000-000000000001';
  if not exists(select 1 from public.professional_portfolio_items where id='30000000-0000-0000-0000-000000000001' and moderation_status='approved' and visibility='public' and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'portfolio_trigger_failed'; end if;
-end $;
+end $moderator$;
 reset role;
-do $ begin
+do $audit$ begin
  if not exists(select 1 from public.independent_appointment_review_events
    where review_id='60000000-0000-0000-0000-000000000001'
      and actor_id='00000000-0000-0000-0000-000000000002' and to_status='published')
@@ -97,7 +97,7 @@ do $ begin
    where application_id='50000000-0000-0000-0000-000000000001'
      and actor_user_id='00000000-0000-0000-0000-000000000002' and to_status='approved')
  then raise exception 'application_event_missing'; end if;
-end $;
+end $audit$;
 
 -- Provider can submit verification with a document but cannot self-verify.
 set local role authenticated;
