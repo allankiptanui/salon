@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
+import { trustedClientIp } from '@/lib/request-identity';
 import {
   PROFESSIONAL_PRIVACY_VERSION,
   PROFESSIONAL_TERMS_VERSION,
@@ -84,14 +85,13 @@ export async function POST(request: Request) {
     return fail(429, 'rate_limited', 'Too many registration attempts. Try again later.');
   }
 
-  const clientIp = request.headers.get('x-real-ip')
-    ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    ?? '';
-  if (clientIp) {
-    const ipKey = createHash('sha256').update(clientIp).digest('hex');
-    if (!(await rateLimit(`professional-signup:ip:${ipKey}`, 20, 60 * 60_000))) {
-      return fail(429, 'rate_limited', 'Too many registration attempts from this connection. Try again later.');
-    }
+  const clientIp = trustedClientIp(request.headers);
+  if (!clientIp) {
+    return fail(503, 'request_identity_unavailable', 'Registration is temporarily unavailable. Please try again later.');
+  }
+  const ipKey = createHash('sha256').update(clientIp).digest('hex');
+  if (!(await rateLimit(`professional-signup:ip:${ipKey}`, 20, 60 * 60_000))) {
+    return fail(429, 'rate_limited', 'Too many registration attempts from this connection. Try again later.');
   }
 
   const fullName = `${input.first_name} ${input.last_name}`.trim();
