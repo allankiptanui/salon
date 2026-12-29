@@ -69,10 +69,24 @@ describe('authorized inventory mutation contract', () => {
     }).success).toBe(false);
   });
 
+  it('rejects impossible expiry dates before calling the database', () => {
+    const base = {
+      operation: 'receive_delivery', branchId, receivingLocationId: locationId,
+      receivingCustodyAccountId: custodyId, supplierReference: 'INV-001',
+      reason: 'Supplier delivery received', idempotencyKey: key,
+      lines: [{ variantId, quantity: '1', unitCostMinor: '0', batchCode: 'LOT-1' }]
+    };
+    expect(inventoryMutationBody.safeParse({
+      ...base, lines: [{ ...base.lines[0], expiresOn: '2026-02-30' }]
+    }).success).toBe(false);
+  });
+
   it('returns safe client errors for authorization, state and validation failures', () => {
     expect(inventoryMutationFailure('inventory_adjustment_review_forbidden').status).toBe(403);
     expect(inventoryMutationFailure('inventory_adjustment_not_pending').status).toBe(409);
     expect(inventoryMutationFailure('inventory_delivery_quantity_or_cost_invalid').status).toBe(400);
+    expect(inventoryMutationFailure('inventory_adjustment_insufficient_stock').status).toBe(409);
+    expect(inventoryMutationFailure('inventory_delivery_expiry_in_past').status).toBe(400);
     expect(inventoryMutationFailure('secret database detail').message).not.toContain('secret');
   });
 });
