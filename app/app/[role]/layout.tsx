@@ -15,7 +15,7 @@ export default async function AreaLayout({ children, params }: { children: React
 
   const db = admin();
   const { count } = await db.from('notifications')
-    .select('id', { count: 'exact', head: true }).eq('user_id', s.userId).is('read_at', null);
+    .select('id', { count: 'exact', head: true }).eq('user_id', s.userId).eq('salon_id', s.salonId).is('read_at', null);
   const { data: ownerAccess } = role === 'admin'
     ? await db.rpc('is_platform_owner', { p_user_id: s.userId })
     : { data: false };
