@@ -1,3 +1,4 @@
+import 'server-only';
 import { randomUUID } from 'node:crypto';
 
 export async function sendGuestAccountInvitation(email: string, actionLink: string) {
