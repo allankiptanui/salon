@@ -45,7 +45,15 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
 
     const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
     if (factorsError) throw factorsError;
-    const verified = factors.totp.find((factor) => factor.status === 'verified');
+    // Supabase's generated client type currently narrows listFactors().totp
+    // status to "verified", while the Auth API also returns pending factors.
+    // Widen only this response shape so interrupted enrollments can be recovered.
+    const totpFactors = factors.totp as unknown as Array<{
+      id: string;
+      status: string;
+      friendly_name: string | null;
+    }>;
+    const verified = totpFactors.find((factor) => factor.status === 'verified');
     let selectedFactorId = verified?.id;
 
     if (!selectedFactorId) {
@@ -53,7 +61,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       // secret cannot be recovered from listFactors(), and reusing the same
       // friendly name causes Supabase Auth to reject a second enrollment.
       // Remove only this flow's unverified factor before issuing a fresh secret.
-      const pending = factors.totp.find(
+      const pending = totpFactors.find(
         (factor) => factor.status === 'unverified' && factor.friendly_name === 'Lilland platform owner'
       );
       if (pending) {
