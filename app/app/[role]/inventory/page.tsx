@@ -69,7 +69,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard label="Products matched" value={model.totalProducts} />
       <StatCard label="Variants on this page" value={model.totalVariants} />
-      <StatCard label="Usable base quantity" value={quantity(model.totalUsableQuantity)} hint={model.branchName} />
+      <StatCard label="Active stock locations" value={model.activeLocations} hint={model.branchName} />
+      <StatCard label="Usable base quantity" value={quantity(model.totalUsableQuantity)} hint="Current page" />
       <StatCard label="Low / out of stock" value={`${model.lowStockVariants} / ${model.outOfStockVariants}`} hint="Variants on this page" />
     </div>
     {model.products.length === 0 ? <EmptyState title="No inventory products found" text="Try another product name or check the catalogue setup." /> : <>
