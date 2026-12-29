@@ -31,7 +31,8 @@ const management: NavItem[] = [
   item('/workforce', 'Availability & hours', 'clock', 'People'),
   item('/performance', 'Staff performance', 'chart', 'Insights'),
   item('/history', 'Service history', 'history', 'Insights'),
-  item('/reports', 'Business reports', 'chart', 'Insights')
+  item('/reports', 'Business reports', 'chart', 'Insights'),
+  item('/inventory', 'Inventory', 'clipboard', 'Business setup')
 ];
 
 export const NAV: Record<Role, NavItem[]> = {
@@ -56,6 +57,7 @@ export const NAV: Record<Role, NavItem[]> = {
     item('/history', 'Service history', 'history', 'My work'),
     item('/hours', 'Working hours', 'clock', 'My work'),
     item('/workforce', 'Attendance & overtime', 'clock', 'My work'),
+    item('/inventory', 'Inventory', 'clipboard', 'My work'),
     item('/requests', 'My requests', 'inbox', 'My work'),
     item('/performance', 'My performance', 'chart', 'Performance'),
     ...account
@@ -70,6 +72,7 @@ export const NAV: Record<Role, NavItem[]> = {
     handover,
     item('/customers', 'Customer directory', 'user', 'Customer experience'),
     item('/workforce', 'Workforce & overtime', 'clock', 'People'),
+    item('/inventory', 'Inventory', 'clipboard', 'Daily operations'),
     item('/requests', 'Requests', 'inbox', 'People'),
     cash,
     ...account
