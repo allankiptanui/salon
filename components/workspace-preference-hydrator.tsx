@@ -31,7 +31,7 @@ function normalize(value: unknown): Preferences {
 
 function readLocalPreferences(userId: string): Preferences | null {
   try {
-    const saved = localStorage.getItem(`lilland:display-preferences:${userId}`);
+    const saved = localStorage.getItem('lilland:display-preferences:' + userId);
     return saved ? normalize(JSON.parse(saved)) : null;
   } catch {
     return null;

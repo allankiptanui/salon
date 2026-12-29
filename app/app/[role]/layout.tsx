@@ -20,5 +20,6 @@ export default async function AreaLayout({ children, params }: { children: React
     ? await db.rpc('is_platform_owner', { p_user_id: s.userId })
     : { data: false };
 
-  return <Shell role={role} items={NAV[role]} unread={count ?? 0} name={s.fullName ?? ''} email={s.email ?? ''} ownerAccess={ownerAccess === true}>{children}</Shell>;
+  return <Shell role={role} items={NAV[role]} unread={count ?? 0} name={s.fullName ?? ''} email={s.email ?? ''}
+    userId={s.userId} ownerAccess={ownerAccess === true}>{children}</Shell>;
 }

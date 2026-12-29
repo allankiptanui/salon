@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requirePlatformOwner } from '@/lib/platform-owner';
 import { admin } from '@/lib/supabase/admin';
 import { PageHeader } from '@/components/ui/page-header';
-import { GlobalAccountDirectory } from './global-account-directory';
+import { GlobalAccountDirectory } from '@/components/platform-owner/global-account-directory';
 
 export const metadata: Metadata = { title: 'Global account access' };
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,7 @@ export default async function PlatformOwnerAccountsPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">
       <PageHeader
         title="Global account access"
         description="Platform-wide suspension and restoration. This does not change Salon memberships, branch assignments or historical bookings."
