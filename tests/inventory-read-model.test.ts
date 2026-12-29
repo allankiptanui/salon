@@ -9,6 +9,7 @@ describe('inventory read model arithmetic', () => {
   it('sums numeric quantities exactly without floating-point drift', () => {
     expect(addInventoryQuantities(['0.1', '0.2', '1.000001'])).toBe('1.300001');
     expect(addInventoryQuantities([])).toBe('0');
+    expect(() => addInventoryQuantities(['1.0000001'])).toThrow('invalid_inventory_quantity');
   });
 
   it('classifies zero, low and healthy stock against the variant reorder threshold', () => {
