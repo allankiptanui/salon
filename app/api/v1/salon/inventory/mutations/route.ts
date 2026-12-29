@@ -52,12 +52,18 @@ export async function POST(request: Request) {
   const parsed = inventoryMutationBody.safeParse(body);
   if (!parsed.success) return fail(400, 'invalid_inventory_operation', 'Check the inventory operation details.');
   const input = parsed.data;
-  const isTransferOperation = input.operation.includes('transfer');
+  const isTransferOperation = [
+    'request_transfer', 'approve_transfer', 'dispatch_transfer', 'receive_transfer',
+    'submit_transfer_reconciliation', 'approve_transfer_reconciliation',
+    'identify_transfer_wrong_item', 'submit_wrong_item_return',
+    'review_dispatch_wrong_item_return', 'confirm_wrong_item_return_receipt'
+  ].includes(input.operation);
   if (isTransferOperation && !inventoryTransferMutationsEnabled()) {
     return fail(503, 'inventory_transfer_unavailable', 'Inter-branch transfer operations are not enabled yet.');
   }
   const call = toInventoryRpcCall(input, session.salonId);
   let requiredBranchIds = [...call.requiredBranchIds];
+  let wrongItemReturnTarget: string | null = null;
   const caller = await createClient();
 
   if (input.operation === 'approve_transfer'
@@ -85,6 +91,46 @@ export async function POST(request: Request) {
       requiredBranchIds = [movement.destination_branch_id];
     } else {
       requiredBranchIds = [movement.source_branch_id, movement.destination_branch_id];
+    }
+  }
+
+  if (input.operation === 'identify_transfer_wrong_item') {
+    const { data: movement, error } = await admin()
+      .from('inventory_movement_headers')
+      .select('destination_branch_id')
+      .eq('salon_id', session.salonId).eq('id', input.transferId)
+      .eq('movement_type', 'transfer').maybeSingle();
+    if (error) return fail(503, 'inventory_authorization_unavailable', 'Transfer branch access could not be verified.');
+    if (!movement) return fail(404, 'inventory_transfer_not_found', 'The transfer could not be found.');
+    requiredBranchIds = [movement.destination_branch_id];
+  } else if (input.operation === 'submit_wrong_item_return') {
+    const { data: event, error } = await admin()
+      .from('inventory_control_events').select('branch_id')
+      .eq('salon_id', session.salonId).eq('id', input.wrongItemEventId)
+      .eq('event_type', 'transfer.wrong_item_identified').maybeSingle();
+    if (error) return fail(503, 'inventory_authorization_unavailable', 'Wrong-item branch access could not be verified.');
+    if (!event) return fail(404, 'inventory_wrong_item_not_found', 'The wrong-item record could not be found.');
+    requiredBranchIds = [event.branch_id];
+  } else if (input.operation === 'review_dispatch_wrong_item_return'
+    || input.operation === 'confirm_wrong_item_return_receipt') {
+    const { data: event, error } = await admin()
+      .from('inventory_control_events').select('branch_id,metadata')
+      .eq('salon_id', session.salonId).eq('id', input.requestEventId)
+      .eq('event_type', 'transfer.wrong_item_return_submitted').maybeSingle();
+    if (error) return fail(503, 'inventory_authorization_unavailable', 'Wrong-item return branch access could not be verified.');
+    if (!event) return fail(404, 'inventory_wrong_item_return_not_found', 'The wrong-item return request could not be found.');
+    const metadata = event.metadata && typeof event.metadata === 'object'
+      ? event.metadata as Record<string, unknown> : {};
+    wrongItemReturnTarget = typeof metadata.return_target === 'string' ? metadata.return_target : null;
+    if (input.operation === 'review_dispatch_wrong_item_return') {
+      requiredBranchIds = [event.branch_id];
+    } else {
+      const branchId = wrongItemReturnTarget === 'source_branch'
+        ? metadata.source_branch_id : metadata.destination_branch_id;
+      if (typeof branchId !== 'string') {
+        return fail(503, 'inventory_authorization_unavailable', 'Wrong-item return destination could not be verified.');
+      }
+      requiredBranchIds = [branchId];
     }
   }
 
@@ -118,6 +164,26 @@ export async function POST(request: Request) {
       { branchId: requiredBranchIds[0], capability: 'approve_transfer' },
       { branchId: requiredBranchIds[1], capability: 'approve_transfer' }
     );
+  } else if (input.operation === 'identify_transfer_wrong_item') {
+    requirements.push(
+      { branchId: requiredBranchIds[0], capability: 'receive_transfer' },
+      { branchId: requiredBranchIds[0], capability: 'report_quality_issue' }
+    );
+  } else if (input.operation === 'submit_wrong_item_return') {
+    requirements.push({ branchId: requiredBranchIds[0], capability: 'report_quality_issue' });
+  } else if (input.operation === 'review_dispatch_wrong_item_return') {
+    requirements.push({ branchId: requiredBranchIds[0], capability: 'approve_wrong_item_return' });
+  } else if (input.operation === 'confirm_wrong_item_return_receipt') {
+    if (wrongItemReturnTarget === 'source_branch') {
+      requirements.push(
+        { branchId: requiredBranchIds[0], capability: 'receive_transfer' },
+        { branchId: requiredBranchIds[0], capability: 'report_quality_issue' }
+      );
+    } else if (wrongItemReturnTarget === 'supplier') {
+      requirements.push({ branchId: requiredBranchIds[0], capability: 'approve_wrong_item_return' });
+    } else {
+      return fail(503, 'inventory_authorization_unavailable', 'Wrong-item return target could not be verified.');
+    }
   }
 
   for (const requirement of requirements) {
