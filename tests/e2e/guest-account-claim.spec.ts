@@ -119,7 +119,7 @@ test('guest booking cannot finish without creating an account and verifying its 
   await page.getByLabel('Full name').fill('Test Guest');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('status')).toContainText('verification email has been sent');
-  await expect(page.getByText(/After verifying your email, you will create your password/)).toBeVisible();
+  await expect(page.getByText(/choose your password after verification/)).toBeVisible();
   await expect(page.getByLabel('Password')).toHaveCount(0);
 });
 
