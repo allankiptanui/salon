@@ -44,6 +44,6 @@ describe('Platform Owner and inventory responsive accessibility', () => {
     expect(inventory).toContain('aria-label="Inventory workspaces"');
     expect(inventory).toContain('min-h-11 shrink-0');
     expect(inventory).toContain('overflow-x-auto');
-    expect(inventory).toContain('md:hidden');
+    expect(inventory).toContain('sticky top-16');
   });
 });
