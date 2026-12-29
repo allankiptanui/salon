@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const migration = readFileSync('supabase/migrations/20261229130000_guest_booking_claim_signup_lookup_v1.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql', 'utf8');
 const acceptance = readFileSync('supabase/tests/guest_booking_claim_lookup_acceptance.sql', 'utf8');
 const signup = readFileSync('app/api/v1/auth/signup/route.ts', 'utf8');
 const claim = readFileSync('app/api/v1/public/guest-booking/claim/route.ts', 'utf8');
