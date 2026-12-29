@@ -48,41 +48,47 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const strength = passwordStrength(pw);
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
-      .then(async (response) => {
+    async function checkGuestBooking() {
+      try {
+        const response = await fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error?.message || 'Could not check saved booking.');
-        return body.data;
-      })
-      .then(async (data) => {
-        if (!active) return;
-        if (data.required) {
+        if (active && body.data?.required) {
           setGuestClaimRequired(true);
-          setGuestClaimEmail(data.email || '');
-          setEmailValue(data.email || '');
+          setGuestClaimEmail(body.data.email || '');
+          setEmailValue(body.data.email || '');
         }
-        setGuestStatusChecked(true);
+      } catch (reason) {
+        // If signup cannot inspect a present claim token, keep the guest
+        // verification flow; the server will fail closed until lookup recovers.
+        if (active && mode === 'signup') setGuestClaimRequired(true);
+        if (active) setError(reason instanceof Error ? reason.message : 'We could not check your saved booking. Refresh before continuing.');
+      }
+
+      try {
         const client = createClient();
         const { data: auth } = await client.auth.getUser();
-        if (active && auth.user && data.required) {
+        if (active && auth.user) {
           const claim = await fetch('/api/v1/public/guest-booking/claim', { method: 'POST' });
           if (claim.ok) {
+            setError('');
             router.replace('/app/customer/appointments');
             router.refresh();
-          } else {
+            return;
+          }
+          if (claim.status !== 404) {
             const body = await claim.json().catch(() => ({}));
             setError(body.error?.message || 'Sign in is complete, but your saved booking still needs to be claimed.');
           }
         }
-      })
-      .catch((reason) => {
-        if (active) {
-          setGuestStatusChecked(true);
-          setError(reason instanceof Error ? reason.message : 'We could not check your saved booking. Refresh before continuing.');
-        }
-      });
+      } catch {
+        if (active) setError('We could not check your saved booking. Refresh before continuing.');
+      }
+      if (active) setGuestStatusChecked(true);
+    }
+    void checkGuestBooking();
     return () => { active = false; };
-  }, [router]);
+  }, [mode, router]);
 
   useEffect(() => { if (guestStatusChecked) setReady(true); }, [guestStatusChecked]);
 
@@ -300,7 +306,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </>
       )}
       <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={guestClaimRequired} className="field" {...mark('email')} />
+        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={guestClaimRequired && !!guestClaimEmail} className="field" {...mark('email')} />
         {guestClaimRequired && <p className="help">Use the email address from your saved booking. Verify that address to claim the appointment.</p>}<Err id="email-err" msg={errs.email} /></div>
       {(mode === 'login' || !guestClaimRequired) && <div>
         <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
