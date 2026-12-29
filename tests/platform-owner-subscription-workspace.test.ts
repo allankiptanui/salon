@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const page = readFileSync('app/platform-owner/subscriptions/page.tsx', 'utf8');
 const controls = readFileSync('app/platform-owner/owner-subscription-management-controls.tsx', 'utf8');
+const priceControls = readFileSync('app/platform-owner/owner-price-version-controls.tsx', 'utf8');
 const policy = readFileSync('app/platform-owner/owner-feature-policy-controls.tsx', 'utf8');
 const actions = readFileSync('app/platform-owner/actions.ts', 'utf8');
 
@@ -24,7 +25,7 @@ describe('Platform Owner subscription workspace presentation', () => {
 
   it('keeps plan identity, immutable versions and draft entitlements distinct', () => {
     expect(controls).toContain('Audience/tier identity is fixed after creation');
-    expect(controls).toContain('Create unpublished price version');
+    expect(priceControls).toContain('Create unpublished price version');
     expect(controls).toContain('Assign feature values to a draft version');
     expect(controls).toContain('Sales enabled');
   });
