@@ -23,6 +23,7 @@ export type InventoryReadModel = {
   pageSize: number;
   totalProducts: number;
   totalVariants: number;
+  activeLocations: number;
   totalUsableQuantity: string;
   lowStockVariants: number;
   outOfStockVariants: number;
@@ -162,6 +163,7 @@ export async function loadInventoryReadModel(
     pageSize,
     totalProducts: productResult.count ?? productRows.length,
     totalVariants: allVariants.length,
+    activeLocations: locationResult.data?.length ?? 0,
     totalUsableQuantity: totalFraction ? `${totalWhole}.${totalFraction}` : totalWhole.toString(),
     lowStockVariants: allVariants.filter((variant) => variant.stockState === 'low_stock').length,
     outOfStockVariants: allVariants.filter((variant) => variant.stockState === 'out_of_stock').length
