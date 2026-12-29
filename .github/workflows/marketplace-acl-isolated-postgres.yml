@@ -5,7 +5,7 @@ on:
     branches:
       - integration/full-reconciliation
     paths:
-      - "supabase/migrations/20261228100000_marketplace_public_rpc_server_only_acl_v1.sql"
+      - "supabase/migrations/20261229100310_marketplace_public_rpc_server_only_acl_v1.sql"
       - "supabase/tests/marketplace_public_rpc_server_only_acceptance.sql"
       - "supabase/tests/fixtures/marketplace_public_rpc_acl_fixture.sql"
       - ".github/workflows/marketplace-acl-isolated-postgres.yml"
@@ -51,7 +51,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261228100000_marketplace_public_rpc_server_only_acl_v1.sql
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229100310_marketplace_public_rpc_server_only_acl_v1.sql
       - name: Assert active, retired and private dependency privileges
         env:
           PGPASSWORD: postgres
