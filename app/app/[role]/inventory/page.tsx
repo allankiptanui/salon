@@ -48,9 +48,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const rows: Array<{
     product: InventoryReadModel['products'][number];
     variant: InventoryReadModel['products'][number]['variants'][number] | null;
-  }> = model.products.flatMap((product) => product.variants.length
-    ? product.variants.map((variant) => ({ product, variant }))
-    : [{ product, variant: null }]);
+  }> = [];
+  for (const product of model.products) {
+    if (product.variants.length) {
+      for (const variant of product.variants) rows.push({ product, variant });
+    } else {
+      rows.push({ product, variant: null });
+    }
+  }
   const pageCount = Math.max(1, Math.ceil(model.totalProducts / model.pageSize));
   const base = `/app/${session.role}/inventory`;
 
