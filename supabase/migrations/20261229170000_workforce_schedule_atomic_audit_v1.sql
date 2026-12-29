@@ -65,6 +65,10 @@ begin
     v_payload := pg_catalog.jsonb_build_object('action',p_action,'schedule_id',p_schedule_id);
   end if;
 
+  if not exists (select 1 from public.salons s where s.id=p_salon and s.active) then
+    raise exception 'salon_not_found';
+  end if;
+
   select m.role into v_actor_role
   from public.salon_memberships m
   join public.profiles p on p.id=m.user_id
