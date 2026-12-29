@@ -749,13 +749,19 @@ export type Database = {
           id: string
           method: string
           paid_out_at: string | null
+          paid_out_by: string | null
+          payout_idempotency_key: string | null
+          payout_method: string | null
+          payout_reference: string | null
           provider_reference: string | null
           reconciled_at: string | null
           reconciled_by: string | null
+          reconciliation_idempotency_key: string | null
           recorded_by: string
           salon_id: string
           staff_id: string
           status: string
+          submission_idempotency_key: string | null
         }
         ComputedFields: never
         Insert: {
@@ -768,13 +774,19 @@ export type Database = {
           id?: string
           method: string
           paid_out_at?: string | null
+          paid_out_by?: string | null
+          payout_idempotency_key?: string | null
+          payout_method?: string | null
+          payout_reference?: string | null
           provider_reference?: string | null
           reconciled_at?: string | null
           reconciled_by?: string | null
+          reconciliation_idempotency_key?: string | null
           recorded_by: string
           salon_id: string
           staff_id: string
           status?: string
+          submission_idempotency_key?: string | null
         }
         Update: {
           amount?: number
@@ -786,13 +798,19 @@ export type Database = {
           id?: string
           method?: string
           paid_out_at?: string | null
+          paid_out_by?: string | null
+          payout_idempotency_key?: string | null
+          payout_method?: string | null
+          payout_reference?: string | null
           provider_reference?: string | null
           reconciled_at?: string | null
           reconciled_by?: string | null
+          reconciliation_idempotency_key?: string | null
           recorded_by?: string
           salon_id?: string
           staff_id?: string
           status?: string
+          submission_idempotency_key?: string | null
         }
         Relationships: [
           {
@@ -812,6 +830,13 @@ export type Database = {
           {
             foreignKeyName: "appointment_tips_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_tips_paid_out_by_fkey"
+            columns: ["paid_out_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -3721,6 +3746,154 @@ export type Database = {
           },
         ]
       }
+      independent_booking_reschedule_requests: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          idempotency_key: string
+          independent_appointment_id: string
+          old_ends_at: string
+          old_starts_at: string
+          professional_profile_id: string
+          proposed_busy_ends_at: string
+          proposed_busy_starts_at: string
+          proposed_ends_at: string
+          proposed_starts_at: string
+          provider_account_id: string
+          reason: string | null
+          requested_by: string
+          slot_hold_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          idempotency_key: string
+          independent_appointment_id: string
+          old_ends_at: string
+          old_starts_at: string
+          professional_profile_id: string
+          proposed_busy_ends_at: string
+          proposed_busy_starts_at: string
+          proposed_ends_at: string
+          proposed_starts_at: string
+          provider_account_id: string
+          reason?: string | null
+          requested_by: string
+          slot_hold_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          idempotency_key?: string
+          independent_appointment_id?: string
+          old_ends_at?: string
+          old_starts_at?: string
+          professional_profile_id?: string
+          proposed_busy_ends_at?: string
+          proposed_busy_starts_at?: string
+          proposed_ends_at?: string
+          proposed_starts_at?: string
+          provider_account_id?: string
+          reason?: string | null
+          requested_by?: string
+          slot_hold_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_booking_reschedule__independent_appointment_id_fkey"
+            columns: ["independent_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_booking_reschedule_req_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_booking_reschedule_request_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_booking_reschedule_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "independent_booking_reschedule_requests_slot_hold_id_fkey"
+            columns: ["slot_hold_id"]
+            isOneToOne: false
+            referencedRelation: "independent_appointment_slot_holds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      independent_notification_delivery_events: {
+        Row: {
+          delivery_job_id: string | null
+          event_type: string
+          id: string
+          payload_sha256: string
+          processed_at: string | null
+          processing_error: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          delivery_job_id?: string | null
+          event_type: string
+          id?: string
+          payload_sha256: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at?: string
+        }
+        Update: {
+          delivery_job_id?: string | null
+          event_type?: string
+          id?: string
+          payload_sha256?: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider?: string
+          provider_event_key?: string
+          provider_reference?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "independent_notification_delivery_events_delivery_job_id_fkey"
+            columns: ["delivery_job_id"]
+            isOneToOne: false
+            referencedRelation: "independent_notification_delivery_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       independent_notification_delivery_jobs: {
         Row: {
           appointment_id: string
@@ -4069,6 +4242,1194 @@ export type Database = {
           },
         ]
       }
+      inventory_authorization_policies: {
+        Row: {
+          allowed_roles: string[]
+          capability: string
+          id: string
+          manager_approval_limit_minor: number
+          owner_approval_required: boolean
+          salon_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_roles: string[]
+          capability: string
+          id?: string
+          manager_approval_limit_minor?: number
+          owner_approval_required?: boolean
+          salon_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allowed_roles?: string[]
+          capability?: string
+          id?: string
+          manager_approval_limit_minor?: number
+          owner_approval_required?: boolean
+          salon_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_authorization_policies_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_authorization_policies_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_barcodes: {
+        Row: {
+          active: boolean
+          barcode: string
+          created_at: string
+          id: string
+          packaging_id: string | null
+          salon_id: string
+          symbology: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          barcode: string
+          created_at?: string
+          id?: string
+          packaging_id?: string | null
+          salon_id: string
+          symbology?: string
+          variant_id: string
+        }
+        Update: {
+          active?: boolean
+          barcode?: string
+          created_at?: string
+          id?: string
+          packaging_id?: string | null
+          salon_id?: string
+          symbology?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_barcodes_packaging_variant_fk"
+            columns: ["salon_id", "variant_id", "packaging_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_packaging"
+            referencedColumns: ["salon_id", "variant_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_barcodes_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_batches: {
+        Row: {
+          batch_code: string
+          created_at: string
+          expires_on: string | null
+          id: string
+          manufactured_at: string | null
+          recall_reason: string | null
+          recalled_at: string | null
+          received_at: string
+          salon_id: string
+          supplier_reference: string | null
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_code: string
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          manufactured_at?: string | null
+          recall_reason?: string | null
+          recalled_at?: string | null
+          received_at?: string
+          salon_id: string
+          supplier_reference?: string | null
+          variant_id: string
+        }
+        Update: {
+          batch_code?: string
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          manufactured_at?: string | null
+          recall_reason?: string | null
+          recalled_at?: string | null
+          received_at?: string
+          salon_id?: string
+          supplier_reference?: string | null
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_batches_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_branch_costing: {
+        Row: {
+          average_unit_cost_minor: number
+          branch_id: string
+          quantity_costed: number
+          salon_id: string
+          updated_at: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          average_unit_cost_minor?: number
+          branch_id: string
+          quantity_costed?: number
+          salon_id: string
+          updated_at?: string
+          variant_id: string
+        }
+        Update: {
+          average_unit_cost_minor?: number
+          branch_id?: string
+          quantity_costed?: number
+          salon_id?: string
+          updated_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_branch_costing_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_branch_costing_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          parent_id: string | null
+          salon_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          parent_id?: string | null
+          salon_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          parent_id?: string | null
+          salon_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_categories_parent_fk"
+            columns: ["salon_id", "parent_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_categories"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_categories_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_control_events: {
+        Row: {
+          actor_id: string
+          branch_id: string | null
+          correlation_id: string | null
+          entity_id: string
+          entity_type: string
+          event_type: string
+          id: string
+          metadata: NonNullable<Json>
+          occurred_at: string
+          reason: string | null
+          salon_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          branch_id?: string | null
+          correlation_id?: string | null
+          entity_id: string
+          entity_type: string
+          event_type: string
+          id?: string
+          metadata?: NonNullable<Json>
+          occurred_at?: string
+          reason?: string | null
+          salon_id: string
+        }
+        Update: {
+          actor_id?: string
+          branch_id?: string | null
+          correlation_id?: string | null
+          entity_id?: string
+          entity_type?: string
+          event_type?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          occurred_at?: string
+          reason?: string | null
+          salon_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_control_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_control_events_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_control_events_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_custody_accounts: {
+        Row: {
+          account_type: string
+          active: boolean
+          branch_id: string
+          created_at: string
+          custodian_user_id: string | null
+          external_reference: string | null
+          id: string
+          location_id: string
+          salon_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_type: string
+          active?: boolean
+          branch_id: string
+          created_at?: string
+          custodian_user_id?: string | null
+          external_reference?: string | null
+          id?: string
+          location_id: string
+          salon_id: string
+        }
+        Update: {
+          account_type?: string
+          active?: boolean
+          branch_id?: string
+          created_at?: string
+          custodian_user_id?: string | null
+          external_reference?: string | null
+          id?: string
+          location_id?: string
+          salon_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_custody_accounts_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_custody_accounts_custodian_user_id_fkey"
+            columns: ["custodian_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_custody_accounts_location_fk"
+            columns: ["salon_id", "branch_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+        ]
+      }
+      inventory_idempotency: {
+        Row: {
+          actor_id: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          idempotency_key: string
+          operation: string
+          request_sha256: string
+          result: Json | null
+          salon_id: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          operation: string
+          request_sha256: string
+          result?: Json | null
+          salon_id: string
+          state?: string
+        }
+        Update: {
+          actor_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          operation?: string
+          request_sha256?: string
+          result?: Json | null
+          salon_id?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_idempotency_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_idempotency_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_locations: {
+        Row: {
+          active: boolean
+          branch_id: string
+          code: string
+          created_at: string
+          id: string
+          location_type: string
+          name: string
+          salon_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          branch_id: string
+          code: string
+          created_at?: string
+          id?: string
+          location_type: string
+          name: string
+          salon_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          branch_id?: string
+          code?: string
+          created_at?: string
+          id?: string
+          location_type?: string
+          name?: string
+          salon_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_locations_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_locations_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_movement_headers: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          branch_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          destination_branch_id: string | null
+          dispatched_at: string | null
+          dispatched_by: string | null
+          id: string
+          lifecycle_state: string
+          movement_type: string
+          parent_header_id: string | null
+          posted_at: string | null
+          reason: string | null
+          reference_code: string | null
+          requested_at: string | null
+          requested_by: string
+          salon_id: string
+          source_branch_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          branch_id: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          destination_branch_id?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          id?: string
+          lifecycle_state?: string
+          movement_type: string
+          parent_header_id?: string | null
+          posted_at?: string | null
+          reason?: string | null
+          reference_code?: string | null
+          requested_at?: string | null
+          requested_by: string
+          salon_id: string
+          source_branch_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          branch_id?: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          destination_branch_id?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          id?: string
+          lifecycle_state?: string
+          movement_type?: string
+          parent_header_id?: string | null
+          posted_at?: string | null
+          reason?: string | null
+          reference_code?: string | null
+          requested_at?: string | null
+          requested_by?: string
+          salon_id?: string
+          source_branch_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movement_headers_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_destination_branch_fk"
+            columns: ["salon_id", "destination_branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_dispatched_by_fkey"
+            columns: ["dispatched_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_parent_fk"
+            columns: ["salon_id", "parent_header_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_movement_headers"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_headers_source_branch_fk"
+            columns: ["salon_id", "source_branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_movement_lines: {
+        Row: {
+          batch_id: string | null
+          created_at: string
+          created_by: string
+          destination_branch_id: string | null
+          destination_custody_account_id: string | null
+          destination_location_id: string | null
+          header_id: string
+          id: string
+          line_action: string
+          line_number: number
+          packaging_id: string | null
+          quantity: number
+          quantity_base: number
+          salon_id: string
+          source_branch_id: string | null
+          source_custody_account_id: string | null
+          source_location_id: string | null
+          source_reference: string | null
+          unit_cost_minor: number | null
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id?: string | null
+          created_at?: string
+          created_by: string
+          destination_branch_id?: string | null
+          destination_custody_account_id?: string | null
+          destination_location_id?: string | null
+          header_id: string
+          id?: string
+          line_action: string
+          line_number: number
+          packaging_id?: string | null
+          quantity: number
+          quantity_base: number
+          salon_id: string
+          source_branch_id?: string | null
+          source_custody_account_id?: string | null
+          source_location_id?: string | null
+          source_reference?: string | null
+          unit_cost_minor?: number | null
+          variant_id: string
+        }
+        Update: {
+          batch_id?: string | null
+          created_at?: string
+          created_by?: string
+          destination_branch_id?: string | null
+          destination_custody_account_id?: string | null
+          destination_location_id?: string | null
+          header_id?: string
+          id?: string
+          line_action?: string
+          line_number?: number
+          packaging_id?: string | null
+          quantity?: number
+          quantity_base?: number
+          salon_id?: string
+          source_branch_id?: string | null
+          source_custody_account_id?: string | null
+          source_location_id?: string | null
+          source_reference?: string | null
+          unit_cost_minor?: number | null
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movement_lines_batch_variant_fk"
+            columns: ["salon_id", "variant_id", "batch_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_batches"
+            referencedColumns: ["salon_id", "variant_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_destination_custody_fk"
+            columns: [
+              "salon_id",
+              "destination_branch_id",
+              "destination_custody_account_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "inventory_custody_accounts"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_destination_location_fk"
+            columns: [
+              "salon_id",
+              "destination_branch_id",
+              "destination_location_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_header_fk"
+            columns: ["salon_id", "header_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_movement_headers"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_packaging_variant_fk"
+            columns: ["salon_id", "variant_id", "packaging_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_packaging"
+            referencedColumns: ["salon_id", "variant_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_source_custody_fk"
+            columns: [
+              "salon_id",
+              "source_branch_id",
+              "source_custody_account_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "inventory_custody_accounts"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_source_location_fk"
+            columns: ["salon_id", "source_branch_id", "source_location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_movement_lines_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_packaging: {
+        Row: {
+          active: boolean
+          base_quantity: number
+          created_at: string
+          id: string
+          is_default: boolean
+          package_code: string
+          package_label: string
+          salon_id: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          base_quantity: number
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          package_code: string
+          package_label: string
+          salon_id: string
+          variant_id: string
+        }
+        Update: {
+          active?: boolean
+          base_quantity?: number
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          package_code?: string
+          package_label?: string
+          salon_id?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_packaging_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_price_history: {
+        Row: {
+          amount_minor: number
+          changed_by: string | null
+          created_at: string
+          currency: string
+          effective_at: string
+          id: number
+          price_type: string
+          reason: string | null
+          salon_id: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          changed_by?: string | null
+          created_at?: string
+          currency?: string
+          effective_at?: string
+          id?: never
+          price_type: string
+          reason?: string | null
+          salon_id: string
+          variant_id: string
+        }
+        Update: {
+          amount_minor?: number
+          changed_by?: string | null
+          created_at?: string
+          currency?: string
+          effective_at?: string
+          id?: never
+          price_type?: string
+          reason?: string | null
+          salon_id?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_price_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_price_history_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_products: {
+        Row: {
+          active: boolean
+          archived_at: string | null
+          brand: string | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          name: string
+          product_type: string
+          salon_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          archived_at?: string | null
+          brand?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          product_type: string
+          salon_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          archived_at?: string | null
+          brand?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          product_type?: string
+          salon_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_products_category_fk"
+            columns: ["salon_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_categories"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_products_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_products_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_products_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_quality_events: {
+        Row: {
+          actor_id: string
+          batch_id: string | null
+          branch_id: string
+          event_type: string
+          id: string
+          location_id: string | null
+          metadata: NonNullable<Json>
+          occurred_at: string
+          outcome: string
+          quantity: number | null
+          reason: string
+          salon_id: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          batch_id?: string | null
+          branch_id: string
+          event_type: string
+          id?: string
+          location_id?: string | null
+          metadata?: NonNullable<Json>
+          occurred_at?: string
+          outcome: string
+          quantity?: number | null
+          reason: string
+          salon_id: string
+          variant_id: string
+        }
+        Update: {
+          actor_id?: string
+          batch_id?: string | null
+          branch_id?: string
+          event_type?: string
+          id?: string
+          location_id?: string | null
+          metadata?: NonNullable<Json>
+          occurred_at?: string
+          outcome?: string
+          quantity?: number | null
+          reason?: string
+          salon_id?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_quality_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_quality_events_batch_variant_fk"
+            columns: ["salon_id", "variant_id", "batch_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_batches"
+            referencedColumns: ["salon_id", "variant_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_quality_events_branch_fk"
+            columns: ["salon_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "salon_branches"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_quality_events_location_fk"
+            columns: ["salon_id", "branch_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_quality_events_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_stock_balances: {
+        Row: {
+          batch_id: string | null
+          branch_id: string
+          custody_account_id: string
+          id: string
+          location_id: string
+          quantity_on_hand: number
+          salon_id: string
+          stock_condition: string
+          updated_at: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id?: string | null
+          branch_id: string
+          custody_account_id: string
+          id?: string
+          location_id: string
+          quantity_on_hand?: number
+          salon_id: string
+          stock_condition?: string
+          updated_at?: string
+          variant_id: string
+        }
+        Update: {
+          batch_id?: string | null
+          branch_id?: string
+          custody_account_id?: string
+          id?: string
+          location_id?: string
+          quantity_on_hand?: number
+          salon_id?: string
+          stock_condition?: string
+          updated_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_stock_balances_batch_variant_fk"
+            columns: ["salon_id", "variant_id", "batch_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_batches"
+            referencedColumns: ["salon_id", "variant_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_stock_balances_custody_fk"
+            columns: [
+              "salon_id",
+              "branch_id",
+              "location_id",
+              "custody_account_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "inventory_custody_accounts"
+            referencedColumns: ["salon_id", "branch_id", "location_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_stock_balances_location_fk"
+            columns: ["salon_id", "branch_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_stock_balances_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
+      inventory_units: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          dimension: string
+          id: string
+          label: string
+          precision_scale: number
+          salon_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          dimension: string
+          id?: string
+          label: string
+          precision_scale?: number
+          salon_id: string
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          dimension?: string
+          id?: string
+          label?: string
+          precision_scale?: number
+          salon_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_units_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_variants: {
+        Row: {
+          active: boolean
+          archived_at: string | null
+          base_unit_id: string
+          created_at: string
+          id: string
+          name: string
+          product_id: string
+          reorder_level: number
+          salon_id: string
+          sku: string
+          tracking_mode: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          archived_at?: string | null
+          base_unit_id: string
+          created_at?: string
+          id?: string
+          name: string
+          product_id: string
+          reorder_level?: number
+          salon_id: string
+          sku: string
+          tracking_mode?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          archived_at?: string | null
+          base_unit_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          product_id?: string
+          reorder_level?: number
+          salon_id?: string
+          sku?: string
+          tracking_mode?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_variants_product_fk"
+            columns: ["salon_id", "product_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_products"
+            referencedColumns: ["salon_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_variants_unit_fk"
+            columns: ["salon_id", "base_unit_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_units"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
       manager_request_idempotency: {
         Row: {
           created_at: string
@@ -4386,8 +5747,8 @@ export type Database = {
           next_attempt_at: string
           notification_id: string | null
           provider_reference: string | null
-          sent_at: string | null
           salon_id: string
+          sent_at: string | null
           status: string
           updated_at: string
           user_id: string
@@ -4407,8 +5768,8 @@ export type Database = {
           next_attempt_at?: string
           notification_id?: string | null
           provider_reference?: string | null
-          sent_at?: string | null
           salon_id: string
+          sent_at?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -4428,6 +5789,7 @@ export type Database = {
           notification_id?: string | null
           provider_reference?: string | null
           salon_id?: string
+          sent_at?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -4454,53 +5816,6 @@ export type Database = {
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
-        ]
-      }
-      salon_notification_delivery_events: {
-        Row: {
-          event_type: string
-          id: string
-          notification_delivery_job_id: string | null
-          payload_sha256: string
-          processed_at: string | null
-          processing_error: string | null
-          provider: string
-          provider_event_key: string
-          provider_reference: string
-          received_at: string
-        }
-        Insert: {
-          event_type: string
-          id?: string
-          notification_delivery_job_id?: string | null
-          payload_sha256: string
-          processed_at?: string | null
-          processing_error?: string | null
-          provider: string
-          provider_event_key: string
-          provider_reference: string
-          received_at?: string
-        }
-        Update: {
-          event_type?: string
-          id?: string
-          notification_delivery_job_id?: string | null
-          payload_sha256?: string
-          processed_at?: string | null
-          processing_error?: string | null
-          provider?: string
-          provider_event_key?: string
-          provider_reference?: string
-          received_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "salon_notification_delivery_events_notification_delivery_job_id_fkey"
-            columns: ["notification_delivery_job_id"]
-            isOneToOne: false
-            referencedRelation: "notification_delivery_jobs"
-            referencedColumns: ["id"]
-          }
         ]
       }
       notifications: {
@@ -4546,6 +5861,155 @@ export type Database = {
           {
             foreignKeyName: "notifications_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_application_events: {
+        Row: {
+          actor_user_id: string | null
+          application_id: string
+          created_at: string
+          event_data: NonNullable<Json>
+          event_type: string
+          from_status: string | null
+          id: number
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          application_id: string
+          created_at?: string
+          event_data?: NonNullable<Json>
+          event_type: string
+          from_status?: string | null
+          id?: never
+          to_status?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          application_id?: string
+          created_at?: string
+          event_data?: NonNullable<Json>
+          event_type?: string
+          from_status?: string | null
+          id?: never
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_application_events_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "professional_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_application_sections: {
+        Row: {
+          application_id: string
+          completed_at: string | null
+          id: string
+          section_key: string
+          section_status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_id: string
+          completed_at?: string | null
+          id?: string
+          section_key: string
+          section_status?: string
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string
+          completed_at?: string | null
+          id?: string
+          section_key?: string
+          section_status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_application_sections_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "professional_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_applications: {
+        Row: {
+          application_status: string
+          created_at: string
+          current_section: string
+          delivery_modes: string[]
+          id: string
+          professional_profile_id: string | null
+          provider_account_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewer_note: string | null
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_status?: string
+          created_at?: string
+          current_section?: string
+          delivery_modes?: string[]
+          id?: string
+          professional_profile_id?: string | null
+          provider_account_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          application_status?: string
+          created_at?: string
+          current_section?: string
+          delivery_modes?: string[]
+          id?: string
+          professional_profile_id?: string | null
+          provider_account_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_applications_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_applications_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: true
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_applications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -4659,6 +6123,57 @@ export type Database = {
           },
         ]
       }
+      professional_booking_policies: {
+        Row: {
+          advance_booking_days: number
+          cancellation_notice_hours: number
+          created_at: string
+          customer_policy_note: string | null
+          deposit_percentage: number
+          deposit_required: boolean
+          id: string
+          minimum_notice_hours: number
+          professional_profile_id: string
+          reschedule_notice_hours: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          advance_booking_days?: number
+          cancellation_notice_hours?: number
+          created_at?: string
+          customer_policy_note?: string | null
+          deposit_percentage?: number
+          deposit_required?: boolean
+          id?: string
+          minimum_notice_hours?: number
+          professional_profile_id: string
+          reschedule_notice_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          advance_booking_days?: number
+          cancellation_notice_hours?: number
+          created_at?: string
+          customer_policy_note?: string | null
+          deposit_percentage?: number
+          deposit_required?: boolean
+          id?: string
+          minimum_notice_hours?: number
+          professional_profile_id?: string
+          reschedule_notice_hours?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_booking_policies_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: true
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       professional_moderation_events: {
         Row: {
           actor_id: string | null
@@ -4723,6 +6238,61 @@ export type Database = {
             columns: ["provider_account_id"]
             isOneToOne: false
             referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_payout_readiness: {
+        Row: {
+          created_at: string
+          currency_code: string
+          id: string
+          internal_note: string | null
+          professional_profile_id: string
+          readiness_status: string
+          ready_at: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency_code?: string
+          id?: string
+          internal_note?: string | null
+          professional_profile_id: string
+          readiness_status?: string
+          ready_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency_code?: string
+          id?: string
+          internal_note?: string | null
+          professional_profile_id?: string
+          readiness_status?: string
+          ready_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_payout_readiness_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: true
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_payout_readiness_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -4911,6 +6481,114 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      professional_qualifications: {
+        Row: {
+          created_at: string
+          expires_on: string | null
+          id: string
+          institution: string | null
+          is_public: boolean
+          issued_on: string | null
+          professional_profile_id: string
+          qualification_type: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          title: string
+          updated_at: string
+          verification_id: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          institution?: string | null
+          is_public?: boolean
+          issued_on?: string | null
+          professional_profile_id: string
+          qualification_type: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          title: string
+          updated_at?: string
+          verification_id?: string | null
+          verification_status?: string
+        }
+        Update: {
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          institution?: string | null
+          is_public?: boolean
+          issued_on?: string | null
+          professional_profile_id?: string
+          qualification_type?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          title?: string
+          updated_at?: string
+          verification_id?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_qualifications_professional_profile_id_fkey"
+            columns: ["professional_profile_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_qualifications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_qualifications_verification_id_fkey"
+            columns: ["verification_id"]
+            isOneToOne: false
+            referencedRelation: "professional_verifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_signup_consents: {
+        Row: {
+          acceptance_method: string
+          accepted_at: string
+          created_at: string
+          id: string
+          ip_hash: string | null
+          privacy_version: string
+          terms_version: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acceptance_method?: string
+          accepted_at: string
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          privacy_version: string
+          terms_version: string
+          user_id: string
+        }
+        Update: {
+          acceptance_method?: string
+          accepted_at?: string
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          privacy_version?: string
+          terms_version?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       professional_time_off: {
         Row: {
@@ -5520,6 +7198,62 @@ export type Database = {
           },
         ]
       }
+      provider_subscription_lifecycle_operations: {
+        Row: {
+          created_at: string
+          id: string
+          idempotency_key: string
+          operation_data: NonNullable<Json>
+          operation_type: string
+          provider_account_id: string
+          source_subscription_id: string
+          target_subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          operation_data?: NonNullable<Json>
+          operation_type: string
+          provider_account_id: string
+          source_subscription_id: string
+          target_subscription_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          operation_data?: NonNullable<Json>
+          operation_type?: string
+          provider_account_id?: string
+          source_subscription_id?: string
+          target_subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_subscription_lifecyc_source_subscription_id_provi_fkey"
+            columns: ["source_subscription_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_lifecyc_target_subscription_id_provi_fkey"
+            columns: ["target_subscription_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_lifecycle_operat_provider_account_id_fkey"
+            columns: ["provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       provider_subscription_trial_claims: {
         Row: {
           actor_user_id: string
@@ -5532,10 +7266,11 @@ export type Database = {
           terms_acceptance_channel: string
           terms_accepted_at: string
           terms_version: string
+          trial_days: number
           trial_ends_at: string
           trial_started_at: string
-          trial_days: number
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           created_at?: string
@@ -5547,12 +7282,40 @@ export type Database = {
           terms_acceptance_channel: string
           terms_accepted_at: string
           terms_version: string
+          trial_days: number
           trial_ends_at: string
           trial_started_at: string
-          trial_days: number
         }
-        Update: never
+        Update: {
+          actor_user_id?: string
+          created_at?: string
+          free_fallback_plan_version_id?: string
+          idempotency_key?: string
+          plan_version_id?: string
+          provider_account_id?: string
+          subscription_id?: string
+          terms_acceptance_channel?: string
+          terms_accepted_at?: string
+          terms_version?: string
+          trial_days?: number
+          trial_ends_at?: string
+          trial_started_at?: string
+        }
         Relationships: [
+          {
+            foreignKeyName: "provider_subscription_trial_c_free_fallback_plan_version_i_fkey"
+            columns: ["free_fallback_plan_version_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plan_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_subscription_trial_c_subscription_id_provider_acc_fkey"
+            columns: ["subscription_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "provider_subscriptions"
+            referencedColumns: ["id", "provider_account_id"]
+          },
           {
             foreignKeyName: "provider_subscription_trial_claims_actor_user_id_fkey"
             columns: ["actor_user_id"]
@@ -5568,72 +7331,12 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "provider_subscription_trial_claims_free_fallback_plan_version_id_fkey"
-            columns: ["free_fallback_plan_version_id"]
-            isOneToOne: false
-            referencedRelation: "subscription_plan_versions"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "provider_subscription_trial_claims_provider_account_id_fkey"
             columns: ["provider_account_id"]
             isOneToOne: true
             referencedRelation: "provider_accounts"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "provider_subscription_trial_claims_subscription_id_provider_account_id_fkey"
-            columns: ["subscription_id", "provider_account_id"]
-            isOneToOne: true
-            referencedRelation: "provider_subscriptions"
-            referencedColumns: ["id", "provider_account_id"]
-          }
-        ]
-      }
-      provider_subscription_lifecycle_operations: {
-        Row: {
-          created_at: string
-          id: string
-          idempotency_key: string
-          operation_data: NonNullable<Json>
-          operation_type: string
-          provider_account_id: string
-          source_subscription_id: string
-          target_subscription_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          idempotency_key: string
-          operation_data?: NonNullable<Json>
-          operation_type: string
-          provider_account_id: string
-          source_subscription_id: string
-          target_subscription_id: string
-        }
-        Update: never
-        Relationships: [
-          {
-            foreignKeyName: "provider_subscription_lifecycle_operations_provider_account_id_fkey"
-            columns: ["provider_account_id"]
-            isOneToOne: false
-            referencedRelation: "provider_accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "provider_subscription_lifecycle_operations_source_subscription_id_provider_account_id_fkey"
-            columns: ["source_subscription_id", "provider_account_id"]
-            isOneToOne: false
-            referencedRelation: "provider_subscriptions"
-            referencedColumns: ["id", "provider_account_id"]
-          },
-          {
-            foreignKeyName: "provider_subscription_lifecycle_operations_target_subscription_id_provider_account_id_fkey"
-            columns: ["target_subscription_id", "provider_account_id"]
-            isOneToOne: false
-            referencedRelation: "provider_subscriptions"
-            referencedColumns: ["id", "provider_account_id"]
-          }
         ]
       }
       provider_subscriptions: {
@@ -6048,6 +7751,54 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      salon_notification_delivery_events: {
+        Row: {
+          event_type: string
+          id: string
+          notification_delivery_job_id: string | null
+          payload_sha256: string
+          processed_at: string | null
+          processing_error: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_type: string
+          id?: string
+          notification_delivery_job_id?: string | null
+          payload_sha256: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider: string
+          provider_event_key: string
+          provider_reference: string
+          received_at?: string
+        }
+        Update: {
+          event_type?: string
+          id?: string
+          notification_delivery_job_id?: string | null
+          payload_sha256?: string
+          processed_at?: string | null
+          processing_error?: string | null
+          provider?: string
+          provider_event_key?: string
+          provider_reference?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "salon_notification_delivery_e_notification_delivery_job_id_fkey"
+            columns: ["notification_delivery_job_id"]
+            isOneToOne: false
+            referencedRelation: "notification_delivery_jobs"
             referencedColumns: ["id"]
           },
         ]
@@ -6900,12 +8651,16 @@ export type Database = {
           commission_ledger_id: string
           created_at: string
           created_by: string
+          decision_idempotency_key: string | null
           id: string
           idempotency_key: string
           paid_at: string | null
           paid_by: string | null
           payout_id: string | null
           reason: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           salon_id: string
           staff_id: string
           status: string
@@ -6920,12 +8675,16 @@ export type Database = {
           commission_ledger_id: string
           created_at?: string
           created_by: string
+          decision_idempotency_key?: string | null
           id?: string
           idempotency_key: string
           paid_at?: string | null
           paid_by?: string | null
           payout_id?: string | null
           reason: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           salon_id: string
           staff_id: string
           status?: string
@@ -6939,12 +8698,16 @@ export type Database = {
           commission_ledger_id?: string
           created_at?: string
           created_by?: string
+          decision_idempotency_key?: string | null
           id?: string
           idempotency_key?: string
           paid_at?: string | null
           paid_by?: string | null
           payout_id?: string | null
           reason?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           salon_id?: string
           staff_id?: string
           status?: string
@@ -6993,6 +8756,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "staff_commission_adjustments_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "staff_commission_adjustments_salon_id_fkey"
             columns: ["salon_id"]
             isOneToOne: false
@@ -7011,6 +8781,7 @@ export type Database = {
       staff_commission_ledger: {
         Row: {
           appointment_id: string
+          approved_at: string | null
           approved_by: string | null
           attribution_id: string | null
           basis_amount: number
@@ -7034,6 +8805,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           appointment_id: string
+          approved_at?: string | null
           approved_by?: string | null
           attribution_id?: string | null
           basis_amount: number
@@ -7056,6 +8828,7 @@ export type Database = {
         }
         Update: {
           appointment_id?: string
+          approved_at?: string | null
           approved_by?: string | null
           attribution_id?: string | null
           basis_amount?: number
@@ -8266,6 +10039,7 @@ export type Database = {
       subscription_features: {
         Row: {
           active: boolean
+          commercial_classification: string
           created_at: string
           description: string | null
           feature_key: string
@@ -8276,6 +10050,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          commercial_classification?: string
           created_at?: string
           description?: string | null
           feature_key: string
@@ -8285,6 +10060,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          commercial_classification?: string
           created_at?: string
           description?: string | null
           feature_key?: string
@@ -9044,6 +10820,32 @@ export type Database = {
       }
     }
     Views: {
+      inventory_usable_stock_v1: {
+        Row: {
+          branch_id: string | null
+          location_id: string | null
+          quantity_usable: number | null
+          salon_id: string | null
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "inventory_stock_balances_location_fk"
+            columns: ["salon_id", "branch_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["salon_id", "branch_id", "id"]
+          },
+          {
+            foreignKeyName: "inventory_stock_balances_variant_fk"
+            columns: ["salon_id", "variant_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_variants"
+            referencedColumns: ["salon_id", "id"]
+          },
+        ]
+      }
       professional_moderation_queue: {
         Row: {
           entity_id: string | null
@@ -9139,6 +10941,10 @@ export type Database = {
         Args: { p_actor: string; p_suspend: boolean; p_user: string }
         Returns: undefined
       }
+      advance_due_provider_free_subscription_periods: {
+        Args: { p_batch_size?: number }
+        Returns: number
+      }
       advance_independent_booking: {
         Args: {
           p_appointment_id: string
@@ -9169,6 +10975,10 @@ export type Database = {
           p_session: string
         }
         Returns: undefined
+      }
+      approve_staff_commission_for_salon: {
+        Args: { p_actor: string; p_ledger: string; p_salon: string }
+        Returns: string
       }
       auto_clock_out_scheduled_staff_shifts: {
         Args: Record<PropertyKey, never>
@@ -9388,14 +11198,6 @@ export type Database = {
           user_id: string
         }[]
       }
-      complete_notification_delivery_job: {
-        Args: { p_job_id: string; p_provider_reference: string }
-        Returns: string
-      }
-      mark_notification_delivery_delivered: {
-        Args: { p_job_id: string; p_provider_reference: string }
-        Returns: string
-      }
       cleanup_api_rate_limits: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -9426,6 +11228,10 @@ export type Database = {
           p_session: string
         }
         Returns: undefined
+      }
+      complete_notification_delivery_job: {
+        Args: { p_job_id: string; p_provider_reference: string }
+        Returns: string
       }
       confirm_independent_booking: {
         Args: {
@@ -9487,6 +11293,10 @@ export type Database = {
           payment_id: string
           status: string
         }[]
+      }
+      create_professional_application: {
+        Args: { p_delivery_modes?: string[]; p_user_id: string }
+        Returns: string
       }
       create_public_walkin_checkin: {
         Args: {
@@ -9571,6 +11381,17 @@ export type Database = {
         }
         Returns: string
       }
+      decide_staff_commission_adjustment_for_salon: {
+        Args: {
+          p_actor: string
+          p_adjustment: string
+          p_decision: string
+          p_idempotency_key: string
+          p_note: string
+          p_salon: string
+        }
+        Returns: string
+      }
       escalate_staff_break_correction_for_salon: {
         Args: {
           p_actor: string
@@ -9579,6 +11400,10 @@ export type Database = {
           p_salon: string
         }
         Returns: string
+      }
+      expire_due_provider_subscription_trials: {
+        Args: { p_batch_size?: number }
+        Returns: number
       }
       expire_guest_booking_holds: {
         Args: { p_branch?: string; p_salon: string }
@@ -9590,6 +11415,10 @@ export type Database = {
             Args: { p_actor: string; p_branch: string; p_salon: string }
             Returns: number
           }
+      expire_unpaid_provider_trial_to_free: {
+        Args: { p_idempotency_key: string; p_subscription_id: string }
+        Returns: string
+      }
       expire_walkin_appointment_offers: {
         Args: { p_branch?: string; p_salon: string }
         Returns: number
@@ -9597,6 +11426,12 @@ export type Database = {
       fail_mpesa_payment: {
         Args: { p_payment_id: string; p_reason: string }
         Returns: undefined
+      }
+      filter_independent_marketplace_available_services: {
+        Args: { p_date: string; p_service_ids: string[] }
+        Returns: {
+          service_id: string
+        }[]
       }
       finish_staff_overtime_for_salon: {
         Args: { p_actor: string; p_request: string; p_salon: string }
@@ -9667,6 +11502,10 @@ export type Database = {
         Args: { p_provider_account_id: string }
         Returns: Json
       }
+      get_independent_provider_reschedule_requests: {
+        Args: { p_provider_account_id: string }
+        Returns: Json
+      }
       get_independent_provider_schedule_summary: {
         Args: {
           p_from_date: string
@@ -9692,6 +11531,10 @@ export type Database = {
       }
       get_my_independent_booking_detail: {
         Args: { p_appointment_id: string }
+        Returns: Json
+      }
+      get_my_independent_booking_reschedule_requests: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       get_my_independent_bookings: {
@@ -9744,6 +11587,14 @@ export type Database = {
           queue_position: number
         }[]
       }
+      has_inventory_capability_v1: {
+        Args: { p_branch_id: string; p_capability: string; p_salon_id: string }
+        Returns: boolean
+      }
+      has_platform_capability: {
+        Args: { p_capability: string }
+        Returns: boolean
+      }
       has_salon_membership: {
         Args: { p_roles?: string[]; p_salon: string; p_user: string }
         Returns: boolean
@@ -9757,6 +11608,213 @@ export type Database = {
         }
         Returns: string
       }
+      inventory_approve_transfer_reconciliation_v1: {
+        Args: {
+          p_branch_side: string
+          p_decision: string
+          p_movement_id: string
+          p_reason?: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_approve_transfer_v1: {
+        Args: {
+          p_branch_side: string
+          p_decision: string
+          p_movement_id: string
+          p_reason?: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_can_approve_v1: {
+        Args: {
+          p_amount_minor: number
+          p_branch_id: string
+          p_capability: string
+          p_requester_id: string
+          p_salon_id: string
+        }
+        Returns: boolean
+      }
+      inventory_confirm_wrong_item_return_receipt_v1: {
+        Args: {
+          p_reason?: string
+          p_receipt_reference: string
+          p_request_event_id: string
+          p_salon_id: string
+          p_source_quarantine_custody_account_id?: string
+          p_source_quarantine_location_id?: string
+        }
+        Returns: Json
+      }
+      inventory_dispatch_transfer_v1: {
+        Args: { p_movement_id: string; p_salon_id: string }
+        Returns: Json
+      }
+      inventory_identify_transfer_wrong_item_v1: {
+        Args: {
+          p_actual_batch_id: string
+          p_actual_variant_id: string
+          p_idempotency_key: string
+          p_line_number: number
+          p_quarantine_custody_account_id: string
+          p_quarantine_location_id: string
+          p_reason: string
+          p_receipt_event_id: string
+          p_salon_id: string
+          p_transfer_id: string
+        }
+        Returns: Json
+      }
+      inventory_owner_update_authorization_policy_v1: {
+        Args: {
+          p_allowed_roles: string[]
+          p_capability: string
+          p_manager_limit_minor: number
+          p_owner_approval_required: boolean
+          p_salon_id: string
+        }
+        Returns: undefined
+      }
+      inventory_post_approved_adjustment_v1: {
+        Args: { p_movement_id: string; p_salon_id: string }
+        Returns: Json
+      }
+      inventory_receive_delivery_v1: {
+        Args: {
+          p_branch_id: string
+          p_idempotency_key: string
+          p_lines: Json
+          p_reason: string
+          p_receiving_custody_account_id: string
+          p_receiving_location_id: string
+          p_salon_id: string
+          p_supplier_reference: string
+        }
+        Returns: Json
+      }
+      inventory_receive_transfer_v1: {
+        Args: {
+          p_idempotency_key: string
+          p_lines: Json
+          p_movement_id: string
+          p_quarantine_custody_account_id: string
+          p_quarantine_location_id: string
+          p_receiving_custody_account_id: string
+          p_receiving_location_id: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_request_adjustment_v1: {
+        Args: {
+          p_branch_id: string
+          p_idempotency_key: string
+          p_lines: Json
+          p_reason: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_request_transfer_v1: {
+        Args: {
+          p_destination_branch_id: string
+          p_idempotency_key: string
+          p_lines: Json
+          p_reason: string
+          p_salon_id: string
+          p_source_branch_id: string
+          p_transit_custody_account_id: string
+          p_transit_location_id: string
+        }
+        Returns: Json
+      }
+      inventory_review_adjustment_v1: {
+        Args: {
+          p_decision: string
+          p_movement_id: string
+          p_reason?: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_review_dispatch_wrong_item_return_v1: {
+        Args: {
+          p_decision: string
+          p_reason?: string
+          p_request_event_id: string
+          p_salon_id: string
+          p_transit_location_id: string
+          p_transporter_user_id: string
+        }
+        Returns: Json
+      }
+      inventory_review_quarantine_disposition_v1: {
+        Args: {
+          p_decision: string
+          p_reason?: string
+          p_request_id: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_review_wrong_item_acceptance_v1: {
+        Args: {
+          p_decision: string
+          p_destination_custody_account_id?: string
+          p_destination_location_id?: string
+          p_reason?: string
+          p_request_id: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_submit_quarantine_disposition_v1: {
+        Args: {
+          p_branch_id: string
+          p_idempotency_key: string
+          p_lines: Json
+          p_reason: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_submit_transfer_reconciliation_v1: {
+        Args: {
+          p_idempotency_key: string
+          p_lines: Json
+          p_movement_id: string
+          p_reason: string
+          p_salon_id: string
+        }
+        Returns: Json
+      }
+      inventory_submit_wrong_item_acceptance_v1: {
+        Args: {
+          p_evidence_note: string
+          p_idempotency_key: string
+          p_invoice_date: string
+          p_invoice_reference: string
+          p_invoice_unit_cost_minor: number
+          p_salon_id: string
+          p_wrong_item_event_id: string
+        }
+        Returns: Json
+      }
+      inventory_submit_wrong_item_return_v1: {
+        Args: {
+          p_idempotency_key: string
+          p_reason: string
+          p_return_target: string
+          p_salon_id: string
+          p_supplier_reference: string
+          p_wrong_item_event_id: string
+        }
+        Returns: Json
+      }
+      is_platform_owner: { Args: { p_user_id: string }; Returns: boolean }
       manage_staff: {
         Args: {
           p_active: boolean
@@ -9798,6 +11856,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      mark_notification_delivery_delivered: {
+        Args: { p_job_id: string; p_provider_reference: string }
+        Returns: string
+      }
       moderate_independent_appointment_review: {
         Args: { p_decision: string; p_reason?: string; p_review_id: string }
         Returns: undefined
@@ -9810,6 +11872,184 @@ export type Database = {
           p_salon: string
         }
         Returns: string
+      }
+      pay_out_customer_tip_for_salon: {
+        Args: {
+          p_actor: string
+          p_idempotency_key: string
+          p_method: string
+          p_reference: string
+          p_salon: string
+          p_tip: string
+        }
+        Returns: string
+      }
+      platform_owner_create_subscription_feature: {
+        Args: {
+          p_description: string
+          p_feature_key: string
+          p_feature_name: string
+          p_reason: string
+          p_value_type: string
+        }
+        Returns: string
+      }
+      platform_owner_create_subscription_plan: {
+        Args: {
+          p_audience: string
+          p_description: string
+          p_plan_code: string
+          p_plan_name: string
+          p_reason: string
+          p_sort_order: number
+          p_tier_code: string
+        }
+        Returns: string
+      }
+      platform_owner_create_subscription_plan_version:
+        | {
+            Args: {
+              p_amount_minor: number
+              p_billing_interval: string
+              p_currency_code: string
+              p_plan_id: string
+              p_reason: string
+              p_sales_ends_at: string
+              p_sales_starts_at: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_amount_minor: number
+              p_billing_interval: string
+              p_currency_code: string
+              p_plan_id: string
+              p_reason: string
+              p_sales_ends_at: string
+              p_sales_starts_at: string
+              p_trial_days: number
+            }
+            Returns: string
+          }
+      platform_owner_get_subscription_rollout_draft: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      platform_owner_grant_capability: {
+        Args: { p_capability: string; p_reason: string; p_user_id: string }
+        Returns: string
+      }
+      platform_owner_list_capability_grants: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          capability: string
+          grant_reason: string
+          granted_at: string
+          granted_by: string
+          id: string
+          revocation_reason: string
+          revoked_at: string
+          revoked_by: string
+          user_id: string
+        }[]
+      }
+      platform_owner_list_security_audit_events: {
+        Args: { p_limit?: number }
+        Returns: {
+          actor_user_id: string
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json
+          reason: string
+          target_user_id: string
+        }[]
+      }
+      platform_owner_remove_subscription_plan_version_feature: {
+        Args: {
+          p_feature_id: string
+          p_plan_version_id: string
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_revoke_capability: {
+        Args: { p_capability: string; p_reason: string; p_user_id: string }
+        Returns: string
+      }
+      platform_owner_save_subscription_rollout_draft: {
+        Args: {
+          p_monitoring_window_minutes: number
+          p_pilot_percentage: number
+          p_proposed_stage: string
+          p_provider_account_ids: string[]
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_set_global_suspension: {
+        Args: { p_reason: string; p_suspended: boolean; p_user_id: string }
+        Returns: Json
+      }
+      platform_owner_set_subscription_feature_active: {
+        Args: { p_active: boolean; p_feature_id: string; p_reason: string }
+        Returns: boolean
+      }
+      platform_owner_set_subscription_feature_classification: {
+        Args: {
+          p_classification: string
+          p_feature_id: string
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_set_subscription_plan_active: {
+        Args: { p_active: boolean; p_plan_id: string; p_reason: string }
+        Returns: boolean
+      }
+      platform_owner_set_subscription_plan_version_feature: {
+        Args: {
+          p_feature_id: string
+          p_feature_value: Json
+          p_plan_version_id: string
+          p_reason: string
+        }
+        Returns: string
+      }
+      platform_owner_set_subscription_plan_version_sales: {
+        Args: {
+          p_reason: string
+          p_sales_enabled: boolean
+          p_version_id: string
+        }
+        Returns: boolean
+      }
+      platform_owner_update_subscription_feature: {
+        Args: {
+          p_description: string
+          p_feature_id: string
+          p_feature_name: string
+          p_reason: string
+        }
+        Returns: boolean
+      }
+      platform_owner_update_subscription_plan: {
+        Args: {
+          p_description: string
+          p_plan_id: string
+          p_plan_name: string
+          p_reason: string
+          p_sort_order: number
+        }
+        Returns: boolean
+      }
+      preview_independent_marketplace_service_slots: {
+        Args: { p_date: string; p_service_ids: string[] }
+        Returns: {
+          service_id: string
+          slots: string[]
+        }[]
       }
       process_mpesa_callback: {
         Args: {
@@ -9833,34 +12073,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      provider_start_subscription_trial: {
-        Args: {
-          p_provider_account_id: string
-          p_plan_version_id: string
-          p_terms_accepted: boolean
-          p_idempotency_key: string
-        }
-        Returns: string
-      }
-      provider_can_start_subscription_trial: {
-        Args: { p_provider_account_id: string }
-        Returns: boolean
-      }
-      expire_unpaid_provider_trial_to_free: {
-        Args: {
-          p_subscription_id: string
-          p_idempotency_key: string
-        }
-        Returns: string
-      }
-      expire_due_provider_subscription_trials: {
-        Args: { p_batch_size?: number }
-        Returns: number
-      }
-      advance_due_provider_free_subscription_periods: {
-        Args: { p_batch_size?: number }
-        Returns: number
-      }
       provider_account_can_manage_billing: {
         Args: { p_provider_account_id: string }
         Returns: boolean
@@ -9876,6 +12088,28 @@ export type Database = {
       provider_account_is_salon_member: {
         Args: { p_salon_id: string }
         Returns: boolean
+      }
+      provider_can_start_subscription_trial: {
+        Args: { p_provider_account_id: string }
+        Returns: boolean
+      }
+      provider_reschedule_independent_booking: {
+        Args: {
+          p_appointment_id: string
+          p_idempotency_key: string
+          p_new_start: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      provider_start_subscription_trial: {
+        Args: {
+          p_idempotency_key: string
+          p_plan_version_id: string
+          p_provider_account_id: string
+          p_terms_accepted: boolean
+        }
+        Returns: string
       }
       provision_receptionist_access: {
         Args: {
@@ -9901,6 +12135,15 @@ export type Database = {
           reconciliation_id: string
           variance: number
         }[]
+      }
+      reconcile_customer_tip_for_salon: {
+        Args: {
+          p_actor: string
+          p_idempotency_key: string
+          p_salon: string
+          p_tip: string
+        }
+        Returns: string
       }
       reconcile_staff_overtime_actuals_for_entry: {
         Args: { p_entry: string }
@@ -9945,6 +12188,24 @@ export type Database = {
           p_payment_id: string
         }
         Returns: undefined
+      }
+      record_provider_subscription_usage_event: {
+        Args: {
+          p_actor_id: string
+          p_delta: number
+          p_feature_key: string
+          p_idempotency_key: string
+          p_limit_snapshot?: number
+          p_period_end: string
+          p_period_start: string
+          p_provider_account_id: string
+          p_subscription_id: string
+        }
+        Returns: {
+          usage_id: string
+          used_value: number
+          was_duplicate: boolean
+        }[]
       }
       record_salon_balance_payment: {
         Args: {
@@ -10069,6 +12330,14 @@ export type Database = {
           status: string
         }[]
       }
+      request_independent_booking_reschedule: {
+        Args: {
+          p_appointment_id: string
+          p_idempotency_key: string
+          p_new_start: string
+        }
+        Returns: Json
+      }
       request_staff_break_extension_for_salon: {
         Args: {
           p_actor: string
@@ -10150,6 +12419,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      respond_independent_booking_reschedule: {
+        Args: { p_decision: string; p_reason?: string; p_request_id: string }
+        Returns: string
+      }
       respond_staff_break_return_for_salon: {
         Args: {
           p_actor: string
@@ -10157,6 +12430,10 @@ export type Database = {
           p_request: string
           p_salon: string
         }
+        Returns: string
+      }
+      retry_independent_notification_delivery_job: {
+        Args: { p_actor: string; p_job_id: string }
         Returns: string
       }
       review_customer_reward_redemption_for_salon: {
@@ -10168,6 +12445,14 @@ export type Database = {
           p_salon: string
         }
         Returns: string
+      }
+      review_professional_application: {
+        Args: {
+          p_application_id: string
+          p_decision: string
+          p_reviewer_note?: string
+        }
+        Returns: Json
       }
       review_staff_attendance_correction_for_salon: {
         Args: {
@@ -10359,6 +12644,42 @@ export type Database = {
           years_experience: number
         }[]
       }
+      search_independent_marketplace_discovery: {
+        Args: {
+          p_category?: string
+          p_delivery_mode?: string
+          p_latitude?: number
+          p_limit?: number
+          p_longitude?: number
+          p_max_price_minor?: number
+          p_min_price_minor?: number
+          p_offset?: number
+          p_query?: string
+          p_radius_meters?: number
+          p_sort_by?: string
+        }
+        Returns: {
+          bio: string
+          currency_code: string
+          delivery_modes: string[]
+          duration_minutes: number
+          headline: string
+          languages: string[]
+          location_options: Json
+          mobile_service_areas: Json
+          price_minor: number
+          professional_id: string
+          professional_name: string
+          promotional_price_minor: number
+          service_category: string
+          service_description: string
+          service_id: string
+          service_name: string
+          specialties: string[]
+          timezone: string
+          years_experience: number
+        }[]
+      }
       search_independent_marketplace_nearby: {
         Args: {
           p_category?: string
@@ -10454,6 +12775,26 @@ export type Database = {
         Args: { p_actor: string; p_branch: string; p_salon: string }
         Returns: undefined
       }
+      set_salon_branch_assignment_for_salon: {
+        Args: {
+          p_active: boolean
+          p_actor: string
+          p_branch: string
+          p_salon: string
+          p_user: string
+        }
+        Returns: string
+      }
+      set_salon_media_target_for_actor: {
+        Args: {
+          p_actor: string
+          p_entity_id: string
+          p_path: string
+          p_salon_id: string
+          p_target: string
+        }
+        Returns: string
+      }
       set_salon_member_active: {
         Args: {
           p_active: boolean
@@ -10487,6 +12828,24 @@ export type Database = {
           p_payload: Json
         }
         Returns: undefined
+      }
+      store_mpesa_callback_for_later_v2: {
+        Args: {
+          p_checkout_request_id: string
+          p_merchant_request_id: string
+          p_payload: Json
+        }
+        Returns: boolean
+      }
+      submit_customer_tip_for_salon: {
+        Args: {
+          p_actor: string
+          p_amount: number
+          p_appointment: string
+          p_idempotency_key: string
+          p_salon: string
+        }
+        Returns: string
       }
       submit_independent_appointment_review: {
         Args: { p_appointment_id: string; p_comment?: string; p_rating: number }
@@ -10522,6 +12881,10 @@ export type Database = {
             }
             Returns: Json
           }
+      submit_professional_application: {
+        Args: { p_professional_profile_id: string }
+        Returns: Json
+      }
       submit_staff_attendance_correction_for_salon: {
         Args: {
           p_actor: string
@@ -10605,131 +12968,6 @@ export type Database = {
         Returns: Json
       }
     }
-      has_platform_capability: {
-        Args: { p_capability: string }
-        Returns: boolean
-      }
-      platform_owner_grant_capability: {
-        Args: { p_user_id: string; p_capability: string; p_reason: string }
-        Returns: string
-      }
-      platform_owner_revoke_capability: {
-        Args: { p_user_id: string; p_capability: string; p_reason: string }
-        Returns: string
-      }
-      platform_owner_list_security_audit_events: {
-        Args: { p_limit?: number }
-        Returns: {
-          id: string
-          actor_user_id: string
-          target_user_id: string | null
-          event_type: string
-          reason: string
-          metadata: Json
-          created_at: string
-        }[]
-      }
-      platform_owner_list_capability_grants: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          id: string
-          user_id: string
-          capability: string
-          granted_by: string
-          granted_at: string
-          grant_reason: string
-          revoked_by: string | null
-          revoked_at: string | null
-          revocation_reason: string | null
-        }[]
-      }
-      platform_owner_set_subscription_feature_active: {
-        Args: { p_feature_id: string; p_active: boolean; p_reason: string }
-        Returns: boolean
-      }
-      platform_owner_create_subscription_plan: {
-        Args: {
-          p_tier_code: string
-          p_plan_code: string
-          p_plan_name: string
-          p_audience: string
-          p_description: string | null
-          p_sort_order: number
-          p_reason: string
-        }
-        Returns: string
-      }
-      platform_owner_update_subscription_plan: {
-        Args: {
-          p_plan_id: string
-          p_plan_name: string
-          p_description: string | null
-          p_sort_order: number
-          p_reason: string
-        }
-        Returns: boolean
-      }
-      platform_owner_create_subscription_feature: {
-        Args: {
-          p_feature_key: string
-          p_feature_name: string
-          p_value_type: string
-          p_description: string | null
-          p_reason: string
-        }
-        Returns: string
-      }
-      platform_owner_update_subscription_feature: {
-        Args: {
-          p_feature_id: string
-          p_feature_name: string
-          p_description: string | null
-          p_reason: string
-        }
-        Returns: boolean
-      }
-      platform_owner_set_subscription_plan_version_feature: {
-        Args: {
-          p_plan_version_id: string
-          p_feature_id: string
-          p_feature_value: Json
-          p_reason: string
-        }
-        Returns: string
-      }
-      platform_owner_remove_subscription_plan_version_feature: {
-        Args: {
-          p_plan_version_id: string
-          p_feature_id: string
-          p_reason: string
-        }
-        Returns: boolean
-      }
-      platform_owner_create_subscription_plan_version: {
-        Args: {
-          p_plan_id: string
-          p_billing_interval: string
-          p_currency_code: string
-          p_amount_minor: number
-          p_trial_days: number
-          p_sales_starts_at: string
-          p_sales_ends_at: string | null
-          p_reason: string
-        }
-        Returns: string
-      }
-      platform_owner_set_subscription_plan_active: {
-        Args: { p_plan_id: string; p_active: boolean; p_reason: string }
-        Returns: boolean
-      }
-      platform_owner_set_subscription_plan_version_sales: {
-        Args: { p_version_id: string; p_sales_enabled: boolean; p_reason: string }
-        Returns: boolean
-      }
-      platform_owner_set_global_suspension: {
-        Args: { p_user_id: string; p_suspended: boolean; p_reason: string }
-        Returns: Json
-      }
     Enums: {
       [_ in never]: never
     }

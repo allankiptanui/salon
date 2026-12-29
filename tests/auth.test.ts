@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeNext, validateAuth } from '../lib/salon/auth';
+import { isPlatformOwnerPath, safeNext, validateAuth } from '../lib/salon/auth';
 import { signupSchema } from '../lib/salon/signup';
 
 describe('customer sign-up validation', () => {
@@ -36,6 +36,19 @@ describe('server-side sign-up schema', () => {
   it('rejects invalid email and short passwords', () => {
     expect(signupSchema.safeParse({ ...valid, email: 'not-an-email' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...valid, password: 'short', confirm_password: 'short' }).success).toBe(false);
+  });
+});
+
+describe('platform-owner sign-in destination detection', () => {
+  it('requires MFA for the owner route and its descendants', () => {
+    expect(isPlatformOwnerPath('/platform-owner')).toBe(true);
+    expect(isPlatformOwnerPath('/platform-owner/subscriptions')).toBe(true);
+  });
+
+  it('does not require owner MFA for ordinary Salon routes', () => {
+    expect(isPlatformOwnerPath('/app')).toBe(false);
+    expect(isPlatformOwnerPath('/admin')).toBe(false);
+    expect(isPlatformOwnerPath('/provider/setup')).toBe(false);
   });
 });
 
