@@ -1,4 +1,5 @@
 -- Disposable PostgreSQL schema for workforce schedule RPC acceptance.
+create extension if not exists btree_gist;
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin;
@@ -39,7 +40,10 @@ create table public.workforce_schedules (
   end_time time not null check (end_time>start_time),
   assigned_by uuid not null,
   created_at timestamptz not null default now(),
-  unique (salon_id,user_id,weekday)
+  exclude using gist (
+    salon_id with =, user_id with =, weekday with =,
+    tsrange(('2000-01-01'::date + start_time), ('2000-01-01'::date + end_time), '[)') with &&
+  )
 );
 grant select on public.workforce_schedules to service_role;
 
