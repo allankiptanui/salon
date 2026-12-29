@@ -81,6 +81,97 @@ describe('authorized inventory mutation contract', () => {
     }).success).toBe(false);
   });
 
+  it('maps transfer requests to the canonical request RPC with both branch scopes', () => {
+    const destinationBranchId = '9f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f66';
+    const input = inventoryMutationBody.parse({
+      operation: 'request_transfer', sourceBranchId: branchId, destinationBranchId,
+      transitLocationId: locationId, transitCustodyAccountId: custodyId,
+      reason: 'Replenish the destination branch', idempotencyKey: key,
+      lines: [{
+        variantId, quantityBase: '4', sourceLocationId: locationId,
+        sourceCustodyAccountId: custodyId, destinationLocationId: locationId,
+        destinationCustodyAccountId: custodyId
+      }]
+    });
+    const call = toInventoryRpcCall(input, salonId);
+    expect(call.name).toBe('inventory_request_transfer_v1');
+    expect(call.requiredBranchIds).toEqual([branchId, destinationBranchId]);
+    expect(call.args).toMatchObject({
+      p_source_branch_id: branchId, p_destination_branch_id: destinationBranchId,
+      p_lines: [{ variant_id: variantId, quantity_base: '4', source_location_id: locationId }]
+    });
+  });
+
+  it('maps approvals and dispatch to distinct transfer RPCs', () => {
+    const approval = inventoryMutationBody.parse({
+      operation: 'approve_transfer', movementId, branchSide: 'source', decision: 'approve'
+    });
+    const dispatch = inventoryMutationBody.parse({ operation: 'dispatch_transfer', movementId });
+    expect(toInventoryRpcCall(approval, salonId).name).toBe('inventory_approve_transfer_v1');
+    expect(toInventoryRpcCall(approval, salonId).args).toMatchObject({
+      p_branch_side: 'source', p_decision: 'approve'
+    });
+    expect(toInventoryRpcCall(dispatch, salonId).name).toBe('inventory_dispatch_transfer_v1');
+  });
+
+  it('maps destination receipts and shortage reconciliation to their own RPCs', () => {
+    const receipt = inventoryMutationBody.parse({
+      operation: 'receive_transfer', movementId,
+      receivingLocationId: locationId, receivingCustodyAccountId: custodyId,
+      quarantineLocationId: null, quarantineCustodyAccountId: null, idempotencyKey: key,
+      lines: [{
+        lineNumber: 1, acceptedQuantity: '3', damagedQuantity: '1',
+        expiredQuantity: '0', recalledQuantity: '0', wrongItemQuantity: '0',
+        discrepancyReason: 'One item was damaged'
+      }]
+    });
+    const reconciliation = inventoryMutationBody.parse({
+      operation: 'submit_transfer_reconciliation', movementId,
+      reason: 'Carrier confirmed one unit missing', idempotencyKey: key,
+      lines: [{ lineNumber: 1, shortageWriteoffQuantity: '1', reason: 'One unit was not received' }]
+    });
+    expect(toInventoryRpcCall(receipt, salonId).name).toBe('inventory_receive_transfer_v1');
+    expect(toInventoryRpcCall(receipt, salonId).args.p_lines).toEqual([{
+      line_number: 1, accepted_quantity: '3', damaged_quantity: '1',
+      expired_quantity: '0', recalled_quantity: '0', wrong_item_quantity: '0',
+      discrepancy_reason: 'One item was damaged'
+    }]);
+    expect(toInventoryRpcCall(reconciliation, salonId).name).toBe('inventory_submit_transfer_reconciliation_v1');
+    expect(toInventoryRpcCall(reconciliation, salonId).args.p_lines).toEqual([{
+      line_number: 1, shortage_writeoff_quantity: '1', reason: 'One unit was not received'
+    }]);
+  });
+
+  it('rejects same-branch transfer requests and incomplete receipt exceptions', () => {
+    const request = {
+      operation: 'request_transfer', sourceBranchId: branchId, destinationBranchId: branchId,
+      transitLocationId: locationId, transitCustodyAccountId: custodyId,
+      reason: 'Move stock between branches', idempotencyKey: key,
+      lines: [{
+        variantId, quantityBase: '1', sourceLocationId: locationId,
+        sourceCustodyAccountId: custodyId, destinationLocationId: locationId,
+        destinationCustodyAccountId: custodyId
+      }]
+    };
+    expect(inventoryMutationBody.safeParse(request).success).toBe(false);
+    const receipt = {
+      operation: 'receive_transfer', movementId,
+      receivingLocationId: locationId, receivingCustodyAccountId: custodyId,
+      idempotencyKey: key,
+      lines: [{
+        lineNumber: 1, acceptedQuantity: '0', damagedQuantity: '1',
+        expiredQuantity: '0', recalledQuantity: '0', wrongItemQuantity: '0'
+      }]
+    };
+    expect(inventoryMutationBody.safeParse(receipt).success).toBe(false);
+  });
+
+  it('returns safe transfer authorization and state errors', () => {
+    expect(inventoryMutationFailure('inventory_transfer_dual_reviewers_must_be_distinct').status).toBe(403);
+    expect(inventoryMutationFailure('inventory_transfer_not_approved').status).toBe(409);
+    expect(inventoryMutationFailure('inventory_transfer_receipt_quantity_invalid').status).toBe(400);
+  });
+
   it('returns safe client errors for authorization, state and validation failures', () => {
     expect(inventoryMutationFailure('inventory_adjustment_review_forbidden').status).toBe(403);
     expect(inventoryMutationFailure('inventory_adjustment_not_pending').status).toBe(409);
