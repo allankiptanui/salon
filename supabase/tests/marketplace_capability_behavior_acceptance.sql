@@ -99,14 +99,55 @@ do $audit$ begin
  then raise exception 'application_event_missing'; end if;
 end $audit$;
 
+-- Owner capability grant/revoke must write through the production platform audit function.
+do $platform_audit$ declare v_count integer; begin
+ select count(*) into v_count
+ from private.platform_security_audit_events
+ where actor_user_id='00000000-0000-0000-0000-000000000003'
+   and event_type='capability.granted'
+   and target_user_id in (
+     '00000000-0000-0000-0000-000000000002',
+     '00000000-0000-0000-0000-000000000005',
+     '00000000-0000-0000-0000-000000000006'
+   );
+ if v_count <> 3 then
+   raise exception 'platform_capability_grant_audit_count_wrong: %', v_count;
+ end if;
+end $platform_audit$;
+
 -- Provider can submit verification with a document but cannot self-verify.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000004","aal":"aal1"}',true);
-update public.professional_verifications set status='submitted' where id='40000000-0000-0000-0000-000000000001';
-do $$ begin
- begin update public.professional_verifications set status='verified' where id='40000000-0000-0000-0000-000000000001'; raise exception 'provider_self_verified'; exception when insufficient_privilege then null; end;
-end $$;
+do $provider_submission$ declare v_rows integer; v_status text; begin
+ update public.professional_verifications
+ set status='submitted'
+ where id='40000000-0000-0000-0000-000000000001';
+ get diagnostics v_rows = row_count;
+ if v_rows <> 1 then
+   raise exception 'provider_verification_submission_row_count_wrong: %', v_rows;
+ end if;
+ select status into v_status
+ from public.professional_verifications
+ where id='40000000-0000-0000-0000-000000000001';
+ if v_status is distinct from 'submitted' then
+   raise exception 'provider_verification_submission_status_wrong: %', v_status;
+ end if;
+ begin
+   update public.professional_verifications
+   set status='verified'
+   where id='40000000-0000-0000-0000-000000000001';
+   raise exception 'provider_self_verified';
+ exception when insufficient_privilege then
+   null;
+ end;
+ select status into v_status
+ from public.professional_verifications
+ where id='40000000-0000-0000-0000-000000000001';
+ if v_status is distinct from 'submitted' then
+   raise exception 'provider_self_verification_changed_status: %', v_status;
+ end if;
+end $provider_submission$;
 reset role;
 
 -- Moderator advances verification and the trigger stamps reviewer identity.
@@ -136,6 +177,17 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000003","aal":"aal2"}',true);
 select public.platform_owner_revoke_capability('00000000-0000-0000-0000-000000000002','marketplace_moderator','revoke moderator for negative acceptance');
+do $platform_revoke_audit$ begin
+ if not exists(
+   select 1 from private.platform_security_audit_events
+   where actor_user_id='00000000-0000-0000-0000-000000000003'
+     and target_user_id='00000000-0000-0000-0000-000000000002'
+     and event_type='capability.revoked'
+     and reason='revoke moderator for negative acceptance'
+ ) then
+   raise exception 'platform_capability_revoke_audit_missing';
+ end if;
+end $platform_revoke_audit$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}',true);
 do $$ declare n integer; r integer; begin
