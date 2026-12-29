@@ -272,7 +272,10 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   }
 
   const mark = (k: keyof FieldErrors) => (errs[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${k}-err` } : {});
-  const continuationQuery = next !== '/app' ? `?next=${encodeURIComponent(next)}` : '';
+  const continuationParams = new URLSearchParams();
+  if (next !== '/app') continuationParams.set('next', next);
+  if (salonSlug) continuationParams.set('salon', salonSlug);
+  const continuationQuery = continuationParams.size ? `?${continuationParams.toString()}` : '';
   const signupHref = delivery
     ? `/signup/professional?delivery=${delivery}&next=${encodeURIComponent(next)}`
     : `/signup${continuationQuery}`;
