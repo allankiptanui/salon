@@ -5,7 +5,7 @@ import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/salon/signup';
-import { getPublicSalonId } from '@/lib/salon/public-booking';
+import { getPublicSalonId, isPublicSalonSlug } from '@/lib/salon/public-booking';
 import { isValidGuestClaimToken } from '@/lib/salon/guest-booking';
 import { sendGuestAccountInvitation } from '@/lib/salon/guest-account-email';
 import { siteUrl } from '@/lib/site-url';
@@ -25,33 +25,39 @@ export async function POST(request: Request) {
   if (raw.length > 8_192) return fail(413, 'request_too_large', 'The signup request is too large.');
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return fail(400, 'invalid_signup', 'Check your name and email address.'); }
+
+  const rawObject = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  const salonSlug = rawObject.salonSlug;
+  if (salonSlug !== undefined && !isPublicSalonSlug(salonSlug)) return fail(400, 'invalid_salon', 'Choose a valid salon.');
+
   const cookieToken = (await cookies()).get('lilland_guest_claim')?.value;
   const hasGuestCookie = cookieToken !== undefined;
   const hasGuestClaim = isValidGuestClaimToken(cookieToken);
   if (hasGuestCookie && !hasGuestClaim) return fail(400, 'guest_claim_invalid', 'Your saved booking could not be validated. Return to the booking page or contact the salon.');
 
-  const guestParsed = guestSignupSchema.safeParse(body);
-  const regularParsed = signupSchema.safeParse(body);
-  if (hasGuestClaim && !guestParsed.success) return fail(400, 'invalid_signup', 'Check your name and email address.');
-  if (!hasGuestClaim && !regularParsed.success) return fail(400, 'invalid_signup', 'Check your name, email and password confirmation.');
-
-  const input = hasGuestClaim ? guestParsed.data : regularParsed.data;
-  const email = input.email.toLowerCase();
-  const emailHash = createHash('sha256').update(email).digest('hex');
   const ip = trustedClientIp(request.headers);
   if (!ip) return fail(503, 'request_identity_unavailable', 'Account registration is temporarily unavailable.');
-  if (!(await rateLimit('customer-signup:email:' + emailHash, 5, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts. Try again later.');
-  if (!(await rateLimit('customer-signup:ip:' + createHash('sha256').update(ip).digest('hex'), 20, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
-
   const db = admin();
+
   if (!hasGuestClaim) {
-    const salonId = await getPublicSalonId('salonSlug' in input ? input.salonSlug ?? null : null);
+    const parsed = signupSchema.safeParse(body);
+    if (!parsed.success) return fail(400, 'invalid_signup', 'Check your name, email and password confirmation.');
+    const input = parsed.data;
+    const email = input.email.toLowerCase();
+    const emailHash = createHash('sha256').update(email).digest('hex');
+    if (!(await rateLimit('customer-signup:email:' + emailHash, 5, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts. Try again later.');
+    if (!(await rateLimit('customer-signup:ip:' + createHash('sha256').update(ip).digest('hex'), 20, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
+
+    const salonId = await getPublicSalonId(typeof salonSlug === 'string' ? salonSlug : null);
     if (!salonId) return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable. Please choose a salon booking link or contact reception.');
     const { data: salon, error: salonError } = await db.from('salons').select('id').eq('id', salonId).eq('active', true).maybeSingle();
     if (salonError || !salon) return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable.');
+
     const { data: created, error: createError } = await db.auth.admin.createUser({
-      email, password: regularParsed.data.password, email_confirm: true,
-      user_metadata: { full_name: regularParsed.data.full_name, ...(regularParsed.data.phone ? { phone: regularParsed.data.phone } : {}) }
+      email,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: { full_name: input.full_name, ...(input.phone ? { phone: input.phone } : {}) }
     });
     if (createError || !created.user) {
       console.error('[signup] account creation failed:', createError?.code ?? 'unknown');
@@ -67,6 +73,14 @@ export async function POST(request: Request) {
     }
     return ok({ created: true }, 201);
   }
+
+  const parsed = guestSignupSchema.safeParse(body);
+  if (!parsed.success) return fail(400, 'invalid_signup', 'Check your name and email address.');
+  const input = parsed.data;
+  const email = input.email.toLowerCase();
+  const emailHash = createHash('sha256').update(email).digest('hex');
+  if (!(await rateLimit('customer-signup:email:' + emailHash, 5, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts. Try again later.');
+  if (!(await rateLimit('customer-signup:ip:' + createHash('sha256').update(ip).digest('hex'), 20, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
 
   if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL) return fail(503, 'signup_unavailable', 'Email verification is not configured yet. Please contact the salon.');
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return fail(503, 'email_not_configured', 'Account verification email is not configured. Your booking remains saved; please contact the salon.');
@@ -84,7 +98,7 @@ export async function POST(request: Request) {
   const { data: salon, error: salonError } = await db.from('salons')
     .select('id,slug').eq('id', appointment.salon_id).eq('active', true).maybeSingle();
   if (salonError || !salon) return fail(410, 'guest_booking_expired', 'The salon is not currently accepting this booking. Contact the salon for help.');
-  if ('salonSlug' in input && input.salonSlug && input.salonSlug !== salon.slug) return fail(409, 'guest_booking_salon_mismatch', 'This saved booking belongs to a different salon. Continue using its original booking link.');
+  if (input.salonSlug && input.salonSlug !== salon.slug) return fail(409, 'guest_booking_salon_mismatch', 'This saved booking belongs to a different salon. Continue using its original booking link.');
 
   const { data: existingProfile, error: existingError } = await db.from('profiles')
     .select('id,role,email,suspended_at,deleted_at').ilike('email', email).maybeSingle();
