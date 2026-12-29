@@ -10,7 +10,14 @@ create schema private;
 create table auth.users(id uuid primary key);
 create table public.profiles(id uuid primary key, role text not null default 'customer', suspended_at timestamptz, deleted_at timestamptz);
 create table public.platform_owner_principals(user_id uuid primary key references public.profiles(id));
-create table public.provider_accounts(id uuid primary key, owner_user_id uuid not null references public.profiles(id));
+create table public.provider_accounts(id uuid primary key, owner_user_id uuid not null references public.profiles(id), provider_type text not null default 'independent');
+create table public.provider_account_memberships(
+ provider_account_id uuid not null references public.provider_accounts(id),
+ user_id uuid not null references public.profiles(id),
+ active boolean not null default true,
+ role text not null check (role in ('owner','admin','manager','member')),
+ primary key(provider_account_id,user_id)
+);
 create table public.professional_profiles(
  id uuid primary key, user_id uuid not null, provider_account_id uuid not null,
  display_name text not null, publication_status text not null, discoverable boolean not null default false,
@@ -66,8 +73,7 @@ create or replace function public.is_platform_owner(p_user_id uuid) returns bool
 language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.platform_owner_principals where user_id=p_user_id)
 $$;
-create or replace function private.append_platform_security_audit_event(text,uuid,text,jsonb)
-returns void language sql security definer set search_path='' as $$ select $$;
+
 create or replace function private.professional_verification_has_documents(p_id uuid)
 returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.professional_verification_documents where verification_id=p_id)
@@ -76,8 +82,21 @@ create or replace function public.provider_account_has_access(p_id uuid)
 returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.provider_accounts where id=p_id and owner_user_id=(select auth.uid()))
 $$;
-create or replace function private.provider_account_can_manage_professionals(uuid)
-returns boolean language sql stable security definer set search_path='' as $$ select false $$;
+create or replace function private.provider_account_can_manage_professionals(p_provider_account_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public
+as $
+ select exists (
+   select 1
+   from public.provider_account_memberships m
+   join public.provider_accounts a on a.id=m.provider_account_id
+   where m.provider_account_id=p_provider_account_id
+     and m.user_id=(select auth.uid())
+     and m.active
+     and m.role in ('owner','admin','manager')
+     and a.provider_type='independent'
+ )
+$;
 create or replace function private.is_active_profile()
 returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.profiles where id=(select auth.uid()) and suspended_at is null and deleted_at is null)
@@ -96,6 +115,7 @@ grant select,update on public.professional_profiles,public.professional_portfoli
 grant select on public.professional_moderation_events,public.independent_appointment_reviews to authenticated;
 grant update on public.professional_profiles,public.professional_portfolio_items,public.professional_verifications to service_role;
 \ir ../../migrations/20261223100000_platform_capability_grants_foundation_v1.sql
+\ir ../../migrations/20261223101000_platform_security_audit_foundation_v1.sql
 \ir ../../migrations/20261223102000_platform_capability_authorization_v1.sql
 -- The production moderation-capability migration updates ACLs on these public
 -- invoker wrappers. Define their signatures first, then delegate to the production
@@ -133,7 +153,9 @@ insert into public.profiles(id,role) values
  ('00000000-0000-0000-0000-000000000006','customer');
 insert into auth.users select id from public.profiles;
 insert into public.platform_owner_principals values('00000000-0000-0000-0000-000000000003');
-insert into public.provider_accounts values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004');
+insert into public.provider_accounts values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004','independent');
+insert into public.provider_account_memberships(provider_account_id,user_id,active,role)
+values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004',true,'owner');
 insert into public.professional_profiles(id,user_id,provider_account_id,display_name,publication_status) values
  ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Application Review','pending_review'),
  ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Direct Publication','pending_review');
