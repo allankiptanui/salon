@@ -269,7 +269,7 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Global account record</p>
                 <h2 id="global-account-detail-title" className="mt-1 break-words font-display text-2xl font-semibold">{selected.name}</h2>
-                <p className="mt-1 break-all text-xs text-muted">{selected.id}</p>
+                <p className="mt-1 break-all text-xs text-white/55">{selected.id}</p>
               </div>
               <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10" onClick={closeDetails} aria-label="Close account details" disabled={busy}>
                 <X size={18} aria-hidden />
@@ -329,6 +329,7 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
                   {notice.text}
                 </p>
               )}
+            </div>
             <p className="text-xs leading-relaxed text-muted">This detail view covers global identity and authentication only. Salon membership status, branch assignments, bookings and billing records are not loaded here and are not altered by the global access control.</p>
             </div>
           </div>
