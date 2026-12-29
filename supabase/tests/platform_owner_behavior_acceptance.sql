@@ -49,7 +49,8 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 do $owner$
 declare
   v_result jsonb;
-  v_rows bigint;\n  v_profile jsonb;
+  v_rows bigint;
+  v_profile jsonb;
 begin
   v_result := public.platform_owner_set_global_suspension(
     '00000000-0000-0000-0000-000000000002', true,
