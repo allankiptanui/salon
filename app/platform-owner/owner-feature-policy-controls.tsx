@@ -33,7 +33,7 @@ export function OwnerFeaturePolicyControls({ features }: { features: Feature[] }
   return (
     <div className="space-y-3">
       {features.map(feature => (
-        <article key={feature.id} className="space-y-3 rounded-xl border border-line bg-surface p-4">
+        <article key={feature.id} className="space-y-3 rounded-2xl border border-line border-l-4 border-l-[#D8C49B] bg-card p-4 shadow-sm sm:p-5">
           <div>
             <p className="font-medium">{feature.feature_name}</p>
             <p className="mt-1 text-xs text-muted">

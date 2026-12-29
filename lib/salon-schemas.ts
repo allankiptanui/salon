@@ -1,15 +1,19 @@
 import { z } from 'zod';
 
 export const slotsQuery = z.object({
+  branch: z.string().uuid(),
   service: z.string().uuid(),
   staff: z.string().uuid(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
 export const bookBody = z.object({
+  branchId: z.string().uuid(),
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startsAt: z.string().datetime({ offset: true }),
+  recipientAge: z.number().int().min(0).max(120),
+  recipientName: z.string().trim().min(2).max(80),
   notes: z.string().trim().max(500).optional()
 });
 
@@ -26,6 +30,11 @@ export const pageQuery = z.object({
 export const DB_ERRORS: Record<string, { status: number; message: string }> = {
   slot_unavailable: { status: 409, message: 'That time is no longer available. Please pick another.' },
   service_unavailable: { status: 404, message: 'Service not available.' },
+  invalid_recipient_details: { status: 400, message: 'Enter a valid recipient name and age.' },
+  age_category_not_configured: { status: 409, message: 'The salon has not configured pricing for this recipient age.' },
+  age_category_ambiguous: { status: 409, message: 'The salon age-pricing configuration needs attention. Please contact reception.' },
+  child_service_price_not_configured: { status: 409, message: 'This service does not have a configured price for the selected age category.' },
+  booking_price_snapshot_conflict: { status: 409, message: 'The booking could not save its price snapshot. Please try again.' },
   forbidden: { status: 403, message: 'You are not allowed to do that.' },
   not_found: { status: 404, message: 'Not found.' },
   invalid_transition: { status: 409, message: 'That status change is not allowed.' },

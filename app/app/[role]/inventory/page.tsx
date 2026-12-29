@@ -92,13 +92,23 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      <PageHeader
-        title="Inventory"
-        description="A branch-scoped workspace for catalogue visibility, stock receipt, adjustments and inter-branch accountability."
-        actions={<span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-card px-3 text-xs font-medium text-muted"><span className="h-1.5 w-1.5 rounded-full bg-brand" /> Server-authorized operations</span>}
-      />
+      <header className="mb-2 overflow-hidden rounded-3xl border border-[#294441] bg-[#172B2A] p-5 text-white shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8C49B]">Lilland · Branch operations</p>
+          <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-medium text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-[#3E7770]" /> Server-authorized operations</span>
+        </div>
+        <div className="mt-4">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Inventory</h1>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">Branch-scoped product visibility, supplier receipt, controlled stock adjustments and inter-branch accountability.</p>
+        </div>
+      </header>
 
-      <section aria-label="Inventory scope and search" className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+      <section aria-label="Inventory scope and search" className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#172B2A] px-4 py-3 text-white sm:px-5">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Branch operations</p><p className="mt-1 text-sm font-semibold">{model.branchName}</p></div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-[#3E7770]" /> Server-validated branch scope</span>
+        </div>
+        <div className="p-4 sm:p-5">
         <form method="get" action={base} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)_auto] md:items-end">
           <label className="min-w-0 text-sm font-medium">
             Search products
@@ -119,12 +129,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </div>
         </form>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <p className="text-sm font-semibold">{model.branchName}</p>
+          <p className="text-xs font-medium text-muted">Search and category filters are limited to the current server page.</p>
           <p className="text-xs text-muted">Branch scope is validated against your assigned branches on the server.</p>
+        </div>
         </div>
       </section>
 
-      <section aria-label="Stock summary" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+      <section aria-label="Stock summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Products matched" value={model.totalProducts} />
         <StatCard label="Variants on this page" value={model.totalVariants} />
         <StatCard label="Active stock locations" value={model.activeLocations} hint={model.branchName} />
@@ -132,7 +143,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <StatCard label="Low / out of stock" value={model.lowStockVariants + ' / ' + model.outOfStockVariants} hint="Variants on current page" />
       </section>
 
-      <nav aria-label="Inventory workspaces" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+      <nav aria-label="Inventory workspaces" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <a href="#catalogue" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium text-fg shadow-sm ring-1 ring-line">Products & stock</a>
         <a href="#receiving-adjustments" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Receiving & adjustments</a>
         <a href="#transfers" className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne">Transfers</a>
@@ -164,7 +175,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <div>
           <p className="eyebrow">Stock control</p>
           <h2 id="inventory-operations-heading" className="mt-1 font-display text-2xl font-semibold">Receiving and adjustments</h2>
-          <p className="mt-1 text-sm text-muted">Each operation is displayed only when the current branch policy grants its corresponding capability.</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted">Receiving, adjustment requests, independent review and posting are separate operations. Available controls follow the current branch capabilities.</p>
         </div>
         {operations
           ? <InventoryOperations
@@ -190,7 +201,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <div>
           <p className="eyebrow">Branch movement</p>
           <h2 id="inventory-transfers-heading" className="mt-1 font-display text-2xl font-semibold">Inter-branch transfers</h2>
-          <p className="mt-1 text-sm text-muted">Request, approve, dispatch, receive, reconcile and resolve wrong-item returns using the existing transfer workflow.</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted">Request, independently approve at both branches, dispatch with named custody, record receipt exceptions, and reconcile shortages through the existing transfer workflow.</p>
         </div>
         {!transferEnabled ? (
           <div className="rounded-2xl border border-line bg-card p-5">

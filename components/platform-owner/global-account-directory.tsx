@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, UserRound, ShieldCheck, ShieldAlert, X, ArrowUpRight } from 'lucide-react';
+import { Search, UserRound, ShieldCheck, ShieldAlert, X, ArrowUpRight, ArrowDownUp, CalendarDays, ChevronLeft, ChevronRight, Mail, Phone, SlidersHorizontal, Users } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 
 type Account = {
@@ -19,6 +19,9 @@ type ApiResult = {
   account?: { user_id?: string; suspended?: boolean; audit_event_id?: string };
   error?: { code?: string; message?: string };
 };
+
+type SortOption = 'newest' | 'oldest' | 'name' | 'role';
+const PAGE_SIZE = 12;
 
 function date(value: string | null) {
   if (!value) return '—';
@@ -39,6 +42,8 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [role, setRole] = useState('all');
+  const [sort, setSort] = useState<SortOption>('newest');
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAccessForm, setShowAccessForm] = useState(false);
   const [reason, setReason] = useState('');
@@ -46,20 +51,39 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   const roleOptions = useMemo(() => [...new Set(accounts.map((account) => account.role))].sort(), [accounts]);
+  const suspendedCount = useMemo(() => accounts.filter((account) => Boolean(account.suspendedAt)).length, [accounts]);
+  const activeCount = accounts.length - suspendedCount;
   const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return accounts.filter((account) => {
+    const term = query.trim().toLocaleLowerCase('en');
+    const rows = accounts.filter((account) => {
       const suspended = Boolean(account.suspendedAt);
       const matchesStatus = status === 'all' || (status === 'suspended' ? suspended : !suspended);
       const matchesRole = role === 'all' || account.role === role;
       const matchesSearch = !term || [
         account.name, account.email ?? '', account.phone ?? '', account.id, account.role
-      ].some((value) => value.toLowerCase().includes(term));
+      ].some((value) => value.toLocaleLowerCase('en').includes(term));
       return matchesStatus && matchesRole && matchesSearch;
     });
-  }, [accounts, query, status, role]);
+    return rows.sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id);
+      if (sort === 'role') return a.role.localeCompare(b.role, 'en') || a.name.localeCompare(b.name, 'en');
+      const difference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return sort === 'oldest' ? difference : -difference;
+    });
+  }, [accounts, query, status, role, sort]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const selected = accounts.find((account) => account.id === selectedId) ?? null;
+
+  function clearFilters() {
+    setQuery('');
+    setStatus('all');
+    setRole('all');
+    setSort('newest');
+    setPage(1);
+  }
 
   function closeDetails() {
     if (busy) return;
@@ -108,20 +132,35 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
   }
 
   return (
-    <section aria-labelledby="account-directory-heading" className="space-y-4">
-      <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+    <section aria-labelledby="account-directory-heading" className="space-y-5">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Identity and access</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-2"><div>
+          <h2 id="account-directory-heading" className="font-display text-2xl font-semibold">Global account directory</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">Find a Lilland identity, review its global authentication state and inspect the contact details available to this owner view.</p>
+        </div><span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[11px] font-medium text-muted"><ShieldCheck size={13} aria-hidden /> Owner-only workspace</span></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">Profiles loaded</p><p className="mt-2 text-2xl font-semibold tabular-nums">{accounts.length}</p><p className="mt-1 text-[11px] text-muted">Current server result</p></div><Users size={19} className="text-muted" aria-hidden /></div></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">Active globally</p><p className="mt-2 text-2xl font-semibold tabular-nums">{activeCount}</p><p className="mt-1 text-[11px] text-muted">Authentication not suspended</p></div><ShieldCheck size={19} className="text-ok" aria-hidden /></div></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">Suspended globally</p><p className="mt-2 text-2xl font-semibold tabular-nums">{suspendedCount}</p><p className="mt-1 text-[11px] text-muted">Platform-wide access blocked</p></div><ShieldAlert size={19} className="text-danger" aria-hidden /></div></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">Profile roles</p><p className="mt-2 text-2xl font-semibold tabular-nums">{roleOptions.length}</p><p className="mt-1 text-[11px] text-muted">Roles in this result</p></div><SlidersHorizontal size={19} className="text-muted" aria-hidden /></div></article>
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#172B2A] px-4 py-3 text-white sm:px-5"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Directory search</p><p className="mt-1 text-sm font-medium">Search and refine loaded identities</p></div><span className="text-xs text-white/65">{accounts.length} profiles in current result</span></div>
+        <div className="p-4 sm:p-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <label className="min-w-0 flex-1 text-sm font-medium" htmlFor="global-account-search">
             Search accounts
             <span className="relative mt-1 block">
               <Search size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
               <input id="global-account-search" className="field pl-10" type="search" value={query}
-                onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, phone, role or account ID" />
+                onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Name, email, phone, role or account ID" />
             </span>
           </label>
           <label className="text-sm font-medium" htmlFor="global-account-status">
             Access status
-            <select id="global-account-status" className="field mt-1 lg:w-48" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select id="global-account-status" className="field mt-1 lg:w-48" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
               <option value="all">All accounts</option>
               <option value="active">Active globally</option>
               <option value="suspended">Suspended globally</option>
@@ -129,21 +168,22 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
           </label>
           <label className="text-sm font-medium" htmlFor="global-account-role">
             Profile role
-            <select id="global-account-role" className="field mt-1 lg:w-44" value={role} onChange={(event) => setRole(event.target.value)}>
+            <select id="global-account-role" className="field mt-1" value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
               <option value="all">All roles</option>
               {roleOptions.map((option) => <option key={option} value={option}>{option.replace(/_/g, ' ')}</option>)}
             </select>
           </label>
+          <label className="text-sm font-medium" htmlFor="global-account-sort">
+            <span className="inline-flex items-center gap-1.5">Sort by <ArrowDownUp size={13} aria-hidden className="text-muted" /></span>
+            <select id="global-account-sort" className="field mt-1" value={sort} onChange={(event) => { setSort(event.target.value as SortOption); setPage(1); }}>
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="role">Profile role</option>
+            </select>
+          </label>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <p id="account-directory-heading" className="text-sm font-medium" aria-live="polite">
-            {filtered.length} matching accounts <span className="font-normal text-muted">from the latest {accounts.length} loaded profiles</span>
-          </p>
-          {(query || status !== 'all' || role !== 'all') && (
-            <button type="button" className="action-link" onClick={() => { setQuery(''); setStatus('all'); setRole('all'); }}>
-              <X size={14} aria-hidden /> Clear filters
-            </button>
-          )}
+          <p className="text-sm font-medium" aria-live="polite">{filtered.length} matching profiles <span className="ml-1 font-normal text-muted">· showing {pageRows.length} on this page</span></p>
+          {(query || status !== 'all' || role !== 'all' || sort !== 'newest') && <button type="button" className="action-link" onClick={clearFilters}><X size={14} aria-hidden /> Clear search and filters</button>}
+        </div>
         </div>
       </div>
 
@@ -158,10 +198,11 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
         <>
           <div className="hidden overflow-hidden rounded-2xl border border-line bg-card md:block">
             <div className="table-wrap border-0 rounded-none">
-              <table className="table-clean min-w-[860px]">
+              <table className="table-clean min-w-[980px]">
+                <caption className="sr-only">Global account identities and authentication status</caption>
                 <thead><tr><th scope="col">Account</th><th scope="col">Contact</th><th scope="col">Profile</th><th scope="col">Global access</th><th scope="col">Created</th><th scope="col"><span className="sr-only">Details</span></th></tr></thead>
                 <tbody>
-                  {filtered.map((account) => (
+                  {pageRows.map((account) => (
                     <tr key={account.id}>
                       <td>
                         <span className="block font-medium">{account.name}</span>
@@ -186,8 +227,8 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
             </div>
           </div>
 
-          <ul className="grid gap-3 md:hidden">
-            {filtered.map((account) => (
+          <ul className="grid gap-3 sm:grid-cols-2 md:hidden">
+            {pageRows.map((account) => (
               <li key={account.id} className="card !p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -210,31 +251,39 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
         </>
       )}
 
-      <p className="text-xs text-muted">
-        This directory shows up to the latest 500 non-deleted profiles returned by the existing owner read. It does not claim to be an unbounded or paginated global identity index.
-      </p>
+      {filtered.length > 0 && (
+        <nav aria-label="Account directory pagination" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+          <p className="text-xs text-muted">Page {currentPage} of {pageCount} · {filtered.length} matching profiles</p>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn-ghost min-h-10" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={15} aria-hidden /> Previous</button>
+            <button type="button" className="btn-ghost min-h-10" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next <ChevronRight size={15} aria-hidden /></button>
+          </div>
+        </nav>
+      )}
+      <p className="text-xs leading-relaxed text-muted">Scope note: the server supplies up to the latest 500 non-deleted profiles and excludes the signed-in Platform Owner. Search, sorting and pagination operate only on that loaded result; this is not an unbounded identity search. Salon memberships and branch assignments are not queried or changed here.</p>
 
-      <Dialog open={Boolean(selected)} onClose={closeDetails} labelledBy="global-account-detail-title" variant="center">
+      <Dialog open={Boolean(selected)} onClose={closeDetails} labelledBy="global-account-detail-title" variant="full">
         {selected && (
-          <div className="max-h-[88dvh] overflow-y-auto p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+          <div className="mx-auto max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-line bg-card shadow-lifted">
+            <div className="flex items-start justify-between gap-3 rounded-t-3xl bg-[#172B2A] p-5 text-white sm:p-6">
               <div className="min-w-0">
-                <p className="eyebrow">Global account record</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Global account record</p>
                 <h2 id="global-account-detail-title" className="mt-1 break-words font-display text-2xl font-semibold">{selected.name}</h2>
-                <p className="mt-1 break-all text-xs text-muted">{selected.id}</p>
+                <p className="mt-1 break-all text-xs text-white/55">{selected.id}</p>
               </div>
-              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-champagne" onClick={closeDetails} aria-label="Close account details">
+              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10" onClick={closeDetails} aria-label="Close account details" disabled={busy}>
                 <X size={18} aria-hidden />
               </button>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="space-y-5 p-4 sm:p-6">
+            <div className="flex flex-wrap items-center gap-2">
               <AccessState suspended={Boolean(selected.suspendedAt)} />
               <span className="badge bg-fg/5 capitalize text-muted">{selected.role.replace(/_/g, ' ')}</span>
             </div>
             <dl className="mt-5 grid gap-3 rounded-xl border border-line p-4 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs text-muted">Email</dt><dd className="mt-1 break-all font-medium">{selected.email ?? 'Not recorded'}</dd></div>
-              <div><dt className="text-xs text-muted">Phone</dt><dd className="mt-1 font-medium">{selected.phone ?? 'Not recorded'}</dd></div>
-              <div><dt className="text-xs text-muted">Created</dt><dd className="mt-1 font-medium">{date(selected.createdAt)}</dd></div>
+              <div><dt className="text-xs text-muted">Email</dt><dd className="mt-1 break-all font-medium">{selected.email ? <a className="inline-flex items-center gap-2 text-brand underline-offset-4 hover:underline" href={'mailto:' + selected.email}><Mail size={14} aria-hidden />{selected.email}</a> : 'Not recorded'}</dd></div>
+              <div><dt className="text-xs text-muted">Phone</dt><dd className="mt-1 font-medium">{selected.phone ? <a className="inline-flex items-center gap-2 text-brand underline-offset-4 hover:underline" href={'tel:' + selected.phone}><Phone size={14} aria-hidden />{selected.phone}</a> : 'Not recorded'}</dd></div>
+              <div><dt className="text-xs text-muted">Created</dt><dd className="mt-1 inline-flex items-center gap-2 font-medium"><CalendarDays size={14} aria-hidden className="text-muted" />{date(selected.createdAt)}</dd></div>
               <div><dt className="text-xs text-muted">Global suspension date</dt><dd className="mt-1 font-medium">{date(selected.suspendedAt)}</dd></div>
             </dl>
             <div className="mt-5 rounded-xl border border-line bg-bg/60 p-4">
@@ -280,6 +329,8 @@ export function GlobalAccountDirectory({ initialAccounts }: { initialAccounts: A
                   {notice.text}
                 </p>
               )}
+            </div>
+            <p className="text-xs leading-relaxed text-muted">This detail view covers global identity and authentication only. Salon membership status, branch assignments, bookings and billing records are not loaded here and are not altered by the global access control.</p>
             </div>
           </div>
         )}

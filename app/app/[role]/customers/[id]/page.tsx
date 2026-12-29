@@ -15,14 +15,23 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function CustomerDetail({ params }: { params: Promise<{ role: string; id: string }> }) {
-  await requireRole(['manager', 'admin']);
+  const session = await requireRole(['manager', 'admin']);
   const { role, id } = await params;
   if (!UUID.test(id)) notFound();
   const db = admin();
-  const [{ data: c }, { data: appts }] = await Promise.all([
-    db.from('profiles').select('id,full_name,email,phone,created_at,suspended_at').eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle(),
-    db.from('appointments').select('id,starts_at,status,price,notes,salon_services(name),staff_profiles(profiles(full_name))').eq('customer_id', id).order('starts_at', { ascending: false }).limit(200)
+  const [{ data: relationship, error: relationshipError }, { data: appts, error: appointmentsError }] = await Promise.all([
+    db.from('salon_customers').select('customer_id').eq('salon_id', session.salonId)
+      .eq('customer_id', id).eq('active', true).maybeSingle(),
+    db.from('appointments').select('id,starts_at,status,price,notes,salon_services(name),staff_profiles(profiles(full_name))')
+      .eq('salon_id', session.salonId).eq('customer_id', id).in('branch_id', session.branchIds)
+      .order('starts_at', { ascending: false }).limit(200)
   ]);
+  if (relationshipError || appointmentsError) return <p role="alert" className="card text-sm text-danger">Could not load this salon customer.</p>;
+  if (!relationship || (session.role === 'manager' && !appts?.length)) notFound();
+  const { data: c, error: profileError } = await db.from('profiles')
+    .select('id,full_name,email,phone,created_at,suspended_at')
+    .eq('id', id).eq('role', 'customer').is('deleted_at', null).maybeSingle();
+  if (profileError) return <p role="alert" className="card text-sm text-danger">Could not load this customer profile.</p>;
   if (!c) notFound();
   const list = (appts ?? []) as any[];
   const st = customerStats(list.map((a) => ({ status: a.status, price: a.price, starts_at: a.starts_at })));

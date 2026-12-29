@@ -53,7 +53,9 @@ export function InventoryProductCatalogue({ products, categories }: {
 
   return (
     <section aria-labelledby="inventory-catalogue-heading" className="space-y-4">
-      <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+      <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div className="border-b border-line bg-[#172B2A] px-4 py-3 text-white sm:px-5"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D8C49B]">Loaded-page filters</p><p className="mt-1 text-sm font-medium">Refine the current product result</p></div>
+        <div className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <label htmlFor="inventory-page-search" className="min-w-0 flex-1 text-sm font-medium">
             Filter this page
@@ -89,6 +91,7 @@ export function InventoryProductCatalogue({ products, categories }: {
           )}
         </div>
         <p className="mt-2 text-xs text-muted">Category and stock-state filters apply to the currently loaded server page. Use the branch and product search controls above to retrieve another server page. No additional records are fetched by these local filters.</p>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -102,6 +105,7 @@ export function InventoryProductCatalogue({ products, categories }: {
           <div className="hidden overflow-hidden rounded-2xl border border-line bg-card md:block">
             <div className="table-wrap rounded-none border-0">
               <table className="table-clean min-w-[940px]">
+                <caption className="sr-only">Products, variants and usable stock in the selected branch</caption>
                 <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Variant / SKU</th><th scope="col">Base unit</th><th scope="col">Usable quantity</th><th scope="col">Reorder at</th><th scope="col">State</th><th scope="col">Packaging</th></tr></thead>
                 <tbody>
                   {rows.map(({ product, variant }) => (

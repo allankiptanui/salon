@@ -35,14 +35,14 @@ describe('permissions', () => {
 describe('request validation', () => {
   const id = '3f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f60';
   it('accepts a valid booking and rejects bad ones', () => {
-    expect(bookBody.safeParse({ serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00+03:00' }).success).toBe(true);
-    expect(bookBody.safeParse({ serviceId: 'x', staffId: id, startsAt: '2026-12-10T09:00:00+03:00' }).success).toBe(false);
-    expect(bookBody.safeParse({ serviceId: id, staffId: id, startsAt: 'tomorrow' }).success).toBe(false);
-    expect(bookBody.safeParse({ serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00Z', notes: 'x'.repeat(501) }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId: id, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00+03:00', recipientAge: 18, recipientName: 'Test Customer' }).success).toBe(true);
+    expect(bookBody.safeParse({ branchId: id, serviceId: 'x', staffId: id, startsAt: '2026-12-10T09:00:00+03:00', recipientAge: 18, recipientName: 'Test Customer' }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId: id, serviceId: id, staffId: id, startsAt: 'tomorrow', recipientAge: 18, recipientName: 'Test Customer' }).success).toBe(false);
+    expect(bookBody.safeParse({ branchId: id, serviceId: id, staffId: id, startsAt: '2026-12-10T09:00:00Z', recipientAge: 18, recipientName: 'Test Customer', notes: 'x'.repeat(501) }).success).toBe(false);
   });
   it('validates slot queries, statuses and paging', () => {
-    expect(slotsQuery.safeParse({ service: id, staff: id, date: '2026-12-10' }).success).toBe(true);
-    expect(slotsQuery.safeParse({ service: id, staff: id, date: '10/12/2026' }).success).toBe(false);
+    expect(slotsQuery.safeParse({ branch: id, service: id, staff: id, date: '2026-12-10' }).success).toBe(true);
+    expect(slotsQuery.safeParse({ branch: id, service: id, staff: id, date: '10/12/2026' }).success).toBe(false);
     expect(statusBody.safeParse({ status: 'confirmed' }).success).toBe(true);
     expect(statusBody.safeParse({ status: 'pending' }).success).toBe(false);
     expect(pageQuery.parse({}).pageSize).toBe(20);

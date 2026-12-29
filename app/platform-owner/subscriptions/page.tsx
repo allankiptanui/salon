@@ -38,39 +38,55 @@ export default async function OwnerSubscriptionManagementPage() {
     plansResult.error, versionsResult.error, featuresResult.error, featureLinksResult.error, eventsResult.error
   ].filter(Boolean);
 
+  const plans = plansResult.data ?? [];
+  const versions = versionsResult.data ?? [];
   const features = featuresResult.data ?? [];
+  const featureLinks = featureLinksResult.data ?? [];
+  const events = eventsResult.data ?? [];
+  const activePlanCount = plans.filter(plan => plan.active).length;
+  const salesEnabledVersionCount = versions.filter(version => version.sales_enabled).length;
+  const unclassifiedFeatureCount = features.filter(feature => !feature.commercial_classification || feature.commercial_classification === 'unclassified').length;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Lilland · Restricted control plane</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Subscription management</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted">
-            Configure Free, Bronze, Silver and Gold for Salon and Independent providers. Every change is restricted to the MFA-verified Lilland platform owner and recorded in the catalogue audit stream.
-          </p>
+      <header className="mb-7 overflow-hidden rounded-3xl border border-[#294441] bg-[#172B2A] p-5 text-white shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8C49B]">Lilland · Restricted commercial control plane</p>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-[#D8C49B]" /> AAL2 owner session</span>
         </div>
-        <div className="flex gap-2">
-          <Link className="btn-ghost" href="/platform-owner">Control centre</Link>
-          <span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium">MFA required</span>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Subscription management</h1>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">Manage provider plan definitions, immutable price versions and feature entitlements. Every privileged change remains owner-authorized and recorded in the catalogue audit stream.</p>
+          </div>
+          <Link className="inline-flex min-h-10 items-center rounded-xl border border-white/20 px-4 text-sm font-medium text-white transition hover:bg-white/10" href="/platform-owner">Back to control centre</Link>
         </div>
       </header>
 
       {errors.length > 0 && <p role="alert" className="mb-5 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">Some subscription catalogue data could not be loaded. No changes should be published until the read errors are resolved.</p>}
 
-      <section className="mb-8 rounded-2xl border border-line bg-surface p-5">
+      <section className="mb-6 rounded-2xl border border-line bg-card p-4 sm:p-5">
         <h2 className="text-lg font-semibold">Owner authority</h2>
         <p className="mt-2 text-sm text-muted">Catalogue editors and provider administrators cannot create or change subscription plans, prices, trials, features, quotas or entitlements. New plans and features start inactive/draft. Publishing remains a separate owner action after validation.</p>
       </section>
 
-      <OwnerSubscriptionManagementControls
-        plans={plansResult.data ?? []}
-        versions={versionsResult.data ?? []}
-        features={features}
-        featureLinks={featureLinksResult.data ?? []}
-      />
+      <section aria-label="Subscription catalogue snapshot" className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Plans loaded</p><p className="mt-2 text-2xl font-semibold tabular-nums">{plans.length}</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Active plans</p><p className="mt-2 text-2xl font-semibold tabular-nums">{activePlanCount}</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Price versions loaded</p><p className="mt-2 text-2xl font-semibold tabular-nums">{versions.length}</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Sales-enabled versions</p><p className="mt-2 text-2xl font-semibold tabular-nums">{salesEnabledVersionCount}</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Unclassified features</p><p className="mt-2 text-2xl font-semibold tabular-nums">{unclassifiedFeatureCount}</p></article>
+      </section>
+      <nav aria-label="Subscription management sections" className="sticky top-16 z-20 -mx-4 mb-6 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6">
+        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium ring-1 ring-line" href="#subscription-plans">Plans and prices</a>
+        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#subscription-feature-definitions">Feature definitions</a>
+        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#subscription-entitlement-drafts">Draft entitlements</a>
+        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#feature-policy">Feature policy</a>
+        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#catalogue-audit">Audit history</a>
+      </nav>
+      <OwnerSubscriptionManagementControls plans={plans} versions={versions} features={features} featureLinks={featureLinks} />
 
-      <section className="mt-10 space-y-3">
+      <section id="feature-policy" className="mt-10 space-y-3 scroll-mt-36">
         <div>
           <h2 className="text-xl font-semibold">Feature classification and activation</h2>
           <p className="mt-1 text-sm text-muted">Classify each feature and activate it only after its implementation and enforcement behavior have been reviewed.</p>
@@ -86,14 +102,14 @@ export default async function OwnerSubscriptionManagementPage() {
         }))} />
       </section>
 
-      <section className="mt-10 rounded-2xl border border-line bg-surface p-5">
+      <section id="catalogue-audit" className="mt-10 rounded-2xl border border-line bg-card p-5 scroll-mt-36">
         <h2 className="text-xl font-semibold">Subscription catalogue audit history</h2>
         <p className="mt-1 text-sm text-muted">Owner configuration changes are recorded with actor, event details, reason and timestamp.</p>
-        {(eventsResult.data ?? []).length === 0 ? (
+        {events.length === 0 ? (
           <p className="mt-3 text-sm text-muted">No subscription catalogue events have been recorded.</p>
         ) : (
           <ol className="mt-4 divide-y divide-line">
-            {(eventsResult.data ?? []).map(event => (
+            {events.map(event => (
               <li key={event.id} className="py-3">
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong className="text-sm">{event.entity_type} · {event.event_type}</strong>
