@@ -297,7 +297,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                           </select>
                         </label>
                         <label className="text-sm">Quantity in base units
-                          <input required className="field mt-1" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,6})?"
+                          <input required className="field mt-1" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?"
                             value={line.quantityBase} onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
                               ? { ...item, quantityBase: event.target.value } : item))} />
                         </label>
