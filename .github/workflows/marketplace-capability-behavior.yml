@@ -9,6 +9,7 @@ on:
       - integration/full-reconciliation
     paths:
       - "supabase/migrations/20261223100000_platform_capability_grants_foundation_v1.sql"
+      - "supabase/migrations/20261223101000_platform_security_audit_foundation_v1.sql"
       - "supabase/migrations/20261223102000_platform_capability_authorization_v1.sql"
       - "supabase/migrations/20261223103000_marketplace_moderation_capability_v1.sql"
       - "supabase/migrations/20261223104000_marketplace_moderation_rls_capability_v1.sql"
