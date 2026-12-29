@@ -1,0 +1,76 @@
+name: Workforce schedule atomic audit isolated PostgreSQL acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "app/api/v1/salon/workforce-schedules/route.ts"
+      - "lib/workforce-schedule-errors.ts"
+      - "tests/workforce-schedule-errors.test.ts"
+      - "tests/workforce-schedule-atomic-audit-contract.test.ts"
+      - "supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql"
+      - "supabase/tests/fixtures/workforce_schedule_atomic_audit_fixture.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_acceptance.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql"
+      - "scripts/acceptance/workforce-schedule-concurrency.sh"
+      - ".github/workflows/workforce-schedule-atomic-audit-isolated-postgres.yml"
+  push:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "app/api/v1/salon/workforce-schedules/route.ts"
+      - "lib/workforce-schedule-errors.ts"
+      - "tests/workforce-schedule-errors.test.ts"
+      - "tests/workforce-schedule-atomic-audit-contract.test.ts"
+      - "supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql"
+      - "supabase/tests/fixtures/workforce_schedule_atomic_audit_fixture.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_acceptance.sql"
+      - "supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql"
+      - "scripts/acceptance/workforce-schedule-concurrency.sh"
+      - ".github/workflows/workforce-schedule-atomic-audit-isolated-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workforce-schedule-acceptance:
+    name: Verify schedule rollback, authorization, concurrency, idempotency and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create disposable workforce schema
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/workforce_schedule_atomic_audit_fixture.sql
+      - name: Apply canonical migration source to disposable PostgreSQL
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229161333_workforce_schedule_atomic_audit_authorization_locking_v1.sql
+      - name: Assert authorization, tenant isolation, idempotency and audit
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/workforce_schedule_atomic_audit_acceptance.sql
+      - name: Assert rollback and inactive resource authorization
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/workforce_schedule_atomic_audit_edge_acceptance.sql
+      - name: Assert concurrent same-key requests are atomic and idempotent
+        run: |
+          bash scripts/acceptance/workforce-schedule-concurrency.sh

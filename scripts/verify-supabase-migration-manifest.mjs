@@ -26,8 +26,8 @@ const entries = lines.map((line, index) => {
   return { version, canonicalPath, expectedSha };
 });
 
-if (entries.length !== 268) {
-  throw new Error(`Expected 268 applied migration records; manifest contains ${entries.length}.`);
+if (entries.length !== 269) {
+  throw new Error(`Expected 269 applied migration records; manifest contains ${entries.length}.`);
 }
 
 const versions = new Set();
