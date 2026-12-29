@@ -129,3 +129,18 @@ Priority: fix M1 before exposing verification documents to any moderator UI; add
 A second read-only live function-definition check confirms that the provider-owner suspension/deletion predicates are present in the live slot core, both booking-confirmation overloads, public-profile RPC, booking-options RPC, search RPC and reputation RPC. The reputation eligibility correction in `20261227140000_independent_reputation_provider_eligibility_v1.sql` additionally requires an active independent provider account and an active published service. The earlier residual reputation gap is therefore closed in the current live definition.
 
 The live shared slot core still does not enforce `professional_booking_policies.minimum_notice_hours` or `advance_booking_days`. A source-only forward migration `20261227200000_independent_booking_policy_window_enforcement_v1.sql` now adds those predicates with the existing 2-hour/60-day defaults. It has not been applied. The new structural acceptance script has not been executed.
+
+
+## Superseding live revalidation — 2026-12-29
+
+The earlier "residual public reputation RPC gap" section above is superseded by the later live revalidation and the exact source migration now present on the canonical branch:
+
+- Source migration: `20261227182228_independent_reputation_provider_eligibility_v1.sql`.
+- It requires an active `independent` provider account, an active published service, an unsuspended/undeleted owner, a published/discoverable profile, published reviews and completed appointments.
+- A read-only catalog query against `lilland-salon` confirmed those predicates in `private.get_independent_professional_reputation(uuid)`.
+- The same query confirmed `anon` and `authenticated` cannot execute the public discovery, profile, booking-options or reputation RPCs; `service_role` can execute the active wrappers and private dependencies.
+- This is consistent with the applied ACL migration `20261229100310_marketplace_public_rpc_server_only_acl_v1.sql`.
+
+The earlier claim that booking-options and reputation wrappers remain directly executable by browser roles is stale. The current intended path is the rate-limited Next.js service using the server-only Supabase admin client. The corrected read-only acceptance script is `supabase/tests/marketplace_discovery_suspension_guard_acceptance.sql`; it now asserts the server-only ACL rather than the superseded anonymous/authenticated grant model.
+
+Verification on 2026-12-29 was catalog-only and read-only. No live database writes or deployments were performed.
