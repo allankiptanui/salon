@@ -68,7 +68,7 @@ Presence of a route or migration is not, by itself, evidence of browser acceptan
 
 ## CI status
 
-The merge commit's pre-merge CI passed dependency audit, migration-manifest verification, type checking, lint and unit tests. Its production build was still running at the time of the merge. The subsequent navigation commits require a fresh complete CI run; do not mark this consolidation accepted until that run is green.
+The merge commit's pre-merge CI passed dependency audit, migration-manifest verification, type checking, lint and unit tests. Its production build was still running at the time of the merge. The subsequent navigation commits require a fresh complete CI run. A validation pull request is being used to run the full workflow against this exact branch snapshot; do not mark this consolidation accepted until that run is green.
 
 ## Branch disposition
 
