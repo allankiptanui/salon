@@ -227,6 +227,25 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         setBusy(false);
         return setError('Wrong email or password.');
       }
+      try {
+        const claim = await fetch('/api/v1/public/guest-booking/claim', { method: 'POST' });
+        if (claim.ok) {
+          setBusy(false);
+          router.replace('/app/customer/appointments');
+          router.refresh();
+          return;
+        }
+        if (claim.status !== 404 || guestClaimRequired) {
+          const body = await claim.json().catch(() => ({}));
+          setBusy(false);
+          setError(body.error?.message || 'You are signed in, but the guest booking could not be claimed. It remains saved.');
+          return;
+        }
+      } catch {
+        setBusy(false);
+        setError('You are signed in, but the booking claim could not be checked. Sign in again to retry; your booking remains saved.');
+        return;
+      }
       if (ownerSignIn) {
         try {
           await beginOwnerMfa(supabase);
@@ -265,16 +284,6 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </div>
         {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
         {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
-      {notice && guestClaimRequired && mode === 'signup' && <button type="button" className="text-sm text-brand underline" onClick={async () => {
-        setBusy(true); setError('');
-        try {
-          const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST' });
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) setError(body.error?.message || 'Could not resend the verification email.');
-          else setNotice('A fresh verification email has been sent. Check your inbox and spam folder.');
-        } catch { setError('Could not contact the email service. Your booking remains saved; try again.'); }
-        finally { setBusy(false); }
-      }}>Resend verification email</button>}
         <button disabled={busy || code.length !== 6} className="btn w-full">{busy ? 'Verifying…' : mfaStep === 'enroll' ? 'Verify and enable MFA' : 'Verify and continue'}</button>
       </form>
     );
@@ -314,6 +323,16 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       {mode === 'signup' && (guestClaimRequired ? <p className="help">Your appointment is saved. Verify your email to finish setting up your customer account and claim the booking. You will choose your password after verification.</p> : <p className="help">Email confirmation and SMS verification are temporarily disabled. Use an email address you control; ownership verification will be restored before production launch.</p>)}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
+      {notice && guestClaimRequired && mode === 'signup' && <button type="button" className="text-sm text-brand underline" onClick={async () => {
+        setBusy(true); setError('');
+        try {
+          const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST' });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) setError(body.error?.message || 'Could not resend the verification email.');
+          else setNotice('A fresh verification email has been sent. Check your inbox and spam folder.');
+        } catch { setError('Could not contact the email service. Your booking remains saved; try again.'); }
+        finally { setBusy(false); }
+      }}>Resend verification email</button>}
       <button disabled={busy || !ready || !guestStatusChecked} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
