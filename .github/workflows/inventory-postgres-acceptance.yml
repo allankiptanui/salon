@@ -89,6 +89,11 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Verify two-tenant inventory isolation
+        run: |
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
+            --file supabase/tests/inventory_two_tenant_isolation_acceptance.sql
+
       - name: Verify inventory foundation postconditions
         run: |
           psql "$DATABASE_URL" --set ON_ERROR_STOP=1 \
