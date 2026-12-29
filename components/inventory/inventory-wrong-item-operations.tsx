@@ -116,6 +116,7 @@ export function InventoryWrongItemOperations({
   }
 
   async function reviewReturn(decision: 'approve' | 'reject', event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!wrongItem?.returnRequestEventId) return;
     const form = event ? new FormData(event.currentTarget) : null;
     const payload = {
