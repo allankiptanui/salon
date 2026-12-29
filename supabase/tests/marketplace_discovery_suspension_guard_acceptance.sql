@@ -18,7 +18,7 @@ BEGIN
     SELECT pg_get_functiondef(p.oid)
       INTO v_definition
     FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_namespace n ON n.oid = p.pronamespacespace
     WHERE n.nspname = 'private'
       AND p.proname = v_name;
 
