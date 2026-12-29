@@ -65,12 +65,12 @@ values
 
 -- Two damaged units and one expired batch unit are isolated in their own balances.
 insert into public.inventory_quality_events(
- id,salon_id,branch_id,variant_id,location_id,event_type,outcome,quantity,reason,actor_id
+ id,salon_id,branch_id,variant_id,batch_id,location_id,event_type,outcome,quantity,reason,actor_id
 ) values
  ('71000000-0000-4000-8000-000000000030',
   '10000000-0000-4000-8000-000000000001',
   '10000000-0000-4000-8000-000000000002',
-  '71000000-0000-4000-8000-000000000012',
+  '71000000-0000-4000-8000-000000000012',null,
   '71000000-0000-4000-8000-000000000013',
   'damage','fail',2,'Damaged during handling',
   '71000000-0000-4000-8000-000000000002'),
@@ -78,6 +78,7 @@ insert into public.inventory_quality_events(
   '10000000-0000-4000-8000-000000000001',
   '10000000-0000-4000-8000-000000000002',
   '71000000-0000-4000-8000-000000000012',
+  '71000000-0000-4000-8000-000000000020',
   '71000000-0000-4000-8000-000000000013',
   'expiry','fail',1,'Expired batch identified',
   '71000000-0000-4000-8000-000000000002');
