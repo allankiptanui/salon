@@ -309,7 +309,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </>
       )}
       <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={guestClaimRequired && !!guestClaimEmail} className="field" {...mark('email')} />
+        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired && guestClaimEmail ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={guestClaimRequired && !!guestClaimEmail} className="field" {...mark('email')} />
         {guestClaimRequired && <p className="help">Use the email address from your saved booking. Verify that address to claim the appointment.</p>}<Err id="email-err" msg={errs.email} /></div>
       {(mode === 'login' || !guestClaimRequired) && <div>
         <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
