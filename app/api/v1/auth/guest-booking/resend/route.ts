@@ -36,6 +36,7 @@ export async function POST(request: Request) {
   if (!(await rateLimit('guest-invite-resend:email:' + createHash('sha256').update(email).digest('hex'), 3, 15 * 60_000))) {
     return fail(429, 'rate_limited', 'Please wait before requesting another verification email.');
   }
+  if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL) return fail(503, 'verification_link_unavailable', 'Email verification is not configured yet. Please contact the salon.');
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     return fail(503, 'email_not_configured', 'Verification email delivery is not configured. Your booking remains saved; contact the salon for help.');
   }
