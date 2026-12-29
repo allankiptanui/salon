@@ -80,15 +80,24 @@ do $$ declare n integer; result jsonb; begin
  result:=public.review_professional_application('50000000-0000-0000-0000-000000000001','approve',null);
  if result->>'application_status'<>'approved' or result->>'publication_status'<>'published' then raise exception 'application_review_rpc_failed'; end if;
  perform public.moderate_independent_appointment_review('60000000-0000-0000-0000-000000000001','publish','approved in acceptance');
- if not exists(select 1 from public.independent_appointment_review_events where review_id='60000000-0000-0000-0000-000000000001' and actor_id='00000000-0000-0000-0000-000000000002' and to_status='published') then raise exception 'review_event_missing'; end if;
  if not exists(select 1 from public.professional_profiles where id='20000000-0000-0000-0000-000000000001' and publication_status='published' and discoverable and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'application_publication_trigger_failed'; end if;
  select count(*) into n from public.professional_moderation_events; if n<>1 then raise exception 'moderator_event_rls_denied'; end if;
  update public.professional_profiles set publication_status='published' where id='20000000-0000-0000-0000-000000000002';
  if not exists(select 1 from public.professional_profiles where id='20000000-0000-0000-0000-000000000002' and discoverable and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'direct_profile_trigger_failed'; end if;
  update public.professional_portfolio_items set moderation_status='approved' where id='30000000-0000-0000-0000-000000000001';
  if not exists(select 1 from public.professional_portfolio_items where id='30000000-0000-0000-0000-000000000001' and moderation_status='approved' and visibility='public' and reviewed_by='00000000-0000-0000-0000-000000000002') then raise exception 'portfolio_trigger_failed'; end if;
-end $$;
+end $;
 reset role;
+do $ begin
+ if not exists(select 1 from public.independent_appointment_review_events
+   where review_id='60000000-0000-0000-0000-000000000001'
+     and actor_id='00000000-0000-0000-0000-000000000002' and to_status='published')
+ then raise exception 'review_event_missing'; end if;
+ if not exists(select 1 from public.professional_application_events
+   where application_id='50000000-0000-0000-0000-000000000001'
+     and actor_user_id='00000000-0000-0000-0000-000000000002' and to_status='approved')
+ then raise exception 'application_event_missing'; end if;
+end $;
 
 -- Provider can submit verification with a document but cannot self-verify.
 set local role authenticated;
