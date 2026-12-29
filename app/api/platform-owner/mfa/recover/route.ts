@@ -10,7 +10,11 @@ export async function POST(request: Request) {
   // user or factor identifiers. The target is fixed to the platform-owner
   // Auth principal and is independently checked against the DB owner registry.
   const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+  try {
+    if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+      return NextResponse.json({ error: { code: 'origin_not_allowed' } }, { status: 403 });
+    }
+  } catch {
     return NextResponse.json({ error: { code: 'origin_not_allowed' } }, { status: 403 });
   }
 
