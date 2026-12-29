@@ -191,7 +191,7 @@ begin
   end if;
 
   if e.event_type in ('email.bounced','email.complained') then
-    if e.email is null or pg_catalog.position('@' in e.email)=0 then
+    if e.email is null or pg_catalog.strpos(e.email,'@')=0 then
       raise exception 'suppression_email_required';
     end if;
     insert into public.email_suppressions(email,reason,source_event_id,details)
