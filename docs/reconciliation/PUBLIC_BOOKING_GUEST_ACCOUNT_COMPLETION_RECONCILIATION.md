@@ -18,7 +18,7 @@ The existing project already contains the booking foundation required by the rec
 
 A read-only catalog query confirmed that `get_guest_booking_claim_for_signup(text)` is absent from the live project. The historical donor migration `20261214120000_guest_booking_compulsory_account_completion.sql` is not being replayed. A new forward-only migration is staged instead:
 
-`supabase/migrations/20261229130000_guest_booking_claim_signup_lookup_v1.sql`
+`supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql`
 
 It returns only the guest email, expiry and appointment identifier for a matching unclaimed pending appointment whose guest claim and payment-hold windows remain valid. It accepts a SHA-256 token digest, never the raw token, and grants EXECUTE only to `service_role`.
 
