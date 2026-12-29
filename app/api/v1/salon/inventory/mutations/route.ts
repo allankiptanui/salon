@@ -52,12 +52,16 @@ export async function POST(request: Request) {
   const parsed = inventoryMutationBody.safeParse(body);
   if (!parsed.success) return fail(400, 'invalid_inventory_operation', 'Check the inventory operation details.');
   const input = parsed.data;
-  const isTransferOperation = [
-    'request_transfer', 'approve_transfer', 'dispatch_transfer', 'receive_transfer',
-    'submit_transfer_reconciliation', 'approve_transfer_reconciliation',
-    'identify_transfer_wrong_item', 'submit_wrong_item_return',
-    'review_dispatch_wrong_item_return', 'confirm_wrong_item_return_receipt'
-  ].includes(input.operation);
+  const isTransferOperation = input.operation === 'request_transfer'
+    || input.operation === 'approve_transfer'
+    || input.operation === 'dispatch_transfer'
+    || input.operation === 'receive_transfer'
+    || input.operation === 'submit_transfer_reconciliation'
+    || input.operation === 'approve_transfer_reconciliation'
+    || input.operation === 'identify_transfer_wrong_item'
+    || input.operation === 'submit_wrong_item_return'
+    || input.operation === 'review_dispatch_wrong_item_return'
+    || input.operation === 'confirm_wrong_item_return_receipt';
   if (isTransferOperation && !inventoryTransferMutationsEnabled()) {
     return fail(503, 'inventory_transfer_unavailable', 'Inter-branch transfer operations are not enabled yet.');
   }
@@ -120,7 +124,7 @@ export async function POST(request: Request) {
     if (error) return fail(503, 'inventory_authorization_unavailable', 'Wrong-item return branch access could not be verified.');
     if (!event) return fail(404, 'inventory_wrong_item_return_not_found', 'The wrong-item return request could not be found.');
     const metadata = event.metadata && typeof event.metadata === 'object'
-      ? event.metadata as Record<string, unknown> : {};
+      ? event.metadata as unknown as Record<string, unknown> : {};
     wrongItemReturnTarget = typeof metadata.return_target === 'string' ? metadata.return_target : null;
     if (input.operation === 'review_dispatch_wrong_item_return') {
       requiredBranchIds = [event.branch_id];
