@@ -8,7 +8,7 @@ type LocationOption = { id: string; name: string; locationType: string };
 type CustodyOption = { id: string; locationId: string; accountType: string };
 type AdjustmentOption = {
   id: string; state: 'requested' | 'approved'; reason: string | null;
-  requestedAt: string | null; requestedBy: string;
+  requestedAt: string | null; requestedBy: string; canReview: boolean;
 };
 
 type Props = {
@@ -149,7 +149,7 @@ export function InventoryOperations(props: Props) {
             <h3 className="font-semibold">Receive supplier delivery</h3>
             <p className="text-xs text-muted">Receipt posting updates stock and costing atomically. It does not settle supplier invoices or payments.</p>
           </div>
-          {supportedVariants.length === 0 || receivingLocations.length === 0 || receivingAccounts.length === 0 ? (
+          {supportedVariants.length === 0 || receivingLocations.length === 0 ? (
             <p className="text-sm text-muted">Receiving is not ready: an active variant, receiving/stockroom location and location custody account must be configured first.</p>
           ) : (
             <>
@@ -176,12 +176,12 @@ export function InventoryOperations(props: Props) {
             <h3 className="font-semibold">Request stock adjustment</h3>
             <p className="text-xs text-muted">A request does not change stock. An authorized reviewer must approve it, then a separate posting RPC applies the adjustment.</p>
           </div>
-          {supportedVariants.length === 0 || props.locations.length === 0 || adjustmentAccounts.length === 0 ? (
+          {supportedVariants.length === 0 || props.locations.length === 0 ? (
             <p className="text-sm text-muted">Adjustment requests require an active variant, location and custody account.</p>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-sm">Product variant<select required name="variantId" className="field mt-1" defaultValue=""><option value="" disabled>Select variant</option>{props.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} · {variant.sku}</option>)}</select></label>
+                <label className="text-sm">Product variant<select required name="variantId" className="field mt-1" defaultValue=""><option value="" disabled>Select variant</option>{supportedVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} · {variant.sku}</option>)}</select></label>
                 <label className="text-sm">Location<select required name="locationId" className="field mt-1" value={adjustmentLocationId} onChange={(event) => setAdjustmentLocationId(event.target.value)}><option value="" disabled>Select location</option>{props.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
                 <label className="text-sm">Custody account<select required name="custodyAccountId" className="field mt-1" defaultValue=""><option value="" disabled>Select account</option>{adjustmentAccounts.map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}</select></label>
                 <label className="text-sm">Quantity in base units<input required name="quantityBase" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?" className="field mt-1" /></label>
