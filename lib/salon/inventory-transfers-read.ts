@@ -222,7 +222,7 @@ export async function loadInventoryTransferReadModel(
   const wrongItemIds = events.filter((event) => event.event_type === 'transfer.wrong_item_identified').map((event) => event.id);
   const returnEventsResult = wrongItemIds.length
     ? await db.from('inventory_control_events')
-      .select('id,branch_id,actor_id,event_type,entity_id,occurred_at,reason,metadata')
+      .select('id,branch_id,actor_id,event_type,entity_id,correlation_id,occurred_at,reason,metadata')
       .eq('salon_id', session.salonId).in('correlation_id', wrongItemIds)
       .in('event_type', [
         'transfer.wrong_item_return_submitted',
