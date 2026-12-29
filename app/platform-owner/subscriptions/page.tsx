@@ -78,7 +78,7 @@ export default async function OwnerSubscriptionManagementPage() {
         <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Unclassified features</p><p className="mt-2 text-2xl font-semibold tabular-nums">{unclassifiedFeatureCount}</p></article>
       </section>
       <nav aria-label="Subscription management sections" className="sticky top-16 z-20 -mx-4 mb-6 flex gap-2 overflow-x-auto border-y border-line bg-bg/95 px-4 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6">
-        <a className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium ring-1 ring-line" href="#subscription-plans">Plans and prices</a>
+        <a className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-card px-4 text-sm font-medium ring-1 ring-line" href="#subscription-plans">Plans and prices</a>
         <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#subscription-feature-definitions">Feature definitions</a>
         <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#subscription-entitlement-drafts">Draft entitlements</a>
         <a className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-muted hover:bg-champagne" href="#feature-policy">Feature policy</a>

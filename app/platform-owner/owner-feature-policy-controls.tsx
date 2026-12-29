@@ -69,7 +69,7 @@ export function OwnerFeaturePolicyControls({ features }: { features: Feature[] }
                 className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-foreground"
               />
             </label>
-            <button type="submit" className="btn-ghost btn-sm">Save classification</button>
+            <button type="submit" className="btn-ghost btn-sm min-h-11">Save classification</button>
           </form>
           <form
             action={setSubscriptionFeatureActiveAction}
@@ -93,7 +93,7 @@ export function OwnerFeaturePolicyControls({ features }: { features: Feature[] }
                 className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-foreground"
               />
             </label>
-            <button type="submit" className={feature.active ? 'btn-ghost btn-sm text-danger' : 'btn-ghost btn-sm'}>
+            <button type="submit" className={feature.active ? 'btn-ghost btn-sm min-h-11 text-danger' : 'btn-ghost btn-sm min-h-11'}>
               {feature.active ? 'Deactivate feature' : 'Activate feature'}
             </button>
           </form>

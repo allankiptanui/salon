@@ -237,7 +237,7 @@ export function PlatformSecurityAuditExplorer({ events }: { events: PlatformSecu
                   <div><dt className="text-muted">Actor</dt><dd className="mt-1 break-all font-medium">{event.actor_user_id}</dd></div>
                   <div><dt className="text-muted">Target</dt><dd className="mt-1 break-all font-medium">{event.target_user_id ?? '—'}</dd></div>
                 </dl>
-                <button type="button" className="action-link mt-3 min-h-10" aria-expanded={expanded === event.id}
+                <button type="button" className="action-link mt-3 min-h-11" aria-expanded={expanded === event.id}
                   aria-controls={'security-audit-metadata-' + event.id}
                   onClick={() => setExpanded(current => current === event.id ? null : event.id)}>
                   {expanded === event.id ? 'Hide event metadata' : 'View event metadata'} <ChevronDown size={14} aria-hidden />
