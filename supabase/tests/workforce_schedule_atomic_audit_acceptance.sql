@@ -58,6 +58,19 @@ begin
     if sqlerrm not like '%schedule_idempotency_conflict%' then raise; end if;
   end;
 
+  -- A suspended actor is rejected even when the salon membership remains active.
+  begin
+    perform public.manage_workforce_schedule_for_salon(
+      '55555555-5555-4555-8555-555555555555','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'create','suspended-key-0001','33333333-3333-4333-8333-333333333333',
+      'aaaaaaaa-0000-4000-8000-000000000001',4,'09:00','17:00',null
+    );
+    raise exception 'suspended_actor_not_rejected';
+  exception when others then
+    if sqlerrm='suspended_actor_not_rejected' then raise; end if;
+    if sqlerrm not like '%forbidden%' then raise; end if;
+  end;
+
   -- Existing exclusion constraint rejects overlapping shifts without partial writes.
   begin
     perform public.manage_workforce_schedule_for_salon(
