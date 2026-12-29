@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -34,10 +35,14 @@ const payload = {
   delivery_mode: 'studio'
 };
 
-function request(body: unknown = payload) {
+function request(body: unknown = payload, headers: HeadersInit = {
+  'content-type': 'application/json',
+  'x-vercel-forwarded-for': '203.0.113.10',
+  'x-real-ip': '198.51.100.20'
+}) {
   return new Request('http://localhost/api/v1/professionals/signup', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.20' },
+    headers,
     body: JSON.stringify(body)
   });
 }
@@ -78,6 +83,16 @@ describe('professional signup route protections', () => {
     expect(mocks.createUser).not.toHaveBeenCalled();
   });
 
+  it('fails closed before Auth creation when no trusted ingress IP is present', async () => {
+    const response = await POST(request(payload, { 'content-type': 'application/json' }));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.error.code).toBe('request_identity_unavailable');
+    expect(mocks.createUser).not.toHaveBeenCalled();
+    expect(mocks.rateLimit).toHaveBeenCalledTimes(1);
+  });
+
   it('blocks requests when the shared IP rate limiter denies the request', async () => {
     mocks.rateLimit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
     const response = await POST(request());
@@ -89,6 +104,12 @@ describe('professional signup route protections', () => {
     const response = await POST(request());
     const body = await response.json();
     expect(response.status).toBe(201);
+    expect(mocks.rateLimit).toHaveBeenNthCalledWith(
+      2,
+      `professional-signup:ip:${createHash('sha256').update('203.0.113.10').digest('hex')}`,
+      20,
+      60 * 60_000
+    );
     expect(body.data.email_verification).toBe('pending');
     expect(body.data.application_status).toBe('draft');
     expect(mocks.createUser).toHaveBeenCalledWith(expect.objectContaining({
