@@ -75,7 +75,7 @@ describe('independent notification delivery operations', () => {
     expect(reliability).toContain('payload_sha256');
     expect(reliability).toContain('enable row level security');
     expect(resend).toContain("rpc('record_resend_webhook_event_v1'");
-    expect(resendAtomicity).toContain("unique(provider, provider_event_key)");
+    expect(resendAtomicity).toContain("on conflict(provider,provider_event_key) do nothing");
     expect(resendAtomicity).toContain("on conflict(event_id) do nothing");
     expect(resendAtomicity).toContain("payload_sha256");
     expect(resendAtomicity).toContain("provider_reference_not_unique");
