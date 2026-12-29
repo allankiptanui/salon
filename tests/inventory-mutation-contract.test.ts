@@ -217,6 +217,13 @@ describe('authorized inventory mutation contract', () => {
     }).success).toBe(false);
   });
 
+  it('maps wrong-item return authorization, state and quarantine errors safely', () => {
+    expect(inventoryMutationFailure('inventory_wrong_item_return_independent_receipt_required').status).toBe(403);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_not_dispatched').status).toBe(409);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_source_quarantine_required').status).toBe(400);
+    expect(inventoryMutationFailure('inventory_wrong_item_return_transit_balance_insufficient').status).toBe(409);
+  });
+
   it('returns safe client errors for authorization, state and validation failures', () => {
     expect(inventoryMutationFailure('inventory_adjustment_review_forbidden').status).toBe(403);
     expect(inventoryMutationFailure('inventory_adjustment_not_pending').status).toBe(409);
