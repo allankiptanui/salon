@@ -4,7 +4,7 @@ const guestEmail = 'guest.customer@example.test';
 const claimToken = 'a'.repeat(64);
 const bookingId = '12345678-1234-4234-8234-123456789012';
 
-async function mockGuestStatus(page, required: () => boolean, authenticated: () => boolean = () => false) {
+async function mockGuestStatus(page, required, authenticated = () => false) {
   await page.route('**/api/v1/public/guest-booking/status', route =>
     route.fulfill({
       status: 200,
