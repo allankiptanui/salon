@@ -3,7 +3,7 @@ import { requireRole } from '@/lib/session';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { loadInventoryReadModel, InventoryReadError } from '@/lib/salon/inventory-read';
+import { loadInventoryReadModel, InventoryReadError, type InventoryReadModel } from '@/lib/salon/inventory-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const search = (first(raw.q) ?? '').trim().slice(0, 80);
   const page = Math.max(1, Math.min(10000, Math.floor(Number(first(raw.page) ?? 1) || 1)));
 
-  let model;
+  let model: InventoryReadModel;
   try {
     model = await loadInventoryReadModel(session, { branchId, search, page });
   } catch (error) {
@@ -45,7 +45,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     </>;
   }
 
-  const rows = model.products.flatMap((product) => product.variants.length
+  const rows: Array<{
+    product: InventoryReadModel['products'][number];
+    variant: InventoryReadModel['products'][number]['variants'][number] | null;
+  }> = model.products.flatMap((product) => product.variants.length
     ? product.variants.map((variant) => ({ product, variant }))
     : [{ product, variant: null }]);
   const pageCount = Math.max(1, Math.ceil(model.totalProducts / model.pageSize));
