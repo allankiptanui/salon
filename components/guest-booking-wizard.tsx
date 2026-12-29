@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CheckCircle2, Clock3, MapPin, Scissors, ShieldCheck, UserRound, Phone, Mail } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock3, MapPin, Scissors, ShieldCheck, UserRound } from 'lucide-react';
 import { DatePicker } from '@/components/ui/date-picker';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
 import { groupSlots } from '@/lib/salon/calendar';
