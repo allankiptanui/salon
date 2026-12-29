@@ -1,0 +1,53 @@
+name: Platform owner authorization behavioural acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+  push:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/20261223100000_platform_capability_grants_foundation_v1.sql"
+      - "supabase/migrations/20261223101000_platform_security_audit_foundation_v1.sql"
+      - "supabase/migrations/20261223102000_platform_capability_authorization_v1.sql"
+      - "supabase/migrations/20261223106000_platform_global_suspension_v1.sql"
+      - "supabase/tests/fixtures/marketplace_capability_behavior_fixture.sql"
+      - "supabase/tests/fixtures/platform_owner_behavior_fixture.sql"
+      - "supabase/tests/platform_owner_behavior_acceptance.sql"
+      - ".github/workflows/platform-owner-behavior.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platform-owner-behavior:
+    name: Platform owner MFA, suspension and audit behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply production authorization migrations to disposable PostgreSQL
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/platform_owner_behavior_fixture.sql
+      - name: Exercise owner, non-owner, MFA, suspension and audit rollback
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/tests/platform_owner_behavior_acceptance.sql
