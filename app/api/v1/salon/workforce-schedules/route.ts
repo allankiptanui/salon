@@ -6,8 +6,8 @@ const scheduleSchema = z.object({
   userId: z.string().uuid(),
   branchId: z.string().uuid(),
   weekday: z.number().int().min(0).max(6),
-  startTime: z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/),
-  endTime: z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/)
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 }).refine(v => v.endTime > v.startTime, { message: 'End time must be after start time.' });
 
 const idempotencyKey = (req: Request) => {
