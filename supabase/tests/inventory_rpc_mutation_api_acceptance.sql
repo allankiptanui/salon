@@ -31,7 +31,8 @@ begin
        or has_function_privilege('service_role',public_oid,'EXECUTE') then
       raise exception 'inventory_public_rpc_acl_invalid:%', item.name;
     end if;
-    if has_function_privilege('anon',private_oid,'EXECUTE')
+    if not has_function_privilege('authenticated',private_oid,'EXECUTE')
+       or has_function_privilege('anon',private_oid,'EXECUTE')
        or has_function_privilege('service_role',private_oid,'EXECUTE') then
       raise exception 'inventory_private_rpc_acl_invalid:%', item.name;
     end if;
@@ -57,7 +58,22 @@ begin
      or has_table_privilege('authenticated','public.inventory_stock_balances','DELETE')
      or has_table_privilege('authenticated','public.inventory_control_events','INSERT')
      or has_table_privilege('authenticated','public.inventory_control_events','UPDATE')
-     or has_table_privilege('authenticated','public.inventory_control_events','DELETE') then
+     or has_table_privilege('authenticated','public.inventory_control_events','DELETE')
+     or has_table_privilege('authenticated','public.inventory_batches','INSERT')
+     or has_table_privilege('authenticated','public.inventory_batches','UPDATE')
+     or has_table_privilege('authenticated','public.inventory_batches','DELETE')
+     or has_table_privilege('authenticated','public.inventory_idempotency','INSERT')
+     or has_table_privilege('authenticated','public.inventory_idempotency','UPDATE')
+     or has_table_privilege('authenticated','public.inventory_idempotency','DELETE')
+     or has_table_privilege('authenticated','public.inventory_branch_costing','INSERT')
+     or has_table_privilege('authenticated','public.inventory_branch_costing','UPDATE')
+     or has_table_privilege('authenticated','public.inventory_branch_costing','DELETE')
+     or has_table_privilege('authenticated','public.inventory_price_history','INSERT')
+     or has_table_privilege('authenticated','public.inventory_price_history','UPDATE')
+     or has_table_privilege('authenticated','public.inventory_price_history','DELETE')
+     or has_table_privilege('authenticated','public.inventory_quality_events','INSERT')
+     or has_table_privilege('authenticated','public.inventory_quality_events','UPDATE')
+     or has_table_privilege('authenticated','public.inventory_quality_events','DELETE') then
     raise exception 'inventory_direct_table_mutation_must_remain_revoked';
   end if;
 end $$;
