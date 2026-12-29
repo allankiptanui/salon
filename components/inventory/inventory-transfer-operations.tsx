@@ -39,6 +39,17 @@ function quantity(value: unknown): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+function transferStateLabel(state: string) {
+  return state.replace(/_/g, ' ');
+}
+
+function transferStateTone(state: string) {
+  if (state === 'requested' || state === 'reconciling') return 'border-warning/25 bg-warning/10 text-warning';
+  if (state === 'approved' || state === 'dispatched' || state === 'partially_received') return 'border-brand/25 bg-brand/10 text-brand';
+  if (state === 'received' || state === 'reconciled') return 'border-ok/25 bg-ok/10 text-ok';
+  return 'border-line bg-canvas text-muted';
+}
+
 export function InventoryTransferOperations({ branchId, variants, model, userId }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -64,6 +75,9 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     account.branchId === branchId && transitLocations.some((location) => location.id === account.locationId)
       && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference);
   const usableVariants = variants.filter((variant) => variant.trackingMode !== 'serial');
+  const awaitingApproval = model.transfers.filter((transfer) => transfer.state === 'requested').length;
+  const inTransitOrPartial = model.transfers.filter((transfer) => ['dispatched', 'partially_received'].includes(transfer.state)).length;
+  const awaitingReconciliation = model.transfers.filter((transfer) => transfer.state === 'reconciling').length;
 
   async function submit(payload: Record<string, unknown>) {
     setBusy(true);
@@ -220,15 +234,22 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     location.branchId === branchId && location.locationType === 'quarantine');
 
   return (
-    <section className="mt-8 space-y-5">
+    <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">Inter-branch transfers</h2>
-        <p className="mt-1 text-sm text-muted">Transfers use dedicated in-transit custody, independent branch approvals, RPC-posted receipts and separately approved shortage reconciliation. This interface never writes inventory tables directly.</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Branch movement workflow</p>
+        <h2 className="mt-1 text-xl font-semibold">Inter-branch transfers</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">Both branches approve before dispatch. A named custodian carries the in-transit stock; the destination records accepted and exception quantities, and any shortage follows a separate two-branch review.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Transfers loaded</p><p className="mt-2 text-2xl font-semibold tabular-nums">{model.transfers.length}</p><p className="mt-1 text-[11px] text-muted">Involving assigned branches</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Awaiting approval</p><p className="mt-2 text-2xl font-semibold tabular-nums">{awaitingApproval}</p><p className="mt-1 text-[11px] text-muted">Both sides must review</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">In transit / partial</p><p className="mt-2 text-2xl font-semibold tabular-nums">{inTransitOrPartial}</p><p className="mt-1 text-[11px] text-muted">Destination receipt pending or partial</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Reconciling</p><p className="mt-2 text-2xl font-semibold tabular-nums">{awaitingReconciliation}</p><p className="mt-1 text-[11px] text-muted">Separate branch review</p></article>
       </div>
       {notice && <p role="status" className="rounded-lg border border-line p-3 text-sm">{notice}</p>}
 
       {branchCapabilities.has('request_transfer') && (
-        <form onSubmit={requestTransfer} className="card space-y-3">
+        <form onSubmit={requestTransfer} className="card space-y-3 border-l-4 border-l-[#D8C49B] shadow-sm">
           <div>
             <h3 className="font-semibold">Request stock transfer from this branch</h3>
             <p className="text-xs text-muted">The source and destination branches must both be in your assigned branch scope. Both sides must approve before dispatch.</p>
@@ -353,7 +374,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
       )}
 
       <div className="space-y-3">
-        <h3 className="font-semibold">Transfers involving this branch</h3>
+        <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Transfer register</p><h3 className="mt-1 font-semibold">Transfers involving this branch</h3></div><span className="rounded-full border border-line bg-card px-3 py-1.5 text-xs text-muted">{model.transfers.length} records in current branch scope</span></div>
         {model.transfers.length === 0 ? (
           <p className="card text-sm text-muted">No inter-branch transfers are recorded for this branch.</p>
         ) : model.transfers.map((transfer) => {
@@ -394,23 +415,27 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
           const hasReviewCapability = branchCapabilities.has('approve_transfer');
 
           return (
-            <article key={transfer.id} className="card space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+            <article key={transfer.id} className="overflow-hidden rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+                <div className="min-w-0">
                   <p className="font-semibold">{transfer.sourceBranchName} → {transfer.destinationBranchName}</p>
-                  <p className="text-xs text-muted">{transfer.id} · {transfer.state} · {transfer.requestedAt ? new Date(transfer.requestedAt).toLocaleString() : 'Date unavailable'}</p>
-                  {transfer.reason && <p className="mt-1 text-sm">{transfer.reason}</p>}
+                  <p className="mt-1 break-all text-[11px] text-muted">{transfer.id}</p>
+                  {transfer.reason && <p className="mt-2 text-sm">{transfer.reason}</p>}
+                  <p className="mt-2 text-xs text-muted">{transfer.requestedAt ? new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date(transfer.requestedAt)) : 'Date unavailable'}</p>
                 </div>
-                <span className="rounded-full border border-line px-2 py-1 text-xs">{side === 'source' ? 'Source branch view' : 'Destination branch view'}</span>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <span className={'badge border capitalize ' + transferStateTone(transfer.state)}>{transferStateLabel(transfer.state)}</span>
+                  <span className="rounded-full border border-line px-2 py-1 text-xs">{side === 'source' ? 'Source branch' : 'Destination branch'}</span>
+                </div>
               </div>
-              <div className="grid gap-2 text-xs text-muted sm:grid-cols-2">
+              <div className="grid gap-2 rounded-xl bg-bg p-3 text-xs text-muted sm:grid-cols-2">
                 <p>Source approval: {transfer.sourceApprovedBy ? 'Recorded' : 'Pending'}</p>
                 <p>Destination approval: {transfer.destinationApprovedBy ? 'Recorded' : 'Pending'}</p>
                 <p>Dispatched: {transfer.dispatchedBy ? 'Yes' : 'No'}</p>
                 <p>Receipt: {transfer.receiptEventId ? 'Recorded' : 'Pending'}</p>
               </div>
               {transfer.requestLines.map((line) => (
-                <div key={line.lineNumber} className="rounded border border-line p-2 text-xs">
+                <div key={line.lineNumber} className="rounded-xl border border-line p-3 text-xs">
                   <p>Line {line.lineNumber} · Variant {line.variantId} · Quantity {line.quantityBase}</p>
                   {line.batchId && <p className="text-muted">Batch {line.batchId}</p>}
                 </div>

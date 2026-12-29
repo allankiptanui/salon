@@ -36,7 +36,7 @@ describe('Platform Owner security audit workspace', () => {
 
   it('documents separation from tenant-scoped Salon audit logs and protects append-only history', () => {
     expect(migration).toContain('before update or delete on private.platform_security_audit_events');
-    expect(migration).toContain('append-only');
+    expect(migration).toContain('platform_security_audit_events_are_append_only');
     expect(page).toContain('separate from Salon branch audit records');
   });
 });

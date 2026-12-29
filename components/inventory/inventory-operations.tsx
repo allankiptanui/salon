@@ -134,17 +134,28 @@ export function InventoryOperations(props: Props) {
     (account.accountType === 'location' || account.accountType === 'staff')
       && account.locationId === adjustmentLocationId);
   const supportedVariants = props.variants.filter((variant) => variant.trackingMode !== 'serial');
+  const pendingReviews = props.adjustments.filter((adjustment) => adjustment.state === 'requested').length;
+  const approvedToPost = props.adjustments.filter((adjustment) => adjustment.state === 'approved').length;
+  const receivingReady = supportedVariants.length > 0 && receivingLocations.length > 0
+    && receivingLocations.some((location) => props.custodyAccounts.some((account) => account.locationId === location.id && account.accountType === 'location'));
 
   return (
-    <section className="mt-8 space-y-5">
+    <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">Inventory operations</h2>
-        <p className="mt-1 text-sm text-muted">Every stock-changing action is submitted through the authorized inventory database RPC. This page does not write inventory tables directly.</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Stock control workflow</p>
+        <h2 className="mt-1 text-xl font-semibold">Receiving and adjustments</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">Goods receipt posts stock and costing atomically. Adjustment requests remain pending until an independent reviewer approves them and a separate action posts the approved change. All mutations use the authorized inventory RPC path.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Variants available</p><p className="mt-2 text-2xl font-semibold tabular-nums">{supportedVariants.length}</p><p className="mt-1 text-[11px] text-muted">Serial-tracked excluded</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Receiving readiness</p><p className="mt-2 text-lg font-semibold">{receivingReady && props.canReceiveDelivery ? 'Ready to receive' : 'Setup required'}</p><p className="mt-1 text-[11px] text-muted">{receivingLocations.length} receiving / stockroom locations</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Awaiting review</p><p className="mt-2 text-2xl font-semibold tabular-nums">{pendingReviews}</p><p className="mt-1 text-[11px] text-muted">Adjustment requests</p></article>
+        <article className="rounded-2xl border border-line border-t-2 border-t-[#D8C49B] bg-card p-4"><p className="text-xs text-muted">Approved to post</p><p className="mt-2 text-2xl font-semibold tabular-nums">{approvedToPost}</p><p className="mt-1 text-[11px] text-muted">Separate posting action</p></article>
       </div>
       {notice && <p role="status" className="rounded-lg border border-line p-3 text-sm">{notice}</p>}
 
       {props.canReceiveDelivery && (
-        <form onSubmit={receiveDelivery} className="card space-y-3">
+        <form onSubmit={receiveDelivery} className="card space-y-3 border-l-4 border-l-[#D8C49B] shadow-sm">
           <div>
             <h3 className="font-semibold">Receive supplier delivery</h3>
             <p className="text-xs text-muted">Receipt posting updates stock and costing atomically. It does not settle supplier invoices or payments.</p>
@@ -172,7 +183,7 @@ export function InventoryOperations(props: Props) {
       )}
 
       {props.canRequestAdjustment && (
-        <form onSubmit={requestAdjustment} className="card space-y-3">
+        <form onSubmit={requestAdjustment} className="card space-y-3 border-l-4 border-l-[#D8C49B] shadow-sm">
           <div>
             <h3 className="font-semibold">Request stock adjustment</h3>
             <p className="text-xs text-muted">A request does not change stock. An authorized reviewer must approve it, then a separate posting RPC applies the adjustment.</p>
@@ -197,7 +208,7 @@ export function InventoryOperations(props: Props) {
       )}
 
       {props.canApproveAdjustment && (
-        <div className="card space-y-3">
+        <div className="card space-y-3 border-l-4 border-l-[#3E7770] shadow-sm">
           <div>
             <h3 className="font-semibold">Adjustment approval and posting</h3>
             <p className="text-xs text-muted">The database enforces separate review and posting, rejects self-approval and applies owner-controlled manager approval limits.</p>
@@ -205,11 +216,11 @@ export function InventoryOperations(props: Props) {
           {props.adjustments.length === 0 ? <p className="text-sm text-muted">There are no pending or approved adjustments for this branch.</p> : props.adjustments.map((adjustment) => {
             const isRequester = adjustment.requestedBy === props.userId;
             return (
-              <div key={adjustment.id} className="border-t border-line pt-3">
+              <div key={adjustment.id} className="rounded-xl border border-line bg-surface p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium">{adjustment.reason ?? 'Stock adjustment'}</p>
-                    <p className="text-xs text-muted">{adjustment.id} · {adjustment.state} · {adjustment.requestedAt ? new Date(adjustment.requestedAt).toLocaleString() : 'Date unavailable'}</p>
+                    <p className="text-xs text-muted">{adjustment.id} · {adjustment.state === 'requested' ? 'Awaiting review' : 'Approved · awaiting posting'} · {adjustment.requestedAt ? new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date(adjustment.requestedAt)) : 'Date unavailable'}</p>
                   </div>
                   {adjustment.state === 'requested' ? (
                     <div className="flex flex-wrap gap-2">
