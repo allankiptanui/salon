@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import { ShieldCheck } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { GuestBookingWizard } from '@/components/guest-booking-wizard';
@@ -18,8 +17,7 @@ export default async function PublicBookingPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-7xl px-4 pb-12 pt-3 sm:px-6 lg:px-9">
       <section className="relative isolate mb-5 min-h-[9.5rem] overflow-hidden rounded-b-[1.4rem] bg-[#083e21] shadow-sm sm:min-h-[10.5rem] sm:rounded-2xl">
-        <Image src="/images/lilland-booking-hero.webp" alt="Enjoy a luxurious beauty experience at Lilland Salon" fill priority sizes="(min-width: 1280px) 1200px, 100vw" className="object-cover object-[75%_35%]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#052d18]/95 via-[#07391f]/85 to-[#07391f]/15" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_20%,rgba(229,189,100,0.22),transparent_35%),linear-gradient(110deg,#052d18_0%,#07391f_65%,#14532d_100%)]" aria-hidden="true" />
         <div className="relative flex min-h-[9.5rem] items-center px-6 py-5 sm:min-h-[10.5rem] sm:px-10">
           <div className="max-w-xl text-white">
             <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-[#e5bd64]">Your Lilland moment</p>
