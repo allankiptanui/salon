@@ -8,7 +8,7 @@ create table public.profiles (
   suspended_at timestamptz,
   deleted_at timestamptz
 );
-create table public.salons (id uuid primary key);
+create table public.salons (id uuid primary key, active boolean not null default true);
 create table public.salon_memberships (
   salon_id uuid not null,
   user_id uuid not null,
