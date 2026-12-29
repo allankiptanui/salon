@@ -50,7 +50,7 @@ No live migration or data write is performed by this code change.
 
 ## Current limitations
 
-- The request form currently submits one transfer line per request. The database RPC accepts multiple lines; multi-line entry remains a follow-up UI enhancement.
+- The request form supports multiple transfer lines (up to the database RPC limit of 100).
 - Wrong-item identification, quarantine, source/supplier return request, independent return dispatch and physical receipt confirmation are included in the application port. Their full authenticated browser acceptance remains outstanding.
 - No transfer controls will be visible in preview until the migration is applied and the feature flag is separately enabled.
 - Authenticated browser acceptance remains outstanding.

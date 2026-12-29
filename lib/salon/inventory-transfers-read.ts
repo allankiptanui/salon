@@ -80,7 +80,7 @@ export type InventoryTransferRead = {
 export type InventoryTransferReadModel = {
   branches: Array<{ id: string; name: string }>;
   locations: Array<{ id: string; branchId: string; branchName: string; name: string; locationType: string }>;
-  custodyAccounts: Array<{ id: string; branchId: string; locationId: string; accountType: string; custodianUserId: string | null }>;
+  custodyAccounts: Array<{ id: string; branchId: string; locationId: string; accountType: string; custodianUserId: string | null; externalReference: string | null }>;
   transfers: InventoryTransferRead[];
   capabilitiesByBranch: Record<string, string[]>;
   branchUsersByBranch: Record<string, Array<{ id: string; name: string; role: string }>>;
@@ -149,7 +149,7 @@ export async function loadInventoryTransferReadModel(
       .eq('salon_id', session.salonId).in('id', session.branchIds).eq('active', true).order('name'),
     db.from('inventory_locations').select('id,branch_id,name,location_type')
       .eq('salon_id', session.salonId).in('branch_id', session.branchIds).eq('active', true).order('name'),
-    db.from('inventory_custody_accounts').select('id,branch_id,location_id,account_type,custodian_user_id')
+    db.from('inventory_custody_accounts').select('id,branch_id,location_id,account_type,custodian_user_id,external_reference')
       .eq('salon_id', session.salonId).in('branch_id', session.branchIds).eq('active', true),
     db.from('inventory_movement_headers').select('id,source_branch_id,destination_branch_id,lifecycle_state,reason,requested_by,requested_at')
       .eq('salon_id', session.salonId).eq('movement_type', 'transfer')
@@ -173,7 +173,8 @@ export async function loadInventoryTransferReadModel(
   }));
   const custodyAccounts = (custodyResult.data ?? []).map((row) => ({
     id: row.id, branchId: row.branch_id, locationId: row.location_id,
-    accountType: row.account_type, custodianUserId: row.custodian_user_id
+    accountType: row.account_type, custodianUserId: row.custodian_user_id,
+    externalReference: row.external_reference
   }));
   const assignedUserIds = [...new Set((assignmentResult.data ?? []).map((row) => row.user_id))];
   const profileResult = assignedUserIds.length

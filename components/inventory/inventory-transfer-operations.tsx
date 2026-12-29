@@ -15,6 +15,24 @@ type Props = {
 
 type MutationResponse = { data?: unknown; error?: { message?: string } };
 type FormDataLike = FormData;
+type TransferRequestLineDraft = {
+  id: string;
+  variantId: string;
+  quantityBase: string;
+  batchId: string;
+  sourceLocationId: string;
+  sourceCustodyAccountId: string;
+  destinationLocationId: string;
+  destinationCustodyAccountId: string;
+};
+
+function emptyTransferLine(id: string): TransferRequestLineDraft {
+  return {
+    id, variantId: '', quantityBase: '', batchId: '',
+    sourceLocationId: '', sourceCustodyAccountId: '',
+    destinationLocationId: '', destinationCustodyAccountId: ''
+  };
+}
 
 function quantity(value: unknown): number {
   const parsed = Number(value ?? 0);
@@ -27,8 +45,8 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
   const [notice, setNotice] = useState('');
   const [destinationBranchId, setDestinationBranchId] = useState('');
   const [transitLocationId, setTransitLocationId] = useState('');
-  const [sourceLocationId, setSourceLocationId] = useState('');
-  const [destinationLocationId, setDestinationLocationId] = useState('');
+  const [transitCustodyAccountId, setTransitCustodyAccountId] = useState('');
+  const [requestLines, setRequestLines] = useState<TransferRequestLineDraft[]>([emptyTransferLine('line-1')]);
   const [receivingLocationByTransfer, setReceivingLocationByTransfer] = useState<Record<string, string>>({});
   const [quarantineLocationByTransfer, setQuarantineLocationByTransfer] = useState<Record<string, string>>({});
   const operationKeys = useRef<Record<string, { fingerprint: string; key: string }>>({});
@@ -38,10 +56,13 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     branch.id !== branchId && (model.capabilitiesByBranch[branch.id] ?? []).includes('receive_transfer'));
   const sourceLocations = model.locations.filter((location) => location.branchId === branchId);
   const transitLocations = sourceLocations.filter((location) => model.custodyAccounts.some((account) =>
-    account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId));
+    account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference));
   const transitAccounts = model.custodyAccounts.filter((account) =>
     account.branchId === branchId && account.locationId === transitLocationId
-      && account.accountType === 'in_transit' && !!account.custodianUserId);
+      && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference);
+  const hasTransitCustodyAccount = model.custodyAccounts.some((account) =>
+    account.branchId === branchId && transitLocations.some((location) => location.id === account.locationId)
+      && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference);
   const usableVariants = variants.filter((variant) => variant.trackingMode !== 'serial');
 
   async function submit(payload: Record<string, unknown>) {
@@ -89,23 +110,23 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
       transitLocationId: String(form.get('transitLocationId') ?? ''),
       transitCustodyAccountId: String(form.get('transitCustodyAccountId') ?? ''),
       reason: String(form.get('reason') ?? ''),
-      lines: [{
-        variantId: String(form.get('variantId') ?? ''),
-        quantityBase: String(form.get('quantityBase') ?? ''),
-        sourceLocationId: String(form.get('sourceLocationId') ?? ''),
-        sourceCustodyAccountId: String(form.get('sourceCustodyAccountId') ?? ''),
-        destinationLocationId: String(form.get('destinationLocationId') ?? ''),
-        destinationCustodyAccountId: String(form.get('destinationCustodyAccountId') ?? ''),
-        ...(String(form.get('batchId') ?? '') ? { batchId: String(form.get('batchId')) } : {})
-      }]
+      lines: requestLines.map((line) => ({
+        variantId: line.variantId,
+        quantityBase: line.quantityBase,
+        sourceLocationId: line.sourceLocationId,
+        sourceCustodyAccountId: line.sourceCustodyAccountId,
+        destinationLocationId: line.destinationLocationId,
+        destinationCustodyAccountId: line.destinationCustodyAccountId,
+        ...(line.batchId ? { batchId: line.batchId } : {})
+      }))
     };
     if (await submit({ ...payload, idempotencyKey: idempotencyKey('request', payload) })) {
       delete operationKeys.current.request;
       formElement.reset();
       setDestinationBranchId('');
       setTransitLocationId('');
-      setSourceLocationId('');
-      setDestinationLocationId('');
+      setTransitCustodyAccountId('');
+      setRequestLines([emptyTransferLine('line-1')]);
     }
   }
 
@@ -212,65 +233,115 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
             <h3 className="font-semibold">Request stock transfer from this branch</h3>
             <p className="text-xs text-muted">The source and destination branches must both be in your assigned branch scope. Both sides must approve before dispatch.</p>
           </div>
-          {usableVariants.length === 0 || destinationBranches.length === 0 || transitLocations.length === 0 || transitAccounts.length === 0 ? (
+          {usableVariants.length === 0 || destinationBranches.length === 0 || transitLocations.length === 0 || !hasTransitCustodyAccount ? (
             <p className="text-sm text-muted">Transfer requests are unavailable until an active non-serial variant, an assigned destination branch, and a named in-transit custodian/location are configured.</p>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">Destination branch
-                  <select required name="destinationBranchId" className="field mt-1" value={destinationBranchId} onChange={(event) => setDestinationBranchId(event.target.value)}>
+                  <select required name="destinationBranchId" className="field mt-1" value={destinationBranchId} onChange={(event) => {
+                    setDestinationBranchId(event.target.value);
+                    setRequestLines((current) => current.map((line) => ({ ...line, destinationLocationId: '', destinationCustodyAccountId: '' })));
+                  }}>
                     <option value="" disabled>Select destination</option>
                     {destinationBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                   </select>
                 </label>
                 <label className="text-sm">Transit location
-                  <select required name="transitLocationId" className="field mt-1" value={transitLocationId} onChange={(event) => setTransitLocationId(event.target.value)}>
+                  <select required name="transitLocationId" className="field mt-1" value={transitLocationId} onChange={(event) => {
+                    setTransitLocationId(event.target.value);
+                    setTransitCustodyAccountId('');
+                  }}>
                     <option value="" disabled>Select transit location</option>
                     {transitLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
                   </select>
                 </label>
                 <label className="text-sm">Named transit custodian account
-                  <select required name="transitCustodyAccountId" className="field mt-1" defaultValue="">
+                  <select required name="transitCustodyAccountId" className="field mt-1" value={transitCustodyAccountId} onChange={(event) => setTransitCustodyAccountId(event.target.value)}>
                     <option value="" disabled>Select in-transit account</option>
-                    {transitAccounts.map((account) => <option key={account.id} value={account.id}>{account.custodianUserId ? 'Named custodian' : 'Missing custodian'} · {account.id.slice(0, 8)}</option>)}
+                    {transitAccounts.map((account) => <option key={account.id} value={account.id}>Named custodian · {account.externalReference} · {account.id.slice(0, 8)}</option>)}
                   </select>
                 </label>
-                <label className="text-sm">Product variant
-                  <select required name="variantId" className="field mt-1" defaultValue="">
-                    <option value="" disabled>Select variant</option>
-                    {usableVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} · {variant.sku} ({variant.unitLabel})</option>)}
-                  </select>
-                </label>
-                <label className="text-sm">Quantity in base units
-                  <input required name="quantityBase" className="field mt-1" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?" />
-                </label>
-                <label className="text-sm">Batch ID (for batch-tracked variants)
-                  <input name="batchId" className="field mt-1" placeholder="Batch UUID" />
-                </label>
-                <label className="text-sm">Source location
-                  <select required name="sourceLocationId" className="field mt-1" value={sourceLocationId} onChange={(event) => setSourceLocationId(event.target.value)}>
-                    <option value="" disabled>Select source location</option>
-                    {sourceLocations.filter((location) => location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm">Source custody account
-                  <select required name="sourceCustodyAccountId" className="field mt-1" defaultValue="">
-                    <option value="" disabled>Select source custody</option>
-                    {model.custodyAccounts.filter((account) => account.branchId === branchId && account.locationId === sourceLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm">Destination location
-                  <select required name="destinationLocationId" className="field mt-1" value={destinationLocationId} onChange={(event) => setDestinationLocationId(event.target.value)}>
-                    <option value="" disabled>Select after choosing destination</option>
-                    {model.locations.filter((location) => location.branchId === destinationBranchId && location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm">Destination custody account
-                  <select required name="destinationCustodyAccountId" className="field mt-1" defaultValue="">
-                    <option value="" disabled>Select destination custody</option>
-                    {model.custodyAccounts.filter((account) => account.branchId === destinationBranchId && account.locationId === destinationLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
-                  </select>
-                </label>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-medium text-sm">Transfer lines</h4>
+                  <button type="button" className="btn-ghost" disabled={busy || requestLines.length >= 100}
+                    onClick={() => setRequestLines((current) => [...current, emptyTransferLine(crypto.randomUUID())])}>
+                    Add line
+                  </button>
+                </div>
+                {requestLines.map((line, index) => {
+                  const selectedVariant = usableVariants.find((variant) => variant.id === line.variantId);
+                  const sourceCustody = model.custodyAccounts.filter((account) =>
+                    account.branchId === branchId && account.locationId === line.sourceLocationId
+                      && ['location', 'staff'].includes(account.accountType));
+                  const destinationCustody = model.custodyAccounts.filter((account) =>
+                    account.branchId === destinationBranchId && account.locationId === line.destinationLocationId
+                      && ['location', 'staff'].includes(account.accountType));
+                  return (
+                    <div key={line.id} className="rounded-lg border border-line p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Line {index + 1}</span>
+                        {requestLines.length > 1 && <button type="button" className="btn-ghost" disabled={busy}
+                          onClick={() => setRequestLines((current) => current.filter((item) => item.id !== line.id))}>Remove</button>}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-sm">Product variant
+                          <select required className="field mt-1" value={line.variantId}
+                            onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, variantId: event.target.value, batchId: '' } : item))}>
+                            <option value="" disabled>Select variant</option>
+                            {usableVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} · {variant.sku} ({variant.unitLabel})</option>)}
+                          </select>
+                        </label>
+                        <label className="text-sm">Quantity in base units
+                          <input required className="field mt-1" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?"
+                            value={line.quantityBase} onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, quantityBase: event.target.value } : item))} />
+                        </label>
+                        <label className="text-sm">Batch ID {selectedVariant?.trackingMode === 'batch' ? '(required)' : '(if applicable)'}
+                          <input className="field mt-1" value={line.batchId} required={selectedVariant?.trackingMode === 'batch'}
+                            placeholder="Batch UUID" onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, batchId: event.target.value } : item))} />
+                        </label>
+                        <label className="text-sm">Source location
+                          <select required className="field mt-1" value={line.sourceLocationId}
+                            onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, sourceLocationId: event.target.value, sourceCustodyAccountId: '' } : item))}>
+                            <option value="" disabled>Select source location</option>
+                            {sourceLocations.filter((location) => location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-sm">Source custody account
+                          <select required className="field mt-1" value={line.sourceCustodyAccountId}
+                            onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, sourceCustodyAccountId: event.target.value } : item))}>
+                            <option value="" disabled>Select source custody</option>
+                            {sourceCustody.map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-sm">Destination location
+                          <select required className="field mt-1" value={line.destinationLocationId}
+                            onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, destinationLocationId: event.target.value, destinationCustodyAccountId: '' } : item))}>
+                            <option value="" disabled>Select destination location</option>
+                            {model.locations.filter((location) => location.branchId === destinationBranchId && location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-sm">Destination custody account
+                          <select required className="field mt-1" value={line.destinationCustodyAccountId}
+                            onChange={(event) => setRequestLines((current) => current.map((item) => item.id === line.id
+                              ? { ...item, destinationCustodyAccountId: event.target.value } : item))}>
+                            <option value="" disabled>Select destination custody</option>
+                            {destinationCustody.map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <label className="block text-sm">Transfer reason
                 <textarea required name="reason" minLength={3} maxLength={1000} className="field mt-1" rows={2} />

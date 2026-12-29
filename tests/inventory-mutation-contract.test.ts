@@ -91,6 +91,10 @@ describe('authorized inventory mutation contract', () => {
         variantId, quantityBase: '4', sourceLocationId: locationId,
         sourceCustodyAccountId: custodyId, destinationLocationId: locationId,
         destinationCustodyAccountId: custodyId
+      }, {
+        variantId: '4f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f67', quantityBase: '2',
+        sourceLocationId: locationId, sourceCustodyAccountId: custodyId,
+        destinationLocationId: locationId, destinationCustodyAccountId: custodyId
       }]
     });
     const call = toInventoryRpcCall(input, salonId);
@@ -98,7 +102,10 @@ describe('authorized inventory mutation contract', () => {
     expect(call.requiredBranchIds).toEqual([branchId, destinationBranchId]);
     expect(call.args).toMatchObject({
       p_source_branch_id: branchId, p_destination_branch_id: destinationBranchId,
-      p_lines: [{ variant_id: variantId, quantity_base: '4', source_location_id: locationId }]
+      p_lines: [
+        { variant_id: variantId, quantity_base: '4', source_location_id: locationId },
+        { variant_id: '4f2b8c1e-5d4a-4e6b-9a7c-1b2c3d4e5f67', quantity_base: '2', source_location_id: locationId }
+      ]
     });
   });
 
