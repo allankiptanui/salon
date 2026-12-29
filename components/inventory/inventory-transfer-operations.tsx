@@ -59,10 +59,10 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference));
   const transitAccounts = model.custodyAccounts.filter((account) =>
     account.branchId === branchId && account.locationId === transitLocationId
-      && account.accountType === 'in_transit' && !!account.custodianUserId);
+      && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference);
   const hasTransitCustodyAccount = model.custodyAccounts.some((account) =>
     account.branchId === branchId && transitLocations.some((location) => location.id === account.locationId)
-      && account.accountType === 'in_transit' && !!account.custodianUserId);
+      && account.accountType === 'in_transit' && !!account.custodianUserId && !!account.externalReference);
   const usableVariants = variants.filter((variant) => variant.trackingMode !== 'serial');
 
   async function submit(payload: Record<string, unknown>) {
@@ -259,7 +259,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                 <label className="text-sm">Named transit custodian account
                   <select required name="transitCustodyAccountId" className="field mt-1" value={transitCustodyAccountId} onChange={(event) => setTransitCustodyAccountId(event.target.value)}>
                     <option value="" disabled>Select in-transit account</option>
-                    {transitAccounts.map((account) => <option key={account.id} value={account.id}>Named custodian · {account.id.slice(0, 8)}</option>)}
+                    {transitAccounts.map((account) => <option key={account.id} value={account.id}>Named custodian · {account.externalReference} · {account.id.slice(0, 8)}</option>)}
                   </select>
                 </label>
               </div>
