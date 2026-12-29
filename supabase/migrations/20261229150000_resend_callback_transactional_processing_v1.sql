@@ -244,71 +244,8 @@ begin
     or p_event_type is null
     or p_event_type not in ('email.delivery_delayed','email.delivered','email.bounced','email.complained','email.failed')
     or p_payload_sha256 is null
-    or p_payload_sha256 !~ '^[0-9a-f]{64}
-    raise exception 'invalid_provider_event';
-  end if;
-
-  insert into public.resend_webhook_events(
-    event_id,event_type,email,provider_reference,payload_sha256
-  ) values (
-    p_event_id,p_event_type,
-    case when p_email is null then null else pg_catalog.lower(pg_catalog.btrim(p_email)) end,
-    p_provider_reference,p_payload_sha256
-  ) on conflict(event_id) do nothing;
-
-  select * into e from public.resend_webhook_events
-  where event_id=p_event_id for update;
-
-  if e.event_type is distinct from p_event_type
-    or e.email is distinct from case when p_email is null then null else pg_catalog.lower(pg_catalog.btrim(p_email)) end
-    or e.provider_reference is distinct from p_provider_reference
-    or e.payload_sha256 is distinct from p_payload_sha256 then
-    raise exception 'provider_event_key_conflict';
-  end if;
-
-  return private.apply_resend_webhook_event_v1(p_event_id);
-end;
-$record$;
-
-create or replace function public.replay_resend_webhook_events_v1(
-  p_provider_reference text
-) returns integer
-language plpgsql
-security definer
-set search_path=''
-as $replay$
-declare
-  e record;
-  v_count integer := 0;
-begin
-  if coalesce(auth.role(),'') <> 'service_role' then
-    raise exception 'service_role_required';
-  end if;
-  if pg_catalog.length(pg_catalog.btrim(coalesce(p_provider_reference,''))) not between 1 and 200 then
-    raise exception 'invalid_provider_reference';
-  end if;
-
-  for e in
-    select event_id from public.resend_webhook_events
-    where provider_reference=p_provider_reference and processed_at is null
-    order by created_at,event_id
-    for update
-  loop
-    perform private.apply_resend_webhook_event_v1(e.event_id);
-    v_count := v_count + 1;
-  end loop;
-  return v_count;
-end;
-$replay$;
-
-revoke all on function private.apply_resend_webhook_event_v1(text) from public,anon,authenticated;
-revoke all on function public.record_resend_webhook_event_v1(text,text,text,text,text) from public,anon,authenticated;
-revoke all on function public.replay_resend_webhook_events_v1(text) from public,anon,authenticated;
-grant execute on function public.record_resend_webhook_event_v1(text,text,text,text,text) to service_role;
-grant execute on function public.replay_resend_webhook_events_v1(text) to service_role;
-
-commit;
- then
+    or pg_catalog.length(p_payload_sha256) <> 64
+    or p_payload_sha256 ~ '[^0-9a-f]' then
     raise exception 'invalid_provider_event';
   end if;
 
