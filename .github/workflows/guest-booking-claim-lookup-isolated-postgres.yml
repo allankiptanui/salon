@@ -5,7 +5,7 @@ on:
     branches:
       - integration/full-reconciliation
     paths:
-      - "supabase/migrations/20261229130000_guest_booking_claim_signup_lookup_v1.sql"
+      - "supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql"
       - "supabase/tests/fixtures/guest_booking_claim_lookup_fixture.sql"
       - "supabase/tests/guest_booking_claim_lookup_acceptance.sql"
       - ".github/workflows/guest-booking-claim-lookup-isolated-postgres.yml"
@@ -51,7 +51,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229130000_guest_booking_claim_signup_lookup_v1.sql
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file supabase/migrations/20261229160000_guest_booking_claim_signup_lookup_v1.sql
       - name: Assert guest claim eligibility and service-role-only ACL
         env:
           PGPASSWORD: postgres
