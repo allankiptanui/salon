@@ -43,12 +43,14 @@ export function InventoryOperations(props: Props) {
       const result = await response.json() as MutationResponse;
       if (!response.ok) {
         setNotice(result.error?.message ?? 'Inventory operation failed.');
-        return;
+        return false;
       }
       setNotice('Inventory operation recorded successfully.');
       router.refresh();
+      return true;
     } catch {
       setNotice('Could not reach the inventory service. Retry safely; the operation key prevents duplicate posting.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -60,7 +62,8 @@ export function InventoryOperations(props: Props) {
 
   async function receiveDelivery(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const variantId = String(form.get('variantId') ?? '');
     const variant = props.variants.find((item) => item.id === variantId);
     const batchCode = String(form.get('batchCode') ?? '').trim();
@@ -76,7 +79,7 @@ export function InventoryOperations(props: Props) {
     if (batchCode) line.batchCode = batchCode;
     const expiresOn = String(form.get('expiresOn') ?? '');
     if (expiresOn) line.expiresOn = expiresOn;
-    await submit({
+    if (await submit({
       operation: 'receive_delivery',
       branchId: props.branchId,
       receivingLocationId: String(form.get('locationId') ?? ''),
@@ -85,14 +88,13 @@ export function InventoryOperations(props: Props) {
       reason: String(form.get('reason') ?? ''),
       lines: [line],
       idempotencyKey: idempotencyKey()
-    });
-    event.currentTarget.reset();
+    })) formElement.reset();
   }
 
   async function requestAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    await submit({
+    if (await submit({
       operation: 'request_adjustment',
       branchId: props.branchId,
       reason: String(form.get('reason') ?? ''),
@@ -104,8 +106,7 @@ export function InventoryOperations(props: Props) {
         direction: String(form.get('direction') ?? '')
       }],
       idempotencyKey: idempotencyKey()
-    });
-    event.currentTarget.reset();
+    })) formElement.reset();
   }
 
   const receivingLocations = props.locations.filter((location) =>
