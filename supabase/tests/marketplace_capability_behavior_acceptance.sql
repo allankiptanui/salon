@@ -110,7 +110,7 @@ set local role service_role;
 select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 do $$ begin
- begin update public.professional_profiles set publication_status='published' where id='20000000-0000-0000-0000-000000000002'; raise exception 'service_profile_write_succeeded'; exception when insufficient_privilege then null; end;
+ begin update public.professional_profiles set publication_status='rejected', rejection_reason='unauthorized service-role transition' where id='20000000-0000-0000-0000-000000000002'; raise exception 'service_profile_write_succeeded'; exception when insufficient_privilege then null; end;
  begin update public.professional_portfolio_items set moderation_status='approved' where id='30000000-0000-0000-0000-000000000001'; raise exception 'service_portfolio_write_succeeded'; exception when insufficient_privilege then null; end;
  begin update public.professional_verifications set status='expired' where id='40000000-0000-0000-0000-000000000001'; raise exception 'service_verification_write_succeeded'; exception when insufficient_privilege then null; end;
 end $$;
