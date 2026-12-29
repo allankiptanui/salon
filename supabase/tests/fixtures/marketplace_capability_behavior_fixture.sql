@@ -85,7 +85,7 @@ $$;
 create or replace function private.provider_account_can_manage_professionals(p_provider_account_id uuid)
 returns boolean language sql stable security definer
 set search_path = pg_catalog, public
-as $
+as $provider_helper$
  select exists (
    select 1
    from public.provider_account_memberships m
@@ -96,7 +96,7 @@ as $
      and m.role in ('owner','admin','manager')
      and a.provider_type='independent'
  )
-$;
+$provider_helper$;
 create or replace function private.is_active_profile()
 returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.profiles where id=(select auth.uid()) and suspended_at is null and deleted_at is null)
