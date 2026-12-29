@@ -75,7 +75,8 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
 
   async function requestTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const payload = {
       operation: 'request_transfer',
       sourceBranchId: branchId,
@@ -95,7 +96,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
     };
     if (await submit({ ...payload, idempotencyKey: idempotencyKey('request', payload) })) {
       delete operationKeys.current.request;
-      event.currentTarget.reset();
+      formElement.reset();
       setDestinationBranchId('');
       setTransitLocationId('');
     }
@@ -283,7 +284,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
           const ownApproval = side === 'source' ? transfer.sourceApprovedBy : transfer.destinationApprovedBy;
           const otherApproval = side === 'source' ? transfer.destinationApprovedBy : transfer.sourceApprovedBy;
           const canApprove = branchCapabilities.has('approve_transfer') && !ownApproval
-            && transfer.state === 'requested' && transfer.requestedBy !== userId;
+            && otherApproval !== userId && transfer.state === 'requested' && transfer.requestedBy !== userId;
           const canDispatch = side === 'source' && branchCapabilities.has('dispatch_transfer') && transfer.state === 'approved';
           const canReceive = side === 'destination' && branchCapabilities.has('receive_transfer')
             && ['dispatched', 'partially_received'].includes(transfer.state);
