@@ -77,8 +77,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const base = `/app/${session.role}/inventory`;
 
   return <>
-    <PageHeader title="Inventory" description="Read-only catalogue and branch stock visibility. Stock shown is usable stock only; reserved, quarantined, damaged, expired, recalled and in-transit quantities are excluded."
-      actions={<span className="rounded-full border border-line px-3 py-1 text-xs text-muted">Read only</span>} />
+    <PageHeader title="Inventory" description="Catalogue and branch stock visibility with authorized receipt and adjustment workflows. Stock shown is usable stock only; reserved, quarantined, damaged, expired, recalled and in-transit quantities are excluded."
+      actions={<span className="rounded-full border border-line px-3 py-1 text-xs text-muted">RPC controlled</span>} />
     <form method="get" className="card mb-6 flex flex-wrap items-end gap-3">
       <label className="min-w-48 flex-1 text-sm">Search products
         <input className="field mt-1" type="search" name="q" maxLength={80} defaultValue={search} placeholder="Product name" />
