@@ -1,6 +1,7 @@
 import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 import { decryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
+import { checkEmailSuppression } from '@/lib/notifications/email-suppression';
 
 export const runtime='nodejs';
 const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
@@ -120,6 +121,20 @@ export async function POST(req:Request){
     if(!contact){
       await db.from('notification_delivery_jobs').update({status:'suppressed',last_error:'recipient_contact_missing',locked_at:null,updated_at:new Date().toISOString()}).eq('id',job.job_id).eq('status','processing');
       results.suppressed++;continue;
+    }
+    if(job.channel==='email'){
+      const suppression=await checkEmailSuppression(db,String(contact));
+      if(suppression!=='clear'){
+        const isSuppressed=suppression==='suppressed';
+        const patch=isSuppressed
+          ? {status:'suppressed',last_error:'email_address_suppressed',locked_at:null,updated_at:new Date().toISOString()}
+          : {status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'suppression_check_unavailable',next_attempt_at:new Date(Date.now()+5*60_000).toISOString(),locked_at:null,updated_at:new Date().toISOString()};
+        const {error:suppressionUpdateError}=await db.from('notification_delivery_jobs').update(patch).eq('id',job.job_id).eq('status','processing');
+        if(suppressionUpdateError){console.error('[notification-dispatch] could not persist Salon email suppression decision:',suppressionUpdateError.message);results.failed++;}
+        else if(isSuppressed)results.suppressed++;
+        else results.queuedForRetry++;
+        continue;
+      }
     }
     let outcome:any;
     try {
@@ -243,6 +258,20 @@ export async function POST(req:Request){
         const payload=decryptGuestNotificationPayload({
           ciphertext:job.payload_ciphertext,iv:job.payload_iv,tag:job.payload_tag
         });
+        if(job.channel==='email'){
+          const suppression=await checkEmailSuppression(db,String(payload.to));
+          if(suppression!=='clear'){
+            const isSuppressed=suppression==='suppressed';
+            const patch=isSuppressed
+              ? {status:'suppressed',last_error:'email_address_suppressed',locked_at:null,updated_at:new Date().toISOString()}
+              : {status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'suppression_check_unavailable',next_attempt_at:new Date(Date.now()+5*60_000).toISOString(),locked_at:null,updated_at:new Date().toISOString()};
+            const {error:suppressionUpdateError}=await db.from('guest_notification_delivery_jobs').update(patch).eq('id',job.job_id).eq('status','processing');
+            if(suppressionUpdateError){console.error('[notification-dispatch] could not persist guest email suppression decision:',suppressionUpdateError.message);results.failed++;}
+            else if(isSuppressed)results.suppressed++;
+            else results.queuedForRetry++;
+            continue;
+          }
+        }
         const outcome=job.channel==='email'
           ? await sendEmail(payload.to,payload.title,payload.body,job.job_id)
           : await sendTwilio(job.channel,payload.to,payload.title,payload.body);
