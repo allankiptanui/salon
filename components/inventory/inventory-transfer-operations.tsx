@@ -26,6 +26,9 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
   const [notice, setNotice] = useState('');
   const [destinationBranchId, setDestinationBranchId] = useState('');
   const [transitLocationId, setTransitLocationId] = useState('');
+  const [sourceLocationId, setSourceLocationId] = useState('');
+  const [destinationLocationId, setDestinationLocationId] = useState('');
+  const [receivingLocationByTransfer, setReceivingLocationByTransfer] = useState<Record<string, string>>({});
   const [quarantineLocationByTransfer, setQuarantineLocationByTransfer] = useState<Record<string, string>>({});
   const operationKeys = useRef<Record<string, { fingerprint: string; key: string }>>({});
 
@@ -36,7 +39,8 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
   const transitLocations = sourceLocations.filter((location) => model.custodyAccounts.some((account) =>
     account.locationId === location.id && account.accountType === 'in_transit' && !!account.custodianUserId));
   const transitAccounts = model.custodyAccounts.filter((account) =>
-    account.branchId === branchId && account.accountType === 'in_transit' && !!account.custodianUserId);
+    account.branchId === branchId && account.locationId === transitLocationId
+      && account.accountType === 'in_transit' && !!account.custodianUserId);
   const usableVariants = variants.filter((variant) => variant.trackingMode !== 'serial');
 
   async function submit(payload: Record<string, unknown>) {
@@ -99,6 +103,8 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
       formElement.reset();
       setDestinationBranchId('');
       setTransitLocationId('');
+      setSourceLocationId('');
+      setDestinationLocationId('');
     }
   }
 
@@ -241,7 +247,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                   <input name="batchId" className="field mt-1" placeholder="Batch UUID" />
                 </label>
                 <label className="text-sm">Source location
-                  <select required name="sourceLocationId" className="field mt-1" defaultValue="">
+                  <select required name="sourceLocationId" className="field mt-1" value={sourceLocationId} onChange={(event) => setSourceLocationId(event.target.value)}>
                     <option value="" disabled>Select source location</option>
                     {sourceLocations.filter((location) => location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
                   </select>
@@ -249,11 +255,11 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                 <label className="text-sm">Source custody account
                   <select required name="sourceCustodyAccountId" className="field mt-1" defaultValue="">
                     <option value="" disabled>Select source custody</option>
-                    {model.custodyAccounts.filter((account) => account.branchId === branchId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                    {model.custodyAccounts.filter((account) => account.branchId === branchId && account.locationId === sourceLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
                   </select>
                 </label>
                 <label className="text-sm">Destination location
-                  <select required name="destinationLocationId" className="field mt-1" defaultValue="">
+                  <select required name="destinationLocationId" className="field mt-1" value={destinationLocationId} onChange={(event) => setDestinationLocationId(event.target.value)}>
                     <option value="" disabled>Select after choosing destination</option>
                     {model.locations.filter((location) => location.branchId === destinationBranchId && location.locationType !== 'quarantine').map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
                   </select>
@@ -261,7 +267,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                 <label className="text-sm">Destination custody account
                   <select required name="destinationCustodyAccountId" className="field mt-1" defaultValue="">
                     <option value="" disabled>Select destination custody</option>
-                    {model.custodyAccounts.filter((account) => account.branchId === destinationBranchId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
+                    {model.custodyAccounts.filter((account) => account.branchId === destinationBranchId && account.locationId === destinationLocationId && ['location', 'staff'].includes(account.accountType)).map((account) => <option key={account.id} value={account.id}>{account.accountType} · {account.id.slice(0, 8)}</option>)}
                   </select>
                 </label>
               </div>
@@ -307,8 +313,9 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
           const canReconcile = transfer.state === 'partially_received' && canSubmitReconciliation(transfer)
             && outstanding.length > 0 && !transfer.reconciliationEventId;
           const receiveLocations = receivingLocations;
+          const receivingLocationId = receivingLocationByTransfer[transfer.id] ?? '';
           const receiveAccounts = model.custodyAccounts.filter((account) =>
-            account.branchId === branchId && account.accountType === 'location');
+            account.branchId === branchId && account.locationId === receivingLocationId && account.accountType === 'location');
           const quarantineLocationId = quarantineLocationByTransfer[transfer.id] ?? '';
           const quarantineAccounts = model.custodyAccounts.filter((account) =>
             account.branchId === branchId && account.locationId === quarantineLocationId && account.accountType === 'quarantine');
@@ -363,7 +370,7 @@ export function InventoryTransferOperations({ branchId, variants, model, userId 
                     </div>
                   ))}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="text-sm">Receiving location<select name="receivingLocationId" required className="field mt-1" defaultValue=""><option value="" disabled>Select location</option>{receiveLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+                    <label className="text-sm">Receiving location<select name="receivingLocationId" required className="field mt-1" value={receivingLocationId} onChange={(event) => setReceivingLocationByTransfer((current) => ({ ...current, [transfer.id]: event.target.value }))}><option value="" disabled>Select location</option>{receiveLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
                     <label className="text-sm">Receiving custody account<select name="receivingCustodyAccountId" required className="field mt-1" defaultValue=""><option value="" disabled>Select account</option>{receiveAccounts.map((account) => <option key={account.id} value={account.id}>{account.id.slice(0, 8)}</option>)}</select></label>
                     <label className="text-sm">Quarantine location (required for exceptions)<select name="quarantineLocationId" className="field mt-1" value={quarantineLocationId} onChange={(event) => setQuarantineLocationByTransfer((current) => ({ ...current, [transfer.id]: event.target.value }))}><option value="">Not required</option>{quarantineLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
                     <label className="text-sm">Quarantine custody account<select name="quarantineCustodyAccountId" className="field mt-1" defaultValue=""><option value="">Not required</option>{quarantineAccounts.map((account) => <option key={account.id} value={account.id}>{account.id.slice(0, 8)}</option>)}</select></label>
