@@ -26,7 +26,7 @@ const adjustmentLine = z.object({
   direction: z.enum(['increase', 'decrease'])
 }).strict();
 
-const nonnegativeDecimal = z.string().regex(/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/);
+const nonnegativeDecimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/);
 const transferRequestLine = z.object({
   variantId: uuid,
   batchId: uuid.optional(),
