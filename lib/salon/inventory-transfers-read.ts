@@ -43,6 +43,7 @@ export type InventoryTransferRead = {
   destinationApprovedBy: string | null;
   dispatchedBy: string | null;
   receiptEventId: string | null;
+  receiptRecordedBy: string | null;
   receiptLines: JsonObject[];
   reconciliationEventId: string | null;
   reconciliationSubmittedBy: string | null;
@@ -212,6 +213,7 @@ export async function loadInventoryTransferReadModel(
       destinationApprovedBy: destinationApproval?.actor_id ?? null,
       dispatchedBy: dispatch?.actor_id ?? null,
       receiptEventId: receipt?.id ?? null,
+      receiptRecordedBy: receipt?.actor_id ?? null,
       receiptLines: Array.isArray(receipt?.metadata.lines) ? receipt.metadata.lines.map(objectValue) : [],
       reconciliationEventId: reconciliation?.id ?? null,
       reconciliationSubmittedBy: reconciliation?.actor_id ?? null,
