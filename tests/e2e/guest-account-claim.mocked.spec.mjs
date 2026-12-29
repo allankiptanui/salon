@@ -129,7 +129,7 @@ test('a verified customer claims the pending guest appointment before navigating
   }]);
   let authenticated = false;
   await mockGuestStatus(page, () => true, () => authenticated);
-  const flowEvents: string[] = [];
+  const flowEvents = [];
   let claimCalled = false;
   const jwt = (payload) =>
     `e30.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.e2e-signature`;
@@ -161,8 +161,8 @@ test('a verified customer claims the pending guest appointment before navigating
   });
   await page.goto('/login?next=%2Fapp%2Fcustomer%2Fappointments');
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
-  await expect(page.getByText(/Complete account setup to claim and manage it/)).toBeVisible();
-  await page.getByLabel('Email').fill(guestEmail);
+  await expect(page.getByText(/Use the email address from your saved booking/)).toBeVisible();
+  await expect(page.getByLabel('Email')).toHaveValue(guestEmail);
   await page.getByRole('textbox', { name: 'Password' }).fill('CorrectHorseBattery1!');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
