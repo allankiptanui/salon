@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
-import { Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Menu, X, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { Dialog } from '@/components/ui/dialog';
 import { NavGlyph } from './icons';
@@ -33,8 +33,24 @@ function Links({ role, items, unread, collapsed, onNavigate }: { role: string; i
   );
 }
 
+function OwnerLink({ ownerAccess, collapsed = false, onNavigate }: { ownerAccess: boolean; collapsed?: boolean; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  if (!ownerAccess) return null;
+  const active = pathname === '/platform-owner' || pathname.startsWith('/platform-owner/');
+  return (
+    <nav aria-label="Platform administration" className="px-3 py-2">
+      <Link href="/platform-owner" onClick={onNavigate} title={collapsed ? 'Platform Owner' : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-champagne font-medium text-fg' : 'text-muted hover:bg-champagne/60 hover:text-fg'}`}>
+        <ShieldCheck size={18} aria-hidden />
+        <span className={collapsed ? 'sr-only' : ''}>Platform Owner</span>
+      </Link>
+    </nav>
+  );
+}
+
 // Desktop: fixed rail (collapsible, remembered per browser).
-export function Sidebar({ role, items, unread, name }: { role: string; items: NavItem[]; unread: number; name: string }) {
+export function Sidebar({ role, items, unread, name, ownerAccess = false }: { role: string; items: NavItem[]; unread: number; name: string; ownerAccess?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => { try { setCollapsed(localStorage.getItem('sidebar') === '1'); } catch {} }, []);
   function toggle() {
@@ -45,7 +61,7 @@ export function Sidebar({ role, items, unread, name }: { role: string; items: Na
       <div className={`flex h-16 items-center ${collapsed ? 'justify-center' : 'px-5'}`}>
         <Link href={`/app/${role}`} aria-label="Lilland Salon home"><Logo compact={collapsed} /></Link>
       </div>
-      <div className="flex-1 overflow-y-auto py-2"><Links role={role} items={items} unread={unread} collapsed={collapsed} /></div>
+      <div className="flex-1 overflow-y-auto py-2"><Links role={role} items={items} unread={unread} collapsed={collapsed} /><OwnerLink ownerAccess={ownerAccess} collapsed={collapsed} /></div>
       <div className="border-t border-line p-3">
         <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs text-muted hover:bg-champagne/60 hover:text-fg">
@@ -58,7 +74,7 @@ export function Sidebar({ role, items, unread, name }: { role: string; items: Na
 }
 
 // Mobile / tablet: hamburger opens a drawer (native dialog: focus trap, Esc, backdrop).
-export function MobileMenu({ role, items, unread, name }: { role: string; items: NavItem[]; unread: number; name: string }) {
+export function MobileMenu({ role, items, unread, name, ownerAccess = false }: { role: string; items: NavItem[]; unread: number; name: string; ownerAccess?: boolean }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const titleId = useId();
@@ -74,6 +90,7 @@ export function MobileMenu({ role, items, unread, name }: { role: string; items:
           <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-champagne"><X size={20} aria-hidden /></button>
         </div>
         <Links role={role} items={items} unread={unread} collapsed={false} onNavigate={() => setOpen(false)} />
+        <OwnerLink ownerAccess={ownerAccess} onNavigate={() => setOpen(false)} />
         <p className="mt-6 truncate px-6 pb-6 text-xs text-muted">{name} · {role}</p>
       </Dialog>
     </div>
