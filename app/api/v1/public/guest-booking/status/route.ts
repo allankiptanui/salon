@@ -6,8 +6,10 @@ import { hashGuestClaimToken, isValidGuestClaimToken } from '@/lib/salon/guest-b
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const token = (await cookies()).get('lilland_guest_claim')?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('lilland_guest_claim')?.value;
   if (!isValidGuestClaimToken(token)) {
+    if (token) cookieStore.delete('lilland_guest_claim');
     const response = ok({ required: false });
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     return response;
@@ -18,6 +20,7 @@ export async function GET() {
   if (error) return fail(503, 'guest_booking_check_failed', 'We could not check your saved booking. Refresh and try again.');
   const claim = Array.isArray(data) ? data[0] : null;
   if (!claim) {
+    cookieStore.delete('lilland_guest_claim');
     const response = ok({ required: false, expired: true });
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     return response;
