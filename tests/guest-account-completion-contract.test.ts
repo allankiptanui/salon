@@ -14,11 +14,11 @@ const password = readFileSync('components/complete-account-form.tsx', 'utf8');
 describe('guest booking account completion', () => {
   it('looks up only an unclaimed, pending guest booking with unexpired claim and payment windows', () => {
     expect(migration).toContain("p_token_hash !~ '^[0-9a-f]{64}$'");
-    expect(migration).toContain("c.token_hash=decode(p_token_hash,'hex')");
+    expect(migration).toContain("c.token_hash = decode(p_token_hash, 'hex')");
     expect(migration).toContain('c.claimed_at is null');
     expect(migration).toContain('a.customer_id is null');
-    expect(migration).toContain("a.status='pending'");
-    expect(migration).toContain('c.expires_at>now()');
+    expect(migration).toContain("a.status = 'pending'");
+    expect(migration).toContain('c.expires_at > now()');
     expect(migration).toContain('a.payment_hold_expires_at>now()');
     expect(migration).toContain('from public, anon, authenticated');
     expect(migration).toContain('to service_role');
