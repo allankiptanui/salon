@@ -8,6 +8,15 @@ import { isPlatformOwnerPath, passwordStrength, safeNext, validateAuth, type Fie
 
 function Err({ id, msg }: { id: string; msg?: string }) { return msg ? <p id={id} role="alert" className="error-text">{msg}</p> : null; }
 
+function validateGuestSignup(v: { full_name: string; phone: string; email: string }) {
+  const errors: FieldErrors = {};
+  if (v.full_name.trim().length < 2) errors.full_name = 'Please enter your full name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) errors.email = 'Enter a valid email address.';
+  const digits = v.phone.replace(/[\s()+-]/g, '');
+  if (digits && !/^\d{9,15}$/.test(digits)) errors.phone = 'Use digits only, for example 0712 345 678.';
+  return errors;
+}
+
 type MfaStep = 'password' | 'challenge' | 'enroll';
 
 export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
@@ -17,9 +26,14 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const delivery = requestedDelivery === 'studio' || requestedDelivery === 'mobile' ? requestedDelivery : null;
   const defaultNext = delivery ? `/provider/setup?delivery=${delivery}` : '/app';
   const next = safeNext(searchParams.get('next'), defaultNext);
+  const salonSlug = searchParams.get('salon') ?? undefined;
   const ownerSignIn = mode === 'login' && isPlatformOwnerPath(next);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [guestStatusChecked, setGuestStatusChecked] = useState(false);
+  const [guestClaimRequired, setGuestClaimRequired] = useState(false);
+  const [guestClaimEmail, setGuestClaimEmail] = useState('');
+  const [emailValue, setEmailValue] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
@@ -32,7 +46,45 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [secret, setSecret] = useState('');
   const [code, setCode] = useState('');
   const strength = passwordStrength(pw);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/public/guest-booking/status', { cache: 'no-store' })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error?.message || 'Could not check saved booking.');
+        return body.data;
+      })
+      .then(async (data) => {
+        if (!active) return;
+        if (data.required) {
+          setGuestClaimRequired(true);
+          setGuestClaimEmail(data.email || '');
+          setEmailValue(data.email || '');
+        }
+        setGuestStatusChecked(true);
+        const client = createClient();
+        const { data: auth } = await client.auth.getUser();
+        if (active && auth.user && data.required) {
+          const claim = await fetch('/api/v1/public/guest-booking/claim', { method: 'POST' });
+          if (claim.ok) {
+            router.replace('/app/customer/appointments');
+            router.refresh();
+          } else {
+            const body = await claim.json().catch(() => ({}));
+            setError(body.error?.message || 'Sign in is complete, but your saved booking still needs to be claimed.');
+          }
+        }
+      })
+      .catch((reason) => {
+        if (active) {
+          setGuestStatusChecked(true);
+          setError(reason instanceof Error ? reason.message : 'We could not check your saved booking. Refresh before continuing.');
+        }
+      });
+    return () => { active = false; };
+  }, [router]);
+
+  useEffect(() => { if (guestStatusChecked) setReady(true); }, [guestStatusChecked]);
 
   async function beginOwnerMfa(supabase: ReturnType<typeof createClient>) {
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -134,7 +186,8 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       password: String(f.get('password') ?? ''),
       confirm_password: String(f.get('confirm_password') ?? '')
     };
-    const fe = validateAuth(mode, v);
+    const guestSignup = mode === 'signup' && guestClaimRequired;
+    const fe = guestSignup ? validateGuestSignup(v) : validateAuth(mode, v);
     setErrs(fe);
     if (Object.keys(fe).length) {
       (e.currentTarget.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus();
@@ -148,12 +201,17 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         const response = await fetch('/api/v1/auth/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(v)
+          body: JSON.stringify(guestSignup ? { full_name: v.full_name, phone: v.phone, email: v.email, ...(salonSlug ? { salonSlug } : {}) } : { ...v, ...(salonSlug ? { salonSlug } : {}) })
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
           setBusy(false);
           return setError(body.error?.message ?? 'Could not create your account. Please try again.');
+        }
+        if (guestSignup) {
+          setBusy(false);
+          setNotice('A secure verification email has been sent. Verify your email, then choose your password to finish account setup and claim your saved booking.');
+          return;
         }
       } catch {
         setBusy(false);
@@ -207,6 +265,16 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </div>
         {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
         {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
+      {notice && guestClaimRequired && mode === 'signup' && <button type="button" className="text-sm text-brand underline" onClick={async () => {
+        setBusy(true); setError('');
+        try {
+          const response = await fetch('/api/v1/auth/guest-booking/resend', { method: 'POST' });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) setError(body.error?.message || 'Could not resend the verification email.');
+          else setNotice('A fresh verification email has been sent. Check your inbox and spam folder.');
+        } catch { setError('Could not contact the email service. Your booking remains saved; try again.'); }
+        finally { setBusy(false); }
+      }}>Resend verification email</button>}
         <button disabled={busy || code.length !== 6} className="btn w-full">{busy ? 'Verifying…' : mfaStep === 'enroll' ? 'Verify and enable MFA' : 'Verify and continue'}</button>
       </form>
     );
@@ -223,8 +291,9 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </>
       )}
       <div><label className="label" htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="field" {...mark('email')} /><Err id="email-err" msg={errs.email} /></div>
-      <div>
+        <input id="email" name="email" type="email" required autoComplete="email" value={guestClaimRequired ? guestClaimEmail : emailValue} onChange={(event) => setEmailValue(event.target.value)} readOnly={guestClaimRequired} className="field" {...mark('email')} />
+        {guestClaimRequired && <p className="help">Use the email address from your saved booking. Verify that address to claim the appointment.</p>}<Err id="email-err" msg={errs.email} /></div>
+      {(mode === 'login' || !guestClaimRequired) && <div>
         <div className="flex items-end justify-between"><label className="label" htmlFor="password">Password</label>
           {mode === 'login' && <Link href="/forgot-password" className="mb-1.5 text-xs text-brand underline underline-offset-4">Forgot password?</Link>}</div>
         <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined}
@@ -236,16 +305,16 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
             <p className="help" aria-live="polite">{pw ? `${strength.label}. ` : ''}Use at least 8 characters. A longer phrase is stronger.</p>
           </div>
         )}
-      </div>
-      {mode === 'signup' && <div><label className="label" htmlFor="confirm_password">Confirm password</label>
+      </div>}
+      {mode === 'signup' && !guestClaimRequired && <div><label className="label" htmlFor="confirm_password">Confirm password</label>
         <PasswordInput id="confirm_password" name="confirm_password" autoComplete="new-password" minLength={8}
           value={confirmPw} onChange={setConfirmPw} describedBy={errs.confirm_password ? 'confirm_password-err' : undefined} invalid={!!errs.confirm_password} />
         <Err id="confirm_password-err" msg={errs.confirm_password} />
       </div>}
-      {mode === 'signup' && <p className="help">Email confirmation and SMS verification are temporarily disabled. Use an email address you control; ownership verification will be restored before production launch.</p>}
+      {mode === 'signup' && (guestClaimRequired ? <p className="help">Your appointment is saved. Verify your email to finish setting up your customer account and claim the booking. You will choose your password after verification.</p> : <p className="help">Email confirmation and SMS verification are temporarily disabled. Use an email address you control; ownership verification will be restored before production launch.</p>)}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
-      <button disabled={busy || !ready} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
+      <button disabled={busy || !ready || !guestStatusChecked} className="btn w-full">{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
       <p className="text-center text-sm text-muted">
         {mode === 'signup'
           ? <>Have an account? <Link href={`/login${continuationQuery}`} className="text-brand underline underline-offset-4">Sign in</Link></>
