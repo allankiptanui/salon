@@ -49,6 +49,18 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     let selectedFactorId = verified?.id;
 
     if (!selectedFactorId) {
+      // An interrupted enrollment leaves an unverified factor behind. Its TOTP
+      // secret cannot be recovered from listFactors(), and reusing the same
+      // friendly name causes Supabase Auth to reject a second enrollment.
+      // Remove only this flow's unverified factor before issuing a fresh secret.
+      const pending = factors.totp.find(
+        (factor) => factor.status === 'unverified' && factor.friendly_name === 'Lilland platform owner'
+      );
+      if (pending) {
+        const { error: cleanupError } = await supabase.auth.mfa.unenroll({ factorId: pending.id });
+        if (cleanupError) throw cleanupError;
+      }
+
       const { data: enrollment, error: enrollmentError } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: 'Lilland platform owner'
@@ -158,8 +170,11 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       if (ownerSignIn) {
         try {
           await beginOwnerMfa(supabase);
-        } catch {
-          setError('Could not start platform-owner MFA. Your session has not been granted platform-owner access. Try again or contact support.');
+        } catch (mfaError) {
+          const detail = mfaError instanceof Error ? mfaError.message : '';
+          setError(detail
+            ? `Could not start platform-owner MFA: ${detail}. Your session has not been granted platform-owner access.`
+            : 'Could not start platform-owner MFA. Your session has not been granted platform-owner access. Try again or contact support.');
         } finally {
           setBusy(false);
         }
