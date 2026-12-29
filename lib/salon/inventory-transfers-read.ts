@@ -110,6 +110,10 @@ function textValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function scalarTextValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
 function requestLines(value: unknown): InventoryTransferLineRead[] {
   if (!Array.isArray(value)) return [];
   return value.map((item, index) => {
@@ -268,7 +272,7 @@ export async function loadInventoryTransferReadModel(
         receiptEventId: textValue(identified.metadata.receipt_event_id),
         actualVariantId: textValue(identified.metadata.actual_variant_id),
         actualBatchId: textValue(identified.metadata.actual_batch_id) || null,
-        quantity: textValue(identified.metadata.quantity),
+        quantity: scalarTextValue(identified.metadata.quantity),
         reason: identified.reason,
         quarantineLocationId: textValue(identified.metadata.quarantine_location_id),
         quarantineCustodyAccountId: textValue(identified.metadata.quarantine_custody_account_id),
