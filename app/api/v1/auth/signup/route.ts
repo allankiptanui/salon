@@ -49,9 +49,11 @@ export async function POST(request: Request) {
     if (!(await rateLimit('customer-signup:ip:' + createHash('sha256').update(ip).digest('hex'), 20, 60 * 60_000))) return fail(429, 'rate_limited', 'Too many account creation attempts from this connection. Try again later.');
 
     const salonId = await getPublicSalonId(typeof salonSlug === 'string' ? salonSlug : null);
-    if (!salonId) return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable. Please choose a salon booking link or contact reception.');
-    const { data: salon, error: salonError } = await db.from('salons').select('id').eq('id', salonId).eq('active', true).maybeSingle();
-    if (salonError || !salon) return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable.');
+    if (typeof salonSlug === 'string' && !salonId) return fail(404, 'salon_not_found', 'That salon is not accepting new customer registrations.');
+    if (salonId) {
+      const { data: salon, error: salonError } = await db.from('salons').select('id').eq('id', salonId).eq('active', true).maybeSingle();
+      if (salonError || !salon) return fail(503, 'signup_unavailable', 'Account registration is temporarily unavailable.');
+    }
 
     const { data: created, error: createError } = await db.auth.admin.createUser({
       email,
@@ -63,13 +65,15 @@ export async function POST(request: Request) {
       console.error('[signup] account creation failed:', createError?.code ?? 'unknown');
       return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or reset your password.');
     }
-    const { error: linkError } = await db.from('salon_customers').upsert({
-      salon_id: salon.id, customer_id: created.user.id, active: true
-    }, { onConflict: 'salon_id,customer_id', ignoreDuplicates: true });
-    if (linkError) {
-      await db.auth.admin.deleteUser(created.user.id);
-      console.error('[signup] salon customer link failed:', linkError.code ?? 'unknown');
-      return fail(500, 'signup_unavailable', 'Your account could not be linked to the salon. Please try again or contact reception.');
+    if (salonId) {
+      const { error: linkError } = await db.from('salon_customers').upsert({
+        salon_id: salonId, customer_id: created.user.id, active: true
+      }, { onConflict: 'salon_id,customer_id', ignoreDuplicates: true });
+      if (linkError) {
+        await db.auth.admin.deleteUser(created.user.id);
+        console.error('[signup] salon customer link failed:', linkError.code ?? 'unknown');
+        return fail(500, 'signup_unavailable', 'Your account could not be linked to the salon. Please try again or contact reception.');
+      }
     }
     return ok({ created: true }, 201);
   }
