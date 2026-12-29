@@ -15,7 +15,7 @@ describe('public Salon booking tenant and abuse boundary', () => {
   it('resolves an explicit active salon slug and fails closed for ambiguous unqualified tenancy', () => {
     expect(tenant).toContain("eq('slug', salonSlug).eq('active', true).maybeSingle()");
     expect(tenant).toContain(".select('id').eq('active', true).limit(2)");
-    expect(tenant).toContain('data?.length !== 1');
+    expect(tenant).toContain('data.length !== 1');
     expect(tenant).not.toContain("'lilland-salon'");
     expect(page).toContain('isPublicSalonSlug(salonSlug)');
   });
