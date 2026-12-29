@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(
-  'supabase/migrations/20261228100000_marketplace_public_rpc_server_only_acl_v1.sql',
+  'supabase/migrations/20261229100310_marketplace_public_rpc_server_only_acl_v1.sql',
   'utf8'
 );
 const acceptance = readFileSync(
