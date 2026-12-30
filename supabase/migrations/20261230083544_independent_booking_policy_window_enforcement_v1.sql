@@ -20,7 +20,7 @@ create table public.professional_booking_policies (
     check (customer_policy_note is null or length(customer_policy_note) <= 1200),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint professional_booking_policies_deposit_requirement_check
+  constraint professional_booking_policies_check
     check (
       (deposit_required and deposit_percentage between 1 and 100)
       or (not deposit_required and deposit_percentage=0)
