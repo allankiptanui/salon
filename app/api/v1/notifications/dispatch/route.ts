@@ -8,7 +8,6 @@ export const runtime='nodejs';
 const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
-function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
 async function replayPendingResendEvents(db:any,providerReference:string){
   const {error}=await db.rpc('replay_resend_webhook_events_v1',{p_provider_reference:providerReference});
