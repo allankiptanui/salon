@@ -5,4 +5,4 @@ values(true,'00000000-0000-0000-0000-000000000199');
 
 -- Supabase's production ACL permits authenticated users to read their own
 -- appointment events; row visibility remains constrained by the migration's RLS policy.
-grant select on public.independent_appointment_events to authenticated;
+grant select on public.independent_appointment_events to authenticated,service_role;
