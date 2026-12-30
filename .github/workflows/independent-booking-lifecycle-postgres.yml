@@ -131,8 +131,11 @@ jobs:
           20261218172628_independent_provider_rls_and_verification_resubmission_hardening_v1.sql
           20261218173227_independent_booking_destination_region_options_v1.sql
           20261218195241_independent_booking_notification_outbox_v1.sql
+          20261218195338_independent_booking_notification_event_fk_fix_v1.sql
           20261218200537_independent_notification_preferences_and_channel_consent_v1.sql
           20261218232220_independent_booking_reminders_v1.sql
+          20261219203551_independent_booking_cancellation_rescheduling_v1.sql
+          20261219203819_independent_customer_booking_professional_timezone_v1.sql
           20261218234349_revoke_public_execution_from_trigger_functions_v1.sql
           20261218234506_move_btree_gist_extension_to_extensions_schema_v1.sql
           20261219055459_enable_rls_on_private_mobile_booking_destinations_v1.sql
@@ -144,6 +147,8 @@ jobs:
           20261223100000_platform_capability_grants_foundation_v1.sql
           20261223101000_platform_security_audit_foundation_v1.sql
           20261223102000_platform_capability_authorization_v1.sql
+          20261223107000_marketplace_global_suspension_booking_guard_v1.sql
+          20261230083544_independent_booking_policy_window_enforcement_v1.sql
           MIGRATIONS
 
       - name: Seed the synthetic platform-owner principal
