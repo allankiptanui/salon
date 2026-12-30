@@ -44,6 +44,7 @@ begin
   end if;
 
   v_review:=public.submit_independent_appointment_review(v_booking,5::smallint,'Verified transactional review');
+  perform set_config('role','postgres',true);
   if not exists(
     select 1 from public.independent_appointment_reviews
     where id=v_review and appointment_id=v_booking and customer_id=v_customer
@@ -55,6 +56,7 @@ begin
       and actor_id=v_customer and to_status='pending_review'
   ) then raise exception 'review_submission_event_missing'; end if;
 
+  perform set_config('role','authenticated',true);
   begin
     perform public.submit_independent_appointment_review(v_booking,4::smallint,'Duplicate review');
     raise exception 'duplicate_review_was_accepted';
