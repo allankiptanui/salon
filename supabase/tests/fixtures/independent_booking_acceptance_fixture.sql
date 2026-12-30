@@ -22,7 +22,7 @@ returns uuid
 language sql stable
 as $$
   select coalesce(
-    nullif(current_setting('request.jwt.claim.sub',true),'')::uuid,
+    nullif(current_setting('request.jwt.claim.sub',true),''),
     nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'
   )::uuid
 $$;
