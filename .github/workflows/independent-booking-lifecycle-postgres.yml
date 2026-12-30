@@ -87,6 +87,8 @@ jobs:
           done <<'MIGRATIONS'
           20261216220223_provider_account_ownership_foundation_v1.sql
           20261216220302_provider_account_rls_membership_helper_v1.sql
+          20261216220538_provider_subscription_foundation_v1.sql
+          20261216220603_subscription_plan_and_invoice_integrity_v1.sql
           20261216220813_enable_postgis_for_provider_locations.sql
           20261216220833_provider_location_geography_foundation_v1.sql
           20261216220851_provider_service_areas_and_branch_location_mapping_v1.sql
