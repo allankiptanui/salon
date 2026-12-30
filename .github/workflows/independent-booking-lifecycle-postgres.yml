@@ -11,6 +11,7 @@ on:
       - "supabase/tests/independent_provider_rls_transactional_acceptance.sql"
       - "supabase/tests/fixtures/independent_booking_acceptance_fixture.sql"
       - "supabase/tests/fixtures/independent_booking_acceptance_owner_fixture.sql"
+      - "supabase/tests/fixtures/independent_booking_policy_table_fixture.sql"
       - ".github/workflows/independent-booking-lifecycle-postgres.yml"
   push:
     branches:
@@ -81,6 +82,11 @@ jobs:
           set -euo pipefail
           while IFS= read -r migration; do
             [[ -z "$migration" ]] && continue
+            if [[ "$migration" == "20261219182853_independent_professional_public_profile_media_qualifications_policies_v1.sql" ]]; then
+              echo "::group::Bootstrapping live provider booking policy table"
+              psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_booking_policy_table_fixture.sql
+              echo "::endgroup::"
+            fi
             echo "::group::Applying $migration"
             psql --set ON_ERROR_STOP=1 --file "supabase/migrations/$migration"
             echo "::endgroup::"
