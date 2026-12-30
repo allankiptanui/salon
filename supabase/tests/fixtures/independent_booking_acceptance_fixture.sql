@@ -15,9 +15,11 @@ create schema if not exists private;
 create schema if not exists storage;
 create schema if not exists extensions;
 
--- The PostGIS service image preloads PostGIS in public; production migrations
--- expect the Supabase extensions schema, so relocate the extension before replay.
-alter extension postgis set schema extensions;
+-- The PostGIS service image preloads extensions in public. PostGIS is not
+-- relocatable, so remove the image's preload before the production migration
+-- creates it directly in Supabase's extensions schema.
+drop extension if exists postgis_topology cascade;
+drop extension if exists postgis cascade;
 create extension if not exists btree_gist;
 
 create or replace function auth.uid()
