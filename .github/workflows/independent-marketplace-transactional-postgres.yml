@@ -38,7 +38,7 @@ jobs:
         env:
           POSTGRES_DB: lilland_acceptance
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -54,17 +54,14 @@ jobs:
           sudo apt-get install --yes postgresql-client
       - name: Create deterministic base schema
         env:
-          PGPASSWORD: postgres
         run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_payment_ledger_acceptance_fixture.sql
       - name: Apply production payment ledger migrations
         env:
-          PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261218194247_independent_appointment_payment_ledger_foundation_v1.sql
           psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261218194310_independent_payment_intent_transaction_status_sync_v1.sql
       - name: Run rollback-only transactional acceptance
         env:
-          PGPASSWORD: postgres
         run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/independent_payment_ledger_transactional_acceptance.sql
 
   provider-model-separation:
@@ -77,7 +74,7 @@ jobs:
         env:
           POSTGRES_DB: lilland_acceptance
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -93,13 +90,10 @@ jobs:
           sudo apt-get install --yes postgresql-client
       - name: Create deterministic base schema
         env:
-          PGPASSWORD: postgres
         run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/provider_operating_model_acceptance_fixture.sql
       - name: Apply production provider ownership migration
         env:
-          PGPASSWORD: postgres
         run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261216220223_provider_account_ownership_foundation_v1.sql
       - name: Run rollback-only transactional acceptance
         env:
-          PGPASSWORD: postgres
         run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/provider_operating_model_separation_transactional_acceptance.sql
