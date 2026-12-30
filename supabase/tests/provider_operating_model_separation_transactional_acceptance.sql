@@ -68,7 +68,7 @@ begin
     raise exception 'provider_account_event_mutation_was_allowed';
   exception when others then
     if sqlerrm='provider_account_event_mutation_was_allowed' then raise; end if;
-    if sqlerrm not like '%append-only%' then raise; end if;
+    if sqlerrm <> 'provider_account_events_are_append_only' then raise; end if;
   end;
 
   if not exists(select 1 from public.salon_memberships where salon_id=v_salon and user_id=v_owner and active)
