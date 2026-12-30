@@ -141,6 +141,7 @@ jobs:
           20261219055459_enable_rls_on_private_mobile_booking_destinations_v1.sql
           20261219062917_independent_provider_booking_disclosure_gate_v1.sql
           20261219064010_independent_studio_customer_address_disclosure_v1.sql
+          20261219182853_independent_professional_public_profile_media_qualifications_policies_v1.sql
           20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql
           20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql
           20261220072520_platform_owner_server_rpc_hardening_v1.sql
@@ -148,7 +149,8 @@ jobs:
           20261223101000_platform_security_audit_foundation_v1.sql
           20261223102000_platform_capability_authorization_v1.sql
           20261223107000_marketplace_global_suspension_booking_guard_v1.sql
-          20261230083544_independent_booking_policy_window_enforcement_v1.sql
+          20261227200000_independent_booking_policy_window_enforcement_v1.sql
+          20261230120000_independent_professional_booking_policies_source_reconciliation_v1.sql
           MIGRATIONS
 
       - name: Seed the synthetic platform-owner principal
