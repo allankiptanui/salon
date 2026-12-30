@@ -35,8 +35,8 @@ const entries = lines.map((line, index) => {
   return { version, sourceVersion, canonicalPath, expectedSha };
 });
 
-if (entries.length !== 274) {
-  throw new Error(`Expected 274 applied migration ledger records; manifest contains ${entries.length}.`);
+if (entries.length !== 275) {
+  throw new Error(`Expected 275 applied migration ledger records; manifest contains ${entries.length}.`);
 }
 
 const appliedVersions = new Set();
