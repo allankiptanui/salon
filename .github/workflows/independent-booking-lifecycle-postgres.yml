@@ -1,0 +1,189 @@
+name: Independent booking lifecycle PostgreSQL 16 acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/independent_booking_lifecycle_transactional_acceptance.sql"
+      - "supabase/tests/independent_mobile_booking_destination_rls_acceptance.sql"
+      - "supabase/tests/independent_provider_rls_transactional_acceptance.sql"
+      - "supabase/tests/fixtures/independent_booking_acceptance_fixture.sql"
+      - "supabase/tests/fixtures/independent_booking_acceptance_owner_fixture.sql"
+      - "supabase/tests/fixtures/independent_booking_policy_table_fixture.sql"
+      - ".github/workflows/independent-booking-lifecycle-postgres.yml"
+  push:
+    branches:
+      - reconciliation/independent-marketplace-db-acceptance-20261230
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/independent-booking-lifecycle-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  independent-booking:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Independent booking lifecycle, reminders and cancellation
+            test_file: supabase/tests/independent_booking_lifecycle_transactional_acceptance.sql
+          - name: Independent mobile destination privacy and RLS
+            test_file: supabase/tests/independent_mobile_booking_destination_rls_acceptance.sql
+          - name: Independent provider moderation and cross-account RLS
+            test_file: supabase/tests/independent_provider_rls_transactional_acceptance.sql
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_DB: lilland_acceptance
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lilland_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: lilland_acceptance
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify disposable PostgreSQL 16 + PostGIS
+        run: |
+          psql --set ON_ERROR_STOP=1 --command "select current_setting('server_version') as postgres_version, postgis_full_version() as postgis_version;"
+
+      - name: Create deterministic Supabase core and synthetic test actors
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_booking_acceptance_fixture.sql
+
+      - name: Apply actual production provider, geography, professional and booking migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r migration; do
+            [[ -z "$migration" ]] && continue
+            if [[ "$migration" == "20261219182853_independent_professional_public_profile_media_qualifications_policies_v1.sql" ]]; then
+              echo "::group::Bootstrapping live provider booking policy table"
+              psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_booking_policy_table_fixture.sql
+              echo "::endgroup::"
+              echo "::group::Bootstrapping existing professional qualifications table"
+              psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_professional_qualifications_fixture.sql
+              echo "::endgroup::"
+            fi
+            echo "::group::Applying $migration"
+            psql --set ON_ERROR_STOP=1 --file "supabase/migrations/$migration"
+            echo "::endgroup::"
+          done <<'MIGRATIONS'
+          20261216220223_provider_account_ownership_foundation_v1.sql
+          20261216220302_provider_account_rls_membership_helper_v1.sql
+          20261216220538_provider_subscription_foundation_v1.sql
+          20261216220603_subscription_plan_and_invoice_integrity_v1.sql
+          20261216220813_enable_postgis_for_provider_locations.sql
+          20261216220833_provider_location_geography_foundation_v1.sql
+          20261216220851_provider_service_areas_and_branch_location_mapping_v1.sql
+          20261217091736_independent_professional_operations_foundation_v1.sql
+          20261217091810_independent_professional_moderation_hardening_v1.sql
+          20261217091932_independent_professional_policy_scope_fix_v1.sql
+          20261217092009_independent_professional_availability_integrity_v1.sql
+          20261217092109_move_professional_permission_helper_to_private_schema_v1.sql
+          20261217102159_professional_verification_and_moderation_workflows_v1.sql
+          20261217102221_professional_moderation_transition_hardening_v1.sql
+          20261217102235_professional_verification_owner_submission_access_v1.sql
+          20261217102255_professional_verification_submission_guard_fix_v1.sql
+          20261217102313_professional_moderation_admin_read_access_v1.sql
+          20261217102343_professional_moderation_queue_and_audit_hardening_v1.sql
+          20261217102416_professional_moderation_policy_and_index_optimization_v1.sql
+          20261217102631_independent_booking_foundation_v1.sql
+          20261217102653_independent_booking_slot_and_confirmation_rpcs_v1.sql
+          20261217102729_independent_booking_lifecycle_controls_v1.sql
+          20261217102807_independent_booking_foreign_key_indexes_v1.sql
+          20261217102817_independent_booking_provider_lifecycle_v1.sql
+          20261217104419_independent_marketplace_discovery_privacy_v1.sql
+          20261217104451_marketplace_discovery_private_executor_v1.sql
+          20261217104835_independent_mobile_service_location_booking_v1.sql
+          20261217104847_mobile_booking_destination_deferred_integrity_v1.sql
+          20261217104913_mobile_service_area_hierarchy_and_booking_validation_v1.sql
+          20261217104935_independent_booking_legacy_confirmation_location_guard_v1.sql
+          20261217105213_independent_professional_location_settings_rpcs_v1.sql
+          20261217105436_independent_professional_delivery_configuration_and_settings_read_v1.sql
+          20261217105445_independent_delivery_validation_draft_service_compatibility_v1.sql
+          20261217123005_independent_professional_public_profile_detail_v1.sql
+          20261217123147_independent_marketplace_geographic_search_v1.sql
+          20261217123449_independent_provider_booking_operations_read_v1.sql
+          20261217123505_independent_booking_operations_duplicate_index_cleanup_v1.sql
+          20261217123628_independent_provider_booking_detail_history_schedule_v1.sql
+          20261217123657_independent_provider_booking_detail_account_scope_guard_v1.sql
+          20261217123942_independent_booking_action_security_idempotency_destination_guard_v1.sql
+          20261217124025_independent_destination_readonly_function_stability_fix_v1.sql
+          20261217124435_customer_self_service_cancellation_after_provider_acceptance_v1.sql
+          20261217124546_independent_professional_public_booking_options_v1.sql
+          20261218172628_independent_provider_rls_and_verification_resubmission_hardening_v1.sql
+          20261218173227_independent_booking_destination_region_options_v1.sql
+          20261218195241_independent_booking_notification_outbox_v1.sql
+          20261218195338_independent_booking_notification_event_fk_fix_v1.sql
+          20261218200537_independent_notification_preferences_and_channel_consent_v1.sql
+          20261218232220_independent_booking_reminders_v1.sql
+          20261219203551_independent_booking_cancellation_rescheduling_v1.sql
+          20261219203819_independent_customer_booking_professional_timezone_v1.sql
+          20261218234349_revoke_public_execution_from_trigger_functions_v1.sql
+          20261218234506_move_btree_gist_extension_to_extensions_schema_v1.sql
+          20261219055459_enable_rls_on_private_mobile_booking_destinations_v1.sql
+          20261219062917_independent_provider_booking_disclosure_gate_v1.sql
+          20261219064010_independent_studio_customer_address_disclosure_v1.sql
+          20261219181043_professional_signup_legal_consent_v1.sql
+          20261219181048_professional_application_workflow_v1.sql
+          20261219181052_professional_application_progress_linking_v1.sql
+          20261219181057_professional_application_submission_review_v1.sql
+          20261219181102_professional_application_submission_authorization_hardening_v1.sql
+          20261219182853_independent_professional_public_profile_media_qualifications_policies_v1.sql
+          20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql
+          20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql
+          20261220072520_platform_owner_server_rpc_hardening_v1.sql
+          20261223100000_platform_capability_grants_foundation_v1.sql
+          20261223101000_platform_security_audit_foundation_v1.sql
+          20261223102000_platform_capability_authorization_v1.sql
+          20261223107000_marketplace_global_suspension_booking_guard_v1.sql
+          20261227200000_independent_booking_policy_window_enforcement_v1.sql
+          20261230120000_independent_professional_booking_policies_source_reconciliation_v1.sql
+          MIGRATIONS
+
+      - name: Seed the synthetic platform-owner principal
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_booking_acceptance_owner_fixture.sql
+
+      - name: Run original rollback-only acceptance test
+        run: |
+          psql --set ON_ERROR_STOP=1 --file "${{ matrix.test_file }}"
+
+      - name: Verify rollback left no synthetic business records
+        run: |
+          psql --set ON_ERROR_STOP=1 --command "
+            do \$verify\$
+            begin
+              if exists (select 1 from public.provider_accounts where account_name like 'ROLLBACK %')
+                 or exists (select 1 from public.professional_profiles where display_name like 'Rollback %')
+                 or exists (select 1 from public.independent_appointments) then
+                raise exception 'acceptance_test_records_were_not_rolled_back';
+              end if;
+            end
+            \$verify\$;
+          "
