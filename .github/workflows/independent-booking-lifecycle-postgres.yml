@@ -86,6 +86,9 @@ jobs:
               echo "::group::Bootstrapping live provider booking policy table"
               psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_booking_policy_table_fixture.sql
               echo "::endgroup::"
+              echo "::group::Bootstrapping existing professional qualifications table"
+              psql --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_professional_qualifications_fixture.sql
+              echo "::endgroup::"
             fi
             echo "::group::Applying $migration"
             psql --set ON_ERROR_STOP=1 --file "supabase/migrations/$migration"
