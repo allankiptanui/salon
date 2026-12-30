@@ -20,21 +20,37 @@ const entries = lines.map((line, index) => {
   if (!/^\d{14}$/.test(version) || !name || verified !== 'true') {
     throw new Error(`Invalid migration manifest values on row ${index + 2}.`);
   }
-  if (canonicalPath !== `${migrationDirectory}/${version}_${name}.sql`) {
+
+  const filename = basename(canonicalPath);
+  const sourceMatch = /^(\d{14})_(.+)\.sql$/.exec(filename);
+  if (!sourceMatch || canonicalPath !== `${migrationDirectory}/${filename}`) {
     throw new Error(`Non-canonical migration path on row ${index + 2}: ${canonicalPath}`);
   }
-  return { version, canonicalPath, expectedSha };
+
+  const [, sourceVersion, sourceName] = sourceMatch;
+  const isLedgerVersionAlias = version !== sourceVersion && name === filename.slice(0, -4);
+  if (name !== sourceName && !isLedgerVersionAlias) {
+    throw new Error(`Manifest name does not match source filename on row ${index + 2}: ${canonicalPath}`);
+  }
+  return { version, sourceVersion, canonicalPath, expectedSha };
 });
 
-if (entries.length !== 269) {
-  throw new Error(`Expected 269 applied migration records; manifest contains ${entries.length}.`);
+if (entries.length !== 274) {
+  throw new Error(`Expected 274 applied migration ledger records; manifest contains ${entries.length}.`);
 }
 
-const versions = new Set();
+const appliedVersions = new Set();
+const sourceVersions = new Set();
 const appliedPaths = new Set();
 for (const entry of entries) {
-  if (versions.has(entry.version)) throw new Error(`Duplicate applied migration version: ${entry.version}`);
-  versions.add(entry.version);
+  if (appliedVersions.has(entry.version)) {
+    throw new Error(`Duplicate applied migration ledger version: ${entry.version}`);
+  }
+  if (sourceVersions.has(entry.sourceVersion)) {
+    throw new Error(`Duplicate applied migration source filename version: ${entry.sourceVersion}`);
+  }
+  appliedVersions.add(entry.version);
+  sourceVersions.add(entry.sourceVersion);
   appliedPaths.add(entry.canonicalPath);
 
   const file = readFileSync(entry.canonicalPath);
@@ -65,10 +81,10 @@ for (const path of forwardSet) {
   if (appliedPaths.has(path)) throw new Error(`Applied migration is also marked forward: ${path}`);
   readFileSync(path);
   const match = /^(\d{14})_/.exec(basename(path));
-  if (!match || versions.has(match[1])) {
-    throw new Error(`Invalid or duplicate forward migration version: ${path}`);
+  if (!match || sourceVersions.has(match[1])) {
+    throw new Error(`Invalid or already-applied migration source version: ${path}`);
   }
-  versions.add(match[1]);
+  sourceVersions.add(match[1]);
 }
 
 const activeFiles = readdirSync(migrationDirectory)
@@ -87,4 +103,4 @@ if (unexpected.length || missing.length) {
   ].join('\n'));
 }
 
-console.log(`Verified ${entries.length} applied migration sources and ${forwardSet.size} staged forward migrations.`);
+console.log(`Verified ${entries.length} applied migration sources (including ledger-version aliases) and ${forwardSet.size} staged forward migrations.`);
