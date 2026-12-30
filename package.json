@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:mailpit": "vitest run tests/mailpit-integration.test.ts",
     "verify:migrations": "node scripts/verify-supabase-migration-manifest.mjs"
   },
   "dependencies": {
