@@ -1,0 +1,70 @@
+name: Provider application and booking policy migration acceptance
+
+on:
+  pull_request:
+    branches: [integration/full-reconciliation]
+    paths:
+      - "supabase/migrations/20261227150000_professional_application_progress_atomic_sync_v1.sql"
+      - "supabase/migrations/20261227160000_professional_signup_auth_cleanup_queue_v1.sql"
+      - "supabase/migrations/20261227200000_independent_booking_policy_window_enforcement_v1.sql"
+      - "supabase/tests/professional_application_progress_atomic_sync_acceptance.sql"
+      - "supabase/tests/professional_signup_auth_cleanup_queue_acceptance.sql"
+      - "supabase/tests/marketplace_booking_policy_window_acceptance.sql"
+      - "supabase/tests/fixtures/provider_application_policy_acceptance_fixture.sql"
+      - "supabase/tests/fixtures/provider_booking_policy_wrappers.sql"
+      - ".github/workflows/provider-application-booking-policy-acceptance.yml"
+  push:
+    branches: [integration/full-reconciliation]
+    paths:
+      - "supabase/migrations/20261227150000_professional_application_progress_atomic_sync_v1.sql"
+      - "supabase/migrations/20261227160000_professional_signup_auth_cleanup_queue_v1.sql"
+      - "supabase/migrations/20261227200000_independent_booking_policy_window_enforcement_v1.sql"
+      - "supabase/tests/professional_application_progress_atomic_sync_acceptance.sql"
+      - "supabase/tests/professional_signup_auth_cleanup_queue_acceptance.sql"
+      - "supabase/tests/marketplace_booking_policy_window_acceptance.sql"
+      - "supabase/tests/fixtures/provider_application_policy_acceptance_fixture.sql"
+      - "supabase/tests/fixtures/provider_booking_policy_wrappers.sql"
+      - ".github/workflows/provider-application-booking-policy-acceptance.yml"
+
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: lilland_acceptance
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lilland_acceptance"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Apply isolated schema fixture
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/lilland_acceptance
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/provider_application_policy_acceptance_fixture.sql
+      - name: Apply forward migrations
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/lilland_acceptance
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_professional_application_progress_atomic_sync_v1.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227160000_professional_signup_auth_cleanup_queue_v1.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227200000_independent_booking_policy_window_enforcement_v1.sql
+      - name: Add existing Marketplace wrapper signatures
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/lilland_acceptance
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/provider_booking_policy_wrappers.sql
+      - name: Assert migration contracts
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/lilland_acceptance
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/professional_application_progress_atomic_sync_acceptance.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/professional_signup_auth_cleanup_queue_acceptance.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/marketplace_booking_policy_window_acceptance.sql
