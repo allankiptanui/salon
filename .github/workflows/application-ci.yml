@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/full-reconciliation
+      - reconciliation/independent-marketplace-db-acceptance-20261230
     paths:
       - "app/**"
       - "components/**"
@@ -17,6 +18,7 @@ on:
       - "docs/reconciliation/**"
       - "scripts/**"
       - "supabase/migrations/**"
+      - "supabase/tests/**"
       - "lib/subscriptions/**"
       - ".github/workflows/dependency-security-refresh.yml"
       - ".github/workflows/application-ci.yml"
