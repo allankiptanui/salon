@@ -1,5 +1,7 @@
 name: Guest booking claim lookup isolated PostgreSQL acceptance
 
+# This workflow tests the staged forward migration only in disposable PostgreSQL.
+
 on:
   push:
     branches:
