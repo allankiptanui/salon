@@ -11,8 +11,7 @@ export async function POST(request: Request) {
   // Auth principal and is independently checked against the DB owner registry.
   const origin = request.headers.get('origin');
   try {
-    if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
-      return NextResponse.json({ error: { code: 'origin_not_allowed' } }, { status: 403 });
+    if (!origin || new URL(origin).host !== request.headers.get('host')) {      return NextResponse.json({ error: { code: 'origin_not_allowed' } }, { status: 403 });
     }
   } catch {
     return NextResponse.json({ error: { code: 'origin_not_allowed' } }, { status: 403 });
