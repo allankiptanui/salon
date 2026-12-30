@@ -147,6 +147,11 @@ jobs:
           20261219055459_enable_rls_on_private_mobile_booking_destinations_v1.sql
           20261219062917_independent_provider_booking_disclosure_gate_v1.sql
           20261219064010_independent_studio_customer_address_disclosure_v1.sql
+          20261219181043_professional_signup_legal_consent_v1.sql
+          20261219181048_professional_application_workflow_v1.sql
+          20261219181052_professional_application_progress_linking_v1.sql
+          20261219181057_professional_application_submission_review_v1.sql
+          20261219181102_professional_application_submission_authorization_hardening_v1.sql
           20261219182853_independent_professional_public_profile_media_qualifications_policies_v1.sql
           20261220072311_20261220102200_platform_owner_principal_foundation_v1.sql
           20261220072344_20261220103000_platform_owner_rpc_privilege_hardening_v1.sql
