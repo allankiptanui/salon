@@ -2,12 +2,12 @@ import { admin } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 import { decryptGuestNotificationPayload } from '@/lib/notifications/guest-payload';
 import { checkEmailSuppression } from '@/lib/notifications/email-suppression';
+import { sendResendEmail, sendTwilioMessage } from '@/lib/notifications/provider-transports';
 
 export const runtime='nodejs';
 const retryMinutes=[1,5,15,60,360,720,1440,2880,4320,4320];
 
 function retryAt(attempt:number){return new Date(Date.now()+retryMinutes[Math.min(Math.max(attempt-1,0),retryMinutes.length-1)]*60_000).toISOString();}
-function normalizePhone(value:string){const digits=value.replace(/[^0-9+]/g,'');return digits.startsWith('+')?digits:`+${digits.replace(/^0/,'254')}`;}
 
 async function replayPendingResendEvents(db:any,providerReference:string){
   const {error}=await db.rpc('replay_resend_webhook_events_v1',{p_provider_reference:providerReference});
@@ -78,35 +78,6 @@ async function replayPendingIndependentProviderEvents(db:any,jobId:string,provid
   }
 }
 
-async function sendEmail(to:string,title:string,body:string,jobId:string){
-  const key=process.env.RESEND_API_KEY,from=process.env.RESEND_FROM_EMAIL;
-  if(!key||!from)return {configured:false as const};
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobId},body:JSON.stringify({from,to,subject:title,text:body??''})});
-  const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.id as string|undefined}:{configured:true as const,ok:false,ambiguous:response.status>=500};
-}
-
-async function sendTwilio(channel:'sms'|'whatsapp',toValue:string,title:string,body:string){
-  const sid=process.env.TWILIO_ACCOUNT_SID,token=process.env.TWILIO_AUTH_TOKEN;
-  const from=channel==='sms'?process.env.TWILIO_SMS_FROM:process.env.TWILIO_WHATSAPP_FROM;
-  const whatsappTemplate=process.env.TWILIO_WHATSAPP_TEMPLATE_SID;
-  if(!sid||!token||!from||(channel==='whatsapp'&&!whatsappTemplate))return {configured:false as const};
-  const to=channel==='whatsapp'?`whatsapp:${normalizePhone(toValue)}`:normalizePhone(toValue);
-  const form=new URLSearchParams({From:from,To:to});
-  if(channel==='whatsapp'){
-    form.set('ContentSid',whatsappTemplate!);
-    form.set('ContentVariables',JSON.stringify({'1':title,'2':body??''}));
-  }else{
-    form.set('Body',`${title}\n\n${body??''}`.slice(0,1500));
-  }
-  if(process.env.TWILIO_STATUS_CALLBACK_URL)form.set('StatusCallback',process.env.TWILIO_STATUS_CALLBACK_URL);
-  const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{
-    method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:form
-  });
-  const data=await response.json().catch(()=>({}));
-  return response.ok?{configured:true as const,ok:true,reference:data.sid as string|undefined}:{configured:true as const,ok:false,ambiguous:response.status>=500};
-}
-
 export async function POST(req:Request){
   const secret=process.env.NOTIFICATION_DISPATCH_SECRET;
   if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return fail(401,'unauthorized','Invalid dispatch credential.');
@@ -143,8 +114,8 @@ export async function POST(req:Request){
     }
     let outcome:any;
     try {
-      if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
-      else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+      if(job.channel==='email')outcome=await sendResendEmail({to:contact,subject:job.title,text:job.body??'',idempotencyKey:job.job_id});
+      else outcome=await sendTwilioMessage(job.channel,contact,job.title,job.body??'');
     } catch(error) {
       console.error('[notification-dispatch] Salon provider submission outcome unknown:',error);
       const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);
@@ -183,6 +154,14 @@ export async function POST(req:Request){
       if(job.channel==='email')await replayPendingResendEvents(db,outcome.reference);
       results.sent++;continue;
     }
+    if(outcome.ambiguous){
+      const {error:updateError}=await db.from('notification_delivery_jobs').update({
+        status:'failed',last_error:'provider_submission_outcome_unknown',
+        locked_at:null,updated_at:new Date().toISOString()
+      }).eq('id',job.job_id).eq('status','processing');
+      if(updateError)console.error('[notification-dispatch] Salon ambiguous provider outcome persistence failed:',updateError.message);
+      results.failed++;continue;
+    }
     const exhausted=Number(job.attempts)>=Number(job.max_attempts??5);
     const {error:updateError}=await db.from('notification_delivery_jobs').update({
       status:exhausted?'failed':'queued',
@@ -205,8 +184,8 @@ export async function POST(req:Request){
       }
       let outcome:any;
       try {
-        if(job.channel==='email')outcome=await sendEmail(contact,job.title,job.body??'',job.job_id);
-        else outcome=await sendTwilio(job.channel,contact,job.title,job.body??'');
+        if(job.channel==='email')outcome=await sendResendEmail({to:contact,subject:job.title,text:job.body??'',idempotencyKey:job.job_id});
+        else outcome=await sendTwilioMessage(job.channel,contact,job.title,job.body??'');
       } catch(error) {
         console.error('[notification-dispatch] independent provider submission outcome unknown:',error);
         const {error:updateError}=await db.from('independent_notification_delivery_jobs').update({
@@ -279,8 +258,8 @@ export async function POST(req:Request){
           }
         }
         const outcome=job.channel==='email'
-          ? await sendEmail(payload.to,payload.title,payload.body,job.job_id)
-          : await sendTwilio(job.channel,payload.to,payload.title,payload.body);
+          ? await sendResendEmail({to:payload.to,subject:payload.title,text:payload.body,idempotencyKey:job.job_id})
+          : await sendTwilioMessage(job.channel,payload.to,payload.title,payload.body);
         if(!outcome.configured){
           await db.from('guest_notification_delivery_jobs').update({
             status:'queued',attempts:Math.max(0,Number(job.attempts)-1),last_error:'provider_not_configured',
@@ -307,6 +286,14 @@ export async function POST(req:Request){
           }
           if(job.channel==='email'&&outcome.reference)await replayPendingResendEvents(db,outcome.reference);
           results.sent++;continue;
+        }
+        if(outcome.ambiguous){
+          const {error:updateError}=await db.from('guest_notification_delivery_jobs').update({
+            status:'failed',last_error:'provider_submission_outcome_unknown',
+            locked_at:null,updated_at:new Date().toISOString()
+          }).eq('id',job.job_id).eq('status','processing');
+          if(updateError)console.error('[notification-dispatch] guest ambiguous provider outcome persistence failed:',updateError.message);
+          results.failed++;continue;
         }
         const exhausted=Number(job.attempts)>=Number(job.max_attempts);
         await db.from('guest_notification_delivery_jobs').update({

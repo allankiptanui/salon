@@ -8,6 +8,8 @@ on:
       - "supabase/migrations/20261229150000_resend_callback_transactional_processing_v1.sql"
       - "supabase/verification/resend_callback_ci_prerequisites.sql"
       - "supabase/tests/resend_callback_atomicity_acceptance.sql"
+      - "app/api/v1/notifications/resend/status/route.ts"
+      - "tests/resend-webhook-route.test.ts"
       - ".github/workflows/resend-callback-postgres-acceptance.yml"
   pull_request:
     branches:
@@ -16,6 +18,8 @@ on:
       - "supabase/migrations/20261229150000_resend_callback_transactional_processing_v1.sql"
       - "supabase/verification/resend_callback_ci_prerequisites.sql"
       - "supabase/tests/resend_callback_atomicity_acceptance.sql"
+      - "app/api/v1/notifications/resend/status/route.ts"
+      - "tests/resend-webhook-route.test.ts"
       - ".github/workflows/resend-callback-postgres-acceptance.yml"
   workflow_dispatch:
 
