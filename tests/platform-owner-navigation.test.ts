@@ -9,6 +9,7 @@ describe('platform-owner navigation', () => {
   it('derives the navigation flag from the database owner registry for admins only', () => {
     expect(layout).toContain("db.rpc('is_platform_owner', { p_user_id: s.userId })");
     expect(layout).toContain("role === 'admin'");
+    expect(layout).toContain(': { data: false };');
     expect(layout).toContain('ownerAccess={ownerAccess === true}');
   });
 
