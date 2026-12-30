@@ -19,6 +19,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning >
       <body suppressHydrationWarning>
+        {/* Restore the visitor's theme before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var p=JSON.parse(localStorage.getItem('lilland:display-preferences:public')),d=document.documentElement;if(p.theme==='light'||p.theme==='dark')d.dataset.theme=p.theme;if(p.contrast==='high')d.dataset.contrast='high'}catch(e){}" }} />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

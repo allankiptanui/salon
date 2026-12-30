@@ -22,7 +22,7 @@ export function Dialog({ open, onClose, labelledBy, describedBy, variant = 'cent
   const className = variant === 'full'
     ? 'm-auto max-h-[94dvh] w-[min(96vw,1100px)] max-w-none overflow-visible border-0 bg-transparent p-0 shadow-none open:animate-pop'
     : variant === 'drawer'
-      ? 'm-0 mr-auto flex h-dvh max-h-none w-[min(82vw,18rem)] max-w-none flex-col overflow-hidden overscroll-contain rounded-none rounded-r-2xl border-0 border-r border-line bg-card p-0 shadow-lifted open:animate-drawer'
+      ? 'm-0 mr-auto h-dvh max-h-none w-[min(82vw,18rem)] max-w-none flex-col overflow-hidden overscroll-contain open:flex rounded-none rounded-r-2xl border-0 border-r border-line bg-card p-0 shadow-lifted open:animate-drawer'
       : 'm-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-line bg-card p-0 shadow-lifted open:animate-pop';
 
   return (

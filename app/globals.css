@@ -204,3 +204,19 @@ html[data-contrast="high"] :focus-visible {
   :focus-visible { outline: 2px solid CanvasText; }
   .badge { border: 1px solid currentColor; }
 }
+
+/* ============ Homepage motion (global reduced-motion rules above also apply) ============ */
+.reveal { transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2,0.7,0.2,1); }
+.reveal-hidden { opacity: 0; transform: translateY(32px); }
+.marquee { animation: marquee 30s linear infinite; }
+.marquee:hover, .marquee[data-paused="true"] { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+.word { display: inline-block; animation: word 0.8s cubic-bezier(0.2,0.8,0.2,1) both; }
+@keyframes word { from { opacity: 0; transform: translateY(0.6em) rotate(4deg); } }
+.spotlight { position: relative; isolation: isolate; overflow: hidden; }
+.spotlight::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(420px circle at var(--x, 75%) var(--y, 30%), rgb(var(--gold) / 0.2), transparent 70%); }
+.float { animation: float 3s ease-in-out 1s 1 both; }
+@keyframes float { 50% { transform: translateY(-18px); } }
+.scroll-bar { position: fixed; left: 0; top: 0; z-index: 50; height: 3px; width: 100%; background: rgb(var(--brand)); transform-origin: left; transform: scaleX(0); }
+@supports (animation-timeline: scroll()) { .scroll-bar { animation: grow linear both; animation-timeline: scroll(); } }
+@keyframes grow { to { transform: scaleX(1); } }
