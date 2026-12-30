@@ -9,6 +9,18 @@ export async function sendResendEmail(input: ResendEmailInput): Promise<Provider
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) return { configured: false };
+  if (apiKey === 'mailpit-test-only') {
+    if (process.env.NODE_ENV === 'production') return { configured: false };
+    try {
+      const { sendMailpitTestEmail } = await import('./mailpit-test-transport');
+      const result = await sendMailpitTestEmail({ to: input.to, from, subject: input.subject, text: input.text });
+      return result.accepted
+        ? { configured: true, ok: true, reference: `mailpit:${input.idempotencyKey}` }
+        : { configured: true, ok: false };
+    } catch {
+      return { configured: true, ok: false };
+    }
+  }
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
