@@ -43,7 +43,7 @@ begin
     raise exception 'completed_customer_booking_not_review_eligible';
   end if;
 
-  v_review:=public.submit_independent_appointment_review(v_booking,5,'Verified transactional review');
+  v_review:=public.submit_independent_appointment_review(v_booking,5::smallint,'Verified transactional review');
   if not exists(
     select 1 from public.independent_appointment_reviews
     where id=v_review and appointment_id=v_booking and customer_id=v_customer
@@ -56,7 +56,7 @@ begin
   ) then raise exception 'review_submission_event_missing'; end if;
 
   begin
-    perform public.submit_independent_appointment_review(v_booking,4,'Duplicate review');
+    perform public.submit_independent_appointment_review(v_booking,4::smallint,'Duplicate review');
     raise exception 'duplicate_review_was_accepted';
   exception when unique_violation then null;
   end;
@@ -64,7 +64,7 @@ begin
   perform set_config('request.jwt.claim.sub',v_provider::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_provider,'role','authenticated')::text,true);
   begin
-    perform public.submit_independent_appointment_review(v_provider_booking,5,'Provider self review');
+    perform public.submit_independent_appointment_review(v_provider_booking,5::smallint,'Provider self review');
     raise exception 'provider_self_review_was_accepted';
   exception when insufficient_privilege then
     if sqlerrm <> 'provider_cannot_review_own_booking' then raise; end if;
