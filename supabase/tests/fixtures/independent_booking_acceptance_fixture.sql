@@ -78,6 +78,7 @@ create table public.salon_memberships(
   id uuid primary key default gen_random_uuid(),
   salon_id uuid not null references public.salons(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'staff',
   active boolean not null default true,
   unique(salon_id,user_id)
 );
