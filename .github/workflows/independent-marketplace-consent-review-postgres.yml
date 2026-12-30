@@ -1,0 +1,102 @@
+name: Independent marketplace consent and review PostgreSQL acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/full-reconciliation
+    paths:
+      - "supabase/migrations/20261218180420_independent_marketplace_verified_reviews_and_reputation_v1.sql"
+      - "supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql"
+      - "supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql"
+      - "supabase/tests/fixtures/independent_reviews_acceptance_fixture.sql"
+      - "supabase/tests/fixtures/independent_notification_preferences_acceptance_fixture.sql"
+      - "supabase/tests/independent_marketplace_verified_reviews_transactional_acceptance.sql"
+      - "supabase/tests/independent_notification_preferences_transactional_acceptance.sql"
+      - ".github/workflows/independent-marketplace-consent-review-postgres.yml"
+  push:
+    branches:
+      - reconciliation/independent-marketplace-db-acceptance-20261230
+    paths:
+      - "supabase/tests/**"
+      - ".github/workflows/independent-marketplace-consent-review-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verified-reviews:
+    name: Verified review eligibility, submission and reputation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: lilland_acceptance
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lilland_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create deterministic base schema
+        env:
+          PGPASSWORD: postgres
+        run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_reviews_acceptance_fixture.sql
+      - name: Apply production verified-review migration
+        env:
+          PGPASSWORD: postgres
+        run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261218180420_independent_marketplace_verified_reviews_and_reputation_v1.sql
+      - name: Run rollback-only transactional acceptance
+        env:
+          PGPASSWORD: postgres
+        run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/independent_marketplace_verified_reviews_transactional_acceptance.sql
+
+  notification-consent:
+    name: Notification consent and event outbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: lilland_acceptance
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lilland_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create deterministic base schema
+        env:
+          PGPASSWORD: postgres
+        run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/independent_notification_preferences_acceptance_fixture.sql
+      - name: Apply production notification migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261218195241_independent_booking_notification_outbox_v1.sql
+          psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/migrations/20261218200537_independent_notification_preferences_and_channel_consent_v1.sql
+      - name: Run rollback-only transactional acceptance
+        env:
+          PGPASSWORD: postgres
+        run: psql --host localhost --username postgres --dbname lilland_acceptance --set ON_ERROR_STOP=1 --file supabase/tests/independent_notification_preferences_transactional_acceptance.sql
