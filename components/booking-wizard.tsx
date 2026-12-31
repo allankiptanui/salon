@@ -1,16 +1,17 @@
 'use client';
 import { PICK_KEY } from '@/lib/site-const';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CalendarPlus, Check } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Check, MapPin, MessageCircle } from 'lucide-react';
 import { addDays, fmtDay, fmtTime, nairobiToday } from '@/lib/salon/dates';
 import { groupSlots } from '@/lib/salon/calendar';
 import { calculateAgeOnDate } from '@/lib/salon/family';
 import { duration, initials, kes } from '@/lib/salon/format';
 import { makeIcs } from '@/lib/salon/ics';
-import { DatePicker } from '@/components/ui/date-picker';
+import { DayStrip } from '@/components/booking/day-strip';
+import { Portrait, ServiceArt } from '@/components/booking/art';
+import { Celebrate } from '@/components/booking/celebrate';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
 type Staff = { id: string; name: string | null; photo?: string | null; rating_avg?:number|null; rating_count?:number; avg_duration_min?:number|null; duration_sample_size?:number };
@@ -245,7 +246,7 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
   /* ---------- confirmation ---------- */
   if (done && service && slot) return (
     <div className="card mx-auto max-w-xl animate-rise text-center">
-      <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-ok/15 text-ok"><Check size={28} /></span>
+      <Celebrate />
       <h2 ref={head} tabIndex={-1} className="font-display text-3xl font-semibold outline-none">Booking received</h2>
       <p className="mt-2 text-sm text-muted">Your booking is pending. Complete the {depositPercent}% deposit within {paymentHoldMinutes} minutes from My appointments to secure your appointment. The remaining balance is payable at the salon.</p>
       <p className="mt-3 inline-flex rounded-full bg-champagne px-4 py-2 text-sm font-semibold">Booking reference: {bookingId ? `#${bookingId.slice(0, 8).toUpperCase()}` : 'Saved'}</p>
@@ -262,6 +263,10 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
         <button type="button" className="btn-ghost" onClick={downloadIcs}><CalendarPlus size={16} aria-hidden /> Download calendar file</button>
         <a className="btn-ghost" href={googleCalendarHref()} target="_blank" rel="noopener noreferrer"><CalendarPlus size={16} aria-hidden /> Google Calendar</a>
       </div>
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        {(selectedBranch?.address || address) && <a className="btn-ghost" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(selectedBranch?.address || address)} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden /> Directions</a>}
+        <a className="btn-ghost" href={'https://wa.me/?text=' + encodeURIComponent(`${service.name} at ${salonName}, ${fmtDay(date)} at ${fmtTime(slot)}`)} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} aria-hidden /> Share on WhatsApp</a>
+      </div>
     </div>
   );
 
@@ -269,17 +274,19 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     <div>
       {branchSelector}
       {/* progress */}
-      <ol className="mb-8 grid grid-cols-4 gap-2" aria-label="Booking steps">
+      <ol className="relative mb-8 grid grid-cols-4" aria-label="Booking steps">
+        <span aria-hidden className="absolute left-[12.5%] right-[12.5%] top-5 h-0.5 bg-line"><span className="block h-full origin-left bg-brand transition-transform duration-700" style={{ transform: `scaleX(${step / 3})` }} /></span>
         {STEPS.map((l, i) => (
-          <li key={l} aria-current={i === step ? 'step' : undefined} className="min-w-0">
-            <div className={`h-1 rounded-full ${i <= step ? 'bg-gold' : 'bg-line'}`} />
-            <p className={`mt-2 truncate text-xs ${i === step ? 'font-medium text-fg' : 'text-muted'}`}><span className="hidden sm:inline">{i + 1}. </span>{l}</p>
+          <li key={l} aria-current={i === step ? 'step' : undefined} className="relative flex min-w-0 flex-col items-center">
+            <span aria-hidden className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-semibold transition duration-500 ${i < step ? 'border-brand bg-brand text-brand-fg' : i === step ? 'scale-110 border-brand bg-card text-brand shadow-lifted' : 'border-line bg-card text-muted'}`}>{i < step ? <Check size={16} /> : i + 1}</span>
+            <p className={`mt-2 max-w-full truncate text-xs ${i === step ? 'font-medium text-fg' : 'text-muted'}`}>{l}</p>
           </li>
         ))}
       </ol>
 
       {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"><ArrowLeft size={16} aria-hidden /> Back</button>}
 
+      <div key={step} className="step-in">
       {/* 1. service */}
       {step === 0 && (
         <section>
@@ -304,11 +311,11 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
             <input id="recipient-name" className="field" value={recipientName} readOnly={!!selectedFamilyMember} onChange={(event) => setRecipientName(event.target.value)} maxLength={80} required />
           </div>
           <ul className="grid gap-4 sm:grid-cols-2">
-            {services.map((s) => (
-              <li key={s.id}>
+            {services.map((s, index) => (
+              <li key={s.id} className="animate-rise" style={{ animationDelay: `${Math.min(index, 8) * 80}ms` }}>
                 <button type="button" onClick={() => pickService(s)} aria-pressed={service?.id === s.id}
                   className={`card card-hover group flex h-full w-full flex-col overflow-hidden !p-0 text-left ${service?.id === s.id ? '!border-brand ring-2 ring-brand/30' : ''}`}>
-                  {s.image && <div className="relative aspect-[16/9] w-full bg-champagne"><Image src={s.image} alt="" fill sizes="(min-width:640px) 45vw, 100vw" className="object-cover" /></div>}
+                  <ServiceArt src={s.image} index={index} />
                   <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-start justify-between gap-3"><span className="font-display text-xl font-semibold">{s.name}</span><span className="shrink-0 text-xs font-medium text-brand">Age-based price</span></div>
                     {s.description && <p className="mt-1 text-sm text-muted">{s.description}</p>}
@@ -327,14 +334,12 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
           <h2 ref={head} tabIndex={-1} className="mb-1 font-display text-3xl font-semibold outline-none">Choose your stylist</h2>
           <p className="mb-5 text-sm text-muted">For {service.name}</p>
           {service.staff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No active stylist is currently listed for this service at the selected branch. You can join the waitlist and receive an in-app offer when a suitable opening becomes available.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : staffAvailabilityLoading ? <p className="card text-sm text-muted">Checking which stylists have availability on {fmtDay(date)}…</p> : availableStaff.length === 0 ? <div className="card space-y-3"><p className="text-sm text-muted">No qualified stylist has an available time on {fmtDay(date)}. Choose another date or join the waitlist.</p><Link href="/app/customer/waitlist" className="btn-ghost inline-flex">Join the service waitlist</Link></div> : (
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {availableStaff.map((st) => (
-                <li key={st.id}>
+            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {availableStaff.map((st, index) => (
+                <li key={st.id} className="animate-rise" style={{ animationDelay: `${index * 100}ms` }}>
                   <button type="button" aria-pressed={staffId === st.id} onClick={() => { setStaffId(st.id); setSlot(''); setStep(2); }}
-                    className={`card card-hover flex w-full items-center gap-4 text-left ${staffId === st.id ? '!border-brand ring-2 ring-brand/30' : ''}`}>
-                    <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-champagne font-display text-lg text-gold">
-                      {st.photo ? <Image src={st.photo} alt="" fill sizes="56px" className="object-cover" /> : initials(st.name ?? '?')}
-                    </span>
+                    className={`card card-hover group flex h-full w-full flex-col gap-3 !p-3 text-center ${staffId === st.id ? '!border-brand ring-2 ring-brand/30' : ''}`}>
+                    <Portrait src={st.photo} name={st.name ?? '?'} />
                     <span className="min-w-0"><span className="block font-medium">{st.name}</span><span className="mt-1 block text-xs text-muted">{(st.rating_count??0)>=3?`★ ${st.rating_avg?.toFixed(2)} / 5 · ${st.rating_count} verified reviews`:'Limited verified review sample'}{st.avg_duration_min!==null&&st.avg_duration_min!==undefined&&(st.duration_sample_size??0)>=3?` · Typical ${duration(st.avg_duration_min)} for this service`:''}</span>{(st.rating_count??0)>=3&&<span className="mt-1 inline-block text-[10px] font-medium text-brand">Recommended from verified reviews</span>}</span>
                   </button>
                 </li>
@@ -350,22 +355,22 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
           <h2 ref={head} tabIndex={-1} className="mb-1 font-display text-3xl font-semibold outline-none">Pick a date and time</h2>
           <p className="mb-2 text-sm text-muted">{service.name} with {stylist?.name} · {duration(service.duration_min)}</p>
           <p className="mb-5 text-sm font-medium">{quoteLoading ? 'Calculating age-based price…' : quoteError ? quoteError : quotedPrice !== null ? `${priceCategory} price: ${kes(quotedPrice)} for age ${recipientAge}` : 'Age-based price is not available.'}</p>
-          <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_1fr]">
-            <DatePicker value={date} min={today} max={addDays(today, 30)} onChange={setDate} />
+          <div className="grid min-w-0 grid-cols-1 gap-6">
+            <DayStrip value={date} min={today} max={addDays(today, 30)} onChange={setDate} />
             <div>
               <p className="mb-3 font-medium">{fmtDay(date)}</p>
               {slots === null ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-11" />)}</div>
                  : slotsError ? <div role="alert" className="card space-y-3 border border-danger/30 bg-danger/5 text-sm"><p className="text-danger">{slotsError}</p><button type="button" className="btn-ghost" onClick={() => { void loadSlots(service.id, staffId, date, new AbortController().signal); }}>Retry availability</button></div>
                 : slots.length === 0 ? <p className="card text-sm text-muted">No free times on this day. Please try another date.</p>
                 : (
-                  <div className="space-y-5">
+                  <div key={date} className="space-y-5">
                     {groupSlots(slots).map((g) => (
                       <div key={g.label}>
                         <p className="label">{g.label}</p>
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                          {g.slots.map((t) => (
-                            <button key={t} type="button" aria-pressed={slot === t} onClick={() => setSlot(t)}
-                              className={`min-h-11 rounded-xl border text-sm transition ${slot === t ? 'border-ink bg-ink font-medium text-ink-fg' : 'border-line bg-card hover:border-gold'}`}>{fmtTime(t)}</button>
+                          {g.slots.map((t, n) => (
+                            <button key={t} type="button" aria-pressed={slot === t} onClick={() => setSlot(t)} style={{ animationDelay: `${Math.min(n, 12) * 35}ms` }}
+                              className={`animate-pop min-h-11 rounded-xl border text-sm transition hover:-translate-y-0.5 ${slot === t ? 'border-ink bg-ink font-medium text-ink-fg' : 'border-line bg-card hover:border-gold'}`}>{fmtTime(t)}</button>
                           ))}
                         </div>
                       </div>
@@ -407,6 +412,14 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
             <p className="text-center text-xs text-muted">A {depositPercent}% deposit is required within {paymentHoldMinutes} minutes to hold this time. Free cancellation is available up to {cancelHours} hour{cancelHours === 1 ? '' : 's'} before.</p>
           </div>
         </section>
+      )}
+      </div>
+
+      {service && step > 0 && step < 3 && (
+        <aside aria-label="Your selection" className="animate-rise sticky bottom-3 z-20 mt-6 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-lifted backdrop-blur">
+          <p className="min-w-0 text-sm"><span className="block truncate font-medium">{service.name}{stylist ? ` with ${stylist.name}` : ''}</span><span className="text-muted">{slot ? `${fmtDay(date)}, ${fmtTime(slot)}` : duration(service.duration_min)}</span></p>
+          <p key={quotedPrice ?? 'none'} className="animate-pop shrink-0 font-display text-xl font-semibold text-brand">{quotedPrice === null ? '' : kes(quotedPrice)}</p>
+        </aside>
       )}
     </div>
   );
