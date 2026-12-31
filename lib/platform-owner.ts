@@ -4,6 +4,13 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { admin } from '@/lib/supabase/admin';
 
+// The database predicate is executable only by service_role; pass only a user ID taken from verified claims.
+export async function isPlatformOwner(userId: string): Promise<boolean> {
+  const { data: isOwner, error } = await admin().rpc('is_platform_owner', { p_user_id: userId });
+  if (error) console.error('[platform-owner] owner lookup failed:', error.message);
+  return !error && !(isOwner !== true);
+}
+
 /**
  * Platform-owner gate for future control-plane routes.
  * Verifies the request-bound Auth claims, then calls a service-role-only
@@ -16,21 +23,20 @@ export async function requirePlatformOwner(): Promise<{ userId: string }> {
   const userId = claims?.sub;
 
   if (error || typeof userId !== 'string' || !userId) {
-    redirect('/login');
+    redirect('/login?next=/platform-owner');
   }
 
-  // Owner controls require a verified second factor for this session.
-  if (claims?.aal !== 'aal2') {
-    notFound();
-  }
-
-  // The database predicate is executable only by service_role. This client is
-  // server-only; the user ID above comes from verified request claims.
+  // The server-only client checks the registry for the user ID from verified request claims.
   const { data: isOwner, error: ownerError } = await admin().rpc('is_platform_owner', {
     p_user_id: userId
   });
   if (ownerError || isOwner !== true) {
     notFound();
+  }
+
+  // Owner controls require a verified second factor. Send the owner to complete it.
+  if (claims?.aal !== 'aal2') {
+    redirect('/login?next=/platform-owner');
   }
 
   return { userId };
