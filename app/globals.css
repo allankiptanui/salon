@@ -220,3 +220,20 @@ html[data-contrast="high"] :focus-visible {
 .scroll-bar { position: fixed; left: 0; top: 0; z-index: 50; height: 3px; width: 100%; background: rgb(var(--brand)); transform-origin: left; transform: scaleX(0); }
 @supports (animation-timeline: scroll()) { .scroll-bar { animation: grow linear both; animation-timeline: scroll(); } }
 @keyframes grow { to { transform: scaleX(1); } }
+
+.strand { stroke-dasharray: 1; animation: strand 1.8s cubic-bezier(0.4,0,0.2,1) both; }
+@keyframes strand { from { stroke-dashoffset: 1; opacity: 0; } }
+.hero-art .depth-1, .hero-art .depth-2, .hero-art .depth-3 { transition: translate 0.4s ease-out; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotlight:hover .depth-2 { translate: calc((var(--x, 0px) - 40vw) / 60) calc((var(--y, 0px) - 250px) / 40); }
+  .spotlight:hover .depth-3 { translate: calc((40vw - var(--x, 0px)) / 80) calc((250px - var(--y, 0px)) / 50); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .draw-line { transform-origin: left; animation: grow linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+    .step { animation: step-up linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  }
+}
+@keyframes step-up { from { transform: translateY(24px); } }
+.tile { background-image: linear-gradient(135deg, rgb(var(--champagne)), rgb(var(--card)), rgb(var(--gold) / 0.45), rgb(var(--champagne))); background-size: 300% 300%; }
+html[data-reduced-motion="true"] .draw-line, html[data-reduced-motion="true"] .step { animation: none; }

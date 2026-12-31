@@ -1,4 +1,5 @@
 import './globals.css';
+import './themes.css';
 import type { Metadata, Viewport } from 'next';
 import { ToastProvider } from '@/components/ui/toast';
 
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning >
       <body suppressHydrationWarning>
         {/* Restore the visitor's theme before first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var p=JSON.parse(localStorage.getItem('lilland:display-preferences:public')),d=document.documentElement;if(p.theme==='light'||p.theme==='dark')d.dataset.theme=p.theme;if(p.contrast==='high')d.dataset.contrast='high'}catch(e){}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{var p=JSON.parse(localStorage.getItem('lilland:display-preferences:public')),d=document.documentElement;if(p.theme==='light'||p.theme==='dark')d.dataset.theme=p.theme;if(p.contrast==='high')d.dataset.contrast='high';if(['noir','blush','emerald'].indexOf(p.palette)>-1)d.dataset.palette=p.palette}catch(e){}" }} />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

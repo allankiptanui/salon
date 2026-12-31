@@ -6,8 +6,11 @@ import { Marquee, Reveal, Spotlight } from '@/components/home/motion';
 import { ServicePicker } from '@/components/home/service-picker';
 import { BeforeAfter, type Pair } from '@/components/home/before-after';
 import { Gallery, Stylists } from '@/components/home/showcase';
+import { HeroArt } from '@/components/home/hero-art';
+import { QuickBook } from '@/components/home/quick-book';
+import { MobileDock } from '@/components/home/dock';
 import { Photo } from '@/components/site/photo';
-import { Logo } from '@/components/ui/logo';
+import { kes } from '@/lib/salon/format';
 import { siteUrl } from '@/lib/site-url';
 
 export const revalidate = 300;
@@ -55,18 +58,14 @@ export default async function Home() {
               {['Time', 'to', 'feel', 'your', 'best.'].map((w, i) => <span key={w}><span className={`word ${i > 2 ? 'italic text-brand' : ''}`} style={{ animationDelay: `${i * 110}ms` }}>{w}</span>{' '}</span>)}
             </h1>
             <p className="mt-6 max-w-md text-lg text-muted">Choose your service and your stylist, pick a time, and you are booked.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={BOOK_HREF} className="btn min-h-14 px-8 text-base">Book an appointment</Link>
-              {services.length > 0 && <a href="#services" className="btn-ghost min-h-14">Find your service <ArrowDown size={16} aria-hidden /></a>}
-            </div>
+            {services.length > 0 ? <QuickBook services={services} /> : <Link href={BOOK_HREF} className="btn mt-8 min-h-14 px-8 text-base">Book an appointment</Link>}
+            {services.length > 0 && <a href="#services" className="link mt-5 inline-flex items-center gap-1.5 text-sm">Compare services <ArrowDown size={14} aria-hidden /></a>}
           </div>
-          <div className="float relative mx-auto w-full max-w-sm md:max-w-none">
-            {hero ? (
-              <Photo src={hero.url} alt={hero.alt} sizes="(min-width:768px) 40vw, 90vw" priority className="group aspect-[4/5] rounded-t-[999px] rounded-b-3xl border border-line shadow-lifted" />
-            ) : (
-              <div aria-hidden className="flex aspect-[4/5] items-center justify-center rounded-t-[999px] rounded-b-3xl border border-line bg-champagne"><div className="scale-[2.4]"><Logo compact /></div></div>
-            )}
-          </div>
+          {hero ? (
+            <Photo src={hero.url} alt={hero.alt} sizes="(min-width:768px) 40vw, 90vw" priority className="group mx-auto aspect-[4/5] w-full max-w-sm rounded-t-[999px] rounded-b-3xl border border-line shadow-lifted md:max-w-none" />
+          ) : (
+            <HeroArt chips={services.slice(0, 2).map((v) => ({ name: v.name, price: kes(v.price) }))} />
+          )}
         </div>
       </Spotlight>
 
@@ -84,6 +83,16 @@ export default async function Home() {
         </section>
       )}
 
+      <section aria-labelledby="how" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <p className="eyebrow">How it works</p><h2 id="how" className="mt-2 text-4xl font-semibold sm:text-5xl">Booked in three steps</h2>
+        <ol className="relative mt-10 grid gap-8 md:grid-cols-3">
+          <span aria-hidden className="draw-line absolute left-0 right-0 top-6 hidden h-px bg-brand md:block" />
+          {[['Choose', 'Pick your service and stylist.'], ['Pick a time', 'See the slots that are free.'], ['Confirm', 'Check the price and confirm your booking.']].map(([t, d], i) => (
+            <li key={t} className="step relative"><span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-ink font-display text-xl text-ink-fg">{i + 1}</span><h3 className="mt-4 text-2xl font-semibold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></li>
+          ))}
+        </ol>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <Reveal>
           <div className="mb-10 text-center"><p className="eyebrow">Transformations</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Before and after</h2></div>
@@ -97,6 +106,15 @@ export default async function Home() {
             <p className="eyebrow">The people</p><h2 className="mb-10 mt-2 text-4xl font-semibold sm:text-5xl">Meet your stylists</h2>
             <Stylists stylists={stylists} />
           </Reveal>
+        </section>
+      )}
+
+      {photos.length < 2 && (
+        <section aria-labelledby="soon" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <p className="eyebrow">Our work</p><h2 id="soon" className="mb-8 mt-2 text-4xl font-semibold sm:text-5xl">Gallery coming soon</h2>
+          <ul aria-hidden className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => <li key={i} className="tile aspect-[3/4] rounded-3xl border border-line" style={{ backgroundPosition: `${i * 33}% ${i % 2 ? 100 : 0}%` }} />)}
+          </ul>
         </section>
       )}
 
@@ -136,6 +154,7 @@ export default async function Home() {
           </div>
         </section>
       )}
+      <MobileDock tel={s.phone ? telLink(s.phone) : null} />
     </>
   );
 }
