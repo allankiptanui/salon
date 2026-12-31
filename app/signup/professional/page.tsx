@@ -45,6 +45,11 @@ export default async function ProfessionalSignupPage({
       {params.verification === 'expired' && <p role="alert" className="mb-4 rounded-xl bg-warning/10 px-3 py-2 text-sm">That verification link is invalid, expired, or has already been used. Request a fresh email below or register again if you have not completed registration.</p>}
       {params.verification === 'invalid' && <p role="alert" className="mb-4 rounded-xl bg-warning/10 px-3 py-2 text-sm">The verification link is incomplete. Request a fresh verification email.</p>}
       <ProfessionalSignupForm delivery={delivery} next={next} />
+      <section className="card mt-5 space-y-2">
+        <h2 className="text-base font-semibold">Already registered?</h2>
+        <p className="text-sm text-muted">If you created a professional account but did not receive its email, request another verification message.</p>
+        <ProfessionalVerificationResend email="" next={next} />
+      </section>
     </AuthLayout>
   );
 }
