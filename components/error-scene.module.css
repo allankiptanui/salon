@@ -1,0 +1,17 @@
+.page{min-height:100vh;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:48px;padding:40px 24px;color:#fff}
+.copy{flex:1 1 320px;max-width:560px;animation:rise .6s ease-out}
+.big{font-size:clamp(80px,14vw,120px);font-weight:700;line-height:1;margin:0}
+.copy h1{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:16px 0;color:#fff}
+.copy p{font-size:19px;line-height:1.5}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.actions>*{min-height:52px;display:inline-flex;align-items:center;padding:0 28px;border-radius:26px;border:2px solid #fff;background:transparent;color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;transition:transform .15s}
+.actions>:first-child{background:#fff;color:#201a24}
+.actions>:hover{transform:translateY(-2px)}
+.art{flex:0 1 380px;min-width:240px;padding:40px;border-radius:50% 50% 24px 24px;animation:float 5s ease-in-out infinite}
+.move{transform-origin:150px 150px;animation:sway 2.6s ease-in-out infinite}
+.spark{animation:blink 1.4s ease-in-out infinite}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes float{50%{transform:translateY(-14px)}}
+@keyframes sway{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes blink{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.copy,.art,.move,.spark{animation:none}}
