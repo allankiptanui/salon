@@ -63,7 +63,9 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
       setBusy(false);
-      if (error) return setError('Wrong email or password.');
+      if (error) return setError(error.code === 'email_not_confirmed'
+        ? 'Your email address is not verified yet. Open the verification email first. Professional users can request a new link from the professional registration page.'
+        : 'Wrong email or password.');
     }
     router.replace(next);
     router.refresh();
