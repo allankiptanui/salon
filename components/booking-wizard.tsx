@@ -1,4 +1,5 @@
 'use client';
+import { PICK_KEY } from '@/lib/site-const';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -87,6 +88,15 @@ export function BookingWizard({ branches, initialBranchId = '', familyMembers = 
     });
     return () => controller.abort();
   }, [branchId, serviceReload]);
+
+  // A service picked on the homepage (kept in this tab, so it survives signing in) starts at the stylist step.
+  useEffect(() => {
+    if (!services || service) return;
+    let picked: string | null = null;
+    try { picked = sessionStorage.getItem(PICK_KEY); sessionStorage.removeItem(PICK_KEY); } catch {}
+    const match = services.find((s) => s.id === picked);
+    if (match) { setService(match); setStep(1); }
+  }, [services, service]);
 
   useEffect(() => {
     if (!service || !branchId) { setQuotedPrice(null); setPriceCategory(''); setQuoteError(''); setQuoteLoading(false); return; }

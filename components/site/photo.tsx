@@ -6,7 +6,7 @@ export function Photo({ src, alt, sizes, className = '', priority = false }: { s
   return (
     <div className={`relative overflow-hidden bg-champagne ${className}`}>
       {src ? <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover transition duration-700 group-hover:scale-[1.03]" />
-        : <span aria-hidden className="absolute inset-0 flex items-center justify-center font-display text-3xl text-gold/70">{initials(alt)}</span>}
+        : <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-champagne to-card font-display text-3xl text-gold/70">{initials(alt)}</span>}
     </div>
   );
 }

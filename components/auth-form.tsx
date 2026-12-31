@@ -10,12 +10,12 @@ function Err({ id, msg }: { id: string; msg?: string }) { return msg ? <p id={id
 
 type MfaStep = 'password' | 'challenge' | 'enroll';
 
-export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
+export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { mode: 'signup' | 'login'; fallbackNext?: string; signupHref?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedDelivery = searchParams.get('delivery');
   const delivery = requestedDelivery === 'studio' || requestedDelivery === 'mobile' ? requestedDelivery : null;
-  const defaultNext = delivery ? `/provider/setup?delivery=${delivery}` : '/app';
+  const defaultNext = delivery ? `/provider/setup?delivery=${delivery}` : fallbackNext ?? '/app';
   const next = safeNext(searchParams.get('next'), defaultNext);
   const ownerSignIn = mode === 'login' && isPlatformOwnerPath(next);
   const [busy, setBusy] = useState(false);
@@ -190,9 +190,9 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
 
   const mark = (k: keyof FieldErrors) => (errs[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${k}-err` } : {});
   const continuationQuery = next !== '/app' ? `?next=${encodeURIComponent(next)}` : '';
-  const signupHref = delivery
+  const signupHref = signupOverride ?? (delivery
     ? `/signup/professional?delivery=${delivery}&next=${encodeURIComponent(next)}`
-    : `/signup${continuationQuery}`;
+    : `/signup${continuationQuery}`);
 
   if (mfaStep !== 'password') {
     return (

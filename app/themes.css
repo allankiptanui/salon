@@ -1,0 +1,31 @@
+/* Visitor colour themes. Ivory (default) lives in globals.css. Values are "R G B". */
+:root[data-palette="noir"] { --bg: 246 246 247; --card: 255 255 255; --champagne: 232 232 235; --line: 216 216 221; --fg: 20 20 23; --muted: 92 92 100; --brand: 63 63 191; --brand-fg: 255 255 255; --gold: 120 120 214; --ink: 20 20 23; --ink-fg: 250 250 250; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="noir"]:not([data-theme="light"]) { --bg: 11 11 13; --card: 22 22 26; --champagne: 36 36 43; --line: 48 48 56; --fg: 242 242 245; --muted: 163 163 173; --brand: 165 165 255; --brand-fg: 16 16 24; --gold: 140 140 240; --ink: 242 242 245; --ink-fg: 11 11 13; }
+}
+:root[data-palette="noir"][data-theme="dark"] { --bg: 11 11 13; --card: 22 22 26; --champagne: 36 36 43; --line: 48 48 56; --fg: 242 242 245; --muted: 163 163 173; --brand: 165 165 255; --brand-fg: 16 16 24; --gold: 140 140 240; --ink: 242 242 245; --ink-fg: 11 11 13; }
+:root[data-palette="noir"][data-contrast="high"] { --muted: 20 20 23; --line: 92 92 100; --brand: 47 47 160; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="noir"][data-contrast="high"]:not([data-theme="light"]) { --muted: 242 242 245; --line: 163 163 173; --brand: 201 201 255; }
+}
+:root[data-palette="noir"][data-contrast="high"][data-theme="dark"] { --muted: 242 242 245; --line: 163 163 173; --brand: 201 201 255; }
+:root[data-palette="blush"] { --bg: 253 245 243; --card: 255 255 255; --champagne: 250 228 224; --line: 240 214 209; --fg: 52 31 34; --muted: 120 88 90; --brand: 163 54 84; --brand-fg: 255 255 255; --gold: 205 120 130; --ink: 74 30 43; --ink-fg: 253 245 243; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="blush"]:not([data-theme="light"]) { --bg: 26 17 19; --card: 37 25 28; --champagne: 56 36 41; --line: 68 46 51; --fg: 250 236 236; --muted: 188 160 163; --brand: 244 160 178; --brand-fg: 40 12 20; --gold: 220 130 148; --ink: 250 236 236; --ink-fg: 26 17 19; }
+}
+:root[data-palette="blush"][data-theme="dark"] { --bg: 26 17 19; --card: 37 25 28; --champagne: 56 36 41; --line: 68 46 51; --fg: 250 236 236; --muted: 188 160 163; --brand: 244 160 178; --brand-fg: 40 12 20; --gold: 220 130 148; --ink: 250 236 236; --ink-fg: 26 17 19; }
+:root[data-palette="blush"][data-contrast="high"] { --muted: 52 31 34; --line: 120 88 90; --brand: 125 30 60; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="blush"][data-contrast="high"]:not([data-theme="light"]) { --muted: 250 236 236; --line: 188 160 163; --brand: 255 196 208; }
+}
+:root[data-palette="blush"][data-contrast="high"][data-theme="dark"] { --muted: 250 236 236; --line: 188 160 163; --brand: 255 196 208; }
+:root[data-palette="emerald"] { --bg: 243 248 245; --card: 255 255 255; --champagne: 220 238 229; --line: 204 225 214; --fg: 18 38 30; --muted: 78 100 90; --brand: 14 107 77; --brand-fg: 255 255 255; --gold: 176 141 62; --ink: 13 48 37; --ink-fg: 243 248 245; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="emerald"]:not([data-theme="light"]) { --bg: 10 20 16; --card: 17 31 25; --champagne: 27 47 38; --line: 37 61 50; --fg: 232 244 238; --muted: 150 176 164; --brand: 104 211 166; --brand-fg: 6 28 20; --gold: 212 178 110; --ink: 232 244 238; --ink-fg: 10 20 16; }
+}
+:root[data-palette="emerald"][data-theme="dark"] { --bg: 10 20 16; --card: 17 31 25; --champagne: 27 47 38; --line: 37 61 50; --fg: 232 244 238; --muted: 150 176 164; --brand: 104 211 166; --brand-fg: 6 28 20; --gold: 212 178 110; --ink: 232 244 238; --ink-fg: 10 20 16; }
+:root[data-palette="emerald"][data-contrast="high"] { --muted: 18 38 30; --line: 78 100 90; --brand: 8 78 56; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="emerald"][data-contrast="high"]:not([data-theme="light"]) { --muted: 232 244 238; --line: 150 176 164; --brand: 160 240 205; }
+}
+:root[data-palette="emerald"][data-contrast="high"][data-theme="dark"] { --muted: 232 244 238; --line: 150 176 164; --brand: 160 240 205; }

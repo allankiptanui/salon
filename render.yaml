@@ -1,0 +1,20 @@
+# Render Blueprint. Secrets are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: salon-lilland
+    runtime: node
+    plan: free
+    branch: integration/full-reconciliation
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false

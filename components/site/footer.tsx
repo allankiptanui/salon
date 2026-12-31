@@ -10,7 +10,7 @@ export function SiteFooter({ s }: { s: SalonSettings }) {
         <div><Logo name={s.salonName} /><p className="mt-4 max-w-xs text-sm text-muted">Book online, choose your stylist and pick a time that suits you.</p></div>
         <nav aria-label="Footer" className="text-sm">
           <p className="label">Explore</p>
-          <ul className="space-y-2"><li><Link className="hover:text-brand" href="/services">Services and prices</Link></li><li><Link className="hover:text-brand" href="/gallery">Gallery</Link></li><li><Link className="hover:text-brand" href="/login">Sign in</Link></li><li><Link className="hover:text-brand" href="/signup">Create account</Link></li></ul>
+          <ul className="space-y-2"><li><Link className="hover:text-brand" href="/salon">The salon</Link></li><li><Link className="hover:text-brand" href="/marketplace">Marketplace</Link></li><li><Link className="hover:text-brand" href="/professionals">For professionals</Link></li><li><Link className="hover:text-brand" href="/services">Services and prices</Link></li><li><Link className="hover:text-brand" href="/gallery">Gallery</Link></li><li><Link className="hover:text-brand" href="/login">Sign in</Link></li><li><Link className="hover:text-brand" href="/signup">Create account</Link></li></ul>
         </nav>
         <div className="text-sm">
           <p className="label">Contact</p>
