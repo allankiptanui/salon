@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { admin } from '@/lib/supabase/admin';
+import { publicAuth } from '@/lib/supabase/auth-public';
 import {
   PROFESSIONAL_PRIVACY_VERSION,
   PROFESSIONAL_TERMS_VERSION,
@@ -32,30 +33,41 @@ export async function POST(request: Request) {
 
   const fullName = `${input.first_name} ${input.last_name}`.trim();
   const db = admin();
-  const { data: created, error: createError } = await db.auth.admin.createUser({
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
+  const next = input.delivery_mode
+    ? `/provider/setup?delivery=${input.delivery_mode}`
+    : '/provider/setup';
+  const emailRedirectTo = `${origin}/auth/confirm-professional?next=${encodeURIComponent(next)}`;
+
+  // Use the publishable-key Auth client so Supabase sends its native signup
+  // confirmation email. The service-role client must never create a confirmed
+  // professional identity or manufacture a verification session.
+  const { data: created, error: createError } = await publicAuth().auth.signUp({
     email: input.email,
     password: input.password,
-    email_confirm: false,
-    user_metadata: {
-      first_name: input.first_name,
-      last_name: input.last_name,
-      full_name: fullName,
-      phone: input.phone,
-      account_type: 'independent_professional',
-      professional_email_verification: 'pending',
-      professional_phone_verification: 'unverified'
+    options: {
+      emailRedirectTo,
+      data: {
+        first_name: input.first_name,
+        last_name: input.last_name,
+        full_name: fullName,
+        phone: input.phone,
+        account_type: 'independent_professional',
+        professional_email_verification: 'pending',
+        professional_phone_verification: 'unverified'
+      }
     }
   });
 
-  if (createError || !created.user) {
+  if (createError || !created.user || created.user.identities?.length === 0) {
     console.error('[professional-signup] identity creation failed:', createError?.code ?? 'unknown');
     return fail(400, 'signup_unavailable', 'We could not create this account. If you already registered, sign in or use account recovery.');
   }
 
-  if (created.user.email_confirmed_at) {
+  if (created.user.email_confirmed_at || created.session) {
     await db.auth.admin.deleteUser(created.user.id);
-    console.error('[professional-signup] auth configuration confirmed email without verification');
-    return fail(503, 'email_verification_not_configured', 'Professional registration is paused because email verification could not be guaranteed. Please try again later.');
+    console.error('[professional-signup] email confirmation is not enforced by Auth');
+    return fail(503, 'email_verification_not_configured', 'Professional registration is paused because email confirmation is not enforced. Please try again later.');
   }
 
   const ipHash = clientIp ? createHash('sha256').update(clientIp).digest('hex') : null;
