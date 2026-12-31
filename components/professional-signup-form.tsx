@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { ProfessionalVerificationResend } from '@/components/professional-verification-resend';
 
 type ApiError = { error?: { message?: string } };
 
@@ -9,6 +10,7 @@ export function ProfessionalSignupForm({ delivery, next }: { delivery: 'studio' 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(false);
+  const [createdEmail, setCreatedEmail] = useState('');
   const loginParams = new URLSearchParams({ next });
   if (delivery) loginParams.set('delivery', delivery);
   const loginHref = `/login?${loginParams.toString()}`;
@@ -42,6 +44,7 @@ export function ProfessionalSignupForm({ delivery, next }: { delivery: 'studio' 
         setBusy(false);
         return;
       }
+      setCreatedEmail(payload.email.trim().toLowerCase());
       setCreated(true);
     } catch {
       setError('We could not confirm the registration response. Check your connection before trying again.');
@@ -56,13 +59,14 @@ export function ProfessionalSignupForm({ delivery, next }: { delivery: 'studio' 
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-champagne text-brand" aria-hidden>✓</div>
         <h2 className="text-xl font-semibold">Your professional account has been created</h2>
         <p className="text-sm leading-6 text-muted">
-          Your email address is still unverified. We have not sent a verification email from this environment because Lilland’s email sender and domain verification are not yet enabled.
+          We have requested a verification email for <strong>{createdEmail}</strong>. Open the link in that message to verify ownership of your address. You can open it on this device or another browser.
         </p>
         <p className="text-sm leading-6 text-muted">
-          Professional setup will remain unavailable until a real email-verification step is configured and completed. Your mobile number is recorded as unverified and does not block onboarding after email verification.
+          Professional setup stays locked until verification succeeds. Email verification does not approve your professional application or grant additional permissions. Your mobile number remains unverified and does not block onboarding after email verification.
         </p>
-        <p className="text-sm text-muted">Your selected service arrangement: <span className="font-medium capitalize">{delivery ?? 'not selected'}</span>. You can change or add delivery methods during onboarding.</p>
-        <Link className="btn-ghost inline-flex" href={loginHref}>Return to sign in when email verification is available</Link>
+        <ProfessionalVerificationResend email={createdEmail} next={next} />
+        <p className="text-sm text-muted">Your selected service arrangement: <span className="font-medium capitalize">{delivery ?? 'not selected'}</span>.</p>
+        <Link className="btn-ghost inline-flex" href={loginHref}>Return to sign in</Link>
       </section>
     );
   }
