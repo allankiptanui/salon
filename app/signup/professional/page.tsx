@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { ProfessionalSignupForm } from '@/components/professional-signup-form';
+import { ProfessionalVerificationResend } from '@/components/professional-verification-resend';
 import { getSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/salon/auth';
@@ -28,8 +29,9 @@ export default async function ProfessionalSignupPage({
     return (
       <AuthLayout title="Email verification pending." subtitle="Your professional account exists, but your email address has not been verified.">
         <section className="card space-y-3">
-          <p className="text-sm leading-6 text-muted">Lilland has not enabled its verification email sender yet. Your account remains unverified, and professional setup is not available until a real verification process is configured and completed.</p>
-          <p className="text-sm text-muted">Your mobile number remains unverified and is not required for onboarding after email verification.</p>
+          <p className="text-sm leading-6 text-muted">Your account is awaiting email confirmation. Check your inbox and spam folder, then open the verification link. Professional setup remains unavailable until the address is confirmed.</p>
+          <p className="text-sm text-muted">Email verification confirms address ownership only; it does not approve your professional application or grant additional permissions.</p>
+          <ProfessionalVerificationResend email={user.email ?? ''} next={next} />
         </section>
       </AuthLayout>
     );
@@ -40,6 +42,8 @@ export default async function ProfessionalSignupPage({
       title="Join Lilland as a professional."
       subtitle="Create your independent professional identity. Salon employee accounts continue to be managed by the salon."
     >
+      {params.verification === 'expired' && <p role="alert" className="mb-4 rounded-xl bg-warning/10 px-3 py-2 text-sm">That verification link is invalid, expired, or has already been used. Request a fresh email below or register again if you have not completed registration.</p>}
+      {params.verification === 'invalid' && <p role="alert" className="mb-4 rounded-xl bg-warning/10 px-3 py-2 text-sm">The verification link is incomplete. Request a fresh verification email.</p>}
       <ProfessionalSignupForm delivery={delivery} next={next} />
     </AuthLayout>
   );
