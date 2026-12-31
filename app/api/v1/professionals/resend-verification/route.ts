@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { fail, ok } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { publicAuth } from '@/lib/supabase/auth-public';
+import { safeNext } from '@/lib/salon/auth';
 
 const schema = z.object({ email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()), next: z.string().optional() });
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   }
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
-  const safePath = next && next.startsWith('/') && !next.startsWith('//') ? next : '/provider/setup';
+  const safePath = safeNext(next, '/provider/setup');
   const emailRedirectTo = `${origin}/auth/confirm-professional?next=${encodeURIComponent(safePath)}`;
 
   // Deliberately return the same success response whether the address exists,
