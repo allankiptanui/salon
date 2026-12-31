@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/browser';
@@ -17,6 +17,8 @@ export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { m
   const delivery = requestedDelivery === 'studio' || requestedDelivery === 'mobile' ? requestedDelivery : null;
   const defaultNext = delivery ? `/provider/setup?delivery=${delivery}` : fallbackNext ?? '/app';
   const next = safeNext(searchParams.get('next'), defaultNext);
+  // Where to go after sign in. The platform owner is sent to the control centre.
+  const destination = useRef(next);
   const ownerSignIn = mode === 'login' && isPlatformOwnerPath(next);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -38,7 +40,7 @@ export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { m
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance.currentLevel === 'aal2') {
-      router.replace(next);
+      router.replace(destination.current);
       router.refresh();
       return;
     }
@@ -120,7 +122,7 @@ export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { m
       if (claimsError || assuranceError || claimsData?.claims?.aal !== 'aal2' || assurance.currentLevel !== 'aal2') {
         return setError('Second-factor verification did not establish an AAL2 session. Sign in again or contact support.');
       }
-      router.replace(next);
+      router.replace(destination.current);
       router.refresh();
       return;
     }
@@ -169,7 +171,19 @@ export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { m
         setBusy(false);
         return setError('Wrong email or password.');
       }
-      if (ownerSignIn) {
+      // However the owner reached this form, ask for the second factor.
+      let isOwner = ownerSignIn;
+      destination.current = next;
+      if (!isOwner) {
+        try {
+          const status = await fetch('/api/platform-owner/status', { cache: 'no-store' });
+          isOwner = status.ok && (await status.json()).owner === true;
+        } catch {
+          // The owner pages enforce the second factor themselves, so ordinary sign in carries on.
+        }
+        if (isOwner && next === '/app') destination.current = '/platform-owner';
+      }
+      if (isOwner) {
         try {
           await beginOwnerMfa(supabase);
         } catch (mfaError) {
@@ -184,7 +198,7 @@ export function AuthForm({ mode, fallbackNext, signupHref: signupOverride }: { m
       }
       setBusy(false);
     }
-    router.replace(next);
+    router.replace(destination.current);
     router.refresh();
   }
 

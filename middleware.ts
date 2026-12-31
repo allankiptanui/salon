@@ -25,7 +25,9 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const protectedPath = pathname.startsWith('/app')
     || pathname === '/provider'
-    || pathname.startsWith('/provider/');
+    || pathname.startsWith('/provider/')
+    || pathname === '/platform-owner'
+    || pathname.startsWith('/platform-owner/');
   if (!data?.claims && protectedPath) {
     const url = request.nextUrl.clone();
     const back = request.nextUrl.pathname + request.nextUrl.search;
@@ -37,4 +39,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/app/:path*', '/provider/:path*', '/login', '/signup'] };
+export const config = { matcher: ['/app/:path*', '/provider/:path*', '/platform-owner/:path*', '/login', '/signup'] };
