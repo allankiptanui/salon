@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ThemeSwitch } from '@/components/site/theme-switch';
@@ -12,7 +13,8 @@ const LINKS = [['/salon', 'Salon'], ['/marketplace', 'Marketplace'], ['/services
 export function SiteHeader({ name, hasTeam, hasGallery }: { name: string; hasTeam: boolean; hasGallery: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const links = LINKS.filter(([h]) => (h === '/salon#team' ? hasTeam : h === '/gallery' ? hasGallery : true));
+  const onFrontDoor = usePathname() === '/';
+  const links = LINKS.filter(([h]) => !onFrontDoor || ['/salon', '/marketplace', '/professionals'].includes(h)).filter(([h]) => (h === '/salon#team' ? hasTeam : h === '/gallery' ? hasGallery : true));
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">

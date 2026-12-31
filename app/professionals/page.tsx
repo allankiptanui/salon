@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CalendarCheck, MapPin, Scissors, ShieldCheck } from 'lucide-react';
 import { AuthForm } from '@/components/auth-form';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { ProfessionalSignupForm } from '@/components/professional-signup-form';
@@ -16,7 +17,12 @@ export default async function ProfessionalsPage({ searchParams }: { searchParams
   const session = await getSession();
 
   return (
-    <AuthLayout title={signup ? 'Join the marketplace.' : 'Welcome back, pro.'} subtitle="For independent mobile and studio stylists.">
+    <AuthLayout title={signup ? 'Join the marketplace.' : 'Welcome back, pro.'} subtitle="For independent mobile and studio stylists." aside={{ headline: 'Your craft, your own calendar.', items: [
+      [Scissors, 'Your services, your prices', 'Publish what you offer and what it costs.'],
+      [CalendarCheck, 'You set availability', 'Choose when and how customers can book you.'],
+      [MapPin, 'Studio, mobile or both', 'Offer either from one professional account.'],
+      [ShieldCheck, 'Private base address', 'Your exact mobile base address stays private.']
+    ] }}>
       {session ? (
         <div className="card space-y-4">
           <p className="text-sm text-muted">You are already signed in.</p>

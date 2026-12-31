@@ -241,3 +241,17 @@ html[data-reduced-motion="true"] .draw-line, html[data-reduced-motion="true"] .s
 .door:hover, .door:focus-within { translate: 0 -8px; border-color: rgb(var(--brand)); box-shadow: 0 18px 50px rgb(var(--fg) / 0.16); }
 .door-glow { transition: transform 0.6s ease; transform-origin: top; }
 .door:hover .door-glow { transform: scaleY(1.5); }
+.sway { transform-origin: 50% 0; }
+.pin { animation: pin 0.6s cubic-bezier(0.3,1.6,0.5,1) both; }
+@keyframes pin { from { opacity: 0; transform: translateY(-20px); } }
+.blade-a, .blade-b { transform-origin: 180px 65px; }
+@media (prefers-reduced-motion: no-preference) {
+  .door:hover .blade-a, .door:focus-within .blade-a { animation: snip 0.7s ease-in-out 3; }
+  .door:hover .blade-b, .door:focus-within .blade-b { animation: snip-b 0.7s ease-in-out 3; }
+  .door:hover .bob, .door:focus-within .bob { animation: bob 0.8s ease-in-out 3; }
+}
+@keyframes snip { 50% { transform: rotate(14deg); } }
+@keyframes snip-b { 50% { transform: rotate(-14deg); } }
+@keyframes bob { 50% { transform: translateY(-9px); } }
+.market-hero { background: radial-gradient(600px circle at 90% 0%, rgb(var(--gold) / 0.25), transparent 60%), rgb(var(--champagne) / 0.45); }
+html[data-reduced-motion="true"] .door .blade-a, html[data-reduced-motion="true"] .door .blade-b, html[data-reduced-motion="true"] .door .bob { animation: none; }

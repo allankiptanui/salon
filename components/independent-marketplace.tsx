@@ -212,16 +212,26 @@ export function IndependentMarketplace() {
     void search();
   }, [search]);
 
+  // Re-run the search when a category chip is tapped or the filters are cleared.
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => { if (refresh) void search(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function pickCategory(next: string) { setCategory(next); setRefresh((n) => n + 1); }
+  function clearFilters() {
+    setQuery(''); setCategory(''); setDeliveryMode(''); setAvailabilityDate(''); setMinPrice(''); setMaxPrice(''); setSort('recommended');
+    setLatitude(null); setLongitude(null); setAddress(''); setCandidates([]); setRefresh((n) => n + 1);
+  }
+
   return (
     <div>
-      <section className="rounded-[2rem] border border-line bg-champagne/40 px-5 py-10 sm:px-8 sm:py-14">
+      <section className="market-hero rounded-[2rem] border border-line px-5 py-10 sm:px-8 sm:py-14">
         <p className="eyebrow flex items-center gap-2"><Sparkles size={14} /> Lilland independent marketplace</p>
         <div className="mt-3 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
           <div><h1 className="max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">Find your next favourite stylist.</h1>
             <p className="mt-3 max-w-xl text-muted">Discover independent beauty professionals, compare services and choose a professional who fits your style.</p></div>
           <p className="text-sm text-muted">Salons and independent professionals, together.</p>
         </div>
-        <form onSubmit={search} className="mt-8 grid gap-3 rounded-2xl border border-line bg-white p-3 shadow-soft sm:grid-cols-[1fr_190px_auto]">
+        <form onSubmit={search} className="mt-8 grid gap-3 rounded-2xl border border-line bg-card p-3 shadow-lifted sm:grid-cols-[1fr_190px_auto]">
           <label className="flex items-center gap-3 px-2"><Search size={18} className="shrink-0 text-muted" /><span className="sr-only">Search professionals or services</span>
             <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Braids, barber, nails, stylist…" className="w-full bg-transparent py-2 text-sm outline-none" /></label>
           <label className="sr-only" htmlFor="market-category">Category</label>
@@ -229,14 +239,16 @@ export function IndependentMarketplace() {
             <option value="">All categories</option><option value="hair">Hair</option><option value="barber">Barber</option><option value="nails">Nails</option><option value="makeup">Makeup</option><option value="beauty">Beauty</option>
           </select>
           <button className="btn inline-flex items-center justify-center gap-2" disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Search</button>
-          <div className="grid w-full gap-2 sm:col-span-3 sm:grid-cols-3">
+          <details className="sm:col-span-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand">More filters and location</summary>
+          <div className="grid w-full gap-2 pt-2 sm:grid-cols-3">
             <label className="text-xs text-muted">Delivery mode<select value={deliveryMode} onChange={e=>setDeliveryMode(e.target.value)} className="field mt-1"><option value="">All delivery modes</option><option value="studio">Studio / meeting point</option><option value="mobile">Mobile / at your location</option></select></label>
             <label className="text-xs text-muted">Available on<input type="date" value={availabilityDate} onChange={e=>setAvailabilityDate(e.target.value)} className="field mt-1" /><span className="mt-1 block text-[11px] text-muted">Only show services with at least one bookable slot that day.</span></label>
             <label className="text-xs text-muted">Minimum price (KES)<input inputMode="numeric" type="number" min="0" value={minPrice} onChange={e=>setMinPrice(e.target.value)} placeholder="No minimum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Maximum price (KES)<input inputMode="numeric" type="number" min="0" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)} placeholder="No maximum" className="field mt-1" /></label>
             <label className="text-xs text-muted">Sort results<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="field mt-1"><option value="recommended">Recommended (match + proximity)</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="experience">Most experience</option></select><span className="mt-1 block text-[11px] text-muted">Price ordering groups currencies separately so unlike currencies are not compared.</span></label>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+          <div className="flex flex-wrap items-center gap-2 pt-3">
             <button type="button" onClick={useMyLocation} disabled={locating} className="btn-ghost inline-flex items-center gap-2 text-sm"><MapPin size={15}/>{locating?'Finding location…':latitude!==null?'Location set':'Use my location'}</button>
             <label className="text-sm text-muted">Search radius
               <select className="field ml-2 inline-block w-auto py-2" value={radius} onChange={e=>setRadius(Number(e.target.value))}>
@@ -256,26 +268,32 @@ export function IndependentMarketplace() {
             </div>}
             {locationError&&<span role="alert" className="text-xs text-danger">{locationError}</span>}
           </div>
+          </details>
         </form>
+        <div role="group" aria-label="Quick categories" className="mt-4 flex flex-wrap gap-2">
+          {[['', 'Everything'], ['hair', 'Hair'], ['barber', 'Barber'], ['nails', 'Nails'], ['makeup', 'Makeup'], ['beauty', 'Beauty']].map(([v, l]) => (
+            <button key={l} type="button" aria-pressed={category === v} onClick={() => pickCategory(v)} disabled={loading} className="min-h-11 rounded-full border border-line bg-card px-5 text-sm font-medium transition hover:-translate-y-0.5 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ink-fg">{l}</button>
+          ))}
+        </div>
       </section>
 
       <section className="py-10">
         <div className="mb-5 flex items-end justify-between gap-3"><div><p className="eyebrow">Explore professionals</p><h2 className="mt-1 text-2xl font-semibold">Recommended services</h2><p className="mt-1 text-xs text-muted">Recommendations prioritize service relevance, then proximity when you share a location.</p></div><span className="text-sm text-muted">{rows.length} {rows.length === 1 ? 'service' : 'services'}</span></div>
         {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{error}</p>}
-        {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="card h-52 animate-pulse bg-champagne/30" />)}</div> :
+        {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map(n=><div key={n} className="skeleton h-64" />)}</div> :
           rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {rows.map(row=><article key={row.service_id} className="card flex flex-col">
+            {rows.map((row,index)=><article key={row.service_id} className="card card-hover animate-rise flex flex-col" style={{animationDelay:`${Math.min(index,8)*70}ms`}}>
               <div className="flex items-start justify-between gap-3"><span className="rounded-full bg-champagne px-3 py-1 text-xs font-medium capitalize text-brand">{row.service_category || 'Beauty service'}</span><span className="text-xs text-muted">{row.duration_minutes} min</span></div>
               <h3 className="mt-4 text-xl font-semibold">{row.service_name}</h3>
               {row.service_description && <p className="mt-2 line-clamp-2 text-sm text-muted">{row.service_description}</p>}
               <div className="mt-3 flex flex-wrap gap-1.5">{row.delivery_modes?.map(mode=><span key={mode} className="rounded-full border border-line px-2.5 py-1 text-[11px] capitalize text-muted">{mode === 'studio' ? 'Studio / meeting point' : 'Mobile service'}</span>)}</div>
-              {availabilityDate && row.availability_slots?.length ? <div className="mt-4 rounded-xl bg-surface-muted p-3">
+              {availabilityDate && row.availability_slots?.length ? <div className="mt-4 rounded-xl bg-champagne/40 p-3">
                 <p className="text-xs font-medium text-muted">Next available on {availabilityDate}</p>
-                <div className="mt-2 flex flex-wrap gap-2">{row.availability_slots.map(value=><span key={value} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium">{new Intl.DateTimeFormat('en-KE',{hour:'numeric',minute:'2-digit',timeZone:row.timezone}).format(new Date(value))}</span>)}</div>
+                <div className="mt-2 flex flex-wrap gap-2">{row.availability_slots.map(value=><span key={value} className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium">{new Intl.DateTimeFormat('en-KE',{hour:'numeric',minute:'2-digit',timeZone:row.timezone}).format(new Date(value))}</span>)}</div>
                 <p className="mt-2 text-[11px] text-muted">Up to three preview times. Availability is rechecked when you reserve.</p>
               </div> : null}
               <div className="mt-5 border-t border-line pt-4">
-                <p className="text-xs uppercase tracking-wide text-muted">Professional</p><p className="mt-1 font-medium">{row.professional_name}</p>
+                <p className="flex items-center gap-3 font-medium"><span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-champagne font-display text-brand">{row.professional_name.slice(0,1).toUpperCase()}</span>{row.professional_name}</p>
                 {row.headline && <p className="mt-1 text-sm text-muted">{row.headline}</p>}
                 {reputations[row.professional_id] ? <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand">★ {reputations[row.professional_id].average_rating.toFixed(2)} <span className="font-normal text-muted">· {reputations[row.professional_id].review_count} verified customer{reputations[row.professional_id].review_count===1?'':'s'}</span></p> : <p className="mt-2 text-xs text-muted">No approved verified reviews yet</p>}
                 {row.years_experience ? <p className="mt-2 text-xs text-muted">{row.years_experience}+ years' experience</p> : null}
@@ -284,7 +302,7 @@ export function IndependentMarketplace() {
                 <Link href={`/marketplace/professionals/${row.professional_id}?service=${row.service_id}${availabilityDate ? `&date=${availabilityDate}` : ""}#book`} className="btn-ghost inline-flex items-center gap-2">View & book <ArrowUpRight size={15}/></Link>
               </div>
             </article>)}
-          </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{availabilityDate ? `No matching services have a bookable slot on ${availabilityDate}. Try another date or clear the date filter.` : "Independent professionals will appear here after their profiles and services are approved and published."}</p></div>
+          </div> : <div className="card py-12 text-center"><MapPin size={24} className="mx-auto text-muted"/><h3 className="mt-3 text-lg font-semibold">{searched ? 'No matching services yet' : 'No public listings yet'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{availabilityDate ? `No matching services have a bookable slot on ${availabilityDate}. Try another date or clear the date filter.` : "Independent professionals will appear here after their profiles and services are approved and published."}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={clearFilters} className="btn-ghost">Clear filters</button><Link href="/salon" className="btn">Visit the salon</Link></div></div>
         }
         {!loading && hasMore && <div className="mt-6 text-center"><button type="button" onClick={loadMore} className="btn-ghost">Load more services</button></div>}
       </section>

@@ -1,17 +1,25 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, MapPin, Scissors, Store } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { Spotlight } from '@/components/home/motion';
 import { BOOK_HREF } from '@/lib/site-const';
+import { getPublicSite } from '@/lib/site';
+import { SalonScene, MarketScene } from '@/components/home/door-art';
+import { LookFinder } from '@/components/home/look-finder';
+import { Journey } from '@/components/home/journey';
+import { Reveal } from '@/components/home/motion';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 const DOORS = [
-  { href: '/salon', icon: Scissors, tag: 'The salon', title: 'Visit Lilland Salon', text: 'See services and prices, meet the team and book your chair.', cta: 'Enter the salon', secondary: ['Book now', BOOK_HREF] },
-  { href: '/marketplace', icon: Store, tag: 'The marketplace', title: 'Find an independent stylist', text: 'Browse independent hair, beauty and wellness professionals.', cta: 'Explore the marketplace', secondary: null }
+  { href: '/salon', scene: SalonScene, tag: 'The salon', title: 'Visit Lilland Salon', text: 'See services and prices, meet the team and book your chair.', cta: 'Enter the salon', secondary: ['Book now', BOOK_HREF] },
+  { href: '/marketplace', scene: MarketScene, tag: 'The marketplace', title: 'Find an independent stylist', text: 'Browse independent hair, beauty and wellness professionals.', cta: 'Explore the marketplace', secondary: null }
 ] as const;
 
-export default function Home() {
+export const revalidate = 300;
+
+export default async function Home() {
+  const { services } = await getPublicSite(1);
   return (
     <>
       <Spotlight>
@@ -21,10 +29,10 @@ export default function Home() {
             {['Where', 'would', 'you', 'like', 'to', 'go?'].map((w, i) => <span key={w}><span className={`word ${i > 3 ? 'italic text-brand' : ''}`} style={{ animationDelay: `${i * 90}ms` }}>{w}</span>{' '}</span>)}
           </h1>
           <ul className="mt-12 grid gap-6 md:grid-cols-2">
-            {DOORS.map(({ href, icon: Icon, tag, title, text, cta, secondary }, i) => (
+            {DOORS.map(({ href, scene: Scene, tag, title, text, cta, secondary }, i) => (
               <li key={href} className="door group relative flex animate-rise flex-col overflow-hidden rounded-t-[10rem] rounded-b-3xl border border-line bg-card p-6 pt-12 text-center shadow-soft sm:p-10 sm:pt-14" style={{ animationDelay: `${400 + i * 150}ms` }}>
                 <span aria-hidden className="door-glow absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-champagne to-transparent" />
-                <span aria-hidden className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-ink text-ink-fg transition duration-500 group-hover:rotate-12 group-hover:scale-110"><Icon size={38} /></span>
+                <div className="relative"><Scene /></div>
                 <p className="eyebrow relative mt-6">{tag}</p>
                 <h2 className="relative mt-2 text-3xl font-semibold sm:text-4xl">{title}</h2>
                 <p className="relative mx-auto mt-3 max-w-sm text-muted">{text}</p>
@@ -37,6 +45,20 @@ export default function Home() {
           </ul>
         </div>
       </Spotlight>
+
+      {services.length > 0 && (
+        <section aria-labelledby="finder" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+          <Reveal>
+            <div className="mb-8 text-center"><p className="eyebrow">Not sure yet?</p><h2 id="finder" className="mt-2 text-4xl font-semibold sm:text-5xl">Find my look</h2></div>
+            <LookFinder services={services} />
+          </Reveal>
+        </section>
+      )}
+
+      <section aria-labelledby="journey" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <p className="eyebrow">From idea to chair</p><h2 id="journey" className="mb-6 mt-2 text-4xl font-semibold sm:text-5xl">Your visit, step by step</h2>
+        <Journey />
+      </section>
 
       <section aria-labelledby="pros" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
         <div className="card flex flex-col items-center gap-6 !p-8 text-center md:flex-row md:text-left">
