@@ -8,6 +8,7 @@ const migration = readFileSync(
 const route = readFileSync('app/api/v1/salon/workforce/route.ts', 'utf8');
 const page = readFileSync('app/app/[role]/workforce/page.tsx', 'utf8');
 const review = readFileSync('components/early-start-review-actions.tsx', 'utf8');
+const appointmentRoute = readFileSync('app/api/v1/salon/appointments/[id]/route.ts', 'utf8');
 
 describe('manager-approved early starts and service attendance gate', () => {
   it('restricts early-start decisions to an assigned active branch manager', () => {
@@ -43,6 +44,11 @@ describe('manager-approved early starts and service attendance gate', () => {
     expect(migration).toContain("br.time_entry_id=v_entry.id and br.ended_at is null");
     expect(migration).toContain("raise exception 'stylist_not_clocked_in'");
     expect(migration).toContain("raise exception 'scheduled_start_not_reached'");
+  });
+
+  it('routes appointment transitions through the guarded salon-scoped RPC', () => {
+    expect(appointmentRoute).toContain("rpc('set_appointment_status_for_salon'");
+    expect(appointmentRoute).toContain('p_salon: s.salonId');
   });
 
   it('preserves service-role-only execution for privileged RPCs', () => {
