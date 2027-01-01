@@ -47,8 +47,10 @@ begin
       from public.salon_branch_assignments a
       join public.salon_memberships m
         on m.salon_id=a.salon_id and m.user_id=a.user_id
+      join public.profiles p on p.id=a.user_id
      where a.salon_id=p_salon and a.branch_id=p_branch
        and a.active and m.active and m.role='manager'
+       and p.suspended_at is null and p.deleted_at is null
   ) then raise exception 'manager_unavailable'; end if;
 
   if exists (
@@ -67,8 +69,10 @@ begin
     from public.salon_branch_assignments a
     join public.salon_memberships m
       on m.salon_id=a.salon_id and m.user_id=a.user_id
+    join public.profiles p on p.id=a.user_id
    where a.salon_id=p_salon and a.branch_id=p_branch
      and a.active and m.active and m.role='manager'
+     and p.suspended_at is null and p.deleted_at is null
      and a.user_id<>p_actor;
 
   insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
@@ -104,20 +108,6 @@ begin
     raise exception 'review_note_required';
   end if;
 
-  if not exists (
-    select 1 from public.salon_memberships m
-    join public.salon_branch_assignments a
-      on a.salon_id=m.salon_id and a.user_id=m.user_id and a.active
-    where m.salon_id=p_salon and m.user_id=p_actor
-      and m.active and m.role='manager'
-      and a.branch_id = (
-        select r.branch_id from public.staff_early_start_requests r
-        where r.id=p_request and r.salon_id=p_salon
-      )
-  ) then
-    raise exception 'forbidden';
-  end if;
-
   select * into v_request
     from public.staff_early_start_requests
    where id=p_request and salon_id=p_salon
@@ -125,6 +115,20 @@ begin
   if not found then raise exception 'not_found'; end if;
   if v_request.status <> 'pending' then raise exception 'invalid_transition'; end if;
   if p_actor=v_request.staff_id then raise exception 'self_review_forbidden'; end if;
+
+  if not exists (
+    select 1
+      from public.salon_memberships m
+      join public.profiles p on p.id=m.user_id
+      join public.salon_branch_assignments a
+        on a.salon_id=m.salon_id and a.user_id=m.user_id and a.active
+     where m.salon_id=p_salon and m.user_id=p_actor
+       and m.active and m.role='manager'
+       and p.suspended_at is null and p.deleted_at is null
+       and a.branch_id=v_request.branch_id
+  ) then
+    raise exception 'forbidden';
+  end if;
 
   -- Lock the stylist's profile row to serialize approvals against concurrent
   -- attendance creation; then verify the active staff/branch authority.
