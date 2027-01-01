@@ -391,7 +391,38 @@ BEGIN
     RAISE EXCEPTION 'unclocked stylist service attempt mutated appointment state';
   END IF;
 
-  RAISE NOTICE 'SELF_REVIEW_REJECTED 5; MANAGER_APPROVAL_PASSED; EARLY_ATTENDANCE_SERVICE_GATE_PASSED';
+  -- An open break blocks service commencement even when attendance is active.
+  UPDATE public.salon_memberships SET role='staff'
+   WHERE salon_id='20000000-0000-0000-0000-000000000001'
+     AND user_id='10000000-0000-0000-0000-000000000003';
+  INSERT INTO public.appointments(
+    id,salon_id,branch_id,customer_id,staff_id,status,payment_status,starts_at,ends_at
+  ) VALUES (
+    '60000000-0000-0000-0000-000000000003',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000003',
+    'waiting','paid',now(),now()+interval '1 hour'
+  );
+  BEGIN
+    PERFORM public.set_appointment_status_for_salon(
+      '10000000-0000-0000-0000-000000000006',
+      '20000000-0000-0000-0000-000000000001',
+      '60000000-0000-0000-0000-000000000003',
+      'in_service'
+    );
+    RAISE EXCEPTION 'expected stylist_on_break';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'stylist_on_break' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.appointments
+    WHERE id='60000000-0000-0000-0000-000000000003'
+      AND status='waiting' AND service_started_at IS NULL) THEN
+    RAISE EXCEPTION 'active-break service attempt mutated appointment state';
+  END IF;
+
+  RAISE NOTICE 'SELF_REVIEW_REJECTED 5; MANAGER_APPROVAL_PASSED; EARLY_ATTENDANCE_SERVICE_GATE_PASSED; ACTIVE_BREAK_GATE_PASSED';
 
   RAISE NOTICE 'WORKFORCE_AUTHORIZATION_ACCEPTANCE_COMPLETE: five former defects rejected and valid assigned reviews retained';
 END
