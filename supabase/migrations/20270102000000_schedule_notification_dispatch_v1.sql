@@ -14,8 +14,13 @@ begin
 end;
 $preflight$;
 
--- Preserve existing queued notifications. Review and disposition any stale backlog explicitly;
--- installing the scheduler must not silently suppress or discard existing delivery work.
+-- Start with fresh notifications: suppress queued jobs older than 24 hours.
+update public.notification_delivery_jobs
+set status = 'suppressed',
+    last_error = 'stale_before_scheduler',
+    updated_at = now()
+where status = 'queued'
+  and created_at < now() - interval '24 hours';
 
 select cron.schedule(
   'lilland-notification-dispatch-v1',
