@@ -247,6 +247,7 @@ export async function POST(req: Request) {
       if (m.includes('review_note_required')) return fail(400, 'review_note_required', 'Provide an approval or rejection reason of at least eight characters.');
       if (m.includes('self_review_forbidden')) return fail(403, 'self_review_forbidden', 'You cannot approve your own early-start request.');
       if (m.includes('shift_already_open')) return fail(409, 'shift_already_open', 'The stylist already has an open shift; resolve it before approving.');
+      if (m.includes('manager_unavailable')) return fail(409, 'manager_unavailable', 'No active manager is assigned to this branch. Ask an administrator to assign a manager before requesting an early start.');
       if (m.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'The stylist no longer has an active assignment to this branch.');
       if (m.includes('forbidden')) return fail(403, 'forbidden', 'You are not authorised to review requests for this branch.');
       return dbFail(error);
