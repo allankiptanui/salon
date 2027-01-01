@@ -15,7 +15,10 @@ const nextConfig = {
   poweredByHeader: false,
   images: {
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: host ? [{ protocol: 'https', hostname: host, pathname: '/storage/v1/object/public/salon-media/**' }] : []
+    remotePatterns: [
+      ...(host ? [{ protocol: 'https', hostname: host, pathname: '/storage/v1/object/public/salon-media/**' }] : []),
+      { protocol: 'https', hostname: 'images.unsplash.com' }
+    ]
   },
   async headers() { return [{ source: '/:path*', headers }]; }
 };
