@@ -263,6 +263,34 @@ BEGIN
       now() + interval '1 hour', 'Need to prepare before opening')
     RETURNING id INTO v_request;
   END IF;
+  -- A pending request is not permission to work; no attendance row exists yet.
+  INSERT INTO public.appointments(
+    id,salon_id,branch_id,customer_id,staff_id,status,payment_status,starts_at,ends_at
+  ) VALUES (
+    '60000000-0000-0000-0000-000000000000',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000004',
+    'waiting','paid',now(),now()+interval '1 hour'
+  );
+  BEGIN
+    PERFORM public.set_appointment_status_for_salon(
+      '10000000-0000-0000-0000-000000000006',
+      '20000000-0000-0000-0000-000000000001',
+      '60000000-0000-0000-0000-000000000000',
+      'in_service'
+    );
+    RAISE EXCEPTION 'expected stylist_not_clocked_in for pending early-start request';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'stylist_not_clocked_in' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.appointments
+    WHERE id='60000000-0000-0000-0000-000000000000'
+      AND status='waiting' AND service_started_at IS NULL) THEN
+    RAISE EXCEPTION 'pending early-start request incorrectly allowed service commencement';
+  END IF;
+
   UPDATE public.salon_memberships SET role = 'manager'
    WHERE salon_id = '20000000-0000-0000-0000-000000000001'
      AND user_id = '10000000-0000-0000-0000-000000000004';
