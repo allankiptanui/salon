@@ -197,6 +197,19 @@ begin
   end if;
 
   if p_status='in_service' then
+    if not exists (
+      select 1
+        from public.profiles p
+        join public.salon_memberships m
+          on m.salon_id=p_salon and m.user_id=p.id and m.active and m.role='staff'
+        join public.staff_profiles sp
+          on sp.salon_id=p_salon and sp.user_id=p.id and sp.active
+        join public.salon_branches b
+          on b.id=a.branch_id and b.salon_id=p_salon and b.active
+       where p.id=a.staff_id and p.suspended_at is null and p.deleted_at is null
+         and sp.branch_id=a.branch_id
+    ) then raise exception 'stylist_not_active'; end if;
+
     -- Attendance must belong to the assigned stylist and the appointment branch.
     select * into v_entry
       from public.staff_time_entries e
