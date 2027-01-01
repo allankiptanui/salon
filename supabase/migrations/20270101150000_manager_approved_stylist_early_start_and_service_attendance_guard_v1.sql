@@ -164,14 +164,13 @@ begin
     ) returning id into v_entry;
 
     update public.staff_early_start_requests
-       set status='transitioned',
+       set status='approved',
            reviewed_by=p_actor,
            reviewed_at=now(),
            review_note=trim(p_note),
            early_started_at=now(),
            transitioned_at=now(),
-           actual_minutes=greatest(0,
-             floor(extract(epoch from (v_request.scheduled_start_at-now()))/60)::integer),
+           actual_minutes=null,
            time_entry_id=v_entry
      where id=p_request;
   else
@@ -203,7 +202,7 @@ begin
       then 'Your manager approved the early start. Your attendance clock-in has been recorded; you may begin services subject to the normal booking checks.'
       else 'Your manager rejected the early-start request. Do not begin work before your scheduled shift.'
     end);
-  return case when p_decision='approved' then 'transitioned' else 'rejected' end;
+  return p_decision;
 end;
 $function$;
 
@@ -331,7 +330,7 @@ begin
          where r.salon_id=p_salon
            and r.branch_id=a.branch_id
            and r.staff_id=a.staff_id
-           and r.status='transitioned'
+           and r.status='approved'
            and r.time_entry_id=v_entry.id
            and r.reviewed_by is not null
            and r.review_note is not null
