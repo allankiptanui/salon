@@ -60,7 +60,7 @@ export function BeforeAfter({ pairs }: { pairs: Pair[] }) {
           value={at}
           onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }}
           onPointerDown={() => setPlaying(false)}
-          aria-label="Compare before and after"
+          aria-label="Reveal stock salon photo references"
           aria-valuetext={`${Math.round(at)}% first reference visible`}
           className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
         />
@@ -72,7 +72,7 @@ export function BeforeAfter({ pairs }: { pairs: Pair[] }) {
           disabled={playing}
           className="btn-gold btn-sm"
         >
-          {playing ? 'Revealing transformation…' : 'Replay transformation'}
+          {playing ? 'Revealing salon photos…' : 'Replay photo reveal'}
         </button>
         <span className="text-xs text-muted">Drag to reveal the second stock photo.</span>
       </div>
