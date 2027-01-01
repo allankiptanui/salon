@@ -11,6 +11,7 @@ on:
       - "supabase/migrations/20261209000005_break_extension_manager_approval.sql"
       - "supabase/migrations/20261209000605_harden_break_extension_reviewer.sql"
       - "supabase/migrations/20261229100000_workforce_attendance_branch_and_self_review_guards_v1.sql"
+      - "supabase/migrations/20270101150000_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql"
       - "docs/reconciliation/forward-migrations.txt"
       - ".github/workflows/workforce-authorization-fixture.yml"
   pull_request:
