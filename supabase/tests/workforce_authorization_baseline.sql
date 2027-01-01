@@ -279,6 +279,9 @@ BEGIN
     WHERE id=v_request AND status='pending' AND reviewed_by IS NULL) THEN
     RAISE EXCEPTION 'case 5 self-review rejection did not preserve pending request';
   END IF;
+  UPDATE public.salon_memberships SET role='staff'
+   WHERE salon_id='20000000-0000-0000-0000-000000000001'
+     AND user_id='10000000-0000-0000-0000-000000000004';
   -- Receptionists are no longer authorised to approve early starts.
   BEGIN
     PERFORM public.review_staff_early_start_for_salon(
