@@ -16,7 +16,10 @@ BEGIN
     ('10000000-0000-0000-0000-000000000002', 'Multi-branch receptionist', 'receptionist'),
     ('10000000-0000-0000-0000-000000000003', 'Break requester', 'staff'),
     ('10000000-0000-0000-0000-000000000004', 'Early-start requester', 'staff'),
-    ('10000000-0000-0000-0000-000000000005', 'Assigned multi-branch reviewer', 'receptionist');
+    ('10000000-0000-0000-0000-000000000005', 'Assigned multi-branch receptionist', 'receptionist'),
+    ('10000000-0000-0000-0000-000000000006', 'Assigned branch manager', 'manager'),
+    ('10000000-0000-0000-0000-000000000007', 'Unclocked stylist', 'staff'),
+    ('10000000-0000-0000-0000-000000000008', 'Other-branch manager', 'manager');
 
   INSERT INTO public.salons (id, name, slug)
   VALUES ('20000000-0000-0000-0000-000000000001', 'Fixture Salon', 'fixture-salon');
@@ -30,11 +33,15 @@ BEGIN
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'receptionist'),
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'staff'),
     ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', 'staff'),
-    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', 'receptionist');
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', 'receptionist'),
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000006', 'manager'),
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000007', 'staff'),
+    ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000008', 'manager');
 
   INSERT INTO public.staff_profiles (user_id, salon_id, branch_id) VALUES
     ('10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001'),
-    ('10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001');
+    ('10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001'),
+    ('10000000-0000-0000-0000-000000000007', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001');
 
   INSERT INTO public.salon_branch_assignments (salon_id, branch_id, user_id, assigned_by) VALUES
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
@@ -45,6 +52,9 @@ BEGIN
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001'),
     ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001');
+    ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001'),
+    ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001'),
+    ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000001');
 
   -- 1. Clock-out accepts Branch B while mutating an open Branch A shift.
   INSERT INTO public.staff_time_entries (id, salon_id, branch_id, staff_id, clock_in_at, recorded_by)
@@ -253,13 +263,13 @@ BEGIN
       now() + interval '1 hour', 'Need to prepare before opening')
     RETURNING id INTO v_request;
   END IF;
-  UPDATE public.salon_memberships SET role = 'receptionist'
+  UPDATE public.salon_memberships SET role = 'manager'
    WHERE salon_id = '20000000-0000-0000-0000-000000000001'
      AND user_id = '10000000-0000-0000-0000-000000000004';
   BEGIN
     PERFORM public.review_staff_early_start_for_salon(
       '10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001',
-      v_request, 'approved', NULL
+      v_request, 'approved', 'Self approval must be denied'
     );
     RAISE EXCEPTION 'expected self_review_forbidden for case 5';
   EXCEPTION WHEN raise_exception THEN
@@ -269,16 +279,116 @@ BEGIN
     WHERE id=v_request AND status='pending' AND reviewed_by IS NULL) THEN
     RAISE EXCEPTION 'case 5 self-review rejection did not preserve pending request';
   END IF;
+  -- Receptionists are no longer authorised to approve early starts.
+  BEGIN
+    PERFORM public.review_staff_early_start_for_salon(
+      '10000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001',
+      v_request, 'approved', 'Receptionist approval attempt'
+    );
+    RAISE EXCEPTION 'expected forbidden for receptionist early-start review';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'forbidden' THEN RAISE; END IF;
+  END;
+
+  -- A manager assigned only to Branch B cannot approve a Branch A request.
+  BEGIN
+    PERFORM public.review_staff_early_start_for_salon(
+      '10000000-0000-0000-0000-000000000008', '20000000-0000-0000-0000-000000000001',
+      v_request, 'approved', 'Wrong branch manager attempt'
+    );
+    RAISE EXCEPTION 'expected forbidden for wrong-branch manager';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'forbidden' THEN RAISE; END IF;
+  END;
+
+  -- A decision without a substantive reason is rejected and leaves the request pending.
+  BEGIN
+    PERFORM public.review_staff_early_start_for_salon(
+      '10000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001',
+      v_request, 'approved', NULL
+    );
+    RAISE EXCEPTION 'expected review_note_required';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'review_note_required' THEN RAISE; END IF;
+  END;
+
   PERFORM public.review_staff_early_start_for_salon(
-    '10000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001',
-    v_request, 'approved', NULL
+    '10000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001',
+    v_request, 'approved', 'Manager approved early attendance'
   );
   IF NOT EXISTS (SELECT 1 FROM public.staff_early_start_requests
     WHERE id=v_request AND status='approved'
-      AND reviewed_by='10000000-0000-0000-0000-000000000005') THEN
-    RAISE EXCEPTION 'positive control failed: assigned multi-branch reviewer could not approve early-start';
+      AND reviewed_by='10000000-0000-0000-0000-000000000006'
+      AND time_entry_id IS NOT NULL AND early_started_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'positive control failed: assigned branch manager could not approve early-start';
   END IF;
-  RAISE NOTICE 'SELF_REVIEW_REJECTED 5; POSITIVE_CONTROL_PASSED: assigned multi-branch receptionist approved early-start';
+  IF NOT EXISTS (SELECT 1 FROM public.staff_time_entries
+    WHERE id=(SELECT time_entry_id FROM public.staff_early_start_requests WHERE id=v_request)
+      AND salon_id='20000000-0000-0000-0000-000000000001'
+      AND branch_id='30000000-0000-0000-0000-000000000001'
+      AND staff_id='10000000-0000-0000-0000-000000000004'
+      AND clock_out_at IS NULL
+      AND recorded_by='10000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'early-start approval did not create the stylist attendance entry';
+  END IF;
+
+  -- The manager may start the service only because the same stylist has the
+  -- approved, open, same-branch attendance entry before scheduled start.
+  INSERT INTO public.appointments(
+    id,salon_id,branch_id,customer_id,staff_id,status,payment_status,starts_at,ends_at
+  ) VALUES (
+    '60000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000004',
+    'waiting','paid',now(),now()+interval '1 hour'
+  );
+  PERFORM public.set_appointment_status_for_salon(
+    '10000000-0000-0000-0000-000000000006',
+    '20000000-0000-0000-0000-000000000001',
+    '60000000-0000-0000-0000-000000000001',
+    'in_service'
+  );
+  IF NOT EXISTS (SELECT 1 FROM public.appointments
+    WHERE id='60000000-0000-0000-0000-000000000001'
+      AND status='in_service' AND service_started_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'approved early-start attendance did not permit service commencement';
+  END IF;
+
+  -- A second active stylist without any clock-in must be blocked from service.
+  INSERT INTO public.staff_hours(salon_id,branch_id,staff_id,weekday,start_time,end_time)
+  VALUES ('20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000007',
+    v_weekday, (v_local_time-interval '1 hour')::time, time '23:59');
+  INSERT INTO public.appointments(
+    id,salon_id,branch_id,customer_id,staff_id,status,payment_status,starts_at,ends_at
+  ) VALUES (
+    '60000000-0000-0000-0000-000000000002',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000007',
+    'waiting','paid',now(),now()+interval '1 hour'
+  );
+  BEGIN
+    PERFORM public.set_appointment_status_for_salon(
+      '10000000-0000-0000-0000-000000000006',
+      '20000000-0000-0000-0000-000000000001',
+      '60000000-0000-0000-0000-000000000002',
+      'in_service'
+    );
+    RAISE EXCEPTION 'expected stylist_not_clocked_in';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'stylist_not_clocked_in' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.appointments
+    WHERE id='60000000-0000-0000-0000-000000000002' AND status='waiting'
+      AND service_started_at IS NULL) THEN
+    RAISE EXCEPTION 'unclocked stylist service attempt mutated appointment state';
+  END IF;
+
+  RAISE NOTICE 'SELF_REVIEW_REJECTED 5; MANAGER_APPROVAL_PASSED; EARLY_ATTENDANCE_SERVICE_GATE_PASSED';
 
   RAISE NOTICE 'WORKFORCE_AUTHORIZATION_ACCEPTANCE_COMPLETE: five former defects rejected and valid assigned reviews retained';
 END
