@@ -12,7 +12,7 @@ export function EarlyStartReviewActions({ requestId }: { requestId: string }) {
   const { toast } = useToast();
 
   async function submit() {
-    if (busy || (decision === 'rejected' && note.trim().length < 8)) return;
+    if (busy || note.trim().length < 8) return;
     setBusy(true);
     try {
       const response = await fetch('/api/v1/salon/workforce', {
@@ -25,7 +25,7 @@ export function EarlyStartReviewActions({ requestId }: { requestId: string }) {
         toast(result.error?.message ?? 'Could not review early-start request.', 'error');
         return;
       }
-      toast(decision === 'approved' ? 'Early start authorised. The timer starts now.' : 'Early-start request rejected.');
+      toast(decision === 'approved' ? 'Manager approval recorded and attendance clock-in started.' : 'Early-start request rejected.');
       router.refresh();
     } catch {
       toast('Network error. Refresh Workforce before retrying.', 'error');
@@ -42,10 +42,10 @@ export function EarlyStartReviewActions({ requestId }: { requestId: string }) {
           <option value="rejected">Reject</option>
         </select>
       </label>
-      <label className="min-w-48 flex-1 text-xs text-muted">Review note {decision === 'rejected' ? '(required)' : '(optional)'}
+      <label className="min-w-48 flex-1 text-xs text-muted">Manager decision reason (required for approval and rejection)
         <input className="field mt-1" maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
       </label>
-      <button type="button" className="btn btn-sm" disabled={busy || (decision === 'rejected' && note.trim().length < 8)} onClick={submit}>
+      <button type="button" className="btn btn-sm" disabled={busy || note.trim().length < 8} onClick={submit}>
         {busy ? 'Saving…' : 'Submit decision'}
       </button>
     </div>
