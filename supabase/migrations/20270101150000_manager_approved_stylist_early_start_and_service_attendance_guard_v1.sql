@@ -76,7 +76,7 @@ begin
     insert into public.staff_time_entries(
       salon_id, branch_id, staff_id, clock_in_at, recorded_by
     ) values (
-      v_request.salon_id, v_request.branch_id, v_request.staff_id, now(), v_request.staff_id
+      v_request.salon_id, v_request.branch_id, v_request.staff_id, now(), p_actor
     ) returning id into v_entry;
 
     update public.staff_early_start_requests
