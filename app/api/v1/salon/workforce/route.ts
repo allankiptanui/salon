@@ -15,7 +15,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('break_emergency_exception'), breakId: z.string().uuid(), reason: z.string().trim().min(8).max(500), emergencyImpossibilityReason: z.string().trim().min(30).max(1000) }),
   z.object({ action: z.literal('break_extension_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
   z.object({ action: z.literal('early_start_request'), branchId: z.string().uuid().optional(), reason: z.string().trim().min(8).max(500) }),
-  z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().max(500).default('') }),
+  z.object({ action: z.literal('early_start_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected']), note: z.string().trim().min(8).max(500) }),
   z.object({ action: z.literal('overtime_request'), minutes: z.number().int().min(1).max(720), reason: z.string().trim().min(8).max(500), timeEntryId: z.string().uuid().optional(), branchId: z.string().uuid().optional() }),
   z.object({ action: z.literal('overtime_end'), requestId: z.string().uuid() }),
   z.object({ action: z.literal('overtime_review'), requestId: z.string().uuid(), decision: z.enum(['approved','rejected','needs_admin_approval']), note: z.string().trim().max(500).default('') }),
@@ -234,7 +234,7 @@ export async function POST(req: Request) {
     return ok({ id: data, status: 'pending' }, 201);
   }
   if (body.data.action === 'early_start_review') {
-    if (g.s.role !== 'receptionist') return fail(403, 'forbidden', 'Only an assigned branch receptionist can review early-start requests.');
+    if (g.s.role !== 'manager') return fail(403, 'forbidden', 'Only an assigned branch manager can review early-start requests.');
     const { data, error } = await db.rpc('review_staff_early_start_for_salon', {
       p_actor: g.s.userId, p_salon: g.s.salonId, p_request: body.data.requestId,
       p_decision: body.data.decision, p_note: body.data.note
@@ -244,7 +244,10 @@ export async function POST(req: Request) {
       if (m.includes('not_found')) return fail(404, 'not_found', 'Early-start request not found.');
       if (m.includes('invalid_transition')) return fail(409, 'invalid_transition', 'This early-start request has already been reviewed.');
       if (m.includes('early_start_window_closed')) return fail(409, 'early_start_window_closed', 'The scheduled start has passed. This request can no longer be approved.');
-      if (m.includes('review_note_required')) return fail(400, 'review_note_required', 'Provide a rejection reason of at least eight characters.');
+      if (m.includes('review_note_required')) return fail(400, 'review_note_required', 'Provide an approval or rejection reason of at least eight characters.');
+      if (m.includes('self_review_forbidden')) return fail(403, 'self_review_forbidden', 'You cannot approve your own early-start request.');
+      if (m.includes('shift_already_open')) return fail(409, 'shift_already_open', 'The stylist already has an open shift; resolve it before approving.');
+      if (m.includes('staff_branch_mismatch')) return fail(403, 'staff_branch_mismatch', 'The stylist no longer has an active assignment to this branch.');
       if (m.includes('forbidden')) return fail(403, 'forbidden', 'You are not authorised to review requests for this branch.');
       return dbFail(error);
     }
