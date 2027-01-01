@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const migration = readFileSync(
-  'supabase/migrations/20270101150000_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql',
+  'supabase/migrations/20270101112754_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql',
   'utf8'
 ).replace(/\s+/g, ' ').toLowerCase();
 const route = readFileSync('app/api/v1/salon/workforce/route.ts', 'utf8');
@@ -13,7 +13,7 @@ const appointmentRoute = readFileSync('app/api/v1/salon/appointments/[id]/route.
 describe('manager-approved early starts and service attendance gate', () => {
   it('restricts early-start decisions to an assigned active branch manager', () => {
     expect(migration).toContain("m.role='manager'");
-    expect(migration).toContain("a.branch_id = ( select r.branch_id");
+    expect(migration).toContain("a.branch_id=v_request.branch_id");
     expect(migration).toContain("if p_actor=v_request.staff_id then raise exception 'self_review_forbidden'");
     expect(route).toContain("g.s.role !== 'manager'");
     expect(page).toContain("s.role==='manager'&&x.status==='pending'");
