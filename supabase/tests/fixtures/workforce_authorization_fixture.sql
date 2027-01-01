@@ -201,7 +201,7 @@ CREATE TABLE public.notifications (
 \ir ../../migrations/20261209000005_break_extension_manager_approval.sql
 \ir ../../migrations/20261209000605_harden_break_extension_reviewer.sql
 \ir ../../migrations/20261229100000_workforce_attendance_branch_and_self_review_guards_v1.sql
-\ir ../../migrations/20270101150000_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql
+\ir ../../migrations/20270101112754_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql
 
 DO $assert_rpc_definitions$
 BEGIN
