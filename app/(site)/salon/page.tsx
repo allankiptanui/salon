@@ -6,12 +6,12 @@ import { Marquee, Reveal, Spotlight } from '@/components/home/motion';
 import { ServicePicker } from '@/components/home/service-picker';
 import { BeforeAfter, type Pair } from '@/components/home/before-after';
 import { Gallery, Stylists } from '@/components/home/showcase';
-import { HeroArt } from '@/components/home/hero-art';
+import { HeroPhoto } from '@/components/home/hero-photo';
 import { QuickBook } from '@/components/home/quick-book';
 import { MobileDock } from '@/components/home/dock';
-import { Photo } from '@/components/site/photo';
 import { kes } from '@/lib/salon/format';
 import { siteUrl } from '@/lib/site-url';
+import { samplePhotos } from '@/lib/home-photos';
 
 export const revalidate = 300;
 export const metadata: Metadata = { alternates: { canonical: '/salon' } };
@@ -19,6 +19,10 @@ export const metadata: Metadata = { alternates: { canonical: '/salon' } };
 export default async function Home() {
   const { settings: s, services, stylists, photos } = await getPublicSite(24);
   const hero = photos[0] ?? null;
+  // The salon's own uploads always win. Sample pictures only fill the gaps, and the page never draws stand-ins.
+  const sample = samplePhotos();
+  const heroSrc = hero?.url ?? sample.hero;
+  const heroAlt = hero?.alt ?? 'Lilland Salon';
   const hasVisit = !!(s.address || s.phone || s.openingHours);
 
   // Gallery captions "Before: Silk press" and "After: Silk press" make a comparison pair.
@@ -29,7 +33,9 @@ export default async function Home() {
     const name = m[2].trim();
     tagged.set(name, { ...tagged.get(name), name, [m[1].toLowerCase()]: p.url });
   }
-  const pairs = [...tagged.values()].filter((p): p is Pair => !!(p.before && p.after));
+  const real = [...tagged.values()].filter((p): p is Pair => !!(p.before && p.after));
+  const pairs = real.length ? real : sample.pair ? [sample.pair] : [];
+  const galleryPhotos = photos.length > 1 ? photos : sample.gallery;
 
   const why = [
     { icon: CalendarCheck, t: 'Book any time', d: 'See real availability and reserve your slot online, day or night.' },
@@ -51,7 +57,7 @@ export default async function Home() {
       <div aria-hidden className="scroll-bar" />
       {/* Hero */}
       <Spotlight>
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:grid-cols-[1.1fr_0.9fr] md:pt-20">
+        <div className={`mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pt-20 ${heroSrc ? 'md:grid-cols-[1.1fr_0.9fr]' : ''}`}>
           <div>
             <p className="eyebrow animate-rise">Hair, beauty and wellness</p>
             <h1 className="mt-4 text-5xl font-semibold leading-[1.05] sm:text-6xl lg:text-7xl">
@@ -61,11 +67,7 @@ export default async function Home() {
             {services.length > 0 ? <QuickBook services={services} /> : <Link href={BOOK_HREF} className="btn mt-8 min-h-14 px-8 text-base">Book an appointment</Link>}
             {services.length > 0 && <a href="#services" className="link mt-5 inline-flex items-center gap-1.5 text-sm">Compare services <ArrowDown size={14} aria-hidden /></a>}
           </div>
-          {hero ? (
-            <Photo src={hero.url} alt={hero.alt} sizes="(min-width:768px) 40vw, 90vw" priority className="group mx-auto aspect-[4/5] w-full max-w-sm rounded-t-[999px] rounded-b-3xl border border-line shadow-lifted md:max-w-none" />
-          ) : (
-            <HeroArt chips={services.slice(0, 2).map((v) => ({ name: v.name, price: kes(v.price) }))} />
-          )}
+          {heroSrc && <HeroPhoto src={heroSrc} alt={heroAlt} chips={services.slice(0, 2).map((v) => ({ name: v.name, price: kes(v.price) }))} />}
         </div>
       </Spotlight>
 
@@ -93,12 +95,14 @@ export default async function Home() {
         </ol>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <Reveal>
-          <div className="mb-10 text-center"><p className="eyebrow">Transformations</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Before and after</h2></div>
-          <BeforeAfter pairs={pairs} />
-        </Reveal>
-      </section>
+      {pairs.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <Reveal>
+            <div className="mb-10 text-center"><p className="eyebrow">Transformations</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Before and after</h2></div>
+            <BeforeAfter pairs={pairs} />
+          </Reveal>
+        </section>
+      )}
 
       {stylists.length > 0 && (
         <section id="team" className="scroll-mt-20 bg-champagne/40 py-16">
@@ -109,23 +113,14 @@ export default async function Home() {
         </section>
       )}
 
-      {photos.length < 2 && (
-        <section aria-labelledby="soon" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <p className="eyebrow">Our work</p><h2 id="soon" className="mb-8 mt-2 text-4xl font-semibold sm:text-5xl">Gallery coming soon</h2>
-          <ul aria-hidden className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => <li key={i} className="tile aspect-[3/4] rounded-3xl border border-line" style={{ backgroundPosition: `${i * 33}% ${i % 2 ? 100 : 0}%` }} />)}
-          </ul>
-        </section>
-      )}
-
-      {photos.length > 1 && (
+      {galleryPhotos.length > 1 && (
         <section id="gallery" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
           <Reveal>
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div><p className="eyebrow">Our work</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Gallery</h2></div>
-              <Link href="/gallery" className="link text-sm">See all photos</Link>
+              {photos.length > 1 && <Link href="/gallery" className="link text-sm">See all photos</Link>}
             </div>
-            <Gallery photos={photos.slice(0, 12)} />
+            <Gallery photos={galleryPhotos.slice(0, 12)} />
           </Reveal>
         </section>
       )}
