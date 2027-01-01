@@ -83,8 +83,11 @@ export function StaffClockControls({
   const activeRequest = overtimeRequest ?? localRequest;
   const scheduledEndMs = scheduledEndAt ? new Date(scheduledEndAt).getTime() : null;
   const scheduledStartMs = scheduledStartAt ? new Date(scheduledStartAt).getTime() : null;
-  const beforeScheduledStart = !open && scheduledStartMs !== null && now < scheduledStartMs;
-  const earlyRequestActive = !!earlyStartRequest && ['pending','approved','needs_review'].includes(earlyStartRequest.status);
+  const beforeScheduledStart = scheduledStartMs !== null && now < scheduledStartMs;
+  const earlyRequestActive = !!earlyStartRequest && (
+    earlyStartRequest.status === 'pending' || earlyStartRequest.status === 'needs_review'
+    || (earlyStartRequest.status === 'approved' && beforeScheduledStart)
+  );
   const scheduledEndReached = scheduledEndMs !== null && now >= scheduledEndMs;
   const latestShiftEndedAtSchedule = !!latestShiftClockOutAt && scheduledEndMs !== null
     && Math.abs(new Date(latestShiftClockOutAt).getTime() - scheduledEndMs) <= 120_000;
@@ -243,7 +246,7 @@ export function StaffClockControls({
 
       {scheduledStartAt && !open && <p className="text-xs text-muted">Scheduled start: {clockLabel(scheduledStartAt)} · Africa/Nairobi</p>}
       {!open && !canClockIn && <p role="status" className="text-sm text-warning">Clock-in is available only during your assigned shift window. Contact the admin if your schedule is missing or incorrect.</p>}
-      {beforeScheduledStart && <p role="status" className="text-sm text-muted">Your scheduled shift has not started. {enableEarlyStart ? 'Your branch manager must authorise any early working time.' : 'Wait until your scheduled start time before clocking in.'}</p>}
+      {beforeScheduledStart && !open && <p role="status" className="text-sm text-muted">Your scheduled shift has not started. {enableEarlyStart ? 'Your branch manager must authorise any early working time.' : 'Wait until your scheduled start time before clocking in.'}</p>}
       {earlyRequestActive && <div className="rounded-xl border border-line bg-panel p-3"><p className="font-semibold">Early-start request · {earlyStartRequest!.status.replaceAll('_',' ')}</p><p className="mt-1 text-xs text-muted">Requested {clockLabel(earlyStartRequest!.requested_at)} · Scheduled start {clockLabel(earlyStartRequest!.scheduled_start_at)}</p>{earlyStartRequest!.status === 'pending' && <p className="mt-1 text-sm text-muted">Waiting for branch manager approval. Do not begin work yet.</p>}{earlyStartRequest!.status === 'approved' && <p className="mt-1 text-sm text-muted">Approved. Early overtime began at {earlyStartRequest!.early_started_at ? clockLabel(earlyStartRequest!.early_started_at) : 'approval'}; {durationLabel(earlyElapsedMinutes)} elapsed. Your attendance clock-in is already active.</p>}{earlyStartRequest!.status === 'needs_review' && <p className="mt-1 text-sm text-warning">The attendance transition needs manager review.</p>}</div>}
       {scheduledEndAt && <p className="text-xs text-muted">
         Scheduled finish: {clockLabel(scheduledEndAt)} · Africa/Nairobi
