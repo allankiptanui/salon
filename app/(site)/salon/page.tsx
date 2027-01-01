@@ -19,13 +19,12 @@ export const metadata: Metadata = { alternates: { canonical: '/salon' } };
 export default async function Home() {
   const { settings: s, services, stylists, photos } = await getPublicSite(24);
   const hero = photos[0] ?? null;
-  // The salon's own uploads always win. Sample pictures only fill the gaps, and the page never draws stand-ins.
   const sample = samplePhotos();
   const heroSrc = hero?.url ?? sample.hero;
   const heroAlt = hero?.alt ?? 'Lilland Salon';
   const hasVisit = !!(s.address || s.phone || s.openingHours);
 
-  // Gallery captions "Before: Silk press" and "After: Silk press" make a comparison pair.
+  // Only an explicitly matched Before:/After: upload pair qualifies as a transformation.
   const tagged = new Map<string, Partial<Pair>>();
   for (const p of photos) {
     const m = p.caption?.match(/^\s*(before|after)\s*:\s*(.+)$/i);
@@ -33,8 +32,7 @@ export default async function Home() {
     const name = m[2].trim();
     tagged.set(name, { ...tagged.get(name), name, [m[1].toLowerCase()]: p.url });
   }
-  const real = [...tagged.values()].filter((p): p is Pair => !!(p.before && p.after));
-  const pairs = real.length ? real : sample.pair ? [sample.pair] : [];
+  const pairs = [...tagged.values()].filter((p): p is Pair => !!(p.before && p.after));
   const galleryPhotos = photos.length > 1 ? photos : sample.gallery;
 
   const why = [
@@ -53,9 +51,7 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
-
       <div aria-hidden className="scroll-bar" />
-      {/* Hero */}
       <Spotlight>
         <div className={`mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pt-20 ${heroSrc ? 'md:grid-cols-[1.1fr_0.9fr]' : ''}`}>
           <div>
@@ -72,7 +68,6 @@ export default async function Home() {
       </Spotlight>
 
       {services.length > 0 && <Marquee items={services.map((v) => v.name)} />}
-
       {services.length > 0 && (
         <section id="services" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
           <Reveal>
@@ -84,9 +79,8 @@ export default async function Home() {
           </Reveal>
         </section>
       )}
-
       <section aria-labelledby="how" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <p className="eyebrow">How it works</p><h2 id="how" className="mt-2 text-4xl font-semibold sm:text-5xl">Booked in three steps</h2>
+        <p className="eyebrow">How it works</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Booked in three steps</h2>
         <ol className="relative mt-10 grid gap-8 md:grid-cols-3">
           <span aria-hidden className="draw-line absolute left-0 right-0 top-6 hidden h-px bg-brand md:block" />
           {[['Choose', 'Pick your service and stylist.'], ['Pick a time', 'See the slots that are free.'], ['Confirm', 'Check the price and confirm your booking.']].map(([t, d], i) => (
@@ -98,7 +92,7 @@ export default async function Home() {
       {pairs.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <Reveal>
-            <div className="mb-10 text-center"><p className="eyebrow">Transformations</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Before and after</h2></div>
+            <div className="mb-10 text-center"><p className="eyebrow">Real client work</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Before and after</h2><p className="mx-auto mt-3 max-w-xl text-sm text-muted">Drag the reveal to compare the matched photos from the same service.</p></div>
             <BeforeAfter pairs={pairs} />
           </Reveal>
         </section>
@@ -112,20 +106,17 @@ export default async function Home() {
           </Reveal>
         </section>
       )}
-
       {galleryPhotos.length > 1 && (
         <section id="gallery" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
           <Reveal>
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-              <div><p className="eyebrow">Our work</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Gallery</h2></div>
+              <div><p className="eyebrow">Our work</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Salon lookbook</h2><p className="mt-2 text-sm text-muted">A visual collection of salon style and inspiration.</p></div>
               {photos.length > 1 && <Link href="/gallery" className="link text-sm">See all photos</Link>}
             </div>
             <Gallery photos={galleryPhotos.slice(0, 12)} />
           </Reveal>
         </section>
       )}
-
-      {/* Why us (only statements the system really guarantees) */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <p className="eyebrow">Why book with us</p><h2 className="mt-2 text-4xl font-semibold sm:text-5xl">Easy from start to finish</h2>
         <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -134,13 +125,10 @@ export default async function Home() {
           ))}
         </ul>
       </section>
-
-      {/* Visit */}
       {hasVisit && (
         <section id="visit" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 sm:px-6">
           <div className="card grid gap-8 !p-8 md:grid-cols-2">
-            <div><p className="eyebrow">Visit us</p><h2 className="mt-2 text-4xl font-semibold">Find the salon</h2>
-              <Link href={BOOK_HREF} className="btn mt-6">Book your visit</Link></div>
+            <div><p className="eyebrow">Visit us</p><h2 className="mt-2 text-4xl font-semibold">Find the salon</h2><Link href={BOOK_HREF} className="btn mt-6">Book your visit</Link></div>
             <ul className="space-y-5 text-sm">
               {s.address && <li className="flex gap-3"><MapPin size={20} aria-hidden className="mt-0.5 shrink-0 text-brand" /><div><p className="font-medium">Address</p><a className="text-muted hover:text-brand" href={mapsLink(s.address)} target="_blank" rel="noopener noreferrer">{s.address} <span className="sr-only">(opens map in a new tab)</span></a></div></li>}
               {s.openingHours && <li className="flex gap-3"><Clock size={20} aria-hidden className="mt-0.5 shrink-0 text-brand" /><div><p className="font-medium">Opening hours</p><p className="text-muted">{s.openingHours}</p></div></li>}

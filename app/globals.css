@@ -258,3 +258,43 @@ html[data-reduced-motion="true"] .draw-line, html[data-reduced-motion="true"] .s
 @keyframes bob { 50% { transform: translateY(-9px); } }
 .market-hero { background: radial-gradient(600px circle at 90% 0%, rgb(var(--gold) / 0.25), transparent 60%), rgb(var(--champagne) / 0.45); }
 html[data-reduced-motion="true"] .door .blade-a, html[data-reduced-motion="true"] .door .blade-b, html[data-reduced-motion="true"] .door .bob { animation: none; }
+
+/* Accessible, visible before/after comparison control. */
+.comparison-range {
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, rgb(255 255 255 / .95) 0 var(--comparison-position), rgb(255 255 255 / .38) var(--comparison-position) 100%);
+  border-radius: 999px;
+  outline-offset: 5px;
+  touch-action: pan-y;
+}
+.comparison-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .42);
+}
+.comparison-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .42);
+}
+.comparison-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: rgb(var(--brand));
+  box-shadow: 0 1px 7px rgb(0 0 0 / .45);
+}
+.comparison-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: rgb(var(--brand));
+  box-shadow: 0 1px 7px rgb(0 0 0 / .45);
+}
+.comparison-range:focus-visible { outline: 2px solid white; }
