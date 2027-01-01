@@ -18,3 +18,5 @@ services:
         sync: false
       - key: NEXT_PUBLIC_SITE_URL
         sync: false
+      - key: NOTIFICATION_DISPATCH_SECRET
+        sync: false
