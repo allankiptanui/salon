@@ -34,6 +34,8 @@ describe('manager-approved early starts and service attendance gate', () => {
   });
 
   it('requires an open same-branch attendance record and blocks active breaks', () => {
+    expect(migration).toContain("sp.branch_id=a.branch_id");
+    expect(migration).toContain("p.suspended_at is null and p.deleted_at is null");
     expect(migration).toContain("e.staff_id=a.staff_id");
     expect(migration).toContain("e.branch_id=a.branch_id");
     expect(migration).toContain("e.clock_out_at is null");
