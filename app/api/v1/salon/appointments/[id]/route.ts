@@ -17,6 +17,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!body.success) return fail(400, 'invalid', 'Invalid status.');
 
   const { error } = await admin().rpc('set_appointment_status', { p_actor: s.userId, p_id: id, p_status: body.data.status });
-  if (error) return dbFail(error);
+  if (error) {
+    const message = String(error.message ?? '');
+    if (message.includes('stylist_not_clocked_in')) return fail(409, 'stylist_not_clocked_in', 'The assigned stylist must clock in before this service can start.');
+    if (message.includes('stylist_on_break')) return fail(409, 'stylist_on_break', 'The assigned stylist must end their active break before starting a service.');
+    if (message.includes('scheduled_start_not_reached')) return fail(409, 'scheduled_start_not_reached', 'The stylist cannot start services before the scheduled shift without manager approval.');
+    if (message.includes('stylist_schedule_missing')) return fail(409, 'stylist_schedule_missing', 'The stylist has no verified schedule for this branch today.');
+    if (message.includes('stylist_not_active')) return fail(403, 'stylist_not_active', 'The assigned stylist is not currently active at this branch.');
+    return dbFail(error);
+  }
   return ok({ id, status: body.data.status });
 }
