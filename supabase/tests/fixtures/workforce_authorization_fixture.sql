@@ -127,6 +127,37 @@ CREATE TABLE public.staff_time_entries (
   CHECK (clock_out_at IS NULL OR clock_out_at > clock_in_at)
 );
 
+CREATE TABLE public.salon_customers (
+  salon_id uuid NOT NULL REFERENCES public.salons(id),
+  customer_id uuid NOT NULL REFERENCES public.profiles(id),
+  active boolean NOT NULL DEFAULT true,
+  PRIMARY KEY (salon_id, customer_id)
+);
+
+CREATE TABLE public.appointments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  salon_id uuid NOT NULL REFERENCES public.salons(id),
+  branch_id uuid NOT NULL REFERENCES public.salon_branches(id),
+  customer_id uuid NOT NULL REFERENCES public.profiles(id),
+  staff_id uuid NOT NULL REFERENCES public.profiles(id),
+  status text NOT NULL,
+  payment_status text NOT NULL DEFAULT 'paid',
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL,
+  arrived_at timestamptz,
+  service_started_at timestamptz,
+  service_ended_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE FUNCTION public.setting_int_for_salon(uuid, text, integer)
+RETURNS integer
+LANGUAGE sql
+STABLE
+AS $setting_stub$
+  SELECT $3
+$setting_stub$;
+
 CREATE TABLE public.staff_time_breaks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   salon_id uuid NOT NULL REFERENCES public.salons(id) ON DELETE CASCADE,
@@ -170,6 +201,7 @@ CREATE TABLE public.notifications (
 \ir ../../migrations/20261209000005_break_extension_manager_approval.sql
 \ir ../../migrations/20261209000605_harden_break_extension_reviewer.sql
 \ir ../../migrations/20261229100000_workforce_attendance_branch_and_self_review_guards_v1.sql
+\ir ../../migrations/20270101150000_manager_approved_stylist_early_start_and_service_attendance_guard_v1.sql
 
 DO $assert_rpc_definitions$
 BEGIN
