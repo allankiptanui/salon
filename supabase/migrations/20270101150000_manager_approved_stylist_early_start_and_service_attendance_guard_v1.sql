@@ -1,5 +1,89 @@
 begin;
 
+-- Notify assigned branch managers, because they are the only authorised
+-- reviewers for early-start requests.
+create or replace function public.submit_staff_early_start_for_salon(
+  p_actor uuid, p_salon uuid, p_branch uuid, p_reason text
+) returns uuid
+language plpgsql security definer
+set search_path = ''
+as $function$
+declare
+  v_start time;
+  v_scheduled_start timestamptz;
+  v_id uuid;
+begin
+  if not exists (
+    select 1
+      from public.salon_memberships m
+      join public.profiles p on p.id=m.user_id
+     where m.salon_id=p_salon and m.user_id=p_actor
+       and m.active and m.role='staff'
+       and p.suspended_at is null and p.deleted_at is null
+  ) then raise exception 'forbidden'; end if;
+  if length(trim(coalesce(p_reason,'')))<8 then raise exception 'invalid_reason'; end if;
+  if not exists (
+    select 1 from public.staff_profiles
+     where salon_id=p_salon and user_id=p_actor
+       and branch_id=p_branch and active
+  ) then raise exception 'staff_branch_mismatch'; end if;
+
+  select h.start_time into v_start
+    from public.staff_hours h
+   where h.salon_id=p_salon and h.staff_id=p_actor
+     and h.branch_id=p_branch
+     and h.weekday=extract(dow from (now() at time zone 'Africa/Nairobi'))::integer
+   order by h.start_time
+   limit 1;
+  if v_start is null then raise exception 'scheduled_hours_missing'; end if;
+
+  v_scheduled_start :=
+    ((now() at time zone 'Africa/Nairobi')::date + v_start)
+    at time zone 'Africa/Nairobi';
+  if now()>=v_scheduled_start then raise exception 'early_start_window_closed'; end if;
+
+  if not exists (
+    select 1
+      from public.salon_branch_assignments a
+      join public.salon_memberships m
+        on m.salon_id=a.salon_id and m.user_id=a.user_id
+     where a.salon_id=p_salon and a.branch_id=p_branch
+       and a.active and m.active and m.role='manager'
+  ) then raise exception 'manager_unavailable'; end if;
+
+  if exists (
+    select 1 from public.staff_time_entries
+     where salon_id=p_salon and staff_id=p_actor and clock_out_at is null
+  ) then raise exception 'shift_already_open'; end if;
+
+  insert into public.staff_early_start_requests(
+    salon_id,branch_id,staff_id,scheduled_start_at,reason
+  ) values(p_salon,p_branch,p_actor,v_scheduled_start,trim(p_reason))
+  returning id into v_id;
+
+  insert into public.notifications(user_id,salon_id,title,body)
+  select distinct a.user_id,p_salon,'Early-start approval requested',
+    'A stylist has requested permission to begin work before their scheduled shift. Review the request and record a reason for your decision.'
+    from public.salon_branch_assignments a
+    join public.salon_memberships m
+      on m.salon_id=a.salon_id and m.user_id=a.user_id
+   where a.salon_id=p_salon and a.branch_id=p_branch
+     and a.active and m.active and m.role='manager'
+     and a.user_id<>p_actor;
+
+  insert into public.audit_logs(actor_id,salon_id,action,entity,entity_id,meta)
+  values(p_actor,p_salon,'workforce.early_start_requested',
+    'staff_early_start_request',v_id::text,
+    jsonb_build_object('branch_id',p_branch,'scheduled_start_at',v_scheduled_start));
+  return v_id;
+end;
+$function$;
+
+revoke all on function public.submit_staff_early_start_for_salon(uuid,uuid,uuid,text)
+  from public, anon, authenticated;
+grant execute on function public.submit_staff_early_start_for_salon(uuid,uuid,uuid,text)
+  to service_role;
+
 -- Early starts are manager-authorised only. Approval records the real clock-in
 -- immediately, so the attendance ledger and service-start gate share one source
 -- of truth. The approval itself is immutable audit evidence for the exception.
