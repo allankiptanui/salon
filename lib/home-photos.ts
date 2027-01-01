@@ -1,28 +1,25 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import type { PublicPhoto } from '@/lib/site';
 import type { Pair } from '@/components/home/before-after';
 
-// Sample pictures for the public /salon page, used only until the salon uploads its own gallery.
-// Drop files into public/photos/ with these names (webp, jpg, jpeg or png):
-//   hero, before, after, gallery-1 ... gallery-4
-// A slot with no file is simply left out, so the page never shows a broken image or a drawing.
-const EXTS = ['webp', 'jpg', 'jpeg', 'png'];
-
-function find(name: string): string | null {
-  for (const ext of EXTS) {
-    if (existsSync(join(process.cwd(), 'public', 'photos', `${name}.${ext}`))) return `/photos/${name}.${ext}`;
-  }
-  return null;
-}
+// Free-to-use Unsplash stock photography. These are illustrative samples, not Lilland client work.
+// The salon's own published uploads continue to take precedence on the public page.
+const stock = {
+  hero: 'https://images.unsplash.com/photo-1677738812114-2aba99f22b98?auto=format&fit=crop&w=1400&q=85',
+  styling: 'https://images.unsplash.com/photo-1701976333339-1d41dad8138b?auto=format&fit=crop&w=1400&q=85',
+  braiding: 'https://images.unsplash.com/photo-1763048208932-cbe149724374?auto=format&fit=crop&w=1400&q=85',
+};
 
 export function samplePhotos() {
-  const before = find('before');
-  const after = find('after');
-  const pair: Pair | null = before && after ? { name: 'Sample transformation', before, after, sample: true } : null;
-  const gallery: PublicPhoto[] = [1, 2, 3, 4].flatMap((n) => {
-    const url = find(`gallery-${n}`);
-    return url ? [{ id: `sample-${n}`, url, alt: `Salon sample photo ${n}`, caption: 'Sample photo' }] : [];
-  });
-  return { hero: find('hero'), pair, gallery };
+  const pair: Pair = {
+    name: 'Stock style inspiration',
+    before: stock.braiding,
+    after: stock.styling,
+    sample: true,
+  };
+  const gallery: PublicPhoto[] = [
+    { id: 'stock-1', url: stock.styling, alt: 'Hair stylist curling a client’s hair', caption: 'Styling inspiration' },
+    { id: 'stock-2', url: stock.braiding, alt: 'Two women braiding hair in a salon', caption: 'Braiding inspiration' },
+    { id: 'stock-3', url: stock.hero, alt: 'Client receiving a professional beauty service', caption: 'Beauty inspiration' },
+  ];
+  return { hero: stock.hero, pair, gallery };
 }
