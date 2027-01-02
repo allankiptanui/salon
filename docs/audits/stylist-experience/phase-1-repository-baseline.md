@@ -202,3 +202,94 @@ The next audit increment must capture, for each stylist route:
 8. Severity, root cause and acceptance criteria for each defect.
 
 The audit is complete only when findings are reproducible and traceable to evidence.
+
+
+## 10. Expanded route and authorization review (2027-01-02)
+
+The following additional findings were verified against the integration baseline source. They refine the preliminary findings above and remain static-code findings unless explicitly described otherwise.
+
+### STY-006 — Stylist schedule and history queries omit salon and branch predicates
+
+**Severity:** High — tenant/branch isolation risk  
+**Evidence:**
+- `app/app/[role]/schedule/page.tsx` calls `requireRole(['staff'])`, then reads appointments using only `staff_id` and a date range.
+- `app/app/[role]/history/page.tsx` calls `requireRole(['staff'])`, then reads appointments using only `staff_id` and status.
+- Both queries use `admin()`, which bypasses RLS.
+- In contrast, the staff dashboard and calendar explicitly scope appointment reads by `salon_id` and the session's `branchIds`.
+
+**Impact:** If a profile can have staff appointments associated with more than one salon or branch, the schedule/history queries can return rows outside the active salon membership context. The code review establishes a missing authorization predicate; it does not establish that cross-tenant data was actually returned in production.
+
+**Required correction in the implementation phase:** Add server-derived `salon_id = session.salonId` and `branch_id IN session.branchIds` predicates to both reads, and confirm schema uniqueness/membership invariants. Do not accept salon or branch IDs from query parameters as authority.
+
+### STY-007 — Staff appointment list navigation is structurally inconsistent
+
+**Severity:** High — workflow defect  
+**Evidence:** The staff navigation links to `/app/staff/bookings`, but the shared bookings page requires `manager` or `admin`. The staff-specific schedule and calendar exist separately.
+
+**Required correction:** Keep the management bookings route restricted. Design a dedicated staff appointment-list contract, or remove/replace the stylist navigation item after the product route is confirmed. The stylist view must expose only assigned appointments and only permitted fields/actions.
+
+### STY-008 — Appointment status mutation has a stronger server-side boundary than the schedule read
+
+**Severity:** Positive control / retain  
+**Evidence:** `app/api/v1/salon/appointments/[id]/route.ts` resolves the verified session, validates the UUID and request body, rate-limits by actor, and delegates status transitions to `set_appointment_status_for_salon` with the session-derived actor and salon. The database function is documented as enforcing actor authority and legal transitions, including stylist ownership.
+
+**Decision:** Retain this RPC-backed mutation boundary. Verify the SQL function's branch checks and transition matrix during implementation acceptance; do not replace it with direct client-side updates.
+
+### STY-009 — Calendar and profile show useful scoping patterns
+
+**Evidence:**
+- `app/app/[role]/calendar/page.tsx` requires an allowed role, scopes the appointment query by session salon and branch IDs, and restricts a stylist to `staff_id = session.userId`.
+- `app/app/[role]/profile/page.tsx` scopes personal profile data by the verified user ID and branch membership display by the session salon and branch IDs.
+- `app/app/[role]/notifications/page.tsx` scopes notifications by both user ID and salon ID.
+
+**Decision:** Reuse these explicit server-derived scope patterns where appropriate, while reviewing each privileged query independently.
+
+### STY-010 — Workforce page combines many independently authorized operations
+
+**Evidence:** `app/app/[role]/workforce/page.tsx` aggregates time entries, overtime, tips, commission ledger and adjustments, time-off, attendance corrections, missed clock-ins, break requests, and role-specific review controls. It uses a privileged client and builds role-dependent branch/staff filters.
+
+**Risk:** A single route has a large authorization surface. Query filters and mutation RPCs must be reviewed as separate controls; UI visibility is not authorization. Particular attention is required for own-shift controls, break return/correction flows, commission visibility, and manager/receptionist/admin review actions.
+
+**Decision:** Preserve the existing workflow until its use cases and RPC authority are mapped. Do not split or simplify the page before establishing which actions are allowed for each role and branch.
+
+### STY-011 — Session scope is server-derived, but multi-membership behaviour needs explicit acceptance
+
+**Evidence:** `lib/session.ts` derives the user ID from verified Supabase claims, resolves an active salon membership, and derives branch IDs from staff profile or active branch assignments. A salon-selection cookie is treated as a selector and is checked against active membership rather than trusted as authority.
+
+**Risk to verify:** Staff branch derivation currently resolves a single `staff_profiles` row with `maybeSingle()`. The data model and constraints must guarantee that this row is unique for the selected salon/user, and that branch reassignment or inactive membership cannot leave stale staff scope. Test a user with multiple salon memberships and branch changes.
+
+**Decision:** Retain claims + active membership as the authority source. Add explicit tests for multiple memberships, missing/inactive branch assignments, suspended/deleted profiles, and salon switching.
+
+## 11. Phase 1 disposition
+
+**Repository and static architecture reconnaissance: complete.** The stylist route inventory, key page boundaries, session authority, privileged Supabase access, status mutation boundary, and highest-priority read-scope defects are documented.
+
+**Authenticated visual/browser inspection: not evidenced by this audit.** The user has stated that authentication is available. However, the connected execution tools exposed for this run provide GitHub and Render service/log operations but no interactive browser-control/session API for navigating the Render-hosted application, switching to a stylist identity, resizing the viewport, or capturing authenticated screenshots. Authentication availability alone is not evidence that a browser session was exercised. No credentials were requested or written to the repository. Consequently, no page is falsely marked as browser-tested, and responsive/theme behaviour remains unverified.
+
+This is a hard evidence limitation, not a claim that the user lacks authentication. To close this last portion, the execution environment must expose the authenticated browser/session handle or a supported browser automation runner with the already-authorized session.
+
+## 12. Prioritized implementation backlog (do not execute in Phase 1)
+
+| Priority | Finding | Required outcome / acceptance criterion |
+|---|---|---|
+| P0 | STY-006 schedule/history scope | All reads are restricted to the active salon and assigned branch; tests prove a second salon/branch's appointments are excluded. |
+| P0 | STY-001 / STY-007 bookings route mismatch | Stylist navigation resolves to a staff-only appointment list; manager bookings remain manager/admin-only. |
+| P0 | STY-008 status mutation | SQL RPC verifies actor, salon, branch, assignment, clock/break/schedule prerequisites, and legal transition for every status change. |
+| P1 | STY-011 session/membership invariants | Tests cover salon switching, multiple memberships, branch reassignment, inactive membership, and suspended/deleted profiles. |
+| P1 | STY-010 workforce authorization surface | Every displayed record and action is mapped to staff self-service vs reviewer permissions; direct API/RPC calls reject unauthorized actors. |
+| P1 | STY-003 privileged client typing | Replace broad admin client typing at the relevant boundary with generated database types and explicit read models. |
+| P2 | STY-005 E2E coverage | Authenticated stylist journey covers dashboard → schedule/calendar → appointment action → history → workforce → profile. |
+| P2 | Visual/responsive acceptance | Desktop, tablet, mobile and light/dark/system themes have recorded screenshots and keyboard/accessibility checks. |
+
+## 13. Final Phase 1 checklist
+
+- [x] Verify repository identity, integration branch, and baseline SHA.
+- [x] Inspect application stack, strict TypeScript configuration, route inventory, session resolution and role guards.
+- [x] Inspect stylist dashboard, schedule, calendar, bookings, history, hours, workforce, requests, performance, notifications and profile source.
+- [x] Inspect appointment status API mutation boundary.
+- [x] Identify privileged service-role reads and compare tenant/branch scoping patterns.
+- [x] Record prioritized findings and implementation acceptance criteria.
+- [x] Confirm Render preview service remains on `integration/full-reconciliation`, auto-deploy disabled; no deployment or live database write was made.
+- [ ] Authenticated browser route/interaction inspection, viewport and theme acceptance — blocked only by absence of an interactive browser/session-control interface in this execution environment; not represented as passed.
+
+**Phase 1 result:** Static repository/architecture audit is complete and ready for review. The authenticated browser/visual sub-gate remains explicitly open; Phase 2 implementation should not claim full browser acceptance until that evidence is captured.
