@@ -215,15 +215,15 @@ Therefore the matrix below distinguishes **source/database contract verification
 - **Root cause / fix direction:** Walk-in intake is a reception workflow with no stylist-facing assignment notification/acknowledgement contract.
 - **Acceptance criteria:** Reception can assign a walk-in to an eligible stylist; the stylist receives a visible, current assignment; double assignment and overlapping slots are rejected; payment/consent rules remain enforced.
 
-### WFL-011 — Reschedule concurrency is protected in the database, but the open stylist schedule can go stale
+### WFL-011 — Reception cannot reschedule, and the open stylist schedule can go stale
 
 - **Scenario & stage:** Stylist B / C — Receptionist reschedules while stylist is viewing or starting service.
-- **Severity:** Medium.
-- **Trigger / reproduction:** Keep the stylist schedule open while reception reschedules the appointment in another session.
-- **Actual system behaviour:** `reschedule_appointment_for_salon` locks the appointment row and rejects rescheduling when status is not pending/confirmed or service has started. `set_appointment_status_for_salon` also locks the same row. This serializes competing database transitions. The stylist schedule page has no periodic refresh/realtime subscription; it can continue displaying the old time until navigation/refresh.
-- **Expected product behaviour:** Preserve row-lock serialization and notify/refresh the stylist schedule when a booking is changed by another role.
-- **Root cause / fix direction:** Database concurrency is stronger than the client freshness model.
-- **Acceptance criteria:** If reschedule wins, stylist sees the new time before acting; if service start wins, reschedule returns a conflict; no stale action can start the wrong appointment; notification and audit trail identify the actor/change.
+- **Severity:** High.
+- **Trigger / reproduction:** Submit a reschedule through `/api/v1/salon/appointments/[id]/reschedule` using a receptionist session; then repeat with an authorized manager while the stylist schedule is open.
+- **Actual system behaviour:** The route delegates to `reschedule_appointment_for_salon`. The live RPC authorizes customer self-service, branch manager, owner and admin; it does not authorize receptionist. Reception therefore receives a forbidden database result before any reschedule occurs. For authorized actors, the RPC locks the appointment row and rejects rescheduling when status is not pending/confirmed or service has started; `set_appointment_status_for_salon` also locks the same row. The stylist schedule page has no periodic refresh/realtime subscription and can continue displaying the old time until navigation/refresh.
+- **Expected product behaviour:** Receptionists must be able to perform the specific appointment reschedule operations delegated to their role and assigned branch, while manager approval remains required only for explicitly high-risk changes. Preserve row-lock serialization and notify/refresh the stylist schedule.
+- **Root cause / fix direction:** The API route accepts the receptionist session but the database RPC role matrix omits receptionist; separately, database concurrency is stronger than the client freshness model.
+- **Acceptance criteria:** Authorized receptionist reschedule succeeds only within assigned branch and policy; out-of-branch and unauthorized changes fail at RPC; if reschedule wins, stylist sees the new time before acting; if service start wins, reschedule returns a conflict; no stale action can start the wrong appointment; notification and audit trail identify the actor/change.
 
 ### WFL-012 — No authenticated stylist browser acceptance suite
 
@@ -244,7 +244,7 @@ Therefore the matrix below distinguishes **source/database contract verification
 ### Stylist B — Unexpected operational changes
 
 - **Customer cancellation:** The appointment RPC permits a stylist to cancel their own pending/confirmed booking. Customer cancellation is subject to the configured cancellation window and valid status.
-- **Reschedule:** The RPC serializes the change and refuses it after service start. The stylist's already-open schedule may remain stale.
+- **Reschedule:** The RPC serializes the change and refuses it after service start, but it authorizes customer, manager and owner/admin actors—not receptionist. A receptionist attempt is rejected by the RPC before the concurrency path. The stylist's already-open schedule may remain stale.
 - **Walk-in:** Reception/management owns walk-in creation. Stylist autonomy depends on a reliable assignment handoff.
 - **Early break return:** Supported as a two-step operation: end break, then confirm readiness. A request from reception/management does not end the break automatically.
 - **Attendance correction:** Staff can request a correction for their own entry with a mandatory reason. Management reviews it; the RPC prevents self-review.
